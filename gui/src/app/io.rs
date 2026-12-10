@@ -6,9 +6,8 @@ use crate::app::events::EditorEvent;
 use crate::prelude::*;
 
 impl Editor {
-    /// 加载仓库内置示例场景（自动加载同目录 `.circuit.jsonl` 仿真轨迹并适配画布）。
-    pub(crate) fn open_example(&mut self, rel_path: &str, label: &str, cx: &mut Context<Self>) {
-        let path = self.roots.join(rel_path);
+    /// 打开任意磁盘路径的原理图场景（`.zsch.json`），自动加载同目录 `.circuit.jsonl` 并记入最近项目。
+    pub(crate) fn open_scene_file(&mut self, path: std::path::PathBuf, label: Option<&str>, cx: &mut Context<Self>) {
         match crate::model::Scene::load(&path) {
             Ok(scene) => {
                 self.scene = scene;
@@ -37,8 +36,13 @@ impl Editor {
                     crate::model::CircuitTrace::default()
                 };
                 self.sample_idx = self.trace.samples.len().saturating_sub(1);
+                self.settings.push_recent(&path);
+                crate::app::settings::save(&self.settings);
                 self.fit_view(cx);
-                self.status = format!("已加载示例 {label}");
+                let disp = label
+                    .map(str::to_string)
+                    .unwrap_or_else(|| path.file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or(stem));
+                self.status = format!("已打开项目 {disp}");
                 cx.emit(EditorEvent::SceneEdited);
                 cx.notify();
             }
@@ -48,6 +52,31 @@ impl Editor {
                 cx.notify();
             }
         }
+    }
+
+    /// 弹出系统原生文件选择框打开本地原理图项目（`.zsch.json`）。
+    pub(crate) fn pick_scene_file(&mut self, cx: &mut Context<Self>) {
+        self.examples_open = false;
+        let rx = cx.prompt_for_paths(gpui_kit::PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: false,
+            prompt: None,
+        });
+        cx.spawn(async move |this, cx| {
+            let Ok(Ok(Some(paths))) = rx.await else { return };
+            let Some(chosen) = paths.into_iter().next() else { return };
+            let _ = this.update(cx, |ed, cx| {
+                ed.open_scene_file(chosen, None, cx);
+            });
+        })
+        .detach();
+    }
+
+    /// 加载仓库内置示例场景（自动加载同目录 `.circuit.jsonl` 仿真轨迹并适配画布）。
+    pub(crate) fn open_example(&mut self, rel_path: &str, label: &str, cx: &mut Context<Self>) {
+        let path = self.roots.join(rel_path);
+        self.open_scene_file(path, Some(label), cx);
     }
 
     pub(crate) fn save(&mut self, cx: &mut Context<Self>) {

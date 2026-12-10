@@ -35,11 +35,31 @@ pub struct Settings {
     pub theme: ThemeSerde,
     pub lang: LangSerde,
     pub font_scale: f32,
+    /// 最近打开的项目场景路径（最新在前，最多保留 8 条）。
+    #[serde(default)]
+    pub recent_projects: Vec<String>,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { theme: ThemeSerde(ThemeKind::Dark), lang: LangSerde(Lang::Zh), font_scale: 1.0 }
+        Self {
+            theme: ThemeSerde(ThemeKind::Dark),
+            lang: LangSerde(Lang::Zh),
+            font_scale: 1.0,
+            recent_projects: Vec::new(),
+        }
+    }
+}
+
+impl Settings {
+    pub fn push_recent(&mut self, path: &std::path::Path) {
+        let s = path.to_string_lossy().to_string();
+        if s.is_empty() {
+            return;
+        }
+        self.recent_projects.retain(|x| x != &s);
+        self.recent_projects.insert(0, s);
+        self.recent_projects.truncate(8);
     }
 }
 

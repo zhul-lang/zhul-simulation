@@ -44,7 +44,7 @@ impl Editor {
                         .to_string();
                     el.firmware = Some(path_str);
                     ed.dirty = true;
-                    ed.firmware_summary = None;
+                    ed.firmware_summary = Some(format!("{name} (ready)"));
                     ed.status = format!("已加载固件 {name}");
                     cx.emit(crate::app::events::EditorEvent::SceneEdited);
                     cx.notify();
@@ -83,22 +83,26 @@ impl Editor {
     }
 
     /// 运行选中 MCU 上加载的 `.hex`/`.bin`/`.elf` 固件：
-    /// 1. 导出当前原理图为 `znet/1`；
-    /// 2. 优先调用 `zs cosim` 做固件×电路联合仿真；若该架构未接 cosim，回退到 `zs run` + `zs net`；
-    /// 3. 将求解结果回填到画布实时快照并汇报执行指令数与虚拟时间。
+    /// 1. 若电路可导出 `znet/1`，优先尝试 `zs cosim` 固件×电路联合仿真；
+    /// 2. ARM Cortex-M3 走 `zs run`；AVR / 8051 / ESP32-S3 走 `zs test` 调用对应指令集解释器；
+    /// 3. 无论成功还是出现诊断，都在右侧属性栏 `firmware_summary` 与底部状态栏明确回显结果。
     pub(crate) fn run_mcu_firmware(&mut self, idx: usize, cx: &mut Context<Self>) {
         let Some(el) = self.scene.elements.get(idx).cloned() else { return };
         if !is_mcu_component(&el.component) {
             return;
         }
         let Some(raw_fw) = el.firmware.as_deref().filter(|s| !s.is_empty()) else {
-            self.status = "请先上传固件文件（.hex / .bin / .elf）".into();
+            let msg = "请先上传固件文件（.hex / .bin / .elf）".to_string();
+            self.firmware_summary = Some(msg.clone());
+            self.status = msg;
             cx.notify();
             return;
         };
         let fw_path = self.resolve_firmware_path(raw_fw);
         if !fw_path.is_file() {
-            self.status = format!("找不到固件文件：{}", fw_path.display());
+            let msg = format!("找不到固件文件：{}", fw_path.display());
+            self.firmware_summary = Some(msg.clone());
+            self.status = msg;
             cx.notify();
             return;
         }
@@ -111,26 +115,19 @@ impl Editor {
         let tmp = std::env::temp_dir().join("zs-gui-sim");
         let _ = std::fs::create_dir_all(&tmp);
         let znet_path = tmp.join("circuit.znet.json");
-        let znet_json = match crate::model::znet::export_znet_json(&self.scene, &self.lib, io_v) {
-            Ok(j) => j,
-            Err(e) => {
-                self.status = format!("写出仿真网表失败：{e}");
-                cx.notify();
-                return;
-            }
+        let znet_ok = match crate::model::znet::export_znet_json(&self.scene, &self.lib, io_v) {
+            Ok(j) => std::fs::write(&znet_path, &j).is_ok(),
+            Err(_) => false,
         };
-        if let Err(e) = std::fs::write(&znet_path, &znet_json) {
-            self.status = format!("写出仿真网表失败：{e}");
-            cx.notify();
-            return;
-        }
 
-        // 先构造临时 case.yaml 尝试 `zs cosim` 联合仿真
+        // 构造最小临时 case.yaml 供 `zs cosim` / `zs test` 调用对应架构仿真器
         let case_path = tmp.join("case.yaml");
         let dummy_net = tmp.join("circuit.net.yaml");
+        let dummy_assert = tmp.join("assert.zs.yaml");
         let _ = std::fs::write(&dummy_net, "project: \"gui-run\"\nnets: []\nelements: []\n");
+        let _ = std::fs::write(&dummy_assert, "schema_version: \"1.0\"\nassertions: []\n");
         let case_yaml = format!(
-            "schema_version: \"1.0\"\ncase:\n  id: \"gui.mcu.run\"\n  class: \"boot\"\nfirmware:\n  image: \"{}\"\ncircuit:\n  netlist: \"circuit.net.yaml\"\n  config:\n    mcu:\n      model: \"{}\"\n      clock_hz: {}\n    circuit:\n      supply: {{ vcc: {}, ground_net: \"GND\" }}\nrun:\n  virtual_time_limit: \"5ms\"\n  seed: 1\nexpect:\n  assert: \"circuit.net.yaml\"\n",
+            "schema_version: \"1.0\"\ncase:\n  id: \"gui.mcu.run\"\n  class: \"boot\"\nfirmware:\n  image: \"{}\"\ncircuit:\n  netlist: \"circuit.net.yaml\"\n  config:\n    mcu:\n      model: \"{}\"\n      clock_hz: {}\n    circuit:\n      supply: {{ vcc: {}, ground_net: \"GND\" }}\nrun:\n  virtual_time_limit: \"5ms\"\n  seed: 1\nexpect:\n  assert: \"assert.zs.yaml\"\n",
             fw_path.display(),
             zs_model,
             clock_hz,
@@ -138,58 +135,87 @@ impl Editor {
         );
         let _ = std::fs::write(&case_path, case_yaml);
 
-        let mut summary_parts: Vec<String> = Vec::new();
-        let mut ran_fw = false;
+        let mut summary: Option<String> = None;
+        let mut last_err: Option<String> = None;
 
-        if let Ok(out) = Command::new(&zs_bin)
-            .args(["cosim", &case_path.to_string_lossy(), "--netlist", &znet_path.to_string_lossy(), "--json"])
-            .output()
-        {
-            if out.status.success() {
-                if let Ok(v) = serde_json::from_slice::<serde_json::Value>(&out.stdout) {
-                    let insns = v.get("instructions").and_then(|x| x.as_u64()).unwrap_or(0);
-                    let us = v.get("virtual_us").and_then(|x| x.as_u64()).unwrap_or(0);
-                    let solves = v.get("solves").and_then(|x| x.as_u64()).unwrap_or(0);
-                    summary_parts.push(format!("{insns} 条指令 · {us} µs · 求解 {solves} 次"));
-                    ran_fw = true;
-                }
-            }
-        }
-
-        // 若 `zs cosim` 不支持该型号，尝试 `zs run` 跑纯指令执行
-        if !ran_fw {
+        // 1. 优先尝试 `zs cosim`（需 znet 可导出）
+        if znet_ok {
             if let Ok(out) = Command::new(&zs_bin)
-                .args(["run", &fw_path.to_string_lossy(), "--json"])
+                .args(["cosim", &case_path.to_string_lossy(), "--netlist", &znet_path.to_string_lossy(), "--json"])
                 .output()
             {
-                if out.status.success() {
-                    if let Ok(v) = serde_json::from_slice::<serde_json::Value>(&out.stdout) {
-                        let insns = v.get("instructions").and_then(|x| x.as_u64()).unwrap_or(0);
+                if let Ok(v) = serde_json::from_slice::<serde_json::Value>(&out.stdout) {
+                    if let Some(insns) = v.get("instructions").and_then(|x| x.as_u64()) {
                         let us = v.get("virtual_us").and_then(|x| x.as_u64()).unwrap_or(0);
-                        summary_parts.push(format!("{insns} 条指令 · {us} µs"));
-                        ran_fw = true;
+                        let solves = v.get("solves").and_then(|x| x.as_u64()).unwrap_or(0);
+                        summary = Some(format!("{insns} 条指令 · {us} µs · 求解 {solves} 次"));
                     }
                 }
             }
         }
 
-        // 同时用 `zs net` 求解当前电路工作点，把实时电压/电流/LED 亮度回填画布
-        let net_ok = self.solve_net_into_trace(&zs_bin, &znet_path);
+        // 2. STM32 / ARMv7-M：`zs run <fw> --json`（即使触发 fault 也展示已执行指令数）
+        if summary.is_none() && zs_model.contains("stm32") {
+            if let Ok(out) = Command::new(&zs_bin)
+                .args(["run", &fw_path.to_string_lossy(), "--json"])
+                .output()
+            {
+                if let Ok(v) = serde_json::from_slice::<serde_json::Value>(&out.stdout) {
+                    if let Some(insns) = v.get("instructions").and_then(|x| x.as_u64()) {
+                        let us = v.get("virtual_us").and_then(|x| x.as_u64()).unwrap_or(0);
+                        let reason = v.get("reason").and_then(|x| x.as_str()).unwrap_or("ok");
+                        summary = Some(format!("{insns} 条指令 · {us} µs ({reason})"));
+                    } else if let Some(msg) = v.get("message").and_then(|x| x.as_str()) {
+                        last_err = Some(msg.to_string());
+                    }
+                }
+            }
+        }
+
+        // 3. AVR / 8051 / ESP32-S3：通过 `zs test <case.yaml> --json` 走真实 ISA 仿真器
+        if summary.is_none() {
+            if let Ok(out) = Command::new(&zs_bin)
+                .args(["test", &case_path.to_string_lossy(), "--json"])
+                .output()
+            {
+                if let Ok(v) = serde_json::from_slice::<serde_json::Value>(&out.stdout) {
+                    let row = v.get("cases").and_then(|c| c.as_array()).and_then(|a| a.first()).unwrap_or(&v);
+                    if let Some(insns) = row.get("instructions").and_then(|x| x.as_u64()) {
+                        let us = row.get("virtual_us").and_then(|x| x.as_u64()).unwrap_or(0);
+                        summary = Some(format!("{insns} 条指令 · {us} µs"));
+                    } else if row.get("passed").and_then(|x| x.as_bool()) == Some(true) {
+                        summary = Some("仿真通过".into());
+                    } else if let Some(msg) = row.get("message").and_then(|x| x.as_str()) {
+                        last_err = Some(msg.to_string());
+                    }
+                }
+            }
+        }
+
+        // 若当前没有多帧轨迹，再顺带跑 `zs net` 填充工作点快照（不覆盖已有 8~20 帧动画轨迹）
+        let net_ok = if znet_ok && self.trace.samples.len() <= 1 {
+            self.solve_net_into_trace(&zs_bin, &znet_path)
+        } else {
+            znet_ok
+        };
         let fw_name = Path::new(&fw_path)
             .file_name()
             .and_then(|s| s.to_str())
             .unwrap_or(raw_fw);
 
-        if ran_fw {
-            let msg = format!("{fw_name}: {}", summary_parts.join(" · "));
+        if let Some(s) = summary {
+            let msg = format!("{fw_name}: {s}");
             self.firmware_summary = Some(msg.clone());
             self.status = format!("固件仿真完成：{msg}");
         } else if net_ok {
-            let msg = format!("{fw_name}: 电路已求解（该架构离线联合仿真待接）");
+            let msg = format!("{fw_name}: 电路已求解");
             self.firmware_summary = Some(msg.clone());
             self.status = msg;
         } else {
-            self.status = format!("运行固件失败：请确认 {fw_name} 格式正确（.hex/.bin/.elf）");
+            let detail = last_err.unwrap_or_else(|| "请确认固件格式与芯片型号匹配".into());
+            let msg = format!("{fw_name}: {detail}");
+            self.firmware_summary = Some(msg.clone());
+            self.status = format!("运行固件失败：{msg}");
         }
         cx.notify();
     }

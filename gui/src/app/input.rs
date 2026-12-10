@@ -431,6 +431,8 @@ impl Editor {
         }
         if cmd && k == "s" {
             self.save(cx);
+        } else if cmd && k == "o" {
+            self.pick_scene_file(cx);
         } else if cmd && k == "z" && m.shift {
             self.redo(cx);
         } else if cmd && k == "z" {

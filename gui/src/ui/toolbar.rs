@@ -34,7 +34,7 @@ impl Editor {
                     .child(self.action_button(self.t("保存"), Some(gpui_kit::assets::IconName::Save), cx, |this, cx| this.save(cx)))
                     .child(self.action_button(self.t("导出网表"), Some(gpui_kit::assets::IconName::FileText), cx, |this, cx| this.export(cx)))
                     .child(div().w(px(1.0)).h(px(18.0)).bg(rgb(t::LINE2())).mx_1())
-                    .child(self.action_button(self.t("示例"), Some(gpui_kit::assets::IconName::FolderOpen), cx, |this, cx| {
+                    .child(self.action_button(self.t("项目"), Some(gpui_kit::assets::IconName::FolderOpen), cx, |this, cx| {
                         this.examples_open = !this.examples_open;
                         cx.notify();
                     })),
@@ -66,6 +66,62 @@ impl Editor {
             ("8051 基础 LED", "gui/scenes/led.zsch.json", "STC8H8K64U · GPIO · led.zsch.json"),
         ];
         let mut col = div().flex().flex_col().py_1();
+        // 1. 打开本地项目（系统文件选择器）
+        col = col.child(
+            div()
+                .px_3()
+                .py_1()
+                .flex()
+                .items_center()
+                .justify_between()
+                .cursor(gpui_kit::CursorStyle::PointingHand)
+                .hover(|s| s.bg(rgb(t::BG3())))
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(|this, _ev: &MouseDownEvent, _w, cx| {
+                        this.pick_scene_file(cx);
+                    }),
+                )
+                .child(div().text_size(px(t::fs(t::FS_SM))).text_color(rgb(t::ACCENT())).child(self.t("打开项目…")))
+                .child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT3())).child("Cmd+O")),
+        );
+        // 2. 最近项目
+        let recents: Vec<String> = self.settings.recent_projects.clone();
+        if !recents.is_empty() {
+            col = col
+                .child(div().h(px(1.0)).bg(rgb(t::LINE())).my_1())
+                .child(div().px_3().py(px(2.0)).text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT3())).child(self.t("最近项目")));
+            for raw in recents.into_iter().take(5) {
+                let p = std::path::PathBuf::from(&raw);
+                let name = p
+                    .parent()
+                    .and_then(|d| d.file_name())
+                    .and_then(|s| s.to_str())
+                    .map(|dir| {
+                        let f = p.file_name().and_then(|s| s.to_str()).unwrap_or(&raw);
+                        format!("{dir}/{f}")
+                    })
+                    .unwrap_or_else(|| raw.clone());
+                col = col.child(
+                    div()
+                        .px_3()
+                        .py_1()
+                        .cursor(gpui_kit::CursorStyle::PointingHand)
+                        .hover(|s| s.bg(rgb(t::BG3())))
+                        .on_mouse_down(
+                            MouseButton::Left,
+                            cx.listener(move |this, _ev: &MouseDownEvent, _w, cx| {
+                                this.open_scene_file(p.clone(), None, cx);
+                            }),
+                        )
+                        .child(div().text_size(px(t::fs(t::FS_SM))).text_color(rgb(t::TEXT())).child(name)),
+                );
+            }
+        }
+        // 3. 内置示例
+        col = col
+            .child(div().h(px(1.0)).bg(rgb(t::LINE())).my_1())
+            .child(div().px_3().py(px(2.0)).text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT3())).child(self.t("内置示例")));
         for &(title, path, sub) in EXAMPLES {
             let disp = self.t(title);
             let disp2 = disp.clone();
@@ -91,7 +147,7 @@ impl Editor {
             .absolute()
             .left(px(540.0))
             .top(px(t::CANVAS_Y))
-            .w(px(290.0))
+            .w(px(300.0))
             .rounded(px(t::R_MD))
             .bg(rgb(t::BG2()))
             .border_1()
