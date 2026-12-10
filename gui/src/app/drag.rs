@@ -64,10 +64,11 @@ impl Editor {
             _ => None,
         };
         // 推挤快照须在 net 移入结构体之前计算
-        // 多端主干网：非端点拖拽只改主干坐标；按在主干上时主干新线段会推开邻居，
-        // 按在分支上几何不变，因此不拍快照（空快照 = 不推挤）
-        let multi = !matches!(grab, WireGrab::Endpoint { .. }) && self.is_trunk_net(&net);
-        let trunk0 = if multi { self.trunk_grab(&net, self.s2w(s)) } else { None };
+        // 多端网（≥3 引脚）绝不能落入两端网的 RouteDrag（多分支串成单折线会反复插肘点产生“梳子状多根线”）：
+        // 有主干时只改主干坐标，无主干时保持多端路由不被破坏。
+        let is_multi_pin = self.scene.nets.get(&net).map(|r| r.len() >= 3).unwrap_or(false);
+        let multi = !matches!(grab, WireGrab::Endpoint { .. }) && is_multi_pin;
+        let trunk0 = if multi && self.is_trunk_net(&net) { self.trunk_grab(&net, self.s2w(s)) } else { None };
         let shove0 = match (grab, multi) {
             (WireGrab::Endpoint { .. }, _) => Default::default(),
             (_, true) if trunk0.is_none() => Default::default(),
