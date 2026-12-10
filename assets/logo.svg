@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none" role="img" aria-label="zhul">
+  <title>zhul</title>
+  <defs>
+    <!-- 主棱镜：电光紫 → 皇家靛蓝 → 深紫夜 -->
+    <linearGradient id="zhul-hex-bg" x1="18" y1="10" x2="110" y2="118" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#8B5CF6"/>
+      <stop offset="48%" stop-color="#6D28D9"/>
+      <stop offset="100%" stop-color="#2E1065"/>
+    </linearGradient>
+
+    <!-- 上半棱镜玻璃反光 -->
+    <linearGradient id="zhul-facet-l" x1="20" y1="14" x2="72" y2="96" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#DDD6FE" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#7C3AED" stop-opacity="0.0"/>
+    </linearGradient>
+
+    <!-- 外边框渐变高光 -->
+    <linearGradient id="zhul-stroke" x1="20" y1="10" x2="108" y2="118" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#EDE9FE" stop-opacity="0.72"/>
+      <stop offset="50%" stop-color="#A78BFA" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#F59E0B" stop-opacity="0.48"/>
+    </linearGradient>
+
+    <!-- 闪电 Z 主体：暖金 → 琥珀金 -->
+    <linearGradient id="zhul-z-main" x1="34" y1="26" x2="94" y2="102" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FEF08A"/>
+      <stop offset="46%" stop-color="#FBBF24"/>
+      <stop offset="100%" stop-color="#F59E0B"/>
+    </linearGradient>
+
+    <!-- 闪电 Z 下折面阴影（立体折叠） -->
+    <linearGradient id="zhul-z-fold" x1="48" y1="78" x2="94" y2="96" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#EA580C"/>
+      <stop offset="100%" stop-color="#F59E0B"/>
+    </linearGradient>
+
+    <!-- 顶部折面高光 -->
+    <linearGradient id="zhul-z-top" x1="36" y1="34" x2="92" y2="50" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.36"/>
+      <stop offset="100%" stop-color="#FEF08A" stop-opacity="0.06"/>
+    </linearGradient>
+
+    <filter id="zhul-glow" x="-16%" y="-16%" width="132%" height="132%">
+      <feDropShadow dx="0" dy="5" stdDeviation="4.5" flood-color="#1E0638" flood-opacity="0.48"/>
+    </filter>
+  </defs>
+
+  <!-- 主体：极简几何六边形硅片棱镜 -->
+  <path
+    d="M58.2 9.4 C61.8 7.3 66.2 7.3 69.8 9.4 L108.8 31.9 C112.4 34.0 114.6 37.8 114.6 42.0 V86.0 C114.6 90.2 112.4 94.0 108.8 96.1 L69.8 118.6 C66.2 120.7 61.8 120.7 58.2 118.6 L19.2 96.1 C15.6 94.0 13.4 90.2 13.4 86.0 V42.0 C13.4 37.8 15.6 34.0 19.2 31.9 Z"
+    fill="url(#zhul-hex-bg)"
+    stroke="url(#zhul-stroke)"
+    stroke-width="2.2"
+  />
+
+  <!-- 棱镜斜切高光面 -->
+  <path
+    d="M58.2 9.4 C61.8 7.3 66.2 7.3 69.8 9.4 L108.8 31.9 C110.8 33.1 112.3 34.8 113.3 36.8 L14.7 91.2 C13.9 89.6 13.4 87.8 13.4 86.0 V42.0 C13.4 37.8 15.6 34.0 19.2 31.9 Z"
+    fill="url(#zhul-facet-l)"
+  />
+
+  <!-- 核心标志：立体折叠感闪电 Z -->
+  <g filter="url(#zhul-glow)">
+    <path
+      d="M40 34 H89 C91.8 34 93.4 37.2 91.6 39.4 L60.2 78 H88 C90.2 78 92 79.8 92 82 V90 C92 92.2 90.2 94 88 94 H39 C36.2 94 34.6 90.8 36.4 88.6 L67.8 50 H40 C37.8 50 36 48.2 36 46 V38 C36 35.8 37.8 34 40 34 Z"
+      fill="url(#zhul-z-main)"
+    />
+    <!-- 上横折面轻高光（折痕与斜杠共线） -->
+    <path
+      d="M40 34 H80.8 L67.8 50 H40 C37.8 50 36 48.2 36 46 V38 C36 35.8 37.8 34 40 34 Z"
+      fill="url(#zhul-z-top)"
+    />
+    <!-- 下横折面加深（折痕与斜杠共线） -->
+    <path
+      d="M60.2 78 H88 C90.2 78 92 79.8 92 82 V90 C92 92.2 90.2 94 88 94 H47.2 L60.2 78 Z"
+      fill="url(#zhul-z-fold)"
+    />
+  </g>
+</svg>

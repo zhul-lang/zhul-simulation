@@ -1,4 +1,10 @@
-# zhul-simulation（Youzhu）
+<p align="center">
+  <a href="https://github.com/zhul-lang/zhul-simulation">
+    <img src="assets/logo.svg" width="110" height="110" alt="zhul-simulation logo" />
+  </a>
+</p>
+
+<h1 align="center">zhul-simulation</h1>
 
 **MCUTest 的仿真运行时与元器件系统**：吃一份**已编译的二进制镜像**（Intel HEX / SREC / 裸 BIN / ELF）
 和一份电路描述，在虚拟时间上执行，给出**可断言、可回归**的观测结果。
