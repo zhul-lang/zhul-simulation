@@ -371,6 +371,23 @@ impl Editor {
             v
         });
         let mut overlay = crate::render::prim::build_overlay_prims(&inp);
+        // 解耦元器件动态表面渲染（OLED 像素帧缓冲 / 数码管 / 虚拟示波器 / 音频电平）
+        if let Some(sample) = self.sample().cloned() {
+            let scale = self.scene.sheet.scale();
+            for el in &self.scene.elements {
+                if let Some(surface) = sample.surfaces.get(&el.id) {
+                    let (p0, p1) = if el.component == "ssd1306" {
+                        (self.w2s(el.to_world((-32.0, -22.0), scale)), self.w2s(el.to_world((32.0, 10.0), scale)))
+                    } else {
+                        let sym = self.lib.symbol_for(el);
+                        let (x0, y0, x1, y1) = el.bbox(&sym, scale);
+                        (self.w2s((x0 + 8.0, y0 + 8.0)), self.w2s((x1 - 8.0, y1 - 8.0)))
+                    };
+                    let rect = (p0.0.min(p1.0), p0.1.min(p1.1), p0.0.max(p1.0), p0.1.max(p1.1));
+                    crate::render::surface::emit_surface(&mut overlay, rect, surface);
+                }
+            }
+        }
         if let Some((net, sa, sb)) = &self.selected_seg {
             if self.selected_nets.contains(net) {
                 let a = self.w2s(*sa);

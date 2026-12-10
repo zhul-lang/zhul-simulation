@@ -102,6 +102,32 @@ impl Editor {
                                 .child(spec.name),
                         );
                     }
+                    let cur_dur = self.sim_duration_ms;
+                    let mut dur_row = div().flex().items_center().gap_1();
+                    for (ms, label) in [(10u64, "10ms"), (100, "100ms"), (1000, "1s"), (10_000, "10s")] {
+                        let active = cur_dur == ms;
+                        dur_row = dur_row.child(
+                            div()
+                                .px_1()
+                                .py(px(2.0))
+                                .rounded(px(t::R_SM))
+                                .bg(rgb(if active { t::ACCENT_SOFT() } else { t::BG0() }))
+                                .border_1()
+                                .border_color(rgb(if active { t::ACCENT() } else { t::LINE() }))
+                                .text_size(px(t::fs(t::FS_XS)))
+                                .text_color(rgb(if active { t::TEXT() } else { t::TEXT2() }))
+                                .cursor(gpui_kit::CursorStyle::PointingHand)
+                                .hover(|s| s.bg(rgb(t::BG3())))
+                                .on_mouse_down(
+                                    MouseButton::Left,
+                                    cx.listener(move |this, _ev: &MouseDownEvent, _w, cx| {
+                                        this.sim_duration_ms = ms;
+                                        cx.notify();
+                                    }),
+                                )
+                                .child(label),
+                        );
+                    }
                     let mut fw_box = div()
                         .flex()
                         .flex_col()
@@ -110,6 +136,14 @@ impl Editor {
                         .child(div().text_size(px(t::fs(t::FS_SM))).text_color(rgb(t::TEXT2())).child(self.t("芯片型号与固件")))
                         .child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT3())).child(arch_txt))
                         .child(model_row)
+                        .child(
+                            div()
+                                .flex()
+                                .items_center()
+                                .justify_between()
+                                .child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT2())).child(self.t("仿真时长")))
+                                .child(dur_row),
+                        )
                         .child(self.kv(&self.t("固件"), &fw_display))
                         .child(
                             div()

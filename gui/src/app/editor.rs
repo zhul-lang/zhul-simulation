@@ -69,6 +69,8 @@ pub struct Editor {
     pub(crate) firmware_summary: Option<String>,
     /// 示例下拉菜单开关
     pub(crate) examples_open: bool,
+    /// 用户指定的仿真运行总时长（毫秒，默认 1000ms = 1s）
+    pub(crate) sim_duration_ms: u64,
     /// 层级图纸返回栈：(父场景路径, 父场景)
     pub(crate) sheet_stack: Vec<(std::path::PathBuf, Scene)>,
     /// 选中的总线
@@ -203,6 +205,7 @@ impl Editor {
             wave_panel: std::env::var("ZS_GUI_WAVES").map(|v| v != "0").unwrap_or(true),
             firmware_summary: None,
             examples_open: false,
+            sim_duration_ms: 1000,
             sheet_stack: Vec::new(),
             selected_bus: None,
             last_autosave: None,

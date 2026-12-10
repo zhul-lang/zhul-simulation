@@ -126,12 +126,15 @@ impl Editor {
         let dummy_assert = tmp.join("assert.zs.yaml");
         let _ = std::fs::write(&dummy_net, "project: \"gui-run\"\nnets: []\nelements: []\n");
         let _ = std::fs::write(&dummy_assert, "schema_version: \"1.0\"\nassertions: []\n");
+        let dur_ms = self.sim_duration_ms.max(1);
+        let dur_us = dur_ms * 1000;
         let case_yaml = format!(
-            "schema_version: \"1.0\"\ncase:\n  id: \"gui.mcu.run\"\n  class: \"boot\"\nfirmware:\n  image: \"{}\"\ncircuit:\n  netlist: \"circuit.net.yaml\"\n  config:\n    mcu:\n      model: \"{}\"\n      clock_hz: {}\n    circuit:\n      supply: {{ vcc: {}, ground_net: \"GND\" }}\nrun:\n  virtual_time_limit: \"5ms\"\n  seed: 1\nexpect:\n  assert: \"assert.zs.yaml\"\n",
+            "schema_version: \"1.0\"\ncase:\n  id: \"gui.mcu.run\"\n  class: \"boot\"\nfirmware:\n  image: \"{}\"\ncircuit:\n  netlist: \"circuit.net.yaml\"\n  config:\n    mcu:\n      model: \"{}\"\n      clock_hz: {}\n    circuit:\n      supply: {{ vcc: {}, ground_net: \"GND\" }}\nrun:\n  virtual_time_limit: \"{}ms\"\n  seed: 1\nexpect:\n  assert: \"assert.zs.yaml\"\n",
             fw_path.display(),
             zs_model,
             clock_hz,
             io_v,
+            dur_ms,
         );
         let _ = std::fs::write(&case_path, case_yaml);
 
@@ -154,10 +157,11 @@ impl Editor {
             }
         }
 
-        // 2. STM32 / ARMv7-M：`zs run <fw> --json`（即使触发 fault 也展示已执行指令数）
+        // 2. STM32 / ARMv7-M：`zs run <fw> --ticks-us <dur_us> --json`
         if summary.is_none() && zs_model.contains("stm32") {
+            let us_arg = dur_us.to_string();
             if let Ok(out) = Command::new(&zs_bin)
-                .args(["run", &fw_path.to_string_lossy(), "--json"])
+                .args(["run", &fw_path.to_string_lossy(), "--ticks-us", &us_arg, "--json"])
                 .output()
             {
                 if let Ok(v) = serde_json::from_slice::<serde_json::Value>(&out.stdout) {
@@ -204,11 +208,11 @@ impl Editor {
             .unwrap_or(raw_fw);
 
         if let Some(s) = summary {
-            let msg = format!("{fw_name}: {s}");
+            let msg = format!("{fw_name}: {s} (T={dur_ms}ms)");
             self.firmware_summary = Some(msg.clone());
             self.status = format!("固件仿真完成：{msg}");
         } else if net_ok {
-            let msg = format!("{fw_name}: 电路已求解");
+            let msg = format!("{fw_name}: 电路已求解 (T={dur_ms}ms)");
             self.firmware_summary = Some(msg.clone());
             self.status = msg;
         } else {
@@ -216,6 +220,14 @@ impl Editor {
             let msg = format!("{fw_name}: {detail}");
             self.firmware_summary = Some(msg.clone());
             self.status = format!("运行固件失败：{msg}");
+        }
+        // 自动从第 1 帧启动时间轴动态播放，让用户直观看到仿真推进过程
+        if self.trace.samples.len() > 1 {
+            self.sample_idx = 0;
+            if !self.playing {
+                self.toggle_play(cx);
+                return;
+            }
         }
         cx.notify();
     }
@@ -243,9 +255,7 @@ impl Editor {
         };
         let mut s = Sample {
             t_us: 1,
-            nodes: Default::default(),
-            elems: Default::default(),
-            pins: Default::default(),
+            ..Default::default()
         };
         if let Some(nodes) = final_obj.get("nodes").and_then(|n| n.as_object()) {
             for (k, val) in nodes {

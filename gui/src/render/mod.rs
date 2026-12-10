@@ -6,6 +6,7 @@ pub mod pdf;
 pub mod pixel_diff;
 pub mod prim;
 pub mod ruler;
+pub mod surface;
 pub mod svg;
 
 pub use prim::{build_prims, net_color, paint_prims, rgba_u32};
