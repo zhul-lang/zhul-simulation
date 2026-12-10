@@ -308,6 +308,7 @@ pub const MESSAGE_PHRASES: &[(&str, &str)] = &[
     ("请先上传固件文件（.hex / .bin / .elf）", "Upload a firmware file (.hex / .bin / .elf) first"),
     ("找不到固件文件：", "Firmware file not found: "),
     ("无法启动 ", "Failed to launch "),
+    ("正在仿真 ", "Simulating "),
     ("写出仿真网表失败：", "Failed to write simulation netlist: "),
     ("固件仿真完成：", "Firmware simulation done: "),
     ("电路已求解（该架构离线联合仿真待接）", "circuit solved (offline cosim pending for this arch)"),
