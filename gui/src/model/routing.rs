@@ -172,15 +172,17 @@ fn route_manhattan_clean(
         .map(|(_, b)| *b)
         .filter(|(x0, y0, x1, y1)| *x1 >= bx0 && *x0 <= bx1 && *y1 >= by0 && *y0 <= by1)
         .collect();
-    let pad = 6.0;
+    let pad_x = 8.0;
+    let pad_top = 10.0;
+    let pad_bot = 26.0;
     let pt_blocked = |p: (f32, f32)| -> bool {
         local_obs.iter().any(|(x0, y0, x1, y1)| {
-            p.0 > x0 - pad && p.0 < x1 + pad && p.1 > y0 - pad && p.1 < y1 + pad
+            p.0 > x0 - pad_x && p.0 < x1 + pad_x && p.1 > y0 - pad_top && p.1 < y1 + pad_bot
         })
     };
     let seg_blocked = |a: (f32, f32), b: (f32, f32)| -> bool {
         for (x0, y0, x1, y1) in &local_obs {
-            let (ox0, oy0, ox1, oy1) = (x0 - pad, y0 - pad, x1 + pad, y1 + pad);
+            let (ox0, oy0, ox1, oy1) = (x0 - pad_x, y0 - pad_top, x1 + pad_x, y1 + pad_bot);
             if (a.1 - b.1).abs() < 0.5 {
                 let (lo, hi) = (a.0.min(b.0), a.0.max(b.0));
                 if a.1 > oy0 && a.1 < oy1 && hi > ox0 && lo < ox1 {
@@ -363,8 +365,31 @@ fn route_pair_avoiding_nets(
         orthogonalize(&path)
     };
 
+    let hits_any_box = |cand: &[(f32, f32)]| -> bool {
+        // 核心路径在引出点 (a2 -> b2) 之间，严禁穿过任何元件本体（包括两端元件本身）及底部读数区
+        let (px, pt, pb) = (8.0, 10.0, 26.0);
+        for w in cand.windows(2) {
+            let ((x0, y0), (x1, y1)) = (w[0], w[1]);
+            for &(_, (ox0, oy0, ox1, oy1)) in obstacles {
+                let (ox0, oy0, ox1, oy1) = (ox0 - px, oy0 - pt, ox1 + px, oy1 + pb);
+                if (y0 - y1).abs() < 0.5 {
+                    let (lo, hi) = (x0.min(x1), x0.max(x1));
+                    if y0 > oy0 && y0 < oy1 && hi > ox0 && lo < ox1 {
+                        return true;
+                    }
+                } else {
+                    let (lo, hi) = (y0.min(y1), y0.max(y1));
+                    if x0 > ox0 && x0 < ox1 && hi > oy0 && lo < oy1 {
+                        return true;
+                    }
+                }
+            }
+        }
+        false
+    };
+
     let clean = |cand: &[(f32, f32)]| -> bool {
-        !index.hits(cand, skip_a, skip_b) && !path_overlaps_other_net(cand, existing, net)
+        !hits_any_box(cand) && !path_overlaps_other_net(cand, existing, net)
     };
 
     // 1. 优先尝试直线 / 两个 L 形（O(1) 零开销）

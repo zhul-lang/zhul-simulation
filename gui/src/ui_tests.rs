@@ -316,21 +316,25 @@ fn shift_click_selects_multiple_nets_and_delete_removes_batch(cx: &mut TestAppCo
             .collect();
         let inside = |p: (f32, f32)| boxes.iter().any(|b| p.0 > b.0 && p.0 < b.2 && p.1 > b.1 && p.1 < b.3);
         for net in ["N1", "N2"] {
-            let seg = segs
-                .iter()
-                .filter(|s| s.net == net)
-                .max_by(|a, b| {
-                    let la = (a.a.0 - a.b.0).abs() + (a.a.1 - a.b.1).abs();
-                    let lb = (b.a.0 - b.b.0).abs() + (b.a.1 - b.b.1).abs();
-                    la.total_cmp(&lb)
-                })
-                .expect("网应有线段");
             let mut chosen = None;
-            for f in [0.75_f32, 0.5, 0.3, 0.15, 0.85] {
-                let p = (seg.a.0 + (seg.b.0 - seg.a.0) * f, seg.a.1 + (seg.b.1 - seg.a.1) * f);
-                if !inside(p) {
-                    chosen = Some(p);
-                    break;
+            let mut net_segs: Vec<_> = segs.iter().filter(|s| s.net == net).collect();
+            net_segs.sort_by(|a, b| {
+                let la = (a.a.0 - a.b.0).abs() + (a.a.1 - a.b.1).abs();
+                let lb = (b.a.0 - b.b.0).abs() + (b.a.1 - b.b.1).abs();
+                lb.total_cmp(&la)
+            });
+            'outer: for seg in net_segs {
+                for f in [0.75_f32, 0.5, 0.3, 0.15, 0.85] {
+                    let p = (seg.a.0 + (seg.b.0 - seg.a.0) * f, seg.a.1 + (seg.b.1 - seg.a.1) * f);
+                    let sc = e.w2s(p);
+                    if !inside(p)
+                        && sc.0 > crate::theme::CANVAS_X + 24.0
+                        && sc.1 > crate::theme::CANVAS_Y + 24.0
+                        && e.net_label_at(sc).is_none()
+                    {
+                        chosen = Some(p);
+                        break 'outer;
+                    }
                 }
             }
             out.push((net.to_string(), chosen.expect("线段上应有空白命中点")));
