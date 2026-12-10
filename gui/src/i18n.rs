@@ -98,6 +98,8 @@ static EN: &[(&str, &str)] = &[
     ("上传 .hex/.bin", "Upload .hex/.bin"),
     ("运行仿真", "Run Sim"),
     ("仿真时长", "Duration"),
+    ("仿真步长", "Step (dt)"),
+    ("步长", "dt"),
     ("示例", "Examples"),
     ("项目", "Projects"),
     ("打开项目…", "Open Project…"),

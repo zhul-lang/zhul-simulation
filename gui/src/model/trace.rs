@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 /// 解耦的元器件可视化表面协议（对应 docs/07 设备能力抽象层）。
 /// 第三方元器件包只需在仿真轨迹 `surfaces.<elem_id>` 中按能力类型输出状态，GUI 自动渲染。
 #[derive(Debug, Clone)]
+#[allow(dead_code)]
 pub enum SurfaceState {
     /// `display.framebuffer`：单色/彩色像素帧缓冲（OLED / LCD / 点阵屏）。
     Framebuffer {

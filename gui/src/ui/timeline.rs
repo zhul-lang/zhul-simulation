@@ -78,9 +78,10 @@ impl Editor {
                     .gap_3()
                     .text_size(px(t::fs(t::FS_SM)))
                     .text_color(rgb(t::TEXT2()))
-                    .child(format!("t = {} µs", t_now))
-                    .child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT3())).child(format!("{} {}/{} · {}", self.t("样本"), idx + 1, n, self.t("事件驱动"))))
-                    .child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT3())).child(format!("{} ≤ {} µs", self.t("窗口"), t_max))),
+                    .child(format!("t = {}", fmt_sim_time(t_now)))
+                    .child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT3())).child(format!("{} {}/{}", self.t("样本"), idx + 1, n)))
+                    .child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT3())).child(format!("{} {}", self.t("步长"), fmt_sim_time(self.sim_step_us))))
+                    .child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT3())).child(format!("{} {}", self.t("窗口"), fmt_sim_time(t_max)))),
             );
         if n == 0 {
             row = row.child(
@@ -92,6 +93,14 @@ impl Editor {
         }
         row
     }
+}
 
-
+fn fmt_sim_time(us: u64) -> String {
+    if us >= 1_000_000 {
+        format!("{:.2} s", us as f64 / 1_000_000.0)
+    } else if us >= 1_000 {
+        format!("{:.1} ms", us as f64 / 1_000.0)
+    } else {
+        format!("{us} µs")
+    }
 }

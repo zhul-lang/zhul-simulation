@@ -71,6 +71,8 @@ pub struct Editor {
     pub(crate) examples_open: bool,
     /// 用户指定的仿真运行总时长（毫秒，默认 1000ms = 1s）
     pub(crate) sim_duration_ms: u64,
+    /// 用户指定的仿真步长（微秒，默认 100_000 µs = 100ms）
+    pub(crate) sim_step_us: u64,
     /// 层级图纸返回栈：(父场景路径, 父场景)
     pub(crate) sheet_stack: Vec<(std::path::PathBuf, Scene)>,
     /// 选中的总线
@@ -206,6 +208,7 @@ impl Editor {
             firmware_summary: None,
             examples_open: false,
             sim_duration_ms: 1000,
+            sim_step_us: 100_000,
             sheet_stack: Vec::new(),
             selected_bus: None,
             last_autosave: None,

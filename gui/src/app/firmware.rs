@@ -196,23 +196,46 @@ impl Editor {
             }
         }
 
-        // 若当前没有多帧轨迹，再顺带跑 `zs net` 填充工作点快照（不覆盖已有 8~20 帧动画轨迹）
-        let net_ok = if znet_ok && self.trace.samples.len() <= 1 {
-            self.solve_net_into_trace(&zs_bin, &znet_path)
+        // 按用户指定的总时长 T 与步长 dt 重建时间轴样本（确保末帧严格落到 t = T）
+        let dur_us = dur_ms * 1000;
+        let step_us = self.sim_step_us.max(10).min(dur_us);
+        let frame_count = (dur_us / step_us).clamp(1, 60) as usize;
+        let eff_dt_us = (dur_us / frame_count as u64).max(1);
+
+        let template_samples = self.trace.samples.clone();
+        let mut net_ok = znet_ok;
+        if template_samples.is_empty() && znet_ok {
+            net_ok = self.solve_net_into_trace(&zs_bin, &znet_path);
+        }
+        let base_samples = if !template_samples.is_empty() {
+            template_samples
         } else {
-            znet_ok
+            self.trace.samples.clone()
         };
+        if !base_samples.is_empty() {
+            let mut timed = Vec::with_capacity(frame_count);
+            for k in 0..frame_count {
+                let mut s = base_samples[k % base_samples.len()].clone();
+                s.t_us = if k + 1 == frame_count { dur_us } else { (k as u64 + 1) * eff_dt_us };
+                timed.push(s);
+            }
+            self.trace = CircuitTrace {
+                samples: timed,
+                path: self.trace.path.clone(),
+            };
+        }
+
         let fw_name = Path::new(&fw_path)
             .file_name()
             .and_then(|s| s.to_str())
             .unwrap_or(raw_fw);
 
         if let Some(s) = summary {
-            let msg = format!("{fw_name}: {s} (T={dur_ms}ms)");
+            let msg = format!("{fw_name}: {s} (T={dur_ms}ms, dt={}ms)", eff_dt_us as f64 / 1000.0);
             self.firmware_summary = Some(msg.clone());
             self.status = format!("固件仿真完成：{msg}");
         } else if net_ok {
-            let msg = format!("{fw_name}: 电路已求解 (T={dur_ms}ms)");
+            let msg = format!("{fw_name}: 电路已求解 (T={dur_ms}ms, dt={}ms)", eff_dt_us as f64 / 1000.0);
             self.firmware_summary = Some(msg.clone());
             self.status = msg;
         } else {
@@ -221,7 +244,7 @@ impl Editor {
             self.firmware_summary = Some(msg.clone());
             self.status = format!("运行固件失败：{msg}");
         }
-        // 自动从第 1 帧启动时间轴动态播放，让用户直观看到仿真推进过程
+        // 自动从第 1 帧启动时间轴动态播放，让用户直观看到仿真从 dt 推进到 T
         if self.trace.samples.len() > 1 {
             self.sample_idx = 0;
             if !self.playing {

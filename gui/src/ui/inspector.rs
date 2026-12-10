@@ -128,6 +128,32 @@ impl Editor {
                                 .child(label),
                         );
                     }
+                    let cur_step = self.sim_step_us;
+                    let mut step_row = div().flex().items_center().gap_1();
+                    for (us, label) in [(1_000u64, "1ms"), (10_000, "10ms"), (100_000, "100ms"), (500_000, "500ms")] {
+                        let active = cur_step == us;
+                        step_row = step_row.child(
+                            div()
+                                .px_1()
+                                .py(px(2.0))
+                                .rounded(px(t::R_SM))
+                                .bg(rgb(if active { t::ACCENT_SOFT() } else { t::BG0() }))
+                                .border_1()
+                                .border_color(rgb(if active { t::ACCENT() } else { t::LINE() }))
+                                .text_size(px(t::fs(t::FS_XS)))
+                                .text_color(rgb(if active { t::TEXT() } else { t::TEXT2() }))
+                                .cursor(gpui_kit::CursorStyle::PointingHand)
+                                .hover(|s| s.bg(rgb(t::BG3())))
+                                .on_mouse_down(
+                                    MouseButton::Left,
+                                    cx.listener(move |this, _ev: &MouseDownEvent, _w, cx| {
+                                        this.sim_step_us = us;
+                                        cx.notify();
+                                    }),
+                                )
+                                .child(label),
+                        );
+                    }
                     let mut fw_box = div()
                         .flex()
                         .flex_col()
@@ -143,6 +169,14 @@ impl Editor {
                                 .justify_between()
                                 .child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT2())).child(self.t("仿真时长")))
                                 .child(dur_row),
+                        )
+                        .child(
+                            div()
+                                .flex()
+                                .items_center()
+                                .justify_between()
+                                .child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT2())).child(self.t("仿真步长")))
+                                .child(step_row),
                         )
                         .child(self.kv(&self.t("固件"), &fw_display))
                         .child(
