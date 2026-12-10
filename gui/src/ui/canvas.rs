@@ -47,19 +47,23 @@ impl Editor {
             }
             let sym = self.lib.symbol_for(el);
             let (x0, y0, x1, y1) = elem_boxes[ei];
+            let z = self.zoom;
+            let fz = z.clamp(0.45, 2.5);
             let p = rel(self.w2s(((x0 + x1) / 2.0, y0)));
-            let id_half = el.id.chars().count() as f32 * 3.5;
-            out.push((p.0 - id_half, p.1 - 22.0, el.id.clone(), t::TEXT(), t::FS_SM, true, None));
+            let id_half = el.id.chars().count() as f32 * 3.5 * fz;
+            out.push((p.0 - id_half, p.1 - 22.0 * fz, el.id.clone(), t::TEXT(), t::FS_SM * fz, true, None));
             if let Some(val_txt) = format_elem_value(el, &self.lib) {
-                let pc = rel(self.w2s(((x0 + x1) / 2.0, (y0 + y1) / 2.0)));
-                let v_half = val_txt.chars().count() as f32 * 3.1;
-                out.push((pc.0 - v_half, pc.1 - 7.0, val_txt, t::TEXT2(), t::FS_XS, false, None));
+                let is_mcu = crate::model::mcu_catalog::is_mcu_component(&el.component);
+                let cy = if is_mcu { y1 - 14.0 } else { (y0 + y1) / 2.0 };
+                let pc = rel(self.w2s(((x0 + x1) / 2.0, cy)));
+                let v_half = val_txt.chars().count() as f32 * 3.1 * fz;
+                out.push((pc.0 - v_half, pc.1 - 7.0 * fz, val_txt, t::TEXT2(), t::FS_XS * fz, false, None));
             }
             if let Some(v) = values.get(&el.id) {
                 let active = v.1.abs() > 1e-5 || v.2.unwrap_or(0.0) > 0.01;
                 let dot = if active { "● " } else { "○ " };
                 let txt = match v.2 {
-                    Some(b) => format!("{dot}{:.2} V · {:.2} mA · {:.0}%", v.0, v.1 * 1000.0, b * 100.0),
+                    Some(b) => format!("{dot}{:.2} V · {:.2} mA · {:.0}%", v.0, v.1 * 1000.0, b * 1000.0 / 10.0),
                     None => format!("{dot}{:.2} V · {:.2} mA", v.0, v.1 * 1000.0),
                 };
                 let color = if active {
@@ -68,33 +72,41 @@ impl Editor {
                     t::TEXT3()
                 };
                 let pb = rel(self.w2s((el.x, y1)));
-                let v_half = txt.chars().count() as f32 * 3.1;
-                out.push((pb.0 - v_half, pb.1 + 12.0, txt, color, t::FS_XS, true, None));
+                let v_half = txt.chars().count() as f32 * 3.1 * fz;
+                out.push((pb.0 - v_half, pb.1 + 10.0 * fz, txt, color, t::FS_XS * fz, true, None));
             }
-            // MCU 引脚：电压/电平（多引脚按行错开放在 MCU 盒内侧，与 Pin-1 圆点零重叠）
-            if crate::model::mcu_catalog::is_mcu_component(&el.component) {
+            // MCU 引脚名称与实时电平（缩放 ≥ 55% 时按左右两侧精准对齐在芯片内侧，缩放过小时自动隐藏防堆叠）
+            if crate::model::mcu_catalog::is_mcu_component(&el.component) && z >= 0.55 {
                 let lang = self.settings.lang();
-                for (pi, pin) in sym.pins.iter().enumerate() {
+                let body_l = rel(self.w2s(el.to_world((-25.0, 0.0), scale))).0;
+                let body_r = rel(self.w2s(el.to_world((25.0, 0.0), scale))).0;
+                for pin in &sym.pins {
                     let p = rel(self.w2s(el.to_world(pin.at, scale)));
-                    let label = match self.sample().and_then(|s| s.pins.get(&pin.id)) {
+                    let reading = self.sample().and_then(|s| s.pins.get(&pin.id));
+                    let connected = el.pins.contains_key(&pin.id) || reading.is_some();
+                    let label = match reading {
                         Some((v, level)) => {
                             let lv = crate::i18n::level_label(lang, level);
-                            format!("{} · {:.2}V {lv}", pin.id, v)
+                            format!("{} {:.2}V {lv}", pin.id, v)
                         }
                         None => pin.id.clone(),
                     };
-                    let color = match self.sample().and_then(|s| s.pins.get(&pin.id)) {
+                    let color = match reading {
                         Some((_, l)) if l == "high" => t::OK(),
                         Some((_, l)) if l == "low" => t::POWER(),
-                        _ => t::TEXT2(),
+                        Some(_) => t::WARN(),
+                        None if connected => t::TEXT2(),
+                        None => t::TEXT3(),
                     };
-                    let ox = if sym.pins.len() > 1 {
-                        rel(self.w2s((x0, y0))).0 + 12.0
+                    let font_sz = (t::FS_XS - 1.0).max(8.5) * fz;
+                    let est_w = label.chars().count() as f32 * font_sz * 0.56 + if reading.is_some() { 10.0 * fz } else { 0.0 };
+                    let ox = if pin.at.0 < 0.0 {
+                        body_l + 6.0 * fz
                     } else {
-                        p.0 + 10.0
+                        (body_r - est_w - 6.0 * fz).max(body_l + 6.0 * fz)
                     };
-                    let oy = p.1 + 8.0 + (pi as f32) * 20.0;
-                    out.push((ox, oy, label, color, t::FS_XS, true, None));
+                    let oy = p.1 - font_sz * 0.65;
+                    out.push((ox, oy, label, color, font_sz, reading.is_some(), None));
                 }
             }
         }
@@ -127,7 +139,8 @@ impl Editor {
                     segs_all.iter().filter(|s| &s.net == net).map(|s| (s.a, s.b)).collect();
                 let anchor = crate::render::label_layout::net_label_anchor(default, &net_segs, &elem_boxes, 4.0);
                 let m = rel(self.w2s(anchor));
-                out.push((m.0 - 14.0, m.1 - 10.0, net.clone(), rgba_u32(net_color(net)), t::FS_XS, true, Some(net.clone())));
+                let fz = self.zoom.clamp(0.45, 2.5);
+                out.push((m.0 - 14.0 * fz, m.1 - 10.0 * fz, net.clone(), rgba_u32(net_color(net)), t::FS_XS * fz, true, Some(net.clone())));
             }
         }
         // 子图标签（标题 + 端口名）
@@ -255,6 +268,7 @@ impl Editor {
                     ),
             );
         }
+        let fz = self.zoom.clamp(0.45, 2.5);
         for (x, y, txt, color, size, chip, net) in self.overlay_labels_with_net() {
             let mut el = div()
                 .absolute()
@@ -265,9 +279,9 @@ impl Editor {
                 .child(txt);
             if chip {
                 el = el
-                    .px(px(5.0))
-                    .py(px(1.0))
-                    .rounded(px(4.0))
+                    .px(px(5.0 * fz))
+                    .py(px(1.0 * fz))
+                    .rounded(px(4.0 * fz))
                     .bg(rgb(t::BG1()))
                     .border_1()
                     .border_color(rgb(t::LINE()));

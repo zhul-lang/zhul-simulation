@@ -626,10 +626,21 @@ pub fn all_segments(
             }
         }
         let waypoints = routes.get(net).cloned();
+        let covered_by_waypoints = |pt: (f32, f32), wp: &[(f32, f32)]| -> bool {
+            wp.iter().any(|p| (p.0 - pt.0).abs() < 1.5 && (p.1 - pt.1).abs() < 1.5)
+        };
         for (i, pair) in refs.windows(2).enumerate() {
             let (Some(a), Some(b)) = (pins.get(&pair[0]), pins.get(&pair[1])) else {
                 continue;
             };
+            // 若该网已有手动折线且已覆盖当前引脚对，跳过重复自动路由，防止多端网拖线时出现“复制一根线”
+            if i > 0 {
+                if let Some(w) = &waypoints {
+                    if w.len() >= 2 && covered_by_waypoints(*a, w) && covered_by_waypoints(*b, w) {
+                        continue;
+                    }
+                }
+            }
             let skip_a = pair[0].split('.').next().unwrap_or_default();
             let skip_b = pair[1].split('.').next().unwrap_or_default();
             let da = pin_dirs.get(&pair[0]).copied().unwrap_or((0.0, 0.0));

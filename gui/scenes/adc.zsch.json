@@ -2,7 +2,7 @@
   "format": "zsch/1",
   "sheet": {
     "w": 1120,
-    "h": 760,
+    "h": 840,
     "grid": 20,
     "symbol_scale": 4.0
   },
@@ -101,8 +101,8 @@
       "id": "U1",
       "component": "mcu.atmega328p",
       "symbol": "mcu.box",
-      "x": 540,
-      "y": 600,
+      "x": 500,
+      "y": 620,
       "rotation": 0,
       "pins": {
         "PC0": "ADC_IN",

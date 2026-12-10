@@ -33,7 +33,10 @@ pub const MCU_SPECS: &[McuSpec] = &[
         arch: "ARM Cortex-M3 · 72 MHz",
         clock_hz: 72_000_000,
         io_v: 3.3,
-        default_pins: &["PA0", "PA5", "PB0", "PC13"],
+        default_pins: &[
+            "VDD", "NRST", "PA0", "PA1", "PA2", "PA3", "PA4", "PA5",
+            "GND", "PC13", "PB0", "PB1", "PB6", "PB7", "PA9", "PA10",
+        ],
     },
     McuSpec {
         dir: "mcu.atmega328p",
@@ -43,7 +46,10 @@ pub const MCU_SPECS: &[McuSpec] = &[
         arch: "AVR 8-bit · 16 MHz",
         clock_hz: 16_000_000,
         io_v: 5.0,
-        default_pins: &["PC0", "PB3", "PB5", "PD2"],
+        default_pins: &[
+            "VCC", "RESET", "PC0", "PC1", "PC2", "PC3", "PC4", "PC5",
+            "GND", "PB0", "PB1", "PB2", "PB3", "PB5", "PD0", "PD1",
+        ],
     },
     McuSpec {
         dir: "mcu.stc8h8k64u",
@@ -53,7 +59,10 @@ pub const MCU_SPECS: &[McuSpec] = &[
         arch: "MCS-51 (8051) · 24 MHz",
         clock_hz: 24_000_000,
         io_v: 3.3,
-        default_pins: &["P3.4", "P3.5", "P1.0", "P1.1"],
+        default_pins: &[
+            "VCC", "RST", "P1.0", "P1.1", "P1.2", "P1.3", "P1.4", "P1.5",
+            "GND", "P3.0", "P3.1", "P3.2", "P3.3", "P3.4", "P3.5", "P3.6",
+        ],
     },
     McuSpec {
         dir: "mcu.esp32s3",
@@ -63,7 +72,10 @@ pub const MCU_SPECS: &[McuSpec] = &[
         arch: "Xtensa LX7 · 240 MHz",
         clock_hz: 240_000_000,
         io_v: 3.3,
-        default_pins: &["GPIO1", "GPIO2", "GPIO45", "GPIO48"],
+        default_pins: &[
+            "3V3", "EN", "GPIO1", "GPIO2", "GPIO4", "GPIO5", "GPIO6", "GPIO7",
+            "GND", "GPIO15", "GPIO16", "GPIO17", "GPIO18", "GPIO45", "GPIO46", "GPIO48",
+        ],
     },
 ];
 
@@ -78,29 +90,47 @@ pub fn mcu_spec_for(component: &str) -> Option<&'static McuSpec> {
     MCU_SPECS.iter().find(|m| m.dir == component || m.id == component || m.zs_model == component)
 }
 
-/// 为指定引脚列表生成 QFP 方块符号（引脚沿顶边均匀排布）。
+/// 为指定引脚列表生成双排 DIP/QFP 标准 IC 符号（本体与全部引脚严格按 5 符号单位 = 20px 网格对齐）。
 pub fn mcu_symbol_for_pins(pin_ids: &[String]) -> Symbol {
-    let pins: Vec<SymPin> = if pin_ids.is_empty() {
-        vec![SymPin { id: "P3.4".into(), at: (-12.0, -26.0), rotation: 90, length: 10.0, hidden: false }]
-    } else if pin_ids.len() == 1 {
-        vec![SymPin { id: pin_ids[0].clone(), at: (-12.0, -26.0), rotation: 90, length: 10.0, hidden: false }]
+    // 16 针标准双排（左 8 针、右 8 针）：
+    // 本体 x ∈ [-25, +25]（200px = 10 格），y ∈ [-40, +40]（320px = 16 格）；
+    // 引脚端点 x = ±35（±140px = ±7 格），y = -35, -25, ..., +35（间距 10 单位 = 40px = 2 格）。
+    let ids: Vec<String> = if pin_ids.is_empty() {
+        vec!["P3.4".into()]
     } else {
-        let n = pin_ids.len();
-        pin_ids
-            .iter()
-            .enumerate()
-            .map(|(i, id)| {
-                let t = i as f32 / (n - 1) as f32;
-                let x = -18.0 + t * 36.0;
-                SymPin { id: id.clone(), at: (x, -26.0), rotation: 90, length: 10.0, hidden: false }
-            })
-            .collect()
+        pin_ids.to_vec()
     };
+    let half = ids.len().div_ceil(2).max(1);
+    let pitch: f32 = 10.0;
+    let body_half_h = ((half as f32) * pitch * 0.5).max(20.0);
+    // 确保 body_half_h 是 5 的倍数
+    let body_half_h = (body_half_h / 5.0).ceil() * 5.0;
+    let body_half_w: f32 = 25.0;
+    let pin_x: f32 = 35.0;
+    let y0 = -((half as f32 - 1.0) * pitch * 0.5);
+    let y0 = (y0 / 5.0).round() * 5.0;
+
+    let mut pins = Vec::with_capacity(ids.len());
+    for (i, id) in ids.iter().enumerate() {
+        if i < half {
+            let y = y0 + (i as f32) * pitch;
+            pins.push(SymPin { id: id.clone(), at: (-pin_x, y), rotation: 0, length: 10.0, hidden: false });
+        } else {
+            let ri = i - half;
+            let y = y0 + (ri as f32) * pitch;
+            pins.push(SymPin { id: id.clone(), at: (pin_x, y), rotation: 180, length: 10.0, hidden: false });
+        }
+    }
     Symbol {
         name: "mcu.box".into(),
         graphic: vec![Graphic {
             layer: Layer::Body,
-            points: vec![(-26.0, -26.0), (26.0, -26.0), (26.0, 26.0), (-26.0, 26.0)],
+            points: vec![
+                (-body_half_w, -body_half_h),
+                (body_half_w, -body_half_h),
+                (body_half_w, body_half_h),
+                (-body_half_w, body_half_h),
+            ],
             closed: true,
             text: None,
             text_at: (0.0, 0.0),
@@ -109,17 +139,17 @@ pub fn mcu_symbol_for_pins(pin_ids: &[String]) -> Symbol {
     }
 }
 
-/// 根据场景中的 MCU 元素生成动态符号（优先用场景声明的 `el.pins`，否则用该型号默认引脚）。
+/// 根据场景中的 MCU 元素生成真实 16 针 IC 符号（完整保留该芯片型号全部引脚，并补齐场景额外声明的引脚）。
 pub fn symbol_for_mcu_element(el: &Element) -> Symbol {
-    if !el.pins.is_empty() {
-        let ids: Vec<String> = el.pins.keys().cloned().collect();
-        return mcu_symbol_for_pins(&ids);
+    let mut ids: Vec<String> = mcu_spec_for(&el.component)
+        .map(|spec| spec.default_pins.iter().map(|s| (*s).to_string()).collect())
+        .unwrap_or_default();
+    for p in el.pins.keys() {
+        if !ids.iter().any(|x| x == p) {
+            ids.push(p.clone());
+        }
     }
-    if let Some(spec) = mcu_spec_for(&el.component) {
-        let ids: Vec<String> = spec.default_pins.iter().map(|s| (*s).to_string()).collect();
-        return mcu_symbol_for_pins(&ids);
-    }
-    mcu_symbol_for_pins(&[])
+    mcu_symbol_for_pins(&ids)
 }
 
 /// 生成供器件库加载的内置 MCU `Package` 列表。

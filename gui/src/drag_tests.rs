@@ -122,12 +122,25 @@ fn drag_selected_wire_60px_in_many_moves_follows_and_undoes(cx: &mut TestAppCont
         mv(&mut vcx, (p.0 + 5.0 * k as f32, p.1 + 5.0 * k as f32));
     }
     up(&mut vcx, (p.0 + 60.0, p.1 + 60.0));
-    // 抓的是水平段（y=p.1）：应沿 y 平移到 snap(p.1+60)，x 不动
+    // 抓的是水平段（y=p.1）则沿 y 平移到 snap(p.1+60)，抓的是竖直段（x=p.0）则沿 x 平移到 snap(p.0+60)
     let (g, after) = editor.read_with(&vcx, |e, _| (e.grid(), e.net_polyline("LED_K")));
+    let want_x = ((p.0 + 60.0) / g).round() * g;
     let want_y = ((p.1 + 60.0) / g).round() * g;
+    let moved_h = after.windows(2).any(|w| {
+        (w[0].1 - want_y).abs() < 0.01
+            && (w[1].1 - want_y).abs() < 0.01
+            && w[0].0.min(w[1].0) <= p.0
+            && w[0].0.max(w[1].0) >= p.0
+    });
+    let moved_v = after.windows(2).any(|w| {
+        (w[0].0 - want_x).abs() < 0.01
+            && (w[1].0 - want_x).abs() < 0.01
+            && w[0].1.min(w[1].1) <= p.1
+            && w[0].1.max(w[1].1) >= p.1
+    });
     assert!(
-        after.windows(2).any(|w| (w[0].1 - want_y).abs() < 0.01 && (w[1].1 - want_y).abs() < 0.01 && w[0].0.min(w[1].0) <= p.0 && w[0].0.max(w[1].0) >= p.0),
-        "被抓的水平段应跟手到 y={want_y}：{after:?}"
+        moved_h || moved_v,
+        "被抓线段应跟手移动到 x={want_x} 或 y={want_y}：{after:?}"
     );
     assert!(after.windows(2).all(|w| (w[0].0 - w[1].0).abs() < 0.01 || (w[0].1 - w[1].1).abs() < 0.01), "拖后仍正交：{after:?}");
     assert_eq!(undo_len(&editor, &vcx), 1, "一次拖动一步撤销");

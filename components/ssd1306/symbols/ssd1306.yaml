@@ -18,12 +18,12 @@ symbol:
       at: [-30, 28]
   pins:
     - id: "scl"
-      at: [-60, -18]
+      at: [-60, -15]
       rotation: 0
       length: 20
       style: "clock"
     - id: "sda"
-      at: [-60, -6]
+      at: [-60, -5]
       rotation: 0
       length: 20
       style: "line"

@@ -6,26 +6,26 @@ symbol:
   graphics:
     - shape: "circle"
       layer: "body"
-      at: [-14, 0]
-      size: [3, 3]
+      at: [-15, 0]
+      size: [5, 5]
     - shape: "circle"
       layer: "body"
-      at: [14, 0]
-      size: [3, 3]
+      at: [15, 0]
+      size: [5, 5]
     - shape: "polyline"
       layer: "body"
-      points: [[-14, 0], [10, 10]]
+      points: [[-15, 0], [10, 10]]
     - shape: "polyline"
       layer: "foreground"
-      points: [[-4, 14], [4, 14]]
+      points: [[-5, 15], [5, 15]]
   pins:
     - id: "a"
       at: [-40, 0]
       rotation: 0
-      length: 26
+      length: 25
       style: "line"
     - id: "b"
       at: [40, 0]
       rotation: 180
-      length: 26
+      length: 25
       style: "line"

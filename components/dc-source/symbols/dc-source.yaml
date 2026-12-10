@@ -7,7 +7,7 @@ symbol:
     - shape: "circle"
       layer: "body"
       at: [0, 0]
-      size: [11, 11]
+      size: [10, 10]
     - shape: "polyline"
       layer: "foreground"
       points: [[-5, 0], [5, 0]]
@@ -17,15 +17,15 @@ symbol:
     - shape: "text"
       layer: "foreground"
       text: "+"
-      at: [14, -6]
+      at: [15, -5]
   pins:
     - id: "pos"
       at: [-30, 0]
       rotation: 0
-      length: 21
+      length: 20
       style: "line"
     - id: "neg"
       at: [30, 0]
       rotation: 180
-      length: 21
+      length: 20
       style: "line"
