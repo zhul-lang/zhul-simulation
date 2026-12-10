@@ -62,15 +62,31 @@ impl Editor {
         .detach();
     }
 
-    /// 定位 `zs` 仿真器可执行文件。
+    /// 定位 `zs` 仿真器可执行文件（兼容 `self.roots` 是仓库根或其 `components/` 子目录、以及通过 `zs-gui` 路径向上查找）。
     fn find_zs_binary(&self) -> PathBuf {
-        let rel = self.roots.join("target/release/zs");
-        if rel.is_file() {
-            return rel;
+        let mut bases: Vec<PathBuf> = Vec::new();
+        for start in [
+            Some(self.roots.clone()),
+            std::env::current_exe().ok().and_then(|p| p.parent().map(Path::to_path_buf)),
+            self.scene_path.parent().map(Path::to_path_buf),
+        ]
+        .into_iter()
+        .flatten()
+        {
+            let mut cur = Some(start.as_path());
+            for _ in 0..5 {
+                let Some(dir) = cur else { break };
+                bases.push(dir.to_path_buf());
+                cur = dir.parent();
+            }
         }
-        let dbg = self.roots.join("target/debug/zs");
-        if dbg.is_file() {
-            return dbg;
+        for dir in &bases {
+            for rel in ["target/release/zs", "target/debug/zs", "zs"] {
+                let cand = dir.join(rel);
+                if cand.is_file() {
+                    return cand;
+                }
+            }
         }
         PathBuf::from("zs")
     }
@@ -149,47 +165,76 @@ impl Editor {
         let mut last_err: Option<String> = None;
         let mut virtual_us_end: u64 = 0;
 
-        // 1. STM32 / ARMv7-M：直接跑 `zs run --trace <trace_file> --ticks-us <dur_us>`
+        // 1. STM32 / ARMv7-M：直接跑 `zs run --trace <trace_file> --ticks-us <dur_us> --budget <budget>`
         if zs_model.contains("stm32") {
             let us_arg = dur_us.to_string();
-            if let Ok(out) = Command::new(&zs_bin)
+            let est_budget = ((dur_us as u128 * clock_hz as u128) / 2_000_000)
+                .clamp(200_000, 3_000_000) as u64;
+            let budget_arg = est_budget.to_string();
+            match Command::new(&zs_bin)
                 .args([
                     "run",
                     &fw_path.to_string_lossy(),
                     "--ticks-us",
                     &us_arg,
+                    "--budget",
+                    &budget_arg,
                     "--trace",
                     &trace_file.to_string_lossy(),
                     "--json",
                 ])
                 .output()
             {
-                if let Ok(v) = serde_json::from_slice::<serde_json::Value>(&out.stdout) {
-                    if let Some(insns) = v.get("instructions").and_then(|x| x.as_u64()) {
-                        let us = v.get("virtual_us").and_then(|x| x.as_u64()).unwrap_or(0);
-                        virtual_us_end = us;
-                        let reason = v.get("reason").and_then(|x| x.as_str()).unwrap_or("ok");
-                        summary = Some(format!("{insns} 条指令 · {us} µs ({reason})"));
-                    } else if let Some(msg) = v.get("message").and_then(|x| x.as_str()) {
-                        last_err = Some(msg.to_string());
+                Ok(out) => {
+                    if let Ok(v) = serde_json::from_slice::<serde_json::Value>(&out.stdout) {
+                        if let Some(insns) = v.get("instructions").and_then(|x| x.as_u64()) {
+                            let us = v.get("virtual_us").and_then(|x| x.as_u64()).unwrap_or(0);
+                            virtual_us_end = us;
+                            let reason = v.get("reason").and_then(|x| x.as_str()).unwrap_or("ok");
+                            summary = Some(format!("{insns} 条指令 · {us} µs ({reason})"));
+                        } else if let Some(msg) = v.get("message").and_then(|x| x.as_str()) {
+                            last_err = Some(msg.to_string());
+                        }
+                    } else {
+                        let err_txt = String::from_utf8_lossy(&out.stderr).trim().to_string();
+                        let out_txt = String::from_utf8_lossy(&out.stdout).trim().to_string();
+                        let raw = if !err_txt.is_empty() { err_txt } else { out_txt };
+                        if !raw.is_empty() {
+                            last_err = Some(raw.lines().next().unwrap_or(&raw).to_string());
+                        }
                     }
+                }
+                Err(e) => {
+                    last_err = Some(format!("无法启动 zs ({}): {e}", zs_bin.display()));
                 }
             }
         } else {
             // 2. AVR / 8051 / ESP32-S3：通过 `zs test --trace-dir` 跑真实 ISA 仿真器
-            if let Ok(out) = Command::new(&zs_bin)
+            match Command::new(&zs_bin)
                 .args(["test", &case_path.to_string_lossy(), "--trace-dir", &tmp.to_string_lossy(), "--json"])
                 .output()
             {
-                if let Ok(v) = serde_json::from_slice::<serde_json::Value>(&out.stdout) {
-                    let row = v.get("cases").and_then(|c| c.as_array()).and_then(|a| a.first()).unwrap_or(&v);
-                    if let Some(insns) = row.get("instructions").and_then(|x| x.as_u64()) {
-                        let us = row.get("virtual_us").and_then(|x| x.as_u64()).unwrap_or(0);
-                        virtual_us_end = us;
-                        summary = Some(format!("{insns} 条指令 · {us} µs"));
-                    } else if let Some(msg) = row.get("message").and_then(|x| x.as_str()) {
-                        last_err = Some(msg.to_string());
+                Ok(out) => {
+                    if let Ok(v) = serde_json::from_slice::<serde_json::Value>(&out.stdout) {
+                        let row = v.get("cases").and_then(|c| c.as_array()).and_then(|a| a.first()).unwrap_or(&v);
+                        if let Some(insns) = row.get("instructions").and_then(|x| x.as_u64()) {
+                            let us = row.get("virtual_us").and_then(|x| x.as_u64()).unwrap_or(0);
+                            virtual_us_end = us;
+                            summary = Some(format!("{insns} 条指令 · {us} µs"));
+                        } else if let Some(msg) = row.get("message").and_then(|x| x.as_str()) {
+                            last_err = Some(msg.to_string());
+                        }
+                    } else {
+                        let err_txt = String::from_utf8_lossy(&out.stderr).trim().to_string();
+                        let out_txt = String::from_utf8_lossy(&out.stdout).trim().to_string();
+                        let raw = if !err_txt.is_empty() { err_txt } else { out_txt };
+                        if !raw.is_empty() {
+                            last_err = Some(raw.lines().next().unwrap_or(&raw).to_string());
+                        }
                     }
+                }
+                Err(e) => {
+                    last_err = Some(format!("无法启动 zs ({}): {e}", zs_bin.display()));
                 }
             }
         }
