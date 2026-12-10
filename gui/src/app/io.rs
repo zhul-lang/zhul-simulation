@@ -6,8 +6,25 @@ use crate::app::events::EditorEvent;
 use crate::prelude::*;
 
 impl Editor {
-    /// 打开任意磁盘路径的原理图场景（`.zsch.json`），自动加载同目录 `.circuit.jsonl` 并记入最近项目。
+    /// 打开任意磁盘路径的原理图场景（`.zsch.json` 或包含 `.zsch.json` 的项目目录），自动加载同目录 `.circuit.jsonl` 并记入最近项目。
     pub(crate) fn open_scene_file(&mut self, path: std::path::PathBuf, label: Option<&str>, cx: &mut Context<Self>) {
+        let path = if path.is_dir() {
+            let direct = path.join("circuit.zsch.json");
+            if direct.is_file() {
+                direct
+            } else {
+                std::fs::read_dir(&path)
+                    .ok()
+                    .and_then(|rd| {
+                        rd.flatten()
+                            .map(|e| e.path())
+                            .find(|p| p.is_file() && p.to_string_lossy().ends_with(".zsch.json"))
+                    })
+                    .unwrap_or(direct)
+            }
+        } else {
+            path
+        };
         match crate::model::Scene::load(&path) {
             Ok(scene) => {
                 self.scene = scene;
@@ -54,12 +71,12 @@ impl Editor {
         }
     }
 
-    /// 弹出系统原生文件选择框打开本地原理图项目（`.zsch.json`）。
+    /// 弹出系统原生文件选择框打开本地原理图项目（`.zsch.json` 或项目目录）。
     pub(crate) fn pick_scene_file(&mut self, cx: &mut Context<Self>) {
         self.examples_open = false;
         let rx = cx.prompt_for_paths(gpui_kit::PathPromptOptions {
             files: true,
-            directories: false,
+            directories: true,
             multiple: false,
             prompt: None,
         });
@@ -73,10 +90,31 @@ impl Editor {
         .detach();
     }
 
-    /// 加载仓库内置示例场景（自动加载同目录 `.circuit.jsonl` 仿真轨迹并适配画布）。
+    /// 加载仓库内置示例场景（自动沿组件根目录、可执行文件目录和当前场景目录向上查找）。
     pub(crate) fn open_example(&mut self, rel_path: &str, label: &str, cx: &mut Context<Self>) {
-        let path = self.roots.join(rel_path);
-        self.open_scene_file(path, Some(label), cx);
+        let mut resolved = self.roots.join(rel_path);
+        if !resolved.is_file() {
+            'outer: for start in [
+                Some(self.roots.clone()),
+                std::env::current_exe().ok().and_then(|p| p.parent().map(std::path::Path::to_path_buf)),
+                self.scene_path.parent().map(std::path::Path::to_path_buf),
+            ]
+            .into_iter()
+            .flatten()
+            {
+                let mut cur = Some(start.as_path());
+                for _ in 0..5 {
+                    let Some(dir) = cur else { break };
+                    let cand = dir.join(rel_path);
+                    if cand.is_file() {
+                        resolved = cand;
+                        break 'outer;
+                    }
+                    cur = dir.parent();
+                }
+            }
+        }
+        self.open_scene_file(resolved, Some(label), cx);
     }
 
     pub(crate) fn save(&mut self, cx: &mut Context<Self>) {
