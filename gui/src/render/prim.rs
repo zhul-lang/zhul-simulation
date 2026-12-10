@@ -185,28 +185,101 @@ pub fn build_base_prims(inp: &PrimsInput<'_>) -> Vec<Prim> {
         let c = w2s(pt);
         out.push(Prim::Fill { pts: circle_pts(c, 3.0 * zoom, 10), color: net_color(&net) });
     }
-    // 元件
+    // 引脚连接查询表：(元件 id, 引脚 id) → 所属网名，用于在引脚端绘制焊盘/连接点
+    let mut pin_net: std::collections::HashMap<(&str, &str), &str> = std::collections::HashMap::new();
+    for (net, refs) in &scene.nets {
+        for r in refs {
+            if let Some((eid, pid)) = r.split_once('.') {
+                pin_net.insert((eid, pid), net.as_str());
+            }
+        }
+    }
+    // 元件（分层渲染：主体填充 → 发光光晕 → 符号描边 → IC 细节 → 引脚线与端头焊盘）
     for (i, el) in scene.elements.iter().enumerate() {
         let sym = sym_of(el);
         if !visible(el.bbox(&sym, scale)) {
             continue;
         }
+        // 1. 封闭主体填充：让元器件从网格背景中清晰浮起，不再是空心线框
+        for g in &sym.graphic {
+            if g.points.len() >= 3 && g.closed && g.layer == Layer::Body {
+                let pts: Vec<(f32, f32)> = g.points.iter().map(|p| w2s(el.to_world(*p, scale))).collect();
+                let mut fill_col = match el.component.as_str() {
+                    "mcu" => rgb(t::MCU_FILL()),
+                    "dc-source" => {
+                        let mut c = rgb(t::POWER());
+                        c.a = 0.10;
+                        c
+                    }
+                    "led" => {
+                        let mut c = rgb(t::LED());
+                        c.a = 0.12;
+                        c
+                    }
+                    _ => rgb(t::COMP_FILL()),
+                };
+                if el.component != "dc-source" && el.component != "led" {
+                    fill_col.a = 0.88;
+                }
+                out.push(Prim::Fill { pts, color: fill_col });
+            }
+        }
+        // 2. LED 仿真亮度：三层径向柔光晕（外晕 + 中光 + 亮核）
+        let reading = values
+            .and_then(|m| m.get(&el.id).copied())
+            .or_else(|| scene.values.get(&el.id).map(|v| (v.voltage_v as f64, v.current_a as f64, v.brightness.map(|b| b as f64))));
+        if let Some((_, _, Some(b))) = reading {
+            let bf = (b as f32).clamp(0.0, 1.0);
+            let c = w2s(el.to_world((0.0, 0.0), scale));
+            for (r_mul, alpha) in [
+                (16.0 + 34.0 * bf, 0.06 + 0.14 * bf),
+                (10.0 + 22.0 * bf, 0.12 + 0.24 * bf),
+                (5.0 + 10.0 * bf, 0.24 + 0.44 * bf),
+            ] {
+                let mut col = rgb(t::LED());
+                col.a = alpha;
+                out.push(Prim::Fill { pts: circle_pts(c, r_mul * zoom, 28), color: col });
+            }
+        }
+        // 3. 符号图形描边与内部文字
         for g in &sym.graphic {
             if g.points.len() < 2 {
                 continue;
             }
             let color = match g.layer {
                 Layer::Body => rgb(t::BODY()),
-                Layer::Background => rgb(0x334155),
+                Layer::Background => rgb(t::LINE2()),
                 Layer::Foreground => rgb(t::SIGNAL()),
             };
+            let stroke_w = if g.layer == Layer::Body { 2.1 } else { 1.8 };
             let pts: Vec<(f32, f32)> = g.points.iter().map(|p| w2s(el.to_world(*p, scale))).collect();
-            out.push(Prim::Stroke { pts, w: 2.0, color, dashed: false, closed: g.closed });
+            out.push(Prim::Stroke { pts, w: stroke_w, color, dashed: false, closed: g.closed });
             if let Some(txt) = &g.text {
                 let p = w2s(el.to_world(g.text_at, scale));
                 out.push(Prim::Text { x: p.0, y: p.1, size: t::FS_BASE, color: rgb(t::TEXT()), text: txt.clone() });
             }
         }
+        // 4. MCU 封装细节：芯片内框线 + 左上角 Pin-1 方向圆点
+        if el.component == "mcu" {
+            let (x0, y0, x1, y1) = el.bbox(&sym, scale);
+            let pad = 6.0;
+            if x1 - x0 > pad * 3.0 && y1 - y0 > pad * 3.0 {
+                let ia = w2s((x0 + pad, y0 + pad));
+                let ib = w2s((x1 - pad, y1 - pad));
+                let mut inner = rgb(t::ACCENT());
+                inner.a = 0.28;
+                out.push(Prim::Stroke {
+                    pts: vec![(ia.0, ia.1), (ib.0, ia.1), (ib.0, ib.1), (ia.0, ib.1)],
+                    w: 1.0,
+                    color: inner,
+                    dashed: false,
+                    closed: true,
+                });
+                let notch = w2s((x0 + 16.0, y0 + 16.0));
+                out.push(Prim::Fill { pts: circle_pts(notch, 3.5 * zoom, 12), color: rgb(t::ACCENT()) });
+            }
+        }
+        // 5. 引脚短线与端头焊盘（已连网 = 实心网色焊点；未连网 = 空心端子圈）
         for pin in &sym.pins {
             if pin.hidden {
                 continue;
@@ -215,21 +288,19 @@ pub fn build_base_prims(inp: &PrimsInput<'_>) -> Vec<Prim> {
             let dir = rotate((len, 0.0), pin.rotation);
             let a = w2s(el.to_world(pin.at, scale));
             let b = w2s(el.to_world((pin.at.0 + dir.0, pin.at.1 + dir.1), scale));
-            out.push(Prim::Stroke { pts: vec![a, b], w: 2.0, color: rgb(0x64748b), dashed: false, closed: false });
+            let attached_net = pin_net.get(&(el.id.as_str(), pin.id.as_str())).copied();
+            let pin_col = attached_net.map(net_color).unwrap_or_else(|| rgb(t::PIN_PAD()));
+            out.push(Prim::Stroke { pts: vec![a, b], w: 2.0, color: pin_col, dashed: false, closed: false });
+            if let Some(net) = attached_net {
+                out.push(Prim::Fill { pts: circle_pts(a, 2.8 * zoom, 12), color: net_color(net) });
+            } else {
+                let r = 3.0 * zoom;
+                out.push(Prim::Fill { pts: circle_pts(a, r, 12), color: rgb(t::BG2()) });
+                out.push(Prim::Stroke { pts: circle_pts(a, r, 12), w: 1.4, color: rgb(t::PIN_PAD()), dashed: false, closed: true });
+            }
             if el.component == "mcu" {
                 out.push(Prim::Text { x: a.0 + 4.0, y: a.1 - 4.0, size: t::FS_XS, color: rgb(t::TEXT2()), text: pin.id.clone() });
             }
-        }
-        let reading = values
-            .and_then(|m| m.get(&el.id).copied())
-            .or_else(|| scene.values.get(&el.id).map(|v| (v.voltage_v as f64, v.current_a as f64, v.brightness.map(|b| b as f64))));
-        if let Some((_, _, Some(b))) = reading {
-            let r = (10.0 + 26.0 * b as f32) * zoom;
-            let c = w2s(el.to_world((0.0, 0.0), scale));
-            let pts = circle_pts(c, r, 28);
-            let mut col = rgb(t::LED());
-            col.a = 0.10 + 0.40 * b as f32;
-            out.push(Prim::Fill { pts, color: col });
         }
         let _ = i;
     }
@@ -385,7 +456,7 @@ pub fn build_overlay_prims(inp: &PrimsInput<'_>) -> Vec<Prim> {
     let visible = |r: (f32, f32, f32, f32)| view.map(|v| r.2 >= v.0 && r.0 <= v.2 && r.3 >= v.1 && r.1 <= v.3).unwrap_or(true);
     let seg_visible = |s: &Seg| visible((s.a.0.min(s.b.0), s.a.1.min(s.b.1), s.a.0.max(s.b.0), s.a.1.max(s.b.1)));
     let mut out = Vec::new();
-    // 选中元件的虚线框
+    // 选中元件：柔和强调色底罩 + 虚线选框 + 四角控制手柄
     for (i, el) in scene.elements.iter().enumerate() {
         if !selected.contains(&i) {
             continue;
@@ -394,7 +465,14 @@ pub fn build_overlay_prims(inp: &PrimsInput<'_>) -> Vec<Prim> {
         let (x0, y0, x1, y1) = el.bbox(&sym, scale);
         let a = w2s((x0 - 8.0, y0 - 8.0));
         let b = w2s((x1 + 8.0, y1 + 8.0));
-        out.push(Prim::Stroke { pts: vec![(a.0, a.1), (b.0, a.1), (b.0, b.1), (a.0, b.1)], w: 1.0, color: rgb(t::ACCENT()), dashed: true, closed: true });
+        let mut wash = rgb(t::ACCENT());
+        wash.a = 0.07;
+        out.push(Prim::Rect { x: a.0, y: a.1, w: b.0 - a.0, h: b.1 - a.1, color: wash });
+        out.push(Prim::Stroke { pts: vec![(a.0, a.1), (b.0, a.1), (b.0, b.1), (a.0, b.1)], w: 1.2, color: rgb(t::ACCENT()), dashed: true, closed: true });
+        let hs = 5.0;
+        for (cx, cy) in [(a.0, a.1), (b.0, a.1), (b.0, b.1), (a.0, b.1)] {
+            out.push(Prim::Rect { x: cx - hs * 0.5, y: cy - hs * 0.5, w: hs, h: hs, color: rgb(t::ACCENT()) });
+        }
     }
     // 选中/悬停网：加粗高亮；探针网：光晕 + 三角标记（几何来自同一 all_segments）
     if !selected_nets.is_empty() || hover_net.is_some() || !probes.is_empty() {
@@ -536,3 +614,61 @@ pub fn build_prims(inp: &PrimsInput<'_>) -> Vec<Prim> {
 
 /// 元件读数表：元件 id → (电压 V, 电流 A, 亮度 0..1)。
 pub type ElemValues = std::collections::BTreeMap<String, (f64, f64, Option<f64>)>;
+
+#[cfg(test)]
+mod component_render_tests {
+    use super::*;
+    use std::collections::BTreeMap;
+
+    #[test]
+    fn component_body_fills_led_bloom_and_selection_handles_emitted() {
+        let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).parent().unwrap().to_path_buf();
+        let lib = Library::load(&root);
+        let scene = Scene::load(&root.join("gui/scenes/led.zsch.json")).expect("load led scene");
+        let empty_pins = BTreeMap::new();
+        let empty_nodes = BTreeMap::new();
+        let mut vals: ElemValues = BTreeMap::new();
+        vals.insert("D1".into(), (2.04, 0.00356, Some(0.5)));
+        let inp = PrimsInput {
+            lib: &lib,
+            scene: &scene,
+            cam: (0.0, 0.0),
+            zoom: 1.0,
+            selected: &[1],
+            rubber: None,
+            ghost: &[],
+            wire_preview: None,
+            values: Some(&vals),
+            pins: &empty_pins,
+            nodes: &empty_nodes,
+            selected_nets: &[],
+            hover_net: None,
+            hover_pin: None,
+            erc_marks: &[],
+            probes: &[],
+            show_grid: false,
+            cull: false,
+            segs: None,
+            seg_index: None,
+        };
+        let base = build_base_prims(&inp);
+        let fills = base.iter().filter(|p| matches!(p, Prim::Fill { .. })).count();
+        // 至少包含：器件主体填充 + 3 层 LED 光晕 + MCU Pin-1 圆点 + 引脚焊盘
+        assert!(fills >= 10, "期望至少 10 个填充图元，实际 {fills}");
+
+        let overlay = build_overlay_prims(&inp);
+        let rects = overlay.iter().filter(|p| matches!(p, Prim::Rect { .. })).count();
+        // 选中 1 个元件：1 个柔和底罩 + 4 个角点控制手柄 = 5 个 Rect
+        assert_eq!(rects, 5, "选中单个元件应生成 1 底罩 + 4 角点手柄");
+    }
+
+    #[test]
+    fn format_si_formats_engineering_units() {
+        use crate::ui::canvas::format_si;
+        assert_eq!(format_si(330.0, "Ω"), "330 Ω");
+        assert_eq!(format_si(4_700.0, "Ω"), "4.7 kΩ");
+        assert_eq!(format_si(10_000.0, "Ω"), "10 kΩ");
+        assert_eq!(format_si(100e-9, "F"), "100 nF");
+        assert_eq!(format_si(3.3, "V"), "3.3 V");
+    }
+}

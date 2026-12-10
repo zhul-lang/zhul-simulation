@@ -1,20 +1,129 @@
-//! 左侧器件库（搜索 + 组件包列表 + 放置）。
+//! 左侧器件库（搜索 + 真实矢量符号微缩图预览 + 引脚数标签 + 拖拽/点击放置）。
 
+use crate::model::{rotate, Layer, Symbol};
 use crate::prelude::*;
+use crate::render::{paint_prims, Prim};
+
+/// 把组件包的真实 `Symbol` 缩放居中编译成缩略图绘制指令（36×26 逻辑像素）。
+fn symbol_thumbnail_prims(sym: &Symbol, w: f32, h: f32) -> Vec<Prim> {
+    let mut min_x = f32::INFINITY;
+    let mut min_y = f32::INFINITY;
+    let mut max_x = f32::NEG_INFINITY;
+    let mut max_y = f32::NEG_INFINITY;
+    for g in &sym.graphic {
+        for &(x, y) in &g.points {
+            min_x = min_x.min(x);
+            min_y = min_y.min(y);
+            max_x = max_x.max(x);
+            max_y = max_y.max(y);
+        }
+    }
+    for pin in &sym.pins {
+        if pin.hidden {
+            continue;
+        }
+        let len = if pin.length > 0.0 { pin.length } else { 12.0 };
+        let dir = rotate((len, 0.0), pin.rotation);
+        for (x, y) in [pin.at, (pin.at.0 + dir.0, pin.at.1 + dir.1)] {
+            min_x = min_x.min(x);
+            min_y = min_y.min(y);
+            max_x = max_x.max(x);
+            max_y = max_y.max(y);
+        }
+    }
+    if !min_x.is_finite() {
+        return Vec::new();
+    }
+    let bw = (max_x - min_x).max(1.0);
+    let bh = (max_y - min_y).max(1.0);
+    let pad = 4.0;
+    let s = ((w - pad * 2.0) / bw).min((h - pad * 2.0) / bh);
+    let cx = (min_x + max_x) * 0.5;
+    let cy = (min_y + max_y) * 0.5;
+    let map = |p: (f32, f32)| (w * 0.5 + (p.0 - cx) * s, h * 0.5 + (p.1 - cy) * s);
+
+    let mut out = Vec::new();
+    for g in &sym.graphic {
+        if g.points.len() >= 3 && g.closed && g.layer == Layer::Body {
+            let pts: Vec<(f32, f32)> = g.points.iter().map(|p| map(*p)).collect();
+            let mut c = rgb(t::ACCENT());
+            c.a = 0.14;
+            out.push(Prim::Fill { pts, color: c });
+        }
+    }
+    for g in &sym.graphic {
+        if g.points.len() < 2 {
+            continue;
+        }
+        let color = match g.layer {
+            Layer::Body => rgb(t::BODY()),
+            Layer::Background => rgb(t::LINE2()),
+            Layer::Foreground => rgb(t::SIGNAL()),
+        };
+        let pts: Vec<(f32, f32)> = g.points.iter().map(|p| map(*p)).collect();
+        out.push(Prim::Stroke { pts, w: 1.4, color, dashed: false, closed: g.closed });
+    }
+    for pin in &sym.pins {
+        if pin.hidden {
+            continue;
+        }
+        let len = if pin.length > 0.0 { pin.length } else { 12.0 };
+        let dir = rotate((len, 0.0), pin.rotation);
+        let a = map(pin.at);
+        let b = map((pin.at.0 + dir.0, pin.at.1 + dir.1));
+        out.push(Prim::Stroke { pts: vec![a, b], w: 1.2, color: rgb(t::PIN_PAD()), dashed: false, closed: false });
+    }
+    out
+}
 
 impl Editor {
     pub(crate) fn library(&mut self, cx: &mut Context<Self>) -> impl IntoElement {
         let query = self.ui.search.read(cx).value().to_string().to_lowercase();
-        let items: Vec<(String, String, String)> = self
+        let items: Vec<(String, String, String, usize, Symbol)> = self
             .lib
             .packages
             .iter()
             .filter(|p| query.is_empty() || p.name.to_lowercase().contains(&query) || p.id.to_lowercase().contains(&query))
-            .map(|p| (p.dir.clone(), p.name.clone(), p.id.clone()))
+            .map(|p| (p.dir.clone(), p.name.clone(), p.id.clone(), p.pins.len(), p.symbol.clone()))
             .collect();
         let mut list = div().flex().flex_col().gap_1();
-        for (dir, name, id) in items {
+        for (dir, name, id, pin_count, sym) in items {
             let d = dir.clone();
+            let thumb_prims = symbol_thumbnail_prims(&sym, 36.0, 26.0);
+            let thumb = div()
+                .w(px(36.0))
+                .h(px(26.0))
+                .rounded(px(t::R_SM))
+                .bg(rgb(t::BG0()))
+                .border_1()
+                .border_color(rgb(t::LINE()))
+                .overflow_hidden()
+                .child(
+                    canvas(|_, _, _| {}, move |bounds, _, window: &mut Window, _| {
+                        let ox = f32::from(bounds.origin.x);
+                        let oy = f32::from(bounds.origin.y);
+                        let shifted: Vec<Prim> = thumb_prims
+                            .iter()
+                            .map(|p| match p {
+                                Prim::Stroke { pts, w, color, dashed, closed } => Prim::Stroke {
+                                    pts: pts.iter().map(|(x, y)| (x + ox, y + oy)).collect(),
+                                    w: *w,
+                                    color: *color,
+                                    dashed: *dashed,
+                                    closed: *closed,
+                                },
+                                Prim::Fill { pts, color } => Prim::Fill {
+                                    pts: pts.iter().map(|(x, y)| (x + ox, y + oy)).collect(),
+                                    color: *color,
+                                },
+                                Prim::Rect { x, y, w, h, color } => Prim::Rect { x: x + ox, y: y + oy, w: *w, h: *h, color: *color },
+                                Prim::Text { x, y, size, color, text } => Prim::Text { x: x + ox, y: y + oy, size: *size, color: *color, text: text.clone() },
+                            })
+                            .collect();
+                        paint_prims(window, &shifted);
+                    })
+                    .size_full(),
+                );
             list = list.child(
                 div()
                     .flex()
@@ -23,7 +132,9 @@ impl Editor {
                     .px_2()
                     .py_1()
                     .rounded(px(t::R_SM))
-                    .hover(|s| s.bg(rgb(t::BG3())))
+                    .border_1()
+                    .border_color(gpui_kit::transparent_black())
+                    .hover(|s| s.bg(rgb(t::BG3())).border_color(rgb(t::LINE2())))
                     .on_mouse_down(
                         MouseButton::Left,
                         cx.listener({
@@ -40,13 +151,28 @@ impl Editor {
                             .flex()
                             .items_center()
                             .gap_2()
-                            .child(self.icon(gpui_kit::assets::IconName::Cpu, 16.0))
+                            .child(thumb)
                             .child(
                                 div()
                                     .flex()
                                     .flex_col()
                                     .child(div().text_size(px(t::fs(t::FS_BASE))).text_color(rgb(t::TEXT())).child(name.clone()))
-                                    .child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT3())).child(id)),
+                                    .child(
+                                        div()
+                                            .flex()
+                                            .items_center()
+                                            .gap_1()
+                                            .child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT3())).child(id))
+                                            .child(
+                                                div()
+                                                    .px_1()
+                                                    .rounded(px(3.0))
+                                                    .bg(rgb(t::BG0()))
+                                                    .text_size(px(9.5))
+                                                    .text_color(rgb(t::TEXT3()))
+                                                    .child(format!("{pin_count}P")),
+                                            ),
+                                    ),
                             ),
                     )
                     .child(
@@ -126,6 +252,4 @@ impl Editor {
                     .child(self.t("点 + 放置 · 拖拽元件 · 滚轮缩放")),
             )
     }
-
-
 }

@@ -48,14 +48,21 @@ impl Editor {
             let sym = self.lib.symbol_for(el);
             let (x0, y0, x1, y1) = elem_boxes[ei];
             let p = rel(self.w2s(((x0 + x1) / 2.0, y0)));
-            out.push((p.0 - 10.0, p.1 - 12.0, el.id.clone(), t::TEXT(), t::FS_SM, false, None));
+            let id_half = el.id.chars().count() as f32 * 3.5;
+            out.push((p.0 - id_half, p.1 - 22.0, el.id.clone(), t::TEXT(), t::FS_SM, true, None));
+            if let Some(val_txt) = format_elem_value(el, &self.lib) {
+                let pc = rel(self.w2s(((x0 + x1) / 2.0, (y0 + y1) / 2.0)));
+                let v_half = val_txt.chars().count() as f32 * 3.1;
+                out.push((pc.0 - v_half, pc.1 - 7.0, val_txt, t::TEXT2(), t::FS_XS, false, None));
+            }
             if let Some(v) = values.get(&el.id) {
                 let txt = match v.2 {
                     Some(b) => format!("{:.2} V · {:.2} mA · {:.0}%", v.0, v.1 * 1000.0, b * 100.0),
                     None => format!("{:.2} V · {:.2} mA", v.0, v.1 * 1000.0),
                 };
                 let pb = rel(self.w2s((el.x, y1)));
-                out.push((pb.0 - 28.0, pb.1 + 12.0, txt, t::LED(), t::FS_SM, false, None));
+                let v_half = txt.chars().count() as f32 * 3.2;
+                out.push((pb.0 - v_half, pb.1 + 10.0, txt, t::LED(), t::FS_SM, true, None));
             }
             // MCU 引脚：电压/电平（有快照时显示求解值）
             if el.component == "mcu" {
@@ -103,7 +110,7 @@ impl Editor {
                     segs_all.iter().filter(|s| &s.net == net).map(|s| (s.a, s.b)).collect();
                 let anchor = crate::render::label_layout::net_label_anchor(default, &net_segs, &elem_boxes, 4.0);
                 let m = rel(self.w2s(anchor));
-                out.push((m.0 - 14.0, m.1 - 8.0, net.clone(), rgba_u32(net_color(net)), t::FS_XS, false, Some(net.clone())));
+                out.push((m.0 - 14.0, m.1 - 10.0, net.clone(), rgba_u32(net_color(net)), t::FS_XS, true, Some(net.clone())));
             }
         }
         // 子图标签（标题 + 端口名）
@@ -376,5 +383,53 @@ impl Editor {
 /// 与 overlay_cull_tests.rs 的 `M` 对应（测试断言所有标签都落在画布外扩 M 以内）。
 const OVERLAY_CULL_MARGIN: f32 = 120.0;
 
-/// 叠加文本：(x, y, 文本, 颜色, 字号, 是否粗体, 所属网)。
+/// 叠加文本：(x, y, 文本, 颜色, 字号, 是否带胶囊背景, 所属网)。
 pub(crate) type OverlayLabel = (f32, f32, String, u32, f32, bool, Option<String>);
+
+/// 返回元器件主参数标注文本（用于居中显示在器件体内部，如 `330 Ω`、`100 nF`、`MCU`）。
+pub(crate) fn format_elem_value(el: &crate::model::Element, lib: &crate::model::Library) -> Option<String> {
+    if el.component == "mcu" {
+        return Some("MCU".to_string());
+    }
+    let pkg = lib.get(&el.component);
+    let get_val = |keys: &[&str]| -> Option<f64> {
+        for &k in keys {
+            if let Some(&v) = el.params.get(k) {
+                return Some(v);
+            }
+            if let Some(v) = pkg.and_then(|p| p.defaults.get(k)).copied() {
+                return Some(v);
+            }
+        }
+        None
+    };
+    match el.component.as_str() {
+        "resistor" => get_val(&["resistance_ohm", "resistance", "r"]).map(|v| format_si(v, "Ω")),
+        "capacitor" => get_val(&["capacitance_f", "capacitance", "c"]).map(|v| format_si(v, "F")),
+        _ => None,
+    }
+}
+
+pub(crate) fn format_si(v: f64, unit: &str) -> String {
+    let a = v.abs();
+    let (scaled, prefix) = if a >= 1e6 {
+        (v / 1e6, "M")
+    } else if a >= 1e3 {
+        (v / 1e3, "k")
+    } else if a >= 1.0 || a == 0.0 {
+        (v, "")
+    } else if a >= 1e-3 {
+        (v * 1e3, "m")
+    } else if a >= 1e-6 {
+        (v * 1e6, "µ")
+    } else if a >= 1e-9 {
+        (v * 1e9, "n")
+    } else {
+        (v * 1e12, "p")
+    };
+    if (scaled - scaled.round()).abs() < 1e-3 {
+        format!("{:.0} {prefix}{unit}", scaled)
+    } else {
+        format!("{:.1} {prefix}{unit}", scaled)
+    }
+}

@@ -188,6 +188,21 @@ pub fn GRID_MINOR() -> u32 {
     let p = palette();
     blend(p.line, p.bg2, 0.35)
 }
+/// 元器件封闭体内部浅填充色（随深色/浅色/高对比主题自适应）。
+pub fn COMP_FILL() -> u32 {
+    let p = palette();
+    blend(p.bg3, p.bg2, 0.75)
+}
+/// MCU / IC 芯片主体深色硅片填充。
+pub fn MCU_FILL() -> u32 {
+    let p = palette();
+    blend(p.accent_soft, p.bg1, 0.55)
+}
+/// 引脚焊盘/未连端点描边色。
+pub fn PIN_PAD() -> u32 {
+    let p = palette();
+    blend(p.body, p.text3, 0.55)
+}
 fn blend(a: u32, b: u32, t: f32) -> u32 {
     let ch = |x: u32, sh: u32| ((x >> sh) & 0xff) as f32;
     let mix = |x: u32, y: u32, sh: u32| {
