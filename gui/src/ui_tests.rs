@@ -932,7 +932,8 @@ fn dragging_wire_segment_moves_selected_seg_highlight(cx: &mut TestAppContext) {
         let seg = e
             .segs()
             .into_iter()
-            .find(|s| s.net == "V33" && (s.a.1 - s.b.1).abs() < 0.5)
+            .filter(|s| s.net == "V33" && (s.a.1 - s.b.1).abs() < 0.5)
+            .max_by(|a, b| (a.a.0 - a.b.0).abs().total_cmp(&(b.a.0 - b.b.0).abs()))
             .expect("V33 应有水平段");
         let mid = ((seg.a.0 + seg.b.0) * 0.5, seg.a.1);
         (e.w2s(mid), seg.a.1)

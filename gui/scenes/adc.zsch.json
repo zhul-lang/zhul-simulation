@@ -26,7 +26,7 @@
       "id": "R1",
       "component": "resistor",
       "symbol": "resistor.iec",
-      "x": 400,
+      "x": 480,
       "y": 160,
       "rotation": 0,
       "pins": {
@@ -41,8 +41,8 @@
       "id": "R2",
       "component": "resistor",
       "symbol": "resistor.iec",
-      "x": 400,
-      "y": 360,
+      "x": 480,
+      "y": 380,
       "rotation": 0,
       "pins": {
         "a": "ADC_IN",
@@ -57,7 +57,7 @@
       "component": "capacitor",
       "symbol": "capacitor.iec",
       "x": 140,
-      "y": 360,
+      "y": 380,
       "rotation": 0,
       "pins": {
         "pos": "ADC_IN",
@@ -71,7 +71,7 @@
       "id": "R3",
       "component": "resistor",
       "symbol": "resistor.iec",
-      "x": 700,
+      "x": 860,
       "y": 160,
       "rotation": 0,
       "pins": {
@@ -86,8 +86,8 @@
       "id": "D1",
       "component": "led",
       "symbol": "led.iec",
-      "x": 700,
-      "y": 360,
+      "x": 820,
+      "y": 380,
       "rotation": 0,
       "pins": {
         "anode": "LED_A",
@@ -102,7 +102,7 @@
       "component": "mcu.atmega328p",
       "symbol": "mcu.box",
       "x": 540,
-      "y": 580,
+      "y": 600,
       "rotation": 0,
       "pins": {
         "PC0": "ADC_IN",

@@ -74,7 +74,7 @@ pub fn net_path_avoiding(
     vec![a, (a.0, corridor), (b.0, corridor), b]
 }
 
-/// 引脚引出的小尾巴长度（px）：先垂直离开器件，再拐弯，走线更规范。
+/// 引脚引出的小尾巴长度（px）：先垂直离开器件再拐弯，走线更规范。
 pub const PIN_STUB: f32 = 24.0;
 
 /// 两条线段是否共线且区间重叠（垂直交叉返回 `false`——不同网允许交叉，禁止共线重叠）。
@@ -322,7 +322,12 @@ fn route_manhattan_clean(
     full.push(from);
     full.extend(rev);
     full.push(to);
-    Some(orthogonalize(&full))
+    let ortho = orthogonalize(&full);
+    // 严格校验整条路径（含两端吸附短段）无不同网共线重叠
+    if path_overlaps_other_net(&ortho, existing, net) {
+        return None;
+    }
+    Some(ortho)
 }
 
 /// 带元件避让 + 不同网防共线重叠的自动路由。
@@ -389,7 +394,11 @@ fn route_pair_avoiding_nets(
     };
 
     let clean = |cand: &[(f32, f32)]| -> bool {
-        !hits_any_box(cand) && !path_overlaps_other_net(cand, existing, net)
+        if hits_any_box(cand) {
+            return false;
+        }
+        let full = wrap(cand.to_vec());
+        !path_overlaps_other_net(&full, existing, net)
     };
 
     // 1. 优先尝试直线 / 两个 L 形（O(1) 零开销）
@@ -426,8 +435,20 @@ fn route_pair_avoiding_nets(
 
     // 3. 完整障碍避让 + 防共线重叠曼哈顿 A*（仅在真实原理图规模下启用，保证 1000 元件压测零退化）
     if obstacles.len() <= 120 {
-        if let Some(astar) = route_manhattan_clean(a2, b2, obstacles, existing, net, 20.0) {
-            return wrap(astar);
+        // 先尝试 20px 网格对齐引出，再尝试正常/紧缩引出点
+        for stub in [20.0, PIN_STUB, 10.0, 0.0] {
+            let sa = (a.0 + dir_a.0 * stub, a.1 + dir_a.1 * stub);
+            let sb = (b.0 + dir_b.0 * stub, b.1 + dir_b.1 * stub);
+            if let Some(astar) = route_manhattan_clean(sa, sb, obstacles, existing, net, 20.0) {
+                let mut full = Vec::with_capacity(astar.len() + 2);
+                full.push(a);
+                full.extend(astar);
+                full.push(b);
+                let full = orthogonalize(&full);
+                if !path_overlaps_other_net(&full, existing, net) {
+                    return full;
+                }
+            }
         }
     }
 
@@ -761,6 +782,33 @@ mod tests {
         assert!(brute.len() > 20, "测试数据应包含足够多交叉：{}", brute.len());
         assert!(brute.contains(&(100.0, 50.0)) && brute.contains(&(0.0, 50.0)), "格子边界交叉应被检出");
         assert_eq!(fast, brute, "二维分桶结果应与暴力一致");
+    }
+
+    #[test]
+    fn adc_scene_has_zero_collinear_net_overlaps() {
+        let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..");
+        let scene = crate::model::Scene::load(&root.join("gui/scenes/adc.zsch.json")).expect("读 adc 场景");
+        let lib = crate::model::Library::load(&root);
+        let segs = scene_segments(&scene, &lib);
+        let mut overlaps = Vec::new();
+        for i in 0..segs.len() {
+            for j in (i + 1)..segs.len() {
+                if segs[i].net == segs[j].net {
+                    continue;
+                }
+                if segs_collinear_overlap(segs[i].a, segs[i].b, segs[j].a, segs[j].b) {
+                    overlaps.push((
+                        segs[i].net.clone(),
+                        segs[i].a,
+                        segs[i].b,
+                        segs[j].net.clone(),
+                        segs[j].a,
+                        segs[j].b,
+                    ));
+                }
+            }
+        }
+        assert!(overlaps.is_empty(), "发现不同网共线重叠：{overlaps:#?}");
     }
 
     #[test]
