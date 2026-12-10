@@ -1,0 +1,13 @@
+{"t_us":0,"kind":"image_loaded","format":"elf","bytes":5368,"entry":"0x08000599"}
+{"t_us":0,"kind":"mcu_reset","sp":"0x20005000","reset":"0x08000599","clock_hz":72000000}
+{"t_us":59,"kind":"adc_sample","channel":6,"value":120}
+{"t_us":62,"kind":"gpio","port":"C","pin":13,"level":"high"}
+{"t_us":64,"kind":"pwm_duty","timer":"TIM2","channel":2,"compare":0,"period":999}
+{"t_us":100048,"kind":"adc_sample","channel":6,"value":0}
+{"t_us":100051,"kind":"gpio","port":"C","pin":13,"level":"low"}
+{"t_us":100053,"kind":"pwm_duty","timer":"TIM2","channel":2,"compare":232,"period":999}
+{"t_us":200046,"kind":"adc_sample","channel":6,"value":120}
+{"t_us":200049,"kind":"gpio","port":"C","pin":13,"level":"high"}
+{"t_us":200051,"kind":"pwm_duty","timer":"TIM2","channel":2,"compare":0,"period":999}
+{"t_us":300001,"kind":"run_stop","reason":"virtual_time_limit","instructions":10799413,"cycles":21603081,"detail":"虚拟时间上限 300000us"}
+{"t_us":300001,"kind":"summary","instructions":10799413,"cycles":21603081,"faults":0}

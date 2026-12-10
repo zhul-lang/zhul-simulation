@@ -1,0 +1,47 @@
+schema_version: "1.0"
+
+# **Xtensa（ESP8266）× 电路联合仿真**首条用例（2026-11-16 第十四轮）：
+# 固件是 zhul 的 GPIO 读回自证程序——它每轮把 GPIO2 置位再清零；网表是 3.3V—330Ω—GPIO2。
+# 断言落在**电路解出来的量**上（最后一轮清零 ⇒ 低电平节点电压 + 支路电流）。
+case:
+  id: "t1.xtensa.cosim_gpio2"
+  class: "boot"
+  intent: >
+    守「Xtensa GPIO 事件 → 网表求解 → 电气观测量可断言」这条契约。
+
+firmware:
+  image: "image/gpio-readback.hex"
+  sha256: "968b6b132bf32aa1cbb732f161038df0a1857aa3014f7aa600d22db7d0bca504"
+  provenance:
+    note: >
+      由 zhul 的 `zl-cgen-xtensa::alive::gpio_readback_program()` 导出（100 B；常量池 4 个字
+      ⇒ 入口 0x4010_0010，见 `run.entry`）。
+
+variants: []
+
+circuit:
+  netlist: "circuit.net.json"
+  cosim: true
+  config:
+    mcu:
+      model: "espressif/esp8266"
+      clock_hz: 80000000
+    circuit:
+      supply: { vcc: 3.3, ground_net: "GND" }
+      solver: { fidelity: "simplified_electrical", max_step: "10us" }
+    capabilities:
+      trace.output:
+        provider: "headless"
+        path: "out/t1-xtensa-cosim.trace.jsonl"
+        format: "jsonl"
+
+inject: []
+
+run:
+  entry: "0x40100010"
+  virtual_time_limit: "2ms"
+  seed: 20261116
+
+expect:
+  assert: "expect/assert.zs.yaml"
+  trace: "expect/trace.jsonl"

@@ -1,0 +1,14 @@
+[package]
+name = "zs-net"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "zhul-simulation无头电气网络求解器（MNA）"
+
+[dependencies]
+zs-spec = { workspace = true }
+
+[lints]
+workspace = true

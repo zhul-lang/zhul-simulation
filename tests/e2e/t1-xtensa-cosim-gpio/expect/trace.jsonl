@@ -1,0 +1,19 @@
+{"t_us":0,"kind":"pin","port":0,"pin":2,"level":"high"}
+{"t_us":0,"kind":"pin","port":0,"pin":2,"level":"low"}
+{"t_us":254,"kind":"pin","port":0,"pin":2,"level":"high"}
+{"t_us":254,"kind":"pin","port":0,"pin":2,"level":"low"}
+{"t_us":507,"kind":"pin","port":0,"pin":2,"level":"high"}
+{"t_us":507,"kind":"pin","port":0,"pin":2,"level":"low"}
+{"t_us":761,"kind":"pin","port":0,"pin":2,"level":"high"}
+{"t_us":761,"kind":"pin","port":0,"pin":2,"level":"low"}
+{"t_us":1015,"kind":"pin","port":0,"pin":2,"level":"high"}
+{"t_us":1015,"kind":"pin","port":0,"pin":2,"level":"low"}
+{"t_us":1269,"kind":"pin","port":0,"pin":2,"level":"high"}
+{"t_us":1269,"kind":"pin","port":0,"pin":2,"level":"low"}
+{"t_us":1523,"kind":"pin","port":0,"pin":2,"level":"high"}
+{"t_us":1523,"kind":"pin","port":0,"pin":2,"level":"low"}
+{"t_us":1777,"kind":"pin","port":0,"pin":2,"level":"high"}
+{"t_us":1777,"kind":"pin","port":0,"pin":2,"level":"low"}
+{"t_us":2000,"kind":"uart_line","port":"UART0","text":"11111111","partial":true}
+{"t_us":2000,"kind":"run_stop","reason":"cycle_budget","instructions":160000,"cycles":160000,"detail":"core=xtensa steps=160000"}
+{"t_us":2000,"kind":"summary","instructions":160000,"cycles":160000,"faults":0}

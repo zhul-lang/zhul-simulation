@@ -1,0 +1,9 @@
+{
+  "format": "znet/1",
+  "ground": "GND",
+  "elements": [
+    {"id": "V1", "kind": "vsource", "pins": ["VCC", "GND"], "voltage_v": 3.3},
+    {"id": "R1", "kind": "resistor", "pins": ["VCC", "MID"], "resistance_ohm": 1000},
+    {"id": "R2", "kind": "resistor", "pins": ["MID", "GND"], "resistance_ohm": 1000}
+  ]
+}

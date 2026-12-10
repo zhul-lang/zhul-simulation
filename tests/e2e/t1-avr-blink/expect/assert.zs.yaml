@@ -1,0 +1,31 @@
+schema_version: "1.0"
+
+test:
+  id: "t1.avr.blink_pb5"
+  component: "microchip/atmega328p"
+  level: "firmware_e2e"
+  timeout_ms: 10
+  setup:
+    seed: 20261116
+
+circuit:
+  elements:
+    - id: "U1"
+      component: "microchip/atmega328p"
+      pins: { "5v": "VCC", gnd: "GND", PB5: "STATUS" }
+
+actions:
+  - step: "100us"
+
+assertions:
+  # PB5 = Arduino UNO 的 D13（板载 LED）。AVR 的 GPIO 事件用 `gpio:PB5=high` 口径。
+  - type: "event_sequence"
+    sequence: ["gpio:PB5=high"]
+    note: >
+      zhul AVR 后端的 `led.toggle()` 会写 DDRB/PORTB；仿真把 PORTB.B5 的 0→1 翻成
+      `gpio:PB5=high`（端口字母口径，与 STM32 的 PA5 一致）。
+
+  # 跑满声明的虚拟时间（`main` 末尾的 `RJMP .-2` 是空转，不是停机）。
+  - type: "event_sequence"
+    sequence: ["gpio:PB5=high", "run_stop"]
+    note: "空转期间仍累计 CPU 周期，跑到 100µs 预算上限"

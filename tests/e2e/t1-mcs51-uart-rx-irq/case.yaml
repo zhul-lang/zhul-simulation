@@ -1,0 +1,43 @@
+schema_version: "1.0"
+
+# **8051 串口接收中断**用例（2026-11-16 第十轮）：
+# 固件 `Uart(baud = 115_200, rx_interrupt = true)`——ISR（向量 0023H）把 SBUF 搬进
+# XDATA 环形缓冲（head/tail + MOVX），主循环 `match console.read()` 从环里取并回显。
+case:
+  id: "t1.mcs51.uart_rx_interrupt"
+  class: "boot"
+  intent: >
+    守「UART1 接收中断（ES/RI，向量 0023H）+ XDATA 环形缓冲 + 主循环取字节」这条契约：
+    注入 AB 后必须回显 GOT 65 / GOT 66 两行，两个字节都不能丢。
+    **注**：本用例固件的 TX 是轮询式（`tx_interrupt = false`）；开了 `ES` 后每次 `MOV SBUF,A`
+    的 TI 会先进同一个 ISR（真机语义，zhul task-287 的 ISR 会清 TI 后返回），主循环的等待
+    走超时分支 ⇒ 回显慢（每字节约 347 µs），所以时间上限给 100 ms。
+
+firmware:
+  image: "image/uart-rx-irq.hex"
+  sha256: "1a5398638703cd2610fda98bf0e50000200a65e3f6a34d9102ebdb4306cc1889"
+  provenance:
+    note: >
+      由 zhul 仓库 `zl build --release --target stc/mcs51` 产出（源码：`periph console:
+      Uart(baud = 115200, rx_interrupt = true) on chip.p3_1` + 非阻塞 `match console.read()`
+      回显；XDATA 用 32 B 环形缓冲）。
+
+variants: []
+
+circuit:
+  netlist: "circuit.net.yaml"
+  config:
+    mcu:
+      model: "stc/stc8h8k64u"
+      clock_hz: 24000000
+
+inject: []
+
+run:
+  virtual_time_limit: "100ms"
+  seed: 20261116
+  uart_rx: "AB"
+
+expect:
+  assert: "expect/assert.zs.yaml"
+  trace: "expect/trace.jsonl"

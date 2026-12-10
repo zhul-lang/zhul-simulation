@@ -1,0 +1,19 @@
+schema_version: "1.0"
+
+view:
+  name: "resistor.default"
+  render:
+    kind: "procedural"
+    canvas: [40, 20]
+  bindings:
+    - source: "component.dissipated_power_w"
+      target: "opacity"
+      map:
+        kind: "linear"
+        in_min: 0
+        in_max: 0.25
+        out_min: 1.0
+        out_max: 0.35
+  fallback:
+    events: ["component.over_power"]
+    exports: ["jsonl"]

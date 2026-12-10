@@ -1,0 +1,41 @@
+{
+  "format": "znet/1",
+  "ground": "GND",
+  "io_v": 3.3,
+  "elements": [
+    {
+      "id": "V1",
+      "kind": "vsource",
+      "pins": [
+        "V33",
+        "GND"
+      ],
+      "voltage_v": 3.3
+    },
+    {
+      "id": "R1",
+      "kind": "resistor",
+      "pins": [
+        "V33",
+        "LED_A"
+      ],
+      "resistance_ohm": 330.0
+    },
+    {
+      "id": "D1",
+      "kind": "led",
+      "pins": [
+        "LED_A",
+        "LED_K"
+      ],
+      "forward_voltage_v": 2.0
+    }
+  ],
+  "pins": [
+    {
+      "id": "P3.4",
+      "node": "LED_K",
+      "drive": "pushpull_low"
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+{"t_us":499217,"kind":"gpio","port":"B","pin":5,"level":"high"}
+{"t_us":998430,"kind":"gpio","port":"B","pin":5,"level":"low"}
+{"t_us":998435,"kind":"uart_line","port":"USART0","text":"UNO-ALIVE","partial":false}
+{"t_us":1200000,"kind":"run_stop","reason":"cycle_budget","instructions":9599848,"cycles":19200000,"detail":"core=avr steps=9599848"}
+{"t_us":1200000,"kind":"summary","instructions":9599848,"cycles":19200000,"faults":0}

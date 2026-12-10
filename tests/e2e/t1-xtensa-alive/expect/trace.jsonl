@@ -1,0 +1,8 @@
+{"t_us":3299,"kind":"uart_line","port":"UART0","text":"ZL8266-ALIVE","partial":false}
+{"t_us":6853,"kind":"uart_line","port":"UART0","text":"ZL8266-ALIVE","partial":false}
+{"t_us":10406,"kind":"uart_line","port":"UART0","text":"ZL8266-ALIVE","partial":false}
+{"t_us":13959,"kind":"uart_line","port":"UART0","text":"ZL8266-ALIVE","partial":false}
+{"t_us":17513,"kind":"uart_line","port":"UART0","text":"ZL8266-ALIVE","partial":false}
+{"t_us":20000,"kind":"uart_line","port":"UART0","text":"ZL8266-AL","partial":true}
+{"t_us":20000,"kind":"run_stop","reason":"cycle_budget","instructions":1600000,"cycles":1600000,"detail":"core=xtensa steps=1600000"}
+{"t_us":20000,"kind":"summary","instructions":1600000,"cycles":1600000,"faults":0}

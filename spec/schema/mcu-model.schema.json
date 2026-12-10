@@ -1,0 +1,250 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zhul-simulation.dev/spec/schema/mcu-model.schema.json",
+  "title": "MCU 型号描述 model/mcu.yaml（category: \"mcu\" 的元器件包的模型声明）",
+  "description": "MCU 型号也是一种元器件包（category: \"mcu\"），因此版本、校验和、依赖、权限、运行时 API 版本全部复用元器件包那套机制（见 docs/14）。本文件只定义 component.yaml 里 model.file 指向的那份声明的**型号专属字段**。与声明式电气模型的关键区别：本文件不描述电气行为，只描述『地址空间 + 寄存器语义 + 引脚复用 + 中断 + CPU 事实』；引脚的**电学等效**由通用引脚模型负责（docs/05§5.1、docs/09），不在型号里另写一套。",
+  "type": "object",
+  "required": ["schema_version", "mcu"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+$" },
+    "mcu": {
+      "type": "object",
+      "required": ["id", "cpu", "memory", "clock"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "型号 id，点分命名：st.stm32f103c8t6。装载时用作 `mcu.model` 的解析键（未知即 E-Y2001）"
+        },
+        "aliases": { "type": "array", "items": { "type": "string" }, "description": "常见别名，例如 stm32f103c8 / bluepill 上的丝印名" },
+        "cpu": { "$ref": "#/$defs/cpu" },
+        "memory": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/memory" } },
+        "clock": { "$ref": "#/$defs/clock" },
+        "peripheral_blocks": { "type": "array", "items": { "$ref": "#/$defs/peripheralBlock" } },
+        "pins": { "type": "array", "items": { "$ref": "#/$defs/mcuPin" } },
+        "alternate_functions": { "type": "array", "items": { "$ref": "#/$defs/alternateFunction" } },
+        "interrupts": { "type": "array", "items": { "$ref": "#/$defs/interrupt" } },
+        "pin_electrical": { "$ref": "#/$defs/pinElectrical" },
+        "svd_provenance": { "$ref": "#/$defs/svdProvenance" }
+      }
+    }
+  },
+  "$defs": {
+    "cpu": {
+      "type": "object",
+      "required": ["arch", "profile"],
+      "additionalProperties": false,
+      "properties": {
+        "arch": { "enum": ["armv7-m", "armv7em", "armv6-m", "riscv32"] },
+        "profile": { "type": "string", "description": "cortex-m0/m0plus/m3/m4/m7 …" },
+        "nvic_prio_bits": { "type": "integer", "minimum": 2, "maximum": 8, "default": 4 },
+        "fpu": { "type": "boolean", "default": false, "description": "M4F 及以上为 true；为 true 时指令子集必须含 VFP" },
+        "instruction_subset": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "已知裁剪或近似之处（例如某些 DSP 指令未实现）。未列出的指令按架构语义执行；遇到未实现编码报 E-Y1021，不得静默当 NOP"
+        }
+      }
+    },
+    "memory": {
+      "type": "object",
+      "required": ["kind", "origin", "length"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": { "enum": ["flash", "ram", "eeprom", "otp", "peripheral", "system"] },
+        "origin": { "type": "string", "pattern": "^0x[0-9A-Fa-f]+$" },
+        "length": { "type": "string", "pattern": "^[0-9]+(K|M)?$" },
+        "writable": {
+          "enum": ["never", "always", "self_program"],
+          "default": "never",
+          "description": "self_program = 由固件通过闪存控制器改写；仿真里必须走闪存控制器事务，不允许直接 memcpy 进 Flash"
+        },
+        "page_size": { "type": "string", "description": "self_program 时必填，闪存页大小" },
+        "executable": { "type": "boolean", "default": true },
+        "aliases": { "type": "array", "items": { "type": "string" }, "description": "同一物理存储的别名区间" }
+      }
+    },
+    "clock": {
+      "type": "object",
+      "required": ["sources", "default_chain"],
+      "additionalProperties": false,
+      "properties": {
+        "sources": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["id", "hz"],
+            "additionalProperties": false,
+            "properties": {
+              "id": { "type": "string" },
+              "hz": { "type": "integer", "minimum": 1 },
+              "startup_us": { "type": "integer", "description": "起振稳定时间；上电时序属诚实边界（不可信），此字段只用于让报告说出『仿真未建模该延迟』" }
+            }
+          }
+        },
+        "default_chain": {
+          "type": "object",
+          "required": ["src", "sysclk"],
+          "additionalProperties": false,
+          "properties": {
+            "src": { "type": "string" },
+            "sysclk": { "type": "integer" },
+            "ahb_div": { "type": "integer", "default": 1 },
+            "apb1_div": { "type": "integer", "default": 1 },
+            "apb2_div": { "type": "integer", "default": 1 }
+          }
+        },
+        "max_hz": {
+          "type": "object",
+          "additionalProperties": { "type": "integer" },
+          "description": "各域上限；超出即 E-Y2004（附最近可达值）"
+        },
+        "gates": { "type": "array", "items": { "type": "string" }, "description": "外设门控位名，例如 RCC_APB2ENR.USART1EN" }
+      }
+    },
+    "peripheralBlock": {
+      "type": "object",
+      "required": ["id", "base", "registers"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "description": "实例名，例如 GPIOA / USART1" },
+        "kind": {
+          "type": "string",
+          "description": "映射到zhul冻结的外设 kind 闭集（见 ../../zhul-simulation/docs/05-外设与协议.md§2）。声明了zhul-simulation不认识的 kind 即 E-Y2006"
+        },
+        "derived_from": { "type": "string", "description": "寄存器模板名，避免同一族外设重复书写" },
+        "base": { "type": "string", "pattern": "^0x[0-9A-Fa-f]+$" },
+        "clock_gate": {
+          "type": "object",
+          "required": ["bus", "bit"],
+          "additionalProperties": false,
+          "properties": { "bus": { "type": "string" }, "bit": { "type": "string" } }
+        },
+        "clock_source": { "type": "object", "additionalProperties": true },
+        "resources": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "占用的物理资源（定时器通道、EXTI 线、DMA 通道…），用于冲突判定 E-Y2003"
+        },
+        "registers": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/register" } }
+      }
+    },
+    "register": {
+      "type": "object",
+      "required": ["name", "offset", "width", "access", "readback"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string" },
+        "offset": { "type": "string", "pattern": "^0x[0-9A-Fa-f]+$" },
+        "width": { "enum": [8, 16, 32] },
+        "access": { "enum": ["rw", "ro", "wo"] },
+        "readback": {
+          "enum": ["cached_last_write", "zero", "live_status", "clear_on_read"],
+          "description": "必填。缺省即拒绝加载（E-Y2005）：F103 上三种语义并存（ODR 缓存、BSRR 读回 0、SR 真实状态+读清），猜错会让固件在仿真里『正常』而真机上行为不同"
+        },
+        "fields": { "type": "array", "items": { "$ref": "#/$defs/field" } },
+        "reset_value": { "type": "integer" },
+        "write_one_to_clear": { "type": "boolean", "default": false },
+        "note": { "type": "string" }
+      }
+    },
+    "field": {
+      "type": "object",
+      "required": ["name", "bits"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string" },
+        "bits": { "type": "string", "description": "例如 [13:13] / [7:4]" },
+        "access": { "enum": ["rw", "ro", "wo"] },
+        "enum": { "type": "object", "additionalProperties": { "type": "integer" }, "description": "符号值 → 编码，用于让报告与断言可读" }
+      }
+    },
+    "mcuPin": {
+      "type": "object",
+      "required": ["id"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "description": "端口引脚名，例如 PA9" },
+        "number": { "type": "string", "description": "封装管脚号。SVD 不含此信息，必须手写（见 docs/04§2.1）" },
+        "port": { "type": "string" },
+        "index": { "type": "integer" },
+        "default_af": { "type": "string", "description": "复位后的默认功能，例如 JTDI / JTMS" },
+        "analog_channel": { "type": "string", "description": "若该引脚是 ADC 通道，写通道名（如 ADC1_IN5）" }
+      }
+    },
+    "alternateFunction": {
+      "type": "object",
+      "required": ["signal", "pin"],
+      "additionalProperties": false,
+      "properties": {
+        "signal": { "type": "string" },
+        "pin": { "type": "string" },
+        "exclusive": {
+          "type": "boolean",
+          "description": "必填语义：true 表示该信号与该引脚上的其它功能互斥。不写就会被『静默复用』——PA15 被 JTDI 占着，不声明 debug_release 时 SPI1 没波形是最常见的一类现场问题"
+        },
+        "requires": {
+          "type": "object",
+          "additionalProperties": true,
+          "properties": {
+            "clock_gate": { "type": "string" },
+            "debug_release": { "type": "array", "items": { "type": "string" } }
+          },
+          "description": "前置条件；必须参与可达性检查，否则『时钟没使能导致写入被吞』在仿真里发现不了"
+        }
+      }
+    },
+    "interrupt": {
+      "type": "object",
+      "required": ["name", "number"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "description": "向量名，与zhul interrupt 声明名一致" },
+        "number": { "type": "integer", "minimum": 0, "description": "向量号（外部中断从 0 起；系统异常另计）" },
+        "source": { "type": "string", "description": "peripheral:USART1 / pin:PA0 / systick 等" },
+        "priority_default": { "type": "integer" }
+      }
+    },
+    "pinElectrical": {
+      "type": "object",
+      "description": "覆盖通用引脚电学默认值（docs/05§5.1 的 25Ω / 1GΩ / 40kΩ / 5pF / 0.3·0.7·VDD）。只能覆盖，不能另立语义；未列出的引脚用默认值。",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "rds_on_ohm": { "type": "number" },
+          "r_hi_z_ohm": { "type": "number" },
+          "r_pull_up_ohm": { "type": "number" },
+          "r_pull_down_ohm": { "type": "number" },
+          "c_pin_f": { "type": "number" },
+          "v_il_ratio": { "type": "number", "default": 0.3 },
+          "v_ih_ratio": { "type": "number", "default": 0.7 },
+          "vdd_io": { "type": "number" }
+        }
+      }
+    },
+    "svdProvenance": {
+      "type": "object",
+      "description": "型号事实的来源与核对状态。没有这一段，型号包的可信度无法评审。",
+      "additionalProperties": false,
+      "properties": {
+        "svd_file": { "type": "string" },
+        "svd_sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "datasheet": { "type": "string" },
+        "generated_at": { "type": "string" },
+        "handwritten": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "手工编写且 SVD 无法提供的部分（封装引脚、复用矩阵、时钟树），逐项列出便于复核"
+        },
+        "unverified": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "尚未与真实 SVD/手册核对的字段。**宁可缺实例也不猜地址**：未核对的项必须列在这里，装载时会在报告里提示"
+        }
+      }
+    }
+  }
+}

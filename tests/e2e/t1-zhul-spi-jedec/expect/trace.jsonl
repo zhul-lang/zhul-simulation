@@ -1,0 +1,9 @@
+{"t_us":0,"kind":"image_loaded","format":"elf","bytes":5264,"entry":"0x08000489"}
+{"t_us":0,"kind":"mcu_reset","sp":"0x20005000","reset":"0x08000489","clock_hz":72000000}
+{"t_us":53,"kind":"spi","port":1,"mosi":"0x9F","miso":"0x00"}
+{"t_us":53,"kind":"spi","port":1,"mosi":"0x00","miso":"0xEF"}
+{"t_us":54,"kind":"spi","port":1,"mosi":"0x00","miso":"0x40"}
+{"t_us":54,"kind":"spi","port":1,"mosi":"0x00","miso":"0x18"}
+{"t_us":57,"kind":"gpio","port":"B","pin":12,"level":"high"}
+{"t_us":200001,"kind":"run_stop","reason":"virtual_time_limit","instructions":6177125,"cycles":14402085,"detail":"虚拟时间上限 200000us"}
+{"t_us":200001,"kind":"summary","instructions":6177125,"cycles":14402085,"faults":0}

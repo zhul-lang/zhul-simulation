@@ -1,0 +1,18 @@
+{"t_us":0,"kind":"image_loaded","format":"intel_hex","bytes":1668,"entry":"0x080005a5","checksum_ok":true}
+{"t_us":0,"kind":"mcu_reset","vector_reset":"0x080005a5","sp":"0x20005000","clock_hz":72000000}
+{"t_us":0,"kind":"solver_init","fidelity":"simplified_electrical","unknowns":6,"max_step_us":10}
+{"t_us":120,"kind":"net_solved","net":"LED_A","voltage":3.3,"iterations":3,"converged":true}
+{"t_us":120,"kind":"component_current","component":"D1","current":0.0,"voltage_drop":0.0,"brightness":0.0}
+{"t_us":1000,"kind":"gpio_write","port":"GPIOA","pin":5,"level":"high","net":"LED_A"}
+{"t_us":1010,"kind":"net_solved","net":"LED_K","voltage":2.02,"iterations":4,"converged":true,"note":"LED 阳极—GND；LED_A 是 MCU 侧网（U1.PA5—R1.b）"}
+{"t_us":1010,"kind":"component_current","component":"D1","current":0.00853,"voltage_drop":2.02,"brightness":0.55}
+{"t_us":1010,"kind":"capability_sink","capability":"display.pixel","event":"component.visual_state_changed","component":"D1","intensity":0.55,"color":"red"}
+{"t_us":1010,"kind":"capability_sink","capability":"trace.output","signal":"D1.current","value":0.00853}
+{"t_us":62500,"kind":"gpio_write","port":"GPIOA","pin":5,"level":"low","net":"LED_A"}
+{"t_us":62510,"kind":"net_solved","net":"LED_A","voltage":0.0,"iterations":2,"converged":true}
+{"t_us":62510,"kind":"component_current","component":"D1","current":0.0,"voltage_drop":0.0,"brightness":0.0}
+{"t_us":62510,"kind":"capability_sink","capability":"display.pixel","event":"component.visual_state_changed","component":"D1","intensity":0.0,"color":"red"}
+{"t_us":125000,"kind":"user_input","capability":"input.button","component":"SW1","state":"pressed","script_t_us":125000}
+{"t_us":125063,"kind":"component_event","component":"SW1","event":"component.state_changed","debounced":true}
+{"t_us":250000,"kind":"run_stop","reason":"virtual_time_limit","virtual_t_us":250000,"wall_ms":214,"steps":18422}
+{"t_us":250000,"kind":"summary","nets_solved":4012,"components":3,"solver_nonconvergence":0,"faults":0,"wall_ms":214,"steps":18422}

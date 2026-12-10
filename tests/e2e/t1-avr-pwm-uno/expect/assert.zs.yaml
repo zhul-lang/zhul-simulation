@@ -1,0 +1,29 @@
+schema_version: "1.0"
+
+test:
+  id: "t1.avr.pwm_uno"
+  component: "microchip/atmega328p"
+  level: "firmware_e2e"
+  timeout_ms: 20
+  setup:
+    seed: 20261117
+
+circuit:
+  elements:
+    - id: "U1"
+      component: "microchip/atmega328p"
+      pins: { "5v": "VCC", gnd: "GND", PB1: "PWM_OUT" }
+
+actions:
+  - step: "100ms"
+
+assertions:
+  - type: "event_sequence"
+    sequence: ["gpio:PB1=high", "gpio:PB1=low"]
+    note: >
+      Timer1 Fast PWM（WGM=14）在 OC1A（PB1）上出 1 kHz 方波：BOTTOM 置高、比较匹配清零。
+      固件每 20 ms `lamp.set(percent)` 改 OCR1A ⇒ 占空比 5%→10%→15%→20%…（呼吸前半程）。
+
+  - type: "event_sequence"
+    sequence: ["gpio:PB1=high", "gpio:PB1=low", "run_stop"]
+    note: "100 ms 虚拟时间内波形持续（每 20 ms 变化一次占空比），最后到时间预算停机"

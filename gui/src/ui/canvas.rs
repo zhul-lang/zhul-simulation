@@ -1,0 +1,380 @@
+//! 画布组件：Prim 编译 + 文本叠加层 + 指针事件绑定。
+
+use crate::app::types::{DragKind, DragSession};
+use crate::prelude::*;
+use crate::render::{net_color, paint_prims, rgba_u32};
+
+impl Editor {
+    /// 网名标签在画布容器内的位置（内联重命名定位用）。
+    pub(crate) fn overlay_label_position(&self, net: &str) -> Option<(f32, f32)> {
+        self.overlay_labels_with_net()
+            .into_iter()
+            .find(|(_, _, _, _, _, _, n)| n.as_deref() == Some(net))
+            .map(|(x, y, ..)| (x, y))
+    }
+
+    /// 带"所属网"的叠加文本（网名标签可点击重命名）。画布用：只生成视口（含边距）内的标签。
+    pub(crate) fn overlay_labels_with_net(&self) -> Vec<OverlayLabel> {
+        self.overlay_labels_impl(true)
+    }
+
+    /// 不做视口裁剪的全量叠加文本（测试参照 / 将来导出用）。
+    #[allow(dead_code)]
+    pub(crate) fn overlay_labels_unculled(&self) -> Vec<OverlayLabel> {
+        self.overlay_labels_impl(false)
+    }
+
+    fn overlay_labels_impl(&self, cull: bool) -> Vec<OverlayLabel> {
+        let mut out: Vec<OverlayLabel> = Vec::new();
+        let scale = self.scene.sheet.scale();
+        let rel = |p: (f32, f32)| (p.0 - t::CANVAS_X, p.1 - t::CANVAS_Y);
+        // 视口裁剪（P2 脏区）：可见世界矩形外扩半个 OVERLAY_CULL_MARGIN 屏幕像素；cull=false 时全部可见
+        let view = cull.then(|| {
+            let a = self.s2w((t::CANVAS_X, t::CANVAS_Y));
+            let b = self.s2w((t::CANVAS_X + t::CANVAS_W, t::CANVAS_Y + t::CANVAS_H));
+            let m = OVERLAY_CULL_MARGIN * 0.5 / self.zoom;
+            (a.0 - m, a.1 - m, b.0 + m, b.1 + m)
+        });
+        let vis = |r: (f32, f32, f32, f32)| view.map(|v| r.2 >= v.0 && r.0 <= v.2 && r.3 >= v.1 && r.1 <= v.3).unwrap_or(true);
+        // 元件包围盒只算一次：元件标签裁剪与网名锚点避让共用
+        let elem_boxes: Vec<(f32, f32, f32, f32)> =
+            self.scene.elements.iter().map(|el| el.bbox(&self.lib.symbol_for(el), scale)).collect();
+        // 元件 id + 电气量（优先当前求解快照）
+        let values = self.elem_values();
+        for (ei, el) in self.scene.elements.iter().enumerate() {
+            if !vis(elem_boxes[ei]) {
+                continue;
+            }
+            let sym = self.lib.symbol_for(el);
+            let (x0, y0, x1, y1) = elem_boxes[ei];
+            let p = rel(self.w2s(((x0 + x1) / 2.0, y0)));
+            out.push((p.0 - 10.0, p.1 - 12.0, el.id.clone(), t::TEXT(), t::FS_SM, false, None));
+            if let Some(v) = values.get(&el.id) {
+                let txt = match v.2 {
+                    Some(b) => format!("{:.2} V · {:.2} mA · {:.0}%", v.0, v.1 * 1000.0, b * 100.0),
+                    None => format!("{:.2} V · {:.2} mA", v.0, v.1 * 1000.0),
+                };
+                let pb = rel(self.w2s((el.x, y1)));
+                out.push((pb.0 - 28.0, pb.1 + 12.0, txt, t::LED(), t::FS_SM, false, None));
+            }
+            // MCU 引脚：电压/电平（有快照时显示求解值）
+            if el.component == "mcu" {
+                for pin in &sym.pins {
+                    let p = rel(self.w2s(el.to_world(pin.at, scale)));
+                    let label = match self.sample().and_then(|s| s.pins.get(&pin.id)) {
+                        Some((v, level)) => format!("{} {:.3} V {level}", pin.id, v),
+                        None => pin.id.clone(),
+                    };
+                    let color = match self.sample().and_then(|s| s.pins.get(&pin.id)) {
+                        Some((_, l)) if l == "high" => t::OK(),
+                        Some((_, l)) if l == "low" => t::POWER(),
+                        _ => t::TEXT2(),
+                    };
+                    out.push((p.0 - 26.0, p.1 - 12.0, label, color, t::FS_XS, false, None));
+                }
+            }
+        }
+        // 网名（两个端点之间）：全场景走线只算一次，供每个网名找锚点
+        let segs_all = self.segs_shared();
+        // 元件 id → 下标（原先每个引脚线性查找，大场景 O(网 × 元件)）
+        let elem_index: std::collections::HashMap<&str, usize> =
+            self.scene.elements.iter().enumerate().map(|(i, e)| (e.id.as_str(), i)).collect();
+        for (net, refs) in &self.scene.nets {
+            // 只取前两个引脚（锚点默认值只用 pts[0]/pts[1]），裁剪用它们的包围矩形
+            let pts: Vec<(f32, f32)> = refs
+                .iter()
+                .filter_map(|r| {
+                    let (id, pin) = r.split_once('.')?;
+                    let el = &self.scene.elements[*elem_index.get(id)?];
+                    let sym = self.lib.symbol_for(el);
+                    el.pin_world(&sym, pin, scale)
+                })
+                .take(2)
+                .collect();
+            if pts.len() >= 2 {
+                let span = (pts[0].0.min(pts[1].0), pts[0].1.min(pts[1].1), pts[0].0.max(pts[1].0), pts[0].1.max(pts[1].1));
+                if !vis(span) {
+                    continue;
+                }
+                // 锚点：默认两引脚中点；落在元件包围盒内时沿该网实际走线找空白处（render/label_layout.rs）。
+                // 命中测试（net_label_at）复用本函数输出的同一标签列表，所以重命名点击位置自动一致。
+                let default = ((pts[0].0 + pts[1].0) / 2.0, (pts[0].1 + pts[1].1) / 2.0);
+                let net_segs: Vec<crate::render::label_layout::WSeg> =
+                    segs_all.iter().filter(|s| &s.net == net).map(|s| (s.a, s.b)).collect();
+                let anchor = crate::render::label_layout::net_label_anchor(default, &net_segs, &elem_boxes, 4.0);
+                let m = rel(self.w2s(anchor));
+                out.push((m.0 - 14.0, m.1 - 8.0, net.clone(), rgba_u32(net_color(net)), t::FS_XS, false, Some(net.clone())));
+            }
+        }
+        // 子图标签（标题 + 端口名）
+        for sh in &self.scene.subsheets {
+            if !vis(sh.rect()) {
+                continue;
+            }
+            let (x0, y0, _x1, _y1) = sh.rect();
+            let p = rel(self.w2s((x0, y0)));
+            out.push((p.0 + 8.0, p.1 + 12.0, format!("▣ {}", sh.name), t::TEXT(), t::FS_SM, false, None));
+            for port in &sh.ports {
+                let pos = sh.port_pos(port);
+                let s0 = rel(self.w2s(pos));
+                let dir = if port.side == crate::model::PortSide::Left { 1.0 } else { -1.0 };
+                out.push((s0.0 + dir * 22.0, s0.1 - 20.0, port.name.clone(), t::TEXT2(), t::FS_XS, false, None));
+            }
+        }
+        // 总线标签
+        for bus in &self.scene.buses {
+            if let (Some(a), Some(b)) = (bus.points.first(), bus.points.last()) {
+                let c = ((a.0 + b.0) / 2.0, (a.1 + b.1) / 2.0);
+                if !vis((c.0, c.1, c.0, c.1)) {
+                    continue;
+                }
+                let mid = rel(self.w2s(c));
+                out.push((mid.0, mid.1 - 24.0, format!("⧉ {}", bus.name), t::ACCENT(), t::FS_XS, true, None));
+            }
+        }
+        // 网络标签（local / global）
+        for l in &self.scene.net_labels {
+            if !vis((l.x, l.y, l.x, l.y)) {
+                continue;
+            }
+            if let Some(p) = Some(rel(self.w2s((l.x, l.y)))) {
+                let txt = if l.kind.is_global() { format!("◈ {}", l.text) } else { l.text.clone() };
+                // 联动高亮：标签所属网被选中 → 强调色 + 加粗（与波形行共用 net_highlighted 判定）
+                let hl = self.net_highlighted(&l.net);
+                let color = if hl || l.kind.is_global() { t::ACCENT() } else { t::SIGNAL() };
+                out.push((p.0, p.1 - 10.0, txt, color, t::FS_XS, hl || l.kind.is_global(), None));
+            }
+        }
+        // 标尺刻度：顶部（x）与左侧（y）
+        let mut step = 10.0f32;
+        while step * self.zoom < 60.0 {
+            step *= 2.0;
+        }
+        let ox = t::CANVAS_X + t::RULER;
+        let oy = t::CANVAS_Y + t::RULER;
+        let w0 = (t::CANVAS_X - ox) / self.zoom + self.cam.0;
+        let w1 = (t::CANVAS_X + t::CANVAS_W - ox) / self.zoom + self.cam.0;
+        let mut v = (w0 / step).floor() * step;
+        while v < w1 {
+            let sx = ox + (v - self.cam.0) * self.zoom;
+            out.push((sx + 3.0 - t::CANVAS_X, t::RULER - 5.0, format!("{v:.0}"), t::TEXT3(), t::FS_XS, false, None));
+            v += step;
+        }
+        let h0 = (t::CANVAS_Y - oy) / self.zoom + self.cam.1;
+        let h1 = (t::CANVAS_Y + t::CANVAS_H - oy) / self.zoom + self.cam.1;
+        let mut v = (h0 / step).floor() * step;
+        while v < h1 {
+            let sy = oy + (v - self.cam.1) * self.zoom;
+            out.push((2.0, sy + 10.0 - t::CANVAS_Y, format!("{v:.0}"), t::TEXT3(), t::FS_XS, false, None));
+            v += step;
+        }
+        // 文字避让：网名标签固定（可点击/命中按其位置），其余与已放置文字相交时错开（纯几何，render/label_layout.rs）
+        let boxes: Vec<_> = out.iter().map(|(x, y, txt, ..)| crate::render::label_layout::text_box(*x, *y, txt)).collect();
+        let fixed: Vec<bool> = out.iter().map(|l| l.6.is_some()).collect();
+        for (l, d) in out.iter_mut().zip(crate::render::label_layout::resolve(&boxes, &fixed)) {
+            l.0 += d.0;
+            l.1 += d.1;
+        }
+        // 最终按标签自身锚点裁剪：宽元件/长网可能包围盒与视口相交、但标签锚点（取中心）落在画布外很远，
+        // 画布容器 overflow_hidden 本来就看不见；避让已在上面完成，这里只丢弃不可见项。
+        if cull {
+            let m = OVERLAY_CULL_MARGIN;
+            out.retain(|l| (-m..=t::CANVAS_W + m).contains(&l.0) && (-m..=t::CANVAS_H + m).contains(&l.1));
+        }
+        out
+    }
+
+
+    /// 画布区域：背景 Prim + 叠加文本 + 鼠标/滚轮绑定。
+    pub fn canvas_area(&mut self, cx: &mut Context<Self>) -> impl IntoElement {
+        // 文本叠加层（相对画布容器；扣掉画布原点）
+        let mut labels = div().absolute().left(px(0.)).top(px(0.)).size_full();
+        let mut legend = div().absolute().left(px(t::CANVAS_W - 250.0)).top(px(t::RULER + 6.0)).flex().items_center().gap_3();
+        for (label, color) in [("电源", t::POWER()), ("地", t::GROUND()), ("信号", t::SIGNAL()), ("LED", t::LED())] {
+            let label = self.t(label);
+            legend = legend.child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_1()
+                    .child(div().w(px(12.0)).h(px(2.0)).bg(rgb(color)))
+                    .child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT3())).child(label)),
+            );
+        }
+        labels = labels.child(legend);
+        // 选中线的拖拽手柄：小方块（拐点/段中点），按下即可拖
+        for (net, grab, p) in self.wire_handles() {
+            let rel = self.w2s(p);
+            let (lx, ly) = (rel.0 - t::CANVAS_X, rel.1 - t::CANVAS_Y);
+            let net2 = net.clone();
+            let is_corner = matches!(grab, crate::app::types::WireGrab::Corner { .. });
+            let is_endpoint = matches!(grab, crate::app::types::WireGrab::Endpoint { .. });
+            labels = labels.child(
+                div()
+                    .absolute()
+                    .left(px(lx - if is_endpoint { 5.0 } else { 4.0 }))
+                    .top(px(ly - if is_endpoint { 5.0 } else { 4.0 }))
+                    .w(px(if is_endpoint { 10.0 } else { 8.0 }))
+                    .h(px(if is_endpoint { 10.0 } else { 8.0 }))
+                    .rounded(px(if is_corner { 2.0 } else if is_endpoint { 0.0 } else { 4.0 }))
+                    .bg(rgb(if is_endpoint { t::LED() } else if is_corner { t::ACCENT() } else { t::SIGNAL() }))
+                    .border_1()
+                    .border_color(rgb(t::BG0()))
+                    .cursor(gpui_kit::CursorStyle::ClosedHand)
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(move |this, ev: &MouseDownEvent, _w, cx| {
+                            let s = (f32::from(ev.position.x), f32::from(ev.position.y));
+                            let world = this.s2w(s);
+                            this.begin_net_drag_grab(net2.clone(), grab, s, world, cx);
+                        }),
+                    ),
+            );
+        }
+        for (x, y, txt, color, size, chip, net) in self.overlay_labels_with_net() {
+            let mut el = div()
+                .absolute()
+                .left(px(x))
+                .top(px(y))
+                .text_size(px(size))
+                .text_color(rgb(color))
+                .child(txt);
+            if chip {
+                el = el.px_1().rounded(px(3.0)).bg(rgb(t::BG2()));
+            }
+            if let Some(net) = net {
+                let net2 = net.clone();
+                el = el
+                    .cursor(gpui_kit::CursorStyle::PointingHand)
+                    .hover(|st| st.bg(rgb(t::BG3())))
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(move |this, ev: &MouseDownEvent, _w, cx| {
+                            let s = (f32::from(ev.position.x), f32::from(ev.position.y));
+                            let world = this.s2w(s);
+                            // 双击永远用于重命名；单击时若压在器件上则让位给器件选择
+                            if ev.click_count < 2 && this.hit(world).is_some() {
+                                return;
+                            }
+                            if ev.click_count >= 2 {
+                                this.renaming_net = Some(net2.clone());
+                                this.rename_buffer = net2.clone();
+                                this.selected_nets = vec![net2.clone()];
+                                this.status = this.t("重命名连线：输入新网名，回车确认");
+                            } else {
+                                this.start_net_drag(net2.clone(), s, world, ev.modifiers.shift, cx);
+                            }
+                            cx.notify();
+                        }),
+                    );
+            }
+            labels = labels.child(el);
+        }
+        let (rubber, ghost) = self.drag_session.as_ref().and_then(DragSession::as_element).map_or((None, Vec::new()), |d| {
+            let widest = self.hover.unwrap_or((0.0, 0.0));
+            if d.kind == DragKind::Rubber {
+                (Some((d.start_world.0, d.start_world.1, widest.0, widest.1)), Vec::new())
+            } else if d.kind == DragKind::Move {
+                // 元件是实时拖动的（标签也实时跟随），不再画原位 ghost，避免"快慢对不上"
+                (None, Vec::new())
+            } else {
+                (None, Vec::new())
+            }
+        });
+        // 拉线预览：正交模式走 A* 实时避让（与松手提交同一函数），45° 模式斜走（见 app/wire_route.rs）
+        let wire_preview: Option<Vec<(f32, f32)>> = self.wire_preview_points();
+        let values = self.elem_values();
+        let (pins, nodes) = self.sample().map(|s| (s.pins.clone(), s.nodes.clone())).unwrap_or_default();
+        let segs_cached = self.segs_shared();
+        let seg_index = self.seg_index_shared();
+        let inp = crate::render::prim::PrimsInput {
+            lib: &self.lib,
+            scene: &self.scene,
+            cam: self.cam,
+            zoom: self.zoom,
+            selected: &self.selected,
+            rubber,
+            ghost: &ghost,
+            wire_preview: wire_preview.as_deref(),
+            values: Some(&values),
+            pins: &pins,
+            nodes: &nodes,
+            selected_nets: &self.selected_nets,
+            hover_net: self.hover_net.as_deref(),
+            hover_pin: self.hover_pin,
+            erc_marks: &self.erc_markers(),
+            probes: &self.probes,
+            show_grid: self.show_grid,
+            cull: true,
+            segs: Some(&segs_cached[..]),
+            seg_index: Some(&seg_index),
+        };
+        // 底图按（场景签名 + 视图）缓存；叠加层每帧重建
+        let key = crate::app::render_cache::view_key(
+            crate::app::render_cache::scene_signature(&self.scene),
+            self.cam,
+            self.zoom,
+            (u64::from(self.show_grid) | ((self.sample_idx as u64) << 1))
+                ^ crate::app::render_cache::style_flags(self.settings.theme(), self.settings.font_scale).rotate_left(17),
+        );
+        let cam = self.cam;
+        let zoom = self.zoom;
+        let base = self.prim_cache.base(key, || {
+            let mut v = crate::render::prim::build_base_prims(&inp);
+            v.extend(crate::render::ruler::ruler_prims(cam, zoom));
+            v
+        });
+        let overlay = crate::render::prim::build_overlay_prims(&inp);
+        if std::env::var("ZS_GUI_PERF_CACHE").is_ok() {
+            eprintln!(
+                "cache: base {} prims · hits {} · misses {}",
+                base.len(),
+                self.prim_cache.hits,
+                self.prim_cache.misses
+            );
+        }
+        let cursor = if self.space_held {
+            gpui_kit::CursorStyle::OpenHand
+        } else {
+            match self.tool {
+                crate::app::types::Tool::Wire => gpui_kit::CursorStyle::Crosshair,
+                crate::app::types::Tool::Pan => gpui_kit::CursorStyle::OpenHand,
+                _ if self.drag_session.as_ref().map(|s| s.as_net().is_some()).unwrap_or(false) => gpui_kit::CursorStyle::ClosedHand,
+                _ if self.hover_net.is_some() || self.hover_pin.is_some() => gpui_kit::CursorStyle::PointingHand,
+                _ => gpui_kit::CursorStyle::Arrow,
+            }
+        };
+        div()
+            .id("schematic-canvas")
+            .role(Role::Canvas)
+            .aria_label(self.t("原理图画布"))
+            .flex_1()
+            .relative()
+            .overflow_hidden()
+            .cursor(cursor)
+            .child(
+                canvas(|_, _, _| {}, move |_, _, window: &mut Window, _| {
+                    paint_prims(window, &base);
+                    paint_prims(window, &overlay);
+                })
+                .size_full(),
+            )
+            .child(labels)
+            .on_mouse_down(MouseButton::Left, cx.listener(Self::on_down))
+            .on_mouse_move(cx.listener(Self::on_move))
+            .on_mouse_up(MouseButton::Left, cx.listener(Self::on_up))
+            .on_mouse_down(MouseButton::Middle, cx.listener(Self::on_middle_down))
+            .on_mouse_down(MouseButton::Right, cx.listener(Self::on_right_down))
+            .on_mouse_move(cx.listener(Self::on_move))
+            .on_mouse_up(MouseButton::Left, cx.listener(Self::on_up))
+            .on_mouse_up(MouseButton::Middle, cx.listener(Self::on_middle_up))
+            .on_scroll(cx.listener(Self::on_wheel))
+    }
+}
+
+/// 叠加文字视口裁剪边距（屏幕像素）：锚点在画布外这一半距离内仍生成，容纳标签相对锚点的偏移与避让位移。
+/// 与 overlay_cull_tests.rs 的 `M` 对应（测试断言所有标签都落在画布外扩 M 以内）。
+const OVERLAY_CULL_MARGIN: f32 = 120.0;
+
+/// 叠加文本：(x, y, 文本, 颜色, 字号, 是否粗体, 所属网)。
+pub(crate) type OverlayLabel = (f32, f32, String, u32, f32, bool, Option<String>);

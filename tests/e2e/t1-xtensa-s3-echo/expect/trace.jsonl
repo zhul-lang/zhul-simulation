@@ -1,0 +1,4 @@
+{"t_us":0,"kind":"uart_line","port":"UART0","text":"S3-ECHO","partial":false}
+{"t_us":250,"kind":"uart_line","port":"UART0","text":"Hi","partial":true}
+{"t_us":250,"kind":"run_stop","reason":"cycle_budget","instructions":60000,"cycles":60000,"detail":"core=xtensa steps=60000"}
+{"t_us":250,"kind":"summary","instructions":60000,"cycles":60000,"faults":0}

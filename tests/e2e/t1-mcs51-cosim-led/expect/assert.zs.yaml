@@ -1,0 +1,40 @@
+schema_version: "1.0"
+
+test:
+  id: "t1.mcs51.cosim_led_branch"
+  component: "stc/stc8h8k64u"
+  level: "firmware_e2e"
+  timeout_ms: 10
+  setup:
+    seed: 20261116
+
+circuit:
+  elements:
+    - id: "U1"
+      component: "stc/stc8h8k64u"
+      pins: { "3v3": "VCC", gnd: "GND", P3_4: "LED_K" }
+
+actions:
+  - step: "200us"
+
+assertions:
+  # ① 固件确实拉低了 P3.4（统一 trace 事件）。
+  - type: "event_sequence"
+    sequence: ["pin:P3.4=low"]
+    note: "zhul 8051 的 `led.low()` = `CLR P3.4`；trace 里是 {\"kind\":\"pin\",\"port\":3,\"pin\":4,\"level\":\"low\"}"
+
+  # ② 电路解出来的引脚电平/电压（**不是固件写的值**）。
+  - type: "pin_electrical"
+    pin: "P3.4"
+    level: "low"
+    min_v: 0.15
+    max_v: 0.35
+    note: "推挽拉低 ⇒ 节点 ≈0.23 V：求解器把推挽输出建成**有导通电阻的 MOS**，不是理想 0 Ω"
+
+  # ③ 元件观测量：330Ω 上的电流 ≈3.3V/330Ω = 10 mA。
+  - type: "observable"
+    id: "R_led"
+    field: "current_a"
+    min: 0.0090
+    max: 0.0096
+    note: "≈9.3 mA（3.3V−0.23V）/330Ω；同理不是理想 10 mA"

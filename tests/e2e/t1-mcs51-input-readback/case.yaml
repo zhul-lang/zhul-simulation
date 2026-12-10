@@ -1,0 +1,47 @@
+schema_version: "1.0"
+
+# **8051 准双向口输入读回**用例（2026-11-17 第十八轮）：
+# 固件读 P1.0（外部 10k 上拉到 3.3V），把结果镜像到 P1.2。
+# 闭环：电路解出高 → 仿真写回端口读值 → 固件读到高 → 输出 P1.2 变高。
+case:
+  id: "t1.mcs51.input_readback_mirror"
+  class: "boot"
+  intent: >
+    守「电路解出的引脚电平 → 固件读 Pn → 输出行为随动」这条契约：
+    外部上拉 ⇒ 固件 `btn.is_high()` 为真 ⇒ P1.2 拉高（旧模型读端口只会拿到输出锁存）。
+
+firmware:
+  image: "image/input-readback.hex"
+  sha256: "ddd9809b2ace5b8d3eacdb3ec986f888115e1c1cbcf506dd0292be0f46b1ce7a"
+  provenance:
+    note: >
+      由 zhul 仓库 `zl build --release --target stc/mcs51` 产出（源码：`periph btn: Gpio.Input on chip.p1_0`
+      + `periph led: Gpio.Output on chip.p1_2` + 先 `led.low()` 再 `if btn.is_high() { led.high() }`）。
+
+variants: []
+
+circuit:
+  netlist: "circuit.net.json"
+  cosim: true
+  config:
+    mcu:
+      model: "stc/stc8h8k64u"
+      clock_hz: 24000000
+    circuit:
+      supply: { vcc: 3.3, ground_net: "GND" }
+      solver: { fidelity: "simplified_electrical", max_step: "10us" }
+    capabilities:
+      trace.output:
+        provider: "headless"
+        path: "out/t1-mcs51-input-readback.trace.jsonl"
+        format: "jsonl"
+
+inject: []
+
+run:
+  virtual_time_limit: "500us"
+  seed: 20261116
+
+expect:
+  assert: "expect/assert.zs.yaml"
+  trace: "expect/trace.jsonl"

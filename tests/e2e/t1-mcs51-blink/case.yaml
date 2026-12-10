@@ -1,0 +1,46 @@
+schema_version: "1.0"
+
+# **MCS-51（8051 / STC8H）核的 E2E 用例**（2026-11-16 第五轮）：
+# 同一套 case.yaml / trace / 断言管道，按 `circuit.config.mcu.model` 选到 8051 核。
+#
+# 固件是 zhul 自研 8051 后端（`zl-cgen-8051`）产出的真实产物：P3.4 软件延时翻转。
+case:
+  id: "t1.mcs51.blink_pin_toggle"
+  class: "boot"
+  intent: >
+    守「zhul 8051 产物 → 装载 → 执行 → 引脚事件可断言」这条契约：
+    P3.4 必须在虚拟时间里交替翻转（低电平点亮），且 3 秒虚拟时间内至少 2 次。
+
+firmware:
+  image: "image/blink-8051.hex"
+  sha256: "8cc4d02cee7d46f70de3bf1b6ec0d9842ee3a271fdd4de29bda18d95c06398b9"
+  provenance:
+    note: >
+      由 zhul 仓库 `tools/onboard-8051.sh` 用 `zl build --release --target stc/mcs51` 产出
+      （源码：P3.4 软件延时翻转；bin 126 B，SHA-256 f6019244…）。
+
+variants: []
+
+circuit:
+  netlist: "circuit.net.yaml"
+  config:
+    mcu:
+      model: "stc/stc8h8k64u"
+      clock_hz: 24000000
+    circuit:
+      supply: { vcc: 3.3, ground_net: "GND" }
+    capabilities:
+      trace.output:
+        provider: "headless"
+        path: "out/t1-mcs51-blink.trace.jsonl"
+        format: "jsonl"
+
+inject: []
+
+run:
+  virtual_time_limit: "1s"
+  seed: 20261116
+
+expect:
+  assert: "expect/assert.zs.yaml"
+  trace: "expect/trace.jsonl"

@@ -1,0 +1,111 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zhul-simulation.dev/spec/schema/circuit-test.schema.json",
+  "title": "电路级测试用例 tests/*.yaml",
+  "description": "对元器件的电气与行为断言只有四层里的第 3、4 层（时间行为 / 电路集成）需要本文件；第 1、2 层由 component.schema.json + model.schema.json 约束。断言阈值必须由求解器算出的量参与判定，禁止「按配置直接返回预期值」。",
+  "type": "object",
+  "required": ["schema_version", "test"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+$" },
+    "test": {
+      "type": "object",
+      "required": ["id", "component"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z][a-z0-9_.]*$" },
+        "component": { "type": "string", "description": "被测元器件 id（或 *.zspkg 相对路径）" },
+        "level": {
+          "enum": ["definition", "model_unit", "time_behavior", "circuit_integration", "firmware_e2e"],
+          "description": "前四层针对单个元器件及其连接（见 docs/15§1）；firmware_e2e 是第 5 层：针对**一份固件在一张电路上**的端到端行为（见 docs/19）。两者共用同一套断言类型，但失败含义不同：前四层说明器件或接线错了，第 5 层说明固件或整机契约错了"
+        },
+        "timeout_ms": { "type": "number", "description": "虚拟时间上限；用于捕获不收敛/死锁，不依赖墙钟" },
+        "setup": { "$ref": "#/$defs/setup" },
+        "actions": { "type": "array", "items": { "$ref": "#/$defs/action" } },
+        "assertions": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/assertion" } }
+      }
+    }
+  },
+  "$defs": {
+    "setup": {
+      "type": "object",
+      "description": "声明电路初始条件，不是断言。求解器仍要真的解一遍。",
+      "additionalProperties": true,
+      "properties": {
+        "supply_voltage": { "type": "number" },
+        "temperature_c": { "type": "number" },
+        "ground": { "type": "string" },
+        "nodes": { "type": "object", "additionalProperties": { "type": "number" } },
+        "seed": { "type": "integer", "description": "确定性种子；有随机行为的器件（噪声、抖动）必须给它，否则报 E-Y3601" }
+      }
+    },
+    "action": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "connect": {
+          "type": "object",
+          "required": ["from", "to"],
+          "additionalProperties": false,
+          "properties": {
+            "from": { "type": "string", "description": "端子引用，例如 gpio.output / led.anode / net.VCC" },
+            "to": { "type": "string" }
+          }
+        },
+        "disconnect": { "type": "object", "additionalProperties": true },
+        "drive": {
+          "type": "object",
+          "required": ["pin", "level"],
+          "additionalProperties": false,
+          "properties": {
+            "pin": { "type": "string" },
+            "level": { "enum": ["low", "high", "high_z", "unknown"] },
+            "at": { "type": "string", "description": "虚拟时间点，例如 \"1ms\"" }
+          }
+        },
+        "drive_analog": {
+          "type": "object",
+          "required": ["pin", "voltage"],
+          "additionalProperties": false,
+          "properties": { "pin": { "type": "string" }, "voltage": { "type": "number" }, "at": { "type": "string" } }
+        },
+        "acquire_bus": { "type": "object", "additionalProperties": true, "description": "I²C/SPI 主设备发起事务，用于显示屏/传感器类元器件" },
+        "user_input": { "type": "object", "additionalProperties": true, "description": "按键按下 / 旋钮转动" },
+        "step": { "type": "string", "description": "推进虚拟时间，例如 \"10ms\"" },
+        "reset": { "type": "boolean" }
+      },
+      "oneOf": [
+        { "required": ["connect"] }, { "required": ["disconnect"] }, { "required": ["drive"] },
+        { "required": ["drive_analog"] }, { "required": ["acquire_bus"] }, { "required": ["user_input"] },
+        { "required": ["step"] }, { "required": ["reset"] }
+      ]
+    },
+    "assertion": {
+      "type": "object",
+      "required": ["type"],
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "enum": [
+            "pin_state", "voltage_range", "current_range", "resistance_check",
+            "event_sequence", "time_interval", "pulse_width", "frequency_range",
+            "framebuffer_match", "audio_signal_check", "state_stability"
+          ]
+        },
+        "across": { "type": "array", "items": { "type": "string" } },
+        "through": { "type": "string" },
+        "pin": { "type": "string" },
+        "expected": {},
+        "min": { "type": "number" },
+        "max": { "type": "number" },
+        "within": { "type": "string" },
+        "stable_for": { "type": "string" },
+        "sequence": { "type": "array", "items": { "type": "string" } },
+        "region": { "type": "object", "additionalProperties": true },
+        "tolerance": { "type": "number", "description": "数值容差。仿真不是真机：容差必须显式写出，不允许默认零容差（E-Y3602）" },
+        "note": { "type": "string" },
+        "required_on_device": { "type": "boolean", "description": "标记「这一条只有真机能算数」，仿真里只作回归护栏（见 docs/15§5 诚实边界清单）" }
+      }
+    }
+  }
+}

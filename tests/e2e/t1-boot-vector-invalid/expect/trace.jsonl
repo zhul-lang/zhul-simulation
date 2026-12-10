@@ -1,0 +1,2 @@
+{"t_us":0,"kind":"diagnostic","code":"E-Y1006"}
+{"t_us":0,"kind":"run_stop","reason":"fault","instructions":0,"cycles":0,"detail":"tests/e2e/t1-boot-vector-invalid/image/firmware.hex: 向量表第 0 项（初始栈顶）非法"}

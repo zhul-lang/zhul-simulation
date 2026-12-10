@@ -1,0 +1,44 @@
+schema_version: "1.0"
+
+# **AVR Timer1 Fast PWM（OC1A=PB1，1 kHz 呼吸灯）**用例（2026-11-17 第二十二轮）：
+# 直接跑 zhul 的 `examples/pwm-uno`：`Pwm(hz = 1_000)` + `every 20ms { lamp.set(percent) }`。
+case:
+  id: "t1.avr.pwm_uno"
+  class: "boot"
+  intent: >
+    守「Timer1 计数/比较 → OC1A 引脚波形」这条契约：1 kHz 的 PB1 波形占空比随固件
+    `set(percent)` 变化（每 20 ms ±5%，0→100→0 呼吸）。
+
+firmware:
+  image: "image/pwm-uno.hex"
+  sha256: "1922a730a7cb3d94d2a6a77680e3fe4131f3331bea21c1e94e6e18fb9470d0ea"
+  provenance:
+    note: >
+      由 zhul 仓库 `zl build --release --target zhul/avr` 构建 `examples/pwm-uno` 产出
+      （Timer1 Fast PWM WGM=14、TOP=ICR1=15999、N=1；`lamp.set(percent)` → OCR1A）。
+
+variants: []
+
+circuit:
+  netlist: "circuit.net.yaml"
+  config:
+    mcu:
+      model: "microchip/atmega328p"
+      clock_hz: 16000000
+    circuit:
+      supply: { vcc: 5.0, ground_net: "GND" }
+    capabilities:
+      trace.output:
+        provider: "headless"
+        path: "out/t1-avr-pwm-uno.trace.jsonl"
+        format: "jsonl"
+
+inject: []
+
+run:
+  virtual_time_limit: "100ms"
+  seed: 20261117
+
+expect:
+  assert: "expect/assert.zs.yaml"
+  trace: "expect/trace.jsonl"

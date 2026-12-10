@@ -1,0 +1,39 @@
+assertions:
+  # 这次固件只写 BSRR、不写 CRL/CRH，所以 PA5 按固件配置是浮空输入——
+  # 电路解出来的电平由外部电阻决定，而不是固件以为的那个值。
+  # 固件确实往 PA5 写了 BSRR（想拉低），但它**从不写 CRL/CRH** ——
+  # 引脚仍是复位默认的浮空输入，被 330Ω 上拉到 3.3V。
+  # 于是"固件想写低"和"电路解出来是高"**不一致**，而这正是要断言的事实。
+  - type: "pin_electrical"
+    pin: "PA5"
+    level: "high"
+    min_v: 3.29
+    max_v: 3.31
+    note: "固件写了 BSRR 拉低，但没配置 CRL/CRH → 浮空输入被上拉到 3.3V；断言的是电路解出来的值，与固件意图相反"
+
+  # 模拟输入落在阈值带（30%~70% of 3.3V）→ 必须 unknown，不能当 low
+  - type: "pin_electrical"
+    pin: "PA6"
+    level: "unknown"
+    min_v: 1.6
+    max_v: 1.7
+    note: "分压 1.65V 落在 0.99~2.31V 之间 → unknown（一等公民，不许静默当 low）"
+
+  # 节点电压
+  - type: "node_voltage"
+    node: "LDR"
+    min: 1.6
+    max: 1.7
+    tolerance: 0.01
+    note: "两个 10kΩ 等值分压"
+
+  # 元件观测量：电阻电流
+  - type: "observable"
+    id: "R_div_top"
+    field: "current_a"
+    min: 0.00015
+    max: 0.00018
+    note: "3.3V / 20kΩ = 165µA"
+
+  - type: "note"
+    text: "本用例证明：断言可以落在**电路解出来的量**上，而不只是固件写出的 GPIO 事件"

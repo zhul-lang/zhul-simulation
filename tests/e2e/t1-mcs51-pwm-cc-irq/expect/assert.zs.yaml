@@ -1,0 +1,30 @@
+schema_version: "1.0"
+
+test:
+  id: "t1.mcs51.pwm_cc_interrupt"
+  component: "stc/stc8h8k64u"
+  level: "firmware_e2e"
+  timeout_ms: 10
+  setup:
+    seed: 20261116
+
+circuit:
+  elements:
+    - id: "U1"
+      component: "stc/stc8h8k64u"
+      pins: { "3v3": "VCC", gnd: "GND", P2_2: "PWM2" }
+
+actions:
+  - step: "1ms"
+
+assertions:
+  # 比较中断计数到 2 后点亮 P1.2（`pin:P1.2=high` 是 8051 的数字端口口径）。
+  - type: "event_sequence"
+    sequence: ["pin:P1.2=high"]
+    note: >
+      `Pwm(hz = 1_000, cc_irq = true) on chip.p2_2`：每次 `set()` 写 CCR2 + EGR.UG ⇒
+      CC2IF（SR1.B2）；向量 00D3H 的合成 ISR 读-改-写清 CC2IF 并计数；`irq_count() ≥ 2` 点亮 P1.2。
+
+  - type: "event_sequence"
+    sequence: ["pin:P1.2=high", "run_stop"]
+    note: "点亮后跑到 1ms 虚拟时间预算"

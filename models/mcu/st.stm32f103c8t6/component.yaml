@@ -1,0 +1,71 @@
+schema_version: "1.0"
+
+# 最小可用 MCU 型号包示例。
+#
+# 这份示例的作用是固定「MCU 型号 = 元器件包」这条裁决（见 docs/04§2.1）：
+# 版本、校验和、依赖、权限、运行时 API 版本全部复用元器件包机制，
+# 只有型号专属字段写在 model/mcu.yaml，契约见 spec/schema/mcu-model.schema.json。
+#
+# 它**不是**完整的 C8T6 描述：只列到能表达「GPIOA/USART1 + 复用 + 中断」的程度，
+# 其余外设按同一结构扩展。未与真实 SVD 核对的字段列在 model/mcu.yaml 的 svd_provenance.unverified。
+component:
+  id: "st.stm32f103c8t6"
+  name: "STM32F103C8T6"
+  category: "mcu"
+  model_type: "declarative"
+  version: "0.1.0"
+  model_version: "0.1.0"
+  license: "MIT"
+  summary: "Cortex-M3 / 64K Flash / 20K RAM 的最小型号描述（示例，未与 SVD 全量核对）"
+
+pins:
+  - id: "PA5"
+    number: "15"
+    name: "PA5"
+    electrical_type: "bidirectional"
+    capabilities: ["gpio", "adc", "spi_sck"]
+    aliases: ["SPI1_SCK", "ADC1_IN5"]
+  - id: "PA9"
+    number: "30"
+    name: "PA9"
+    electrical_type: "bidirectional"
+    capabilities: ["gpio", "uart_tx"]
+    aliases: ["USART1_TX", "TIM1_CH2"]
+  - id: "PA10"
+    number: "31"
+    name: "PA10"
+    electrical_type: "bidirectional"
+    capabilities: ["gpio", "uart_rx"]
+    aliases: ["USART1_RX"]
+  - id: "PC13"
+    number: "2"
+    name: "PC13"
+    electrical_type: "bidirectional"
+    capabilities: ["gpio"]
+    aliases: ["TAMPER_RTC"]
+  - id: "VDD"
+    number: "24"
+    name: "VDD"
+    electrical_type: "power_in"
+    voltage_domain: { nominal: 3.3, min: 2.0, max: 3.6 }
+  - id: "VSS"
+    number: "23"
+    name: "VSS"
+    electrical_type: "ground"
+
+model:
+  kind: "declarative"
+  file: "model/mcu.yaml"
+  interfaces: ["electrical", "logic_protocol", "runtime_event"]
+
+runtime_api:
+  electrical: "1.0"
+  logic_protocol: "1.0"
+  runtime_event: "1.0"
+
+provenance:
+  source: "ST 参考手册 RM0008 + STM32F103x8 SVD"
+  datasheet: "STM32F103C8T6 datasheet (LQFP48)"
+  notes: >
+    MCU 型号不是电路元件：它不能被网表当作元器件实例化（E-Y3003）。
+    它在工程里由 zs.toml 的 mcu.model 引用，而不是由 circuit/elements 引用。

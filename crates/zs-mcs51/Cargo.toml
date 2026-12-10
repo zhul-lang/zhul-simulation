@@ -1,0 +1,14 @@
+[package]
+name = "zs-mcs51"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "MCS-51（8051）指令核 + STC8H8K64U 最小外设模型：zhul 自研 8051 后端产物的仿真受测"
+
+[dependencies]
+zs-core = { workspace = true }
+
+[lints]
+workspace = true

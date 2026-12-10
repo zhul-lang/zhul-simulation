@@ -1,0 +1,23 @@
+schema_version: "1.0"
+
+view:
+  name: "dc_source.default"
+  render:
+    kind: "procedural"
+    canvas: [24, 24]
+  bindings:
+    - source: "component.voltage"
+      target: "label"
+      map:
+        kind: "identity"
+    - source: "component.current"
+      target: "outline.width"
+      map:
+        kind: "linear"
+        in_min: 0.0
+        in_max: 0.5
+        out_min: 1.0
+        out_max: 4.0
+  fallback:
+    events: ["component.over_current"]
+    exports: ["jsonl"]

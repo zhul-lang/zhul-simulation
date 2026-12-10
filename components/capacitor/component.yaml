@@ -1,0 +1,68 @@
+schema_version: "1.0"
+
+component:
+  id: "passive.capacitor"
+  name: "Capacitor"
+  category: "passive"
+  model_type: "declarative"
+  version: "1.0.0"
+  model_version: "1.0.0"
+  license: "MIT"
+  summary: "两端电容，i = C·dV/dt；带初始电压与 ESR"
+
+parameters:
+  capacitance:
+    type: "quantity"
+    unit: "F"
+    default: 1.0e-6
+    min: 1.0e-15
+  esr_ohm:
+    type: "quantity"
+    unit: "ohm"
+    default: 0.0
+    min: 0.0
+  initial_voltage:
+    type: "quantity"
+    unit: "V"
+    default: 0.0
+
+pins:
+  - id: "pos"
+    number: "1"
+    name: "+"
+    electrical_type: "passive"
+    direction: "none"
+    drive_mode: "none"
+  - id: "neg"
+    number: "2"
+    name: "-"
+    electrical_type: "passive"
+    direction: "none"
+    drive_mode: "none"
+
+model:
+  kind: "declarative"
+  file: "models/capacitor.yaml"
+  interfaces: ["electrical"]
+
+footprints:
+  - file: "footprints/radial.yaml"
+    name: "radial.through_hole"
+    pin_map:
+      pos: "P1"
+      neg: "P2"
+
+symbols:
+  - file: "symbols/capacitor.yaml"
+    name: "capacitor.iec"
+
+views:
+  - file: "views/capacitor.yaml"
+    name: "capacitor.default"
+
+runtime_api:
+  electrical: "1.0"
+
+provenance:
+  source: "内置基础元件"
+  notes: "储能元件 = 状态变量，必须按虚拟时间积分；积分法在模型里声明，实际选择记入 trace"

@@ -1,0 +1,9 @@
+{
+  "format": "znet/1",
+  "ground": "GND",
+  "io_v": 3.3,
+  "elements": [
+    {"id": "V1", "kind": "vsource", "pins": ["V5", "GND"], "voltage_v": 5.0},
+    {"id": "D1", "kind": "led", "pins": ["V5", "GND"], "forward_voltage_v": 2.0}
+  ]
+}

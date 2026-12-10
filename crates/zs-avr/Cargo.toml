@@ -1,0 +1,13 @@
+[package]
+name = "zs-avr"
+description = "zhul-simulation 的 AVR（ATmega328P）执行核：吃 zl-cgen-avr 产物，产出统一 trace"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+zs-core.workspace = true
+
+[lints]
+workspace = true

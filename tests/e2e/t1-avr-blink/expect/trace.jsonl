@@ -1,0 +1,3 @@
+{"t_us":0,"kind":"gpio","port":"B","pin":5,"level":"high"}
+{"t_us":100,"kind":"run_stop","reason":"cycle_budget","instructions":803,"cycles":1600,"detail":"core=avr steps=803"}
+{"t_us":100,"kind":"summary","instructions":803,"cycles":1600,"faults":0}

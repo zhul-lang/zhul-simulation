@@ -1,0 +1,39 @@
+schema_version: "1.0"
+
+symbol:
+  name: "ssd1306.module"
+  unit_count: 1
+  graphics:
+    - shape: "rect"
+      layer: "body"
+      at: [-40, -30]
+      size: [80, 60]
+    - shape: "rect"
+      layer: "background"
+      at: [-32, -22]
+      size: [64, 32]
+    - shape: "text"
+      layer: "foreground"
+      text: "OLED 128x64"
+      at: [-30, 28]
+  pins:
+    - id: "scl"
+      at: [-60, -18]
+      rotation: 0
+      length: 20
+      style: "clock"
+    - id: "sda"
+      at: [-60, -6]
+      rotation: 0
+      length: 20
+      style: "line"
+    - id: "vcc"
+      at: [0, -50]
+      rotation: 270
+      length: 20
+      style: "line"
+    - id: "gnd"
+      at: [0, 50]
+      rotation: 90
+      length: 20
+      style: "line"

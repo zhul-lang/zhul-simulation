@@ -1,0 +1,44 @@
+schema_version: "1.0"
+
+# **AVR ADC（`AnalogIn::read()`）**用例（2026-11-17 第二十三轮）：
+# 固件读 ADC0（PC0），过半量程（512/1023）就保持点亮 PB3；仿真侧默认 ADC 原始码 768。
+case:
+  id: "t1.avr.adc_read"
+  class: "boot"
+  intent: >
+    守「ADSC 启动 → 转换完成写 ADCL/ADCH + ADIF → 固件读出结果 → 行为随动」这条契约：
+    raw=768 > 512 ⇒ PB3 亮。
+
+firmware:
+  image: "image/adc.hex"
+  sha256: "8aa5394e087d7f5d467d021d296974b5422b8ed874d79e8f8a30151e22b3e8b4"
+  provenance:
+    note: >
+      由 zhul 仓库 `zl build --target zhul/avr` 产出（源码：`periph knob: AnalogIn on chip.pc0` +
+      `let v = knob.read()` + `if v > 512 { led.high() } else { led.low() }`；先 `led.high()` 以产生事件）。
+
+variants: []
+
+circuit:
+  netlist: "circuit.net.yaml"
+  config:
+    mcu:
+      model: "microchip/atmega328p"
+      clock_hz: 16000000
+    circuit:
+      supply: { vcc: 5.0, ground_net: "GND" }
+    capabilities:
+      trace.output:
+        provider: "headless"
+        path: "out/t1-avr-adc.trace.jsonl"
+        format: "jsonl"
+
+inject: []
+
+run:
+  virtual_time_limit: "5ms"
+  seed: 20261117
+
+expect:
+  assert: "expect/assert.zs.yaml"
+  trace: "expect/trace.jsonl"

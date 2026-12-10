@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zhul-simulation.dev/spec/schema/view.schema.json",
+  "title": "外观与渲染配置 views/*.yaml",
+  "description": "只描述「长什么样、怎么把模型算出的物理量映射成可视量」。映射规则必须引用模型的物理量，不得回读 MCU 逻辑电平（见 docs/02§5）。",
+  "type": "object",
+  "required": ["schema_version", "view"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+$" },
+    "view": {
+      "type": "object",
+      "required": ["name", "render"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string" },
+        "render": {
+          "type": "object",
+          "required": ["kind"],
+          "additionalProperties": false,
+          "properties": {
+            "kind": { "enum": ["svg", "raster", "procedural", "text_grid"] },
+            "asset": { "type": "string", "description": "assets/ 下的相对路径（svg / png）" },
+            "canvas": { "type": "array", "items": { "type": "number" } },
+            "layers": { "type": "array", "items": { "type": "object", "additionalProperties": true } }
+          }
+        },
+        "bindings": {
+          "type": "array",
+          "description": "物理量 → 可视量。source 必须来自模型快照字段或求解器输出，不允许是引脚逻辑电平。",
+          "items": {
+            "type": "object",
+            "required": ["source", "target"],
+            "additionalProperties": false,
+            "properties": {
+              "source": { "type": "string", "description": "例如 component.current / component.brightness / component.voltage_drop" },
+              "target": { "type": "string", "description": "例如 fill_color / opacity / text" },
+              "map": {
+                "type": "object",
+                "required": ["kind"],
+                "additionalProperties": false,
+                "properties": {
+                  "kind": { "enum": ["identity", "linear", "gamma", "lookup", "color_ramp"] },
+                  "in_min": { "type": "number" },
+                  "in_max": { "type": "number" },
+                  "out_min": { "type": "number" },
+                  "out_max": { "type": "number" },
+                  "gamma": { "type": "number" },
+                  "ramp": { "type": "array", "items": { "type": "object", "additionalProperties": true } }
+                }
+              }
+            }
+          }
+        },
+        "fallback": {
+          "type": "object",
+          "description": "无头 Provider 下的默认呈现（CLI 必须能只靠这一节工作）",
+          "additionalProperties": false,
+          "properties": {
+            "events": { "type": "array", "items": { "type": "string" } },
+            "exports": { "type": "array", "items": { "enum": ["jsonl", "png", "ppm", "wav", "csv"] } }
+          }
+        }
+      }
+    }
+  }
+}

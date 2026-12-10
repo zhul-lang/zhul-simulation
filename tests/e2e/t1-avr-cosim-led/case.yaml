@@ -1,0 +1,47 @@
+schema_version: "1.0"
+
+# **AVR × 电路联合仿真**首条用例（2026-11-16 第十三轮）：
+# 固件把 PB5（UNO 的 D13）推挽拉低，网表是 5V—330Ω—PB5 的 LED 支路。
+# 断言落在**电路解出来的量**上：PB5 节点电压与电阻电流。
+case:
+  id: "t1.avr.cosim_led_branch"
+  class: "boot"
+  intent: >
+    守「AVR 引脚事件 → 网表求解 → 电气观测量可断言」这条契约：
+    固件拉低 PB5 后，电路必须解出 PB5 低电平节点电压与 LED 支路电流。
+
+firmware:
+  image: "image/gpio-low.hex"
+  sha256: "72daf7518f4eccaa6ce00cbd4910ee5ee42b9c66d0172f5a36227fac7645ec8c"
+  provenance:
+    note: >
+      由 zhul 仓库 `zl build --target zhul/avr` 产出（源码：`periph led: Gpio.Output on chip.pb5` +
+      `led.high(); led.low(); loop {}`；bin 92 B）。
+
+variants: []
+
+circuit:
+  netlist: "circuit.net.json"
+  cosim: true
+  config:
+    mcu:
+      model: "microchip/atmega328p"
+      clock_hz: 16000000
+    circuit:
+      supply: { vcc: 5.0, ground_net: "GND" }
+      solver: { fidelity: "simplified_electrical", max_step: "10us" }
+    capabilities:
+      trace.output:
+        provider: "headless"
+        path: "out/t1-avr-cosim.trace.jsonl"
+        format: "jsonl"
+
+inject: []
+
+run:
+  virtual_time_limit: "200us"
+  seed: 20261116
+
+expect:
+  assert: "expect/assert.zs.yaml"
+  trace: "expect/trace.jsonl"

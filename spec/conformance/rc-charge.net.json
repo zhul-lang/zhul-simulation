@@ -1,0 +1,12 @@
+{
+  "format": "znet/1",
+  "ground": "GND",
+  "elements": [
+    {"id": "V1", "kind": "vsource", "pins": ["IN", "GND"], "voltage_v": 3.3},
+    {"id": "R1", "kind": "resistor", "pins": ["IN", "OUT"],
+     "resistance_ohm": {"nominal": 1000, "tolerance": 0.01}},
+    {"id": "C1", "kind": "capacitor", "pins": ["OUT", "GND"],
+     "capacitance_f": {"nominal": 1e-6, "tolerance": 0.10, "dist": "gaussian"},
+     "ic_v": 0.0}
+  ]
+}

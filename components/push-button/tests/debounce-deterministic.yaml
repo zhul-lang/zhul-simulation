@@ -1,0 +1,55 @@
+schema_version: "1.0"
+
+# 交互元件的确定性验收：同一个 seed 必须给出同一个按下沿与同一段抖动波形。
+# 这条用例守的是「可复现」这条底线 —— 仿真里出现真随机就等于测试会随机红绿。
+test:
+  id: "push_button.debounce_is_deterministic"
+  component: "indicator.push_button"
+  level: "time_behavior"
+  timeout_ms: 50
+  setup:
+    seed: 4242
+    supply_voltage: 3.3
+    ground: "GND"
+    nodes:
+      VCC: 3.3
+      GND: 0.0
+
+circuit:
+  elements:
+    - id: "V1"
+      component: "passive.dc_source"
+      pins: { pos: "VCC", neg: "GND" }
+      parameters: { voltage: 3.3 }
+    - id: "R1"
+      component: "passive.resistor"
+      pins: { a: "VCC", b: "SENSE" }
+      parameters: { resistance: 10000 }
+    - id: "SW1"
+      component: "indicator.push_button"
+      pins: { a: "SENSE", b: "GND" }
+      parameters: { bounce_ms: 5, bounce_seed: 4242 }
+
+actions:
+  - user_input:
+      component: "SW1"
+      state: "pressed"
+      at: "1ms"
+  - step: "20ms"
+
+assertions:
+  - type: "voltage_range"
+    across: ["SENSE", "GND"]
+    min: 0.0
+    max: 0.3
+    tolerance: 0.05
+    note: "按下后触点闭合，SENSE 被拉到地"
+
+  - type: "state_stability"
+    pin: "SENSE"
+    stable_for: "10ms"
+    note: "抖动窗口（5 ms）之后必须稳定，不允许持续抖动"
+
+  - type: "event_sequence"
+    sequence: ["component.state_changed"]
+    note: "抖动消除后只产生一次状态变化事件"

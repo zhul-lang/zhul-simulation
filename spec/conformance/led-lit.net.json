@@ -1,0 +1,14 @@
+{
+  "format": "znet/1",
+  "ground": "GND",
+  "io_v": 3.3,
+  "elements": [
+    {"id": "V1", "kind": "vsource", "pins": ["V33", "GND"], "voltage_v": 3.3},
+    {"id": "R1", "kind": "resistor", "pins": ["V33", "A"],
+     "resistance_ohm": {"nominal": 330, "tolerance": 0.05}},
+    {"id": "D1", "kind": "led", "pins": ["A", "GND"], "forward_voltage_v": 2.0}
+  ],
+  "pins": [
+    {"id": "PA5", "node": "A", "drive": "highz"}
+  ]
+}

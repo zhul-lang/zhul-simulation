@@ -1,0 +1,48 @@
+schema_version: "1.0"
+
+# 电容：时间行为测试。这条用例存在的意义是把「虚拟时间 + 数值积分」绑在一起验收 ——
+# RC 充电到 63.2% 需要 tau = RC，任何用真实 sleep 或固定步长蒙过去的实现都会在这里露馅。
+test:
+  id: "capacitor.rc_charge_tau"
+  component: "passive.capacitor"
+  level: "time_behavior"
+  timeout_ms: 200
+  setup:
+    seed: 0
+    supply_voltage: 3.3
+    ground: "GND"
+    nodes:
+      VCC: 3.3
+      GND: 0.0
+
+circuit:
+  elements:
+    - id: "V1"
+      component: "passive.dc_source"
+      pins: { pos: "VCC", neg: "GND" }
+      parameters: { voltage: 3.3 }
+    - id: "R1"
+      component: "passive.resistor"
+      pins: { a: "VCC", b: "MID" }
+      parameters: { resistance: 10000 }
+    - id: "C1"
+      component: "passive.capacitor"
+      pins: { pos: "MID", neg: "GND" }
+      parameters: { capacitance: 1.0e-6, initial_voltage: 0 }
+
+actions:
+  - step: "10ms"
+
+assertions:
+  - type: "voltage_range"
+    across: ["MID", "GND"]
+    min: 2.02
+    max: 2.19
+    tolerance: 0.02
+    note: "tau = R*C = 10 ms；一个 tau 后应到 VCC*(1-1/e) ≈ 2.085 V。容差覆盖积分法差异（后向欧拉偏保守）。"
+
+  - type: "time_interval"
+    across: ["MID", "GND"]
+    expected: "rise_to_0.632_vcc"
+    tolerance: 0.05
+    note: "时间间隔也必须在虚拟时间轴上量，容差 5%"

@@ -1,0 +1,76 @@
+schema_version: "1.0"
+
+# zhul固件的启动与**行为**断言。
+#
+# 这条用例承载用户确认的**交付门槛**：
+#   "zhul blink 固件在zhul-simulation里跑满 10ms 虚拟时间，GPIO 写序列可被断言并与真机一致"
+#
+# 门槛里有一处必须先说清的**时间尺度问题**：`blink` 的任务是 `every 100ms`，
+# 而 10ms 只能让 SysTick 走到第 10 个 tick —— **10ms 窗口内不可能出现任何 GPIO 写入**。
+# 所以本用例把时间上限放到 300ms（足够第 100 个 tick），
+# 同时用 `time_interval` 的下限钉住"至少跑满 10ms 才停"这半条门槛。
+test:
+  id: "t1.boot.zhul_firmware_runs"
+  component: "st.stm32f103c8t6"
+  level: "firmware_e2e"
+  timeout_ms: 300
+  setup:
+    seed: 20261013
+
+circuit:
+  elements:
+    - id: "U1"
+      component: "board.bluepill"
+      pins: { "3v3": "VCC", gnd: "GND", PC13: "LED" }
+
+actions:
+  - step: "300ms"
+
+assertions:
+  # ① 装载与复位：zhul的向量表（SP/Reset）被zhul-simulation正确解读。
+  - type: "event_sequence"
+    sequence: ["image_loaded", "mcu_reset"]
+    note: >
+      zhul ELF 的入口是 Reset_Handler（带 Thumb 位），初始栈顶 0x20005000。
+      zhul-simulation必须从 ELF 记录里读出这两个值，而不是自己猜。
+      （入口地址随产物重建而变，所以断言**不写死数字**——见 CLI 测试里
+      从 ELF 头 e_entry 独立读出来做对照的做法。）
+
+  # ② 停止原因必须可解释且带证据。
+  - type: "event_sequence"
+    sequence: ["run_stop"]
+    note: >
+      run_stop.reason 必须属于已知集合（virtual_time_limit / instruction_budget /
+      peripheral_access / breakpoint / fault）。若是 fault 必须带错误码。
+      绝不允许"跑飞了但说不出为什么"。
+
+  # ③ **交付门槛的核心**：任务真的执行到写 LED 那一步，并产生了可断言的电平。
+  #
+  #    bluepill 的 LED 在 PC13 且**低电平点亮**，`led.set(true)` 会把它拉低。
+  #    限定名 `gpio:PC13=low` 同时约束引脚与电平，避免"有个 gpio 事件就算过"。
+  - type: "event_sequence"
+    sequence: ["gpio:PC13=low"]
+    note: >
+      `blink` 的 100ms 任务里 `led.set(dark(lux))` 会写 GPIO。
+      若这一条失败，说明**任务没有真正执行到写 LED 那一步**——
+      最常见的原因是任务在更早的外设访问上卡住（例如 ADC 读路径），
+      而不是"仿真器没有 GPIO 能力"（GPIO 通路本身由 t1-boot-real-firmware 独立守着）。
+
+  # ④ 时间尺度：至少跑满 10ms（交付门槛的"跑满 10ms"），上限是声明的 300ms。
+  - type: "time_interval"
+    expected: "mcu_reset_to_run_stop"
+    min: 10000.0
+    max: 300001.0
+    tolerance: 10.0
+    required_on_device: true
+    note: >
+      下限 10000 对应交付门槛里"跑满 10ms"这半条：固件必须至少跑满 10ms 才停下。
+      上限是声明的 300ms。真实板上的耗时受总线与时钟树影响，
+      仿真的指令级近似不作为硬件验收依据，因此标 required_on_device。
+
+  # ⑤ 诚实记录：这一层不断言什么。
+  - type: "note"
+    text: >
+      未断言"LED 亮"：引脚电平 = 输出数据寄存器，没有电气求解器就回答不了
+      "这个电平下 LED 亮到什么程度"。PWM 的 `CCRx` 写入以独立的 `pwm_duty` 事件记录，
+      **不假装**等价于引脚上的方波（计数器不跑，见 peripherals.rs 的诚实边界）。

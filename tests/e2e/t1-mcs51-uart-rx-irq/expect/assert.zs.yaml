@@ -1,0 +1,32 @@
+schema_version: "1.0"
+
+test:
+  id: "t1.mcs51.uart_rx_interrupt"
+  component: "stc/stc8h8k64u"
+  level: "firmware_e2e"
+  timeout_ms: 10
+  setup:
+    seed: 20261116
+
+circuit:
+  elements:
+    - id: "U1"
+      component: "stc/stc8h8k64u"
+      pins: { "3v3": "VCC", gnd: "GND", P3_1: "TX" }
+
+actions:
+  - step: "20ms"
+
+assertions:
+  # 接收中断把两个字节都搬进环形缓冲、主循环按顺序取回并回显。
+  - type: "event_sequence"
+    sequence:
+      - "uart_line:UART1:GOT 65"
+      - "uart_line:UART1:GOT 66"
+    note: >
+      ISR 在向量 0023H：读 SBUF → 写 XDATA 环形缓冲（DPTR + head/tail）→ 清 RI；
+      主循环从环里取字节。两个字节都到 ⇒ 覆盖"接收中断 + 环形缓冲 + MOVX"整条链。
+
+  - type: "event_sequence"
+    sequence: ["uart_line:UART1:GOT 66", "run_stop"]
+    note: "两个字节都回显后跑到 100ms 虚拟时间预算（轮询式 TX 在 ES 打开后每字节走超时分支）"

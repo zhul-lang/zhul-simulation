@@ -1,0 +1,29 @@
+schema_version: "1.0"
+
+test:
+  id: "t1.mcs51.uart_tx_interrupt"
+  component: "stc/stc8h8k64u"
+  level: "firmware_e2e"
+  timeout_ms: 10
+  setup:
+    seed: 20261117
+
+circuit:
+  elements:
+    - id: "U1"
+      component: "stc/stc8h8k64u"
+      pins: { "3v3": "VCC", gnd: "GND", P3_1: "UART1_TX" }
+
+actions:
+  - step: "10ms"
+
+assertions:
+  - type: "event_sequence"
+    sequence: ["uart_line:UART1:TX-IRQ"]
+    note: >
+      发送中断把 32 B 发送环逐字节搬空；`TI` 在**停止位发完**才置位（§16.3.1 p.551），
+      所以首字节后主循环有时间把其余字节入环（仿真里每字节 2080 个机器周期 ≈ 1.04 ms @115200）。
+
+  - type: "event_sequence"
+    sequence: ["uart_line:UART1:TX-IRQ", "run_stop"]
+    note: "打完一整行后跑到 10ms 虚拟时间预算"

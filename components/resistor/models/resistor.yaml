@@ -1,0 +1,11 @@
+schema_version: "1.0"
+
+model:
+  kind: "resistor"
+  fidelity: "simplified_electrical"
+  terminals:
+    positive: "a"
+    negative: "b"
+  resistance: "$parameters.resistance"
+  tolerance_percent: "$parameters.tolerance_percent"
+  power_rating_w: "$parameters.power_rating_w"

@@ -1,0 +1,9 @@
+{"t_us":0,"kind":"image_loaded","format":"elf","bytes":4816,"entry":"0x080006F5"}
+{"t_us":0,"kind":"mcu_reset","sp":"0x20005000","reset":"0x080006F5","clock_hz":72000000}
+{"t_us":73,"kind":"gpio","port":"C","pin":13,"level":"high"}
+{"t_us":1000,"kind":"injection","what":"device script @1000us"}
+{"t_us":100069,"kind":"gpio","port":"C","pin":13,"level":"low"}
+{"t_us":200065,"kind":"gpio","port":"C","pin":13,"level":"high"}
+{"t_us":500001,"kind":"uart_line","port":"USART1","text":"hellohellohellohello","partial":true}
+{"t_us":500001,"kind":"run_stop","reason":"virtual_time_limit","instructions":17994469,"cycles":36005102,"detail":"虚拟时间上限 500000us"}
+{"t_us":500001,"kind":"summary","instructions":17994469,"cycles":36005102,"faults":0}

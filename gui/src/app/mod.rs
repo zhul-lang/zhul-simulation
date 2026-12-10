@@ -1,0 +1,33 @@
+//! 编辑器应用层：状态/命令/事件总线/输入/根视图。
+
+pub mod align;
+pub mod autosave;
+pub mod commands;
+pub mod context;
+pub mod drag;
+pub mod history;
+pub mod hit_test;
+pub mod io;
+pub mod net_edit;
+pub mod prefs;
+pub mod sheet_ops;
+pub mod sim_link;
+pub mod editor;
+pub mod settings;
+pub mod wave_export;
+pub mod events;
+pub mod find;
+pub mod input;
+pub mod interaction;
+pub mod pin_wire;
+pub mod native_menu;
+pub mod ops;
+pub mod params;
+pub mod render_cache;
+pub mod shove_drag;
+pub mod route_follow;
+pub mod state;
+pub mod transform;
+pub mod trunk_drag;
+pub mod types;
+pub mod wire_route;

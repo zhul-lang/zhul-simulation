@@ -1,0 +1,140 @@
+//! 用户个性化设置：主题 / 语言 / 字号缩放，持久化到用户配置目录。
+
+use std::path::PathBuf;
+
+use serde::{Deserialize, Serialize};
+
+use crate::theme::ThemeKind;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Lang {
+    #[default]
+    Zh,
+    En,
+}
+
+#[allow(dead_code)]
+impl Lang {
+    pub fn label(self) -> &'static str {
+        match self {
+            Lang::Zh => "中文",
+            Lang::En => "English",
+        }
+    }
+    pub fn code(self) -> &'static str {
+        match self {
+            Lang::Zh => "zh",
+            Lang::En => "en",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Settings {
+    pub theme: ThemeSerde,
+    pub lang: LangSerde,
+    pub font_scale: f32,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self { theme: ThemeSerde(ThemeKind::Dark), lang: LangSerde(Lang::Zh), font_scale: 1.0 }
+    }
+}
+
+/// serde 包装（主题/语言在 UI 层用 enum，序列化成字符串）。
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct ThemeSerde(pub ThemeKind);
+impl Default for ThemeSerde {
+    fn default() -> Self {
+        ThemeSerde(ThemeKind::Dark)
+    }
+}
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct LangSerde(pub Lang);
+impl Default for LangSerde {
+    fn default() -> Self {
+        LangSerde(Lang::Zh)
+    }
+}
+
+impl Serialize for ThemeKind {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        s.serialize_str(match self {
+            ThemeKind::Dark => "dark",
+            ThemeKind::Light => "light",
+            ThemeKind::HighContrast => "high_contrast",
+        })
+    }
+}
+impl<'de> Deserialize<'de> for ThemeKind {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        let s = String::deserialize(d)?;
+        Ok(match s.as_str() {
+            "light" => ThemeKind::Light,
+            "high_contrast" => ThemeKind::HighContrast,
+            _ => ThemeKind::Dark,
+        })
+    }
+}
+impl Serialize for Lang {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        s.serialize_str(self.code())
+    }
+}
+impl<'de> Deserialize<'de> for Lang {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        let s = String::deserialize(d)?;
+        Ok(if s == "en" { Lang::En } else { Lang::Zh })
+    }
+}
+
+pub fn config_path() -> Option<PathBuf> {
+    if let Ok(p) = std::env::var("ZS_GUI_CONFIG") {
+        return Some(PathBuf::from(p));
+    }
+    let home = std::env::var_os("HOME").map(PathBuf::from)?;
+    #[cfg(target_os = "macos")]
+    let base = home.join("Library/Application Support/zhul-simulation");
+    #[cfg(not(target_os = "macos"))]
+    let base = match std::env::var_os("XDG_CONFIG_HOME") {
+        Some(x) => PathBuf::from(x),
+        None => home.join(".config"),
+    }
+    .join("zhul-simulation");
+    Some(base.join("settings.json"))
+}
+
+pub fn load() -> Settings {
+    let Some(path) = config_path() else { return Settings::default() };
+    let Ok(text) = std::fs::read_to_string(&path) else { return Settings::default() };
+    serde_json::from_str(&text).unwrap_or_default()
+}
+
+#[allow(dead_code)]
+pub fn save(s: &Settings) {
+    let Some(path) = config_path() else { return };
+    if let Some(dir) = path.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    if let Ok(text) = serde_json::to_string_pretty(s) {
+        let _ = std::fs::write(path, text);
+    }
+}
+
+/// 应用设置到运行时（主题/字号）。
+pub fn apply(s: &Settings) {
+    crate::theme::set_kind(s.theme.0);
+    crate::theme::set_font_scale(s.font_scale);
+}
+
+#[allow(dead_code)]
+impl Settings {
+    pub fn theme(&self) -> ThemeKind { self.theme.0 }
+    pub fn lang(&self) -> Lang { self.lang.0 }
+    pub fn set_theme(&mut self, k: ThemeKind) { self.theme.0 = k; }
+    pub fn set_lang(&mut self, l: Lang) { self.lang.0 = l; }
+}

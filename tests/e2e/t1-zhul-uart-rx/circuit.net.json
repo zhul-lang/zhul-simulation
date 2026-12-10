@@ -1,0 +1,10 @@
+{
+  "format": "znet/1",
+  "ground": "GND",
+  "elements": [
+    { "id": "V1", "kind": "vsource", "pins": ["V33", "GND"], "voltage_v": 3.3 },
+    { "id": "MCU", "kind": "mcu", "model": "st.stm32f103c8t6",
+      "pins": { "VDD": "V33", "VSS": "GND", "PC13": "LED_CATHODE" } },
+    { "id": "RLED", "kind": "resistor", "pins": ["V33", "LED_CATHODE"], "resistance_ohm": 510 }
+  ]
+}

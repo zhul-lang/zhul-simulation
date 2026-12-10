@@ -1,0 +1,81 @@
+schema_version: "1.0"
+
+# 按键：交互元件的样板。它同时用到三类接口里的两类 ——
+# electrical（触点闭合的电阻变化）与 runtime_event（抖动消除后的状态变化 + user_input 能力）。
+# 抖动必须在**虚拟时间**上确定性生成：同一个 seed 必须得到同一个按下沿，
+# 否则「按键连击」这类测试会随机红绿（E-Y3601）。
+component:
+  id: "indicator.push_button"
+  name: "Push Button"
+  category: "interactive"
+  model_type: "declarative"
+  version: "1.0.0"
+  model_version: "1.0.0"
+  license: "MIT"
+  summary: "常开轻触按键：触点电阻 + 确定性抖动 + 按下/抬起事件"
+
+parameters:
+  on_resistance_ohm:
+    type: "quantity"
+    unit: "ohm"
+    default: 0.05
+    min: 0.0
+  off_resistance_ohm:
+    type: "quantity"
+    unit: "ohm"
+    default: 1.0e9
+    min: 1.0
+  bounce_ms:
+    type: "quantity"
+    unit: "ms"
+    default: 5
+    min: 0
+    description: "抖动窗口；0 表示理想按键"
+  bounce_seed:
+    type: "int"
+    default: 0
+    description: "抖动序列种子：固定 seed → 固定抖动波形"
+
+pins:
+  - id: "a"
+    number: "1"
+    name: "A"
+    electrical_type: "passive"
+    direction: "none"
+    drive_mode: "none"
+  - id: "b"
+    number: "2"
+    name: "B"
+    electrical_type: "passive"
+    direction: "none"
+    drive_mode: "none"
+
+model:
+  kind: "declarative"
+  file: "models/push-button.yaml"
+  interfaces: ["electrical", "runtime_event"]
+  capabilities_used: ["input.button"]
+
+footprints:
+  - file: "footprints/tact-6mm.yaml"
+    name: "tact.6mm.through_hole"
+    pin_map:
+      a: "P1"
+      b: "P2"
+
+symbols:
+  - file: "symbols/push-button.yaml"
+    name: "push_button.iec"
+
+views:
+  - file: "views/push-button.yaml"
+    name: "push_button.default"
+
+runtime_api:
+  electrical: "1.0"
+  runtime_event: "1.0"
+  device_capability: "1.0"
+
+provenance:
+  source: "内置基础元件"
+  notes: "无头环境下按键由 input.button 的脚本驱动（虚拟时间点 → 按下/抬起），不读真实键盘"

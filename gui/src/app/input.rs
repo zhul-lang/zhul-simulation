@@ -1,0 +1,518 @@
+//! 鼠标/键盘输入：指针事件 → 编辑命令。
+
+use crate::app::events::EditorEvent;
+use crate::app::types::{Drag, DragKind, DragSession, Tool};
+use crate::prelude::*;
+
+impl Editor {
+    pub(crate) fn on_down(&mut self, ev: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        window.focus(&self.ui.focus, cx);
+        self.ui.menu = None;
+        self.context_menu = None;
+        let s = (f32::from(ev.position.x), f32::from(ev.position.y));
+        if s.0 < t::CANVAS_X || s.1 < t::CANVAS_Y {
+            return;
+        }
+        let w = self.s2w(s);
+        let shift = ev.modifiers.shift;
+        let wire_selected = self
+            .net_at_world(w, 5.0)
+            .map(|n| self.selected_nets == vec![n])
+            .unwrap_or(false);
+        let mods = crate::app::interaction::InputMods {
+            alt: ev.modifiers.alt,
+            shift,
+            double_click: ev.click_count >= 2,
+            wire_selected,
+        };
+        // 空格 + 左键 = 临时平移（与工具无关）
+        if self.space_held {
+            self.drag_session = Some(DragSession::Element(Drag::new(DragKind::Pan, s, w)));
+            return;
+        }
+        // 工具动作（放置/连线/平移）先处理；选择工具走命中状态机
+        match self.tool {
+            Tool::Place => {
+                let dir = self.lib.packages.first().map(|p| p.dir.clone()).unwrap_or_default();
+                self.add_package(&dir, w, cx);
+                self.tool = Tool::Select;
+                cx.notify();
+                return;
+            }
+            Tool::Wire => {
+                match self.pin_at(w, 14.0) {
+                    Some((ei, pin, pos)) => match self.wire_from.clone() {
+                        None => {
+                            self.status = format!("连线起点 {}·{pin}，再点目标引脚", self.scene.elements[ei].id);
+                            self.wire_from = Some((ei, pin, pos));
+                        }
+                        Some((si, sp, _spos)) => {
+                            if si != ei {
+                                self.connect((si, sp), (ei, pin.clone()), cx);
+                                // 连续布线：把刚连上的目标引脚作为下一段起点（Esc 结束）
+                                self.wire_from = Some((ei, pin.clone(), pos));
+                                self.status = format!(
+                                    "已连到 {}·{pin}；继续点下一引脚（Esc 结束）",
+                                    self.scene.elements[ei].id
+                                );
+                            } else {
+                                self.status = "同一元件内两引脚相连：暂不支持（请跨元件连线）".into();
+                                self.wire_from = None;
+                            }
+                        }
+                    },
+                    None => {
+                        self.wire_from = None;
+                        self.status = "连线已取消（点引脚开始）".into();
+                    }
+                }
+                cx.notify();
+                return;
+            }
+            Tool::Pan => {
+                self.drag_session = Some(DragSession::Element(Drag::new(DragKind::Pan, s, w)));
+                cx.notify();
+                return;
+            }
+            Tool::Select => {}
+        }
+
+        // 双击子图：进入层级图纸
+        if ev.click_count >= 2 {
+            if let Some(i) = self.sheet_at(w) {
+                self.open_sheet(i, cx);
+                return;
+            }
+        }
+        // 候选命中 → 统一优先级（手柄 > 标签 > 引脚 > 线 > 元件 > 空白）
+        let mut pin = self.pin_ref_at(w, 12.0);
+        if !mods.alt {
+            pin = None; // 非 Alt 时，引脚不抢元件本体
+        }
+        let pin_start = if mods.alt { None } else { self.pin_at(w, crate::app::pin_wire::PIN_START_TOL_PX) };
+        let pin_start_nets = pin_start.as_ref().map(|p| self.nets_of_pin(p.0, &p.1)).unwrap_or_default();
+        let candidates = crate::app::interaction::HitCandidates {
+            handle: self.handle_at(w),
+            label: self.net_label_at(w),
+            pin,
+            // 非 Alt：按在引脚端点上 = 拉线起点（半径小于元件本体，元件仍可抓）
+            pin_start,
+            pin_start_nets,
+            wire: self.net_at_world(w, if mods.alt { 9.0 } else { 5.0 }),
+            element: self.hit(w),
+            bus: self.bus_at(w, 6.0),
+        };
+        let hit = crate::app::interaction::resolve(candidates);
+        let intent = crate::app::interaction::classify(Tool::Select, hit, mods);
+        match intent {
+            crate::app::interaction::Intent::DetachPin { net, pin_ref } => {
+                self.detach_pin_ref(&net, &pin_ref, cx);
+            }
+            crate::app::interaction::Intent::RenameNet(net) => {
+                self.renaming_net = Some(net.clone());
+                self.rename_buffer = net.clone();
+                self.selected_nets = vec![net.clone()];
+                self.rename_anchor = self.overlay_label_position(&net);
+                self.status = "重命名连线：输入新网名，回车确认".into();
+                cx.notify();
+            }
+            crate::app::interaction::Intent::DragWire { net, grab } => {
+                match grab {
+                    Some(g) => self.begin_net_drag_grab(net, g, s, w, cx),
+                    None => self.start_net_drag(net, s, w, shift, cx),
+                }
+                cx.emit(EditorEvent::SelectionChanged(self.selected_nets.len()));
+                cx.notify();
+            }
+            crate::app::interaction::Intent::StartWire { elem, pin, pos } => {
+                self.begin_pin_wire((elem, pin, pos), s, w, cx);
+                cx.notify();
+            }
+            crate::app::interaction::Intent::Pin { .. } => {
+                // 选择工具点引脚：按元件本体处理（下面走 Element/Rubber）
+            }
+            crate::app::interaction::Intent::Bus(i) => {
+                self.selected.clear();
+                self.selected_nets.clear();
+                self.selected_bus = Some(i);
+                self.status = format!(
+                    "选中总线 {}（Delete 删除）",
+                    self.scene.buses.get(i).map(|b| b.name.clone()).unwrap_or_default()
+                );
+                cx.notify();
+            }
+            crate::app::interaction::Intent::Element(i) => {
+                self.select_element_at(i, s, w, shift, cx);
+                cx.notify();
+            }
+            crate::app::interaction::Intent::RubberBand => {
+                if let Some(i) = self.hit(w) {
+                    self.select_element_at(i, s, w, shift, cx);
+                    cx.notify();
+                    return;
+                }
+                if !shift {
+                    self.selected.clear();
+                    self.selected_nets.clear();
+                }
+                self.drag_session = Some(DragSession::Element(Drag::new(DragKind::Rubber, s, w)));
+                cx.notify();
+            }
+        }
+    }
+
+    /// 选中元件并准备拖动（多点选/Shift 加减选）。
+    fn select_element_at(&mut self, i: usize, s: (f32, f32), w: (f32, f32), shift: bool, cx: &mut Context<Self>) {
+        if shift {
+            if let Some(pos) = self.selected.iter().position(|x| *x == i) {
+                self.selected.remove(pos);
+            } else {
+                self.selected.push(i);
+            }
+        } else if !self.selected.contains(&i) {
+            self.selected = vec![i];
+        }
+        self.selected_nets.clear();
+        let origin: Vec<(usize, (f32, f32))> = self
+            .selected
+            .iter()
+            .filter_map(|k| self.scene.elements.get(*k).map(|e| (*k, (e.x, e.y))))
+            .collect();
+        let moving: Vec<usize> = origin.iter().map(|(k, _)| *k).collect();
+        let routes0 = self.routes_touching(&moving);
+        self.drag_session = Some(DragSession::Element(Drag {
+            kind: DragKind::Move,
+            last: s,
+            press: s,
+            grab: w,
+            origin,
+            start_world: w,
+            moved: false,
+            routes0,
+            pin: None,
+        }));
+        cx.emit(EditorEvent::SelectionChanged(self.selected.len()));
+    }
+
+    /// 从可见手柄（拐点/段中点/端点）开始拖线。
+    pub(crate) fn begin_net_drag_grab(
+        &mut self,
+        net: String,
+        grab: crate::app::types::WireGrab,
+        s: (f32, f32),
+        w: (f32, f32),
+        cx: &mut Context<Self>,
+    ) {
+        let mut points = self.net_polyline(&net);
+        if points.len() < 2 {
+            points = vec![w, w];
+        }
+        self.selected.clear();
+        self.selected_nets = vec![net.clone()];
+        self.drag_session = Some(DragSession::Net(self.make_net_drag(net.clone(), grab, s, points)));
+        self.status = format!("拖动连线 {net}（端点手柄可脱线/改接）");
+        cx.notify();
+    }
+
+    /// 开始拖线：记录按下点/原始折线/抓取方式（点击有死区，不会一按就飞）。
+    pub(crate) fn start_net_drag(&mut self, net: String, s: (f32, f32), w: (f32, f32), shift: bool, cx: &mut Context<Self>) {
+        self.selected.clear();
+        self.selected_nets = if shift {
+            if let Some(pos) = self.selected_nets.iter().position(|n| n == &net) {
+                self.selected_nets.remove(pos);
+            } else {
+                self.selected_nets.push(net.clone());
+            }
+            self.selected_nets.clone()
+        } else {
+            vec![net.clone()]
+        };
+        let mut points = self.net_polyline(&net);
+        if points.len() < 2 {
+            points = vec![w, w];
+        }
+        // 抓线本体只会是拐点或段：端点（脱线/改接）只能经由可见端点手柄（handle_at）进入，
+        // 避免按在线身靠近引脚处被误判为端点、松手即脱线。首/末段拖动由引擎钉住端点。
+        let mut grab = None;
+        for (i, p) in points.iter().enumerate() {
+            if i == 0 || i + 1 == points.len() {
+                continue;
+            }
+            if (p.0 - w.0).abs() <= 10.0 / self.zoom && (p.1 - w.1).abs() <= 10.0 / self.zoom {
+                grab = Some(crate::app::types::WireGrab::Corner { idx: i });
+                break;
+            }
+        }
+        if grab.is_none() {
+            let mut best: Option<(f32, usize, bool)> = None;
+            for i in 0..points.len() - 1 {
+                let d = crate::model::routing::dist_to_segment(w, points[i], points[i + 1]);
+                if best.as_ref().map(|b| d < b.0).unwrap_or(true) {
+                    let horizontal = (points[i].1 - points[i + 1].1).abs() < 0.5;
+                    best = Some((d, i, horizontal));
+                }
+            }
+            if let Some((_, idx, horizontal)) = best {
+                grab = Some(crate::app::types::WireGrab::Segment { idx, horizontal });
+            }
+        }
+        let Some(grab) = grab else { return };
+        self.drag_session = Some(DragSession::Net(self.make_net_drag(net.clone(), grab, s, points)));
+        self.status = format!("选中连线 {net}（拖动改走线：拖段/拖拐点，Delete 断开）");
+        cx.notify();
+    }
+
+    pub(crate) fn on_move(&mut self, ev: &MouseMoveEvent, _window: &mut Window, cx: &mut Context<Self>) {
+        let s = (f32::from(ev.position.x), f32::from(ev.position.y));
+        if s.0 >= t::CANVAS_X && s.1 >= t::CANVAS_Y {
+            let world = self.s2w(s);
+            self.hover = Some(world);
+            // 悬停引脚（连线/选择工具都显示吸附环）
+            self.hover_pin = self.pin_at(world, 14.0).map(|(_, _, pos)| pos);
+            // 悬停网（非拖拽时）
+            if self.drag_session.is_none() {
+                self.hover_net = self.net_at_world(world, 7.0);
+            }
+        }
+        // 拖拽预览统一交给 app/drag.rs（屏幕像素死区 + 快照 + 相对位移）
+        self.drag_update(s);
+        cx.notify();
+    }
+
+    /// 键盘抬起（空格退出临时平移）。
+    pub(crate) fn on_key_up(&mut self, ev: &gpui_kit::KeyUpEvent, _window: &mut Window, cx: &mut Context<Self>) {
+        if ev.keystroke.key == "space" {
+            self.space_held = false;
+            cx.notify();
+        }
+    }
+
+    /// 右键：选中对象并打开上下文菜单（屏幕坐标）。
+    pub(crate) fn on_right_down(&mut self, ev: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        window.focus(&self.ui.focus, cx);
+        let s = (f32::from(ev.position.x), f32::from(ev.position.y));
+        if s.0 < t::CANVAS_X || s.1 < t::CANVAS_Y {
+            return;
+        }
+        let w = self.s2w(s);
+        self.wire_from = None;
+        match self.hit(w) {
+            Some(i) => {
+                self.selected = vec![i];
+                self.selected_nets.clear();
+            }
+            None => {
+                self.selected_nets = self.net_at_world(w, 7.0).map(|n| vec![n]).unwrap_or_default();
+                self.selected.clear();
+            }
+        }
+        self.context_menu = Some(s);
+        cx.emit(EditorEvent::ContextMenu(s));
+        cx.notify();
+    }
+
+    /// 中键拖拽 = 平移（不依赖工具选择，符合 CAD/EDA 习惯）。
+    pub(crate) fn on_middle_down(&mut self, ev: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        window.focus(&self.ui.focus, cx);
+        // 单会话不变量：已有拖拽（元件/框选/拖线）进行中时不开新会话，避免覆盖其快照
+        if self.drag_session.is_some() {
+            return;
+        }
+        let s = (f32::from(ev.position.x), f32::from(ev.position.y));
+        self.drag_session = Some(DragSession::Element(Drag::new(DragKind::Pan, s, self.s2w(s))));
+        cx.notify();
+    }
+
+    pub(crate) fn on_middle_up(&mut self, ev: &MouseUpEvent, _window: &mut Window, cx: &mut Context<Self>) {
+        // 只结束中键自己开的 Pan 会话，经统一提交路径；左键会话不受影响
+        if self.drag_session.as_ref().and_then(DragSession::as_element).map(|d| d.kind == DragKind::Pan).unwrap_or(false) {
+            let s = (f32::from(ev.position.x), f32::from(ev.position.y));
+            self.drag_commit(s, cx);
+            cx.notify();
+        }
+    }
+
+    pub(crate) fn on_up(&mut self, _ev: &MouseUpEvent, _window: &mut Window, cx: &mut Context<Self>) {
+        // 器件库拖放：在画布上松手即放置
+        if let Some(dir) = self.lib_drag.take() {
+            let s = (f32::from(_ev.position.x), f32::from(_ev.position.y));
+            if s.0 >= t::CANVAS_X && s.1 >= t::CANVAS_Y {
+                let w = self.s2w(s);
+                self.add_package(&dir, w, cx);
+                self.tool = Tool::Select;
+            } else {
+                self.status = "已取消拖放".into();
+            }
+            cx.notify();
+            return;
+        }
+        // 拖拽提交统一交给 app/drag.rs（一步一撤销；点击零变化）
+        let s = (f32::from(_ev.position.x), f32::from(_ev.position.y));
+        self.drag_commit(s, cx);
+        cx.notify();
+    }
+
+    pub(crate) fn on_wheel(&mut self, ev: &ScrollEvent, _window: &mut Window, cx: &mut Context<Self>) {
+        let dy = match ev.delta {
+            ScrollDelta::Pixels(p) => f32::from(p.y),
+            ScrollDelta::Lines(p) => p.y * 24.0,
+        };
+        let s = (f32::from(ev.position.x), f32::from(ev.position.y));
+        let before = self.s2w(s);
+        self.zoom = (self.zoom * (dy * 0.0015).exp()).clamp(0.2, 6.0);
+        let after = self.s2w(s);
+        self.cam.0 += before.0 - after.0;
+        self.cam.1 += before.1 - after.1;
+        cx.notify();
+    }
+
+    pub(crate) fn on_key(&mut self, ev: &KeyDownEvent, _window: &mut Window, cx: &mut Context<Self>) {
+        let m = ev.keystroke.modifiers;
+        let k = ev.keystroke.key.as_str();
+        let cmd = m.platform || m.control;
+        // 查找模式：自管输入缓冲
+        if self.find_open {
+            match k {
+                "escape" => {
+                    self.find_open = false;
+                }
+                "enter" => {
+                    if let Some(m) = self.find_matches().first().cloned() {
+                        self.goto_match(m.kind, cx);
+                    }
+                }
+                "backspace" => {
+                    self.find_buffer.pop();
+                }
+                _ if !cmd && k.chars().count() == 1 => {
+                    if let Some(ch) = k.chars().next() {
+                        self.find_buffer.push(ch);
+                    }
+                }
+                _ => {}
+            }
+            cx.notify();
+            return;
+        }
+        // 重命名模式：自管输入缓冲（不吃全局快捷键）
+        if self.renaming_net.is_some() {
+            match k {
+                "enter" => self.apply_rename(_window, cx),
+                "escape" => self.cancel_rename(_window, cx),
+                "backspace" => self.rename_backspace(cx),
+                _ if !cmd && k.chars().count() == 1 => {
+                    if let Some(ch) = k.chars().next() {
+                        self.rename_append(ch, cx);
+                    }
+                }
+                _ => {}
+            }
+            return;
+        }
+        // 焦点不在画布（例如搜索输入框）时，不吃单键快捷键，只放行 Cmd+S/Cmd+Z
+        if let Some(focused) = _window.focused(cx) {
+            if focused != self.ui.focus && !(cmd && (k == "s" || k == "z")) {
+                return;
+            }
+        }
+        if k == "space" {
+            self.space_held = true;
+            return;
+        }
+        if cmd && k == "s" {
+            self.save(cx);
+        } else if cmd && k == "z" && m.shift {
+            self.redo(cx);
+        } else if cmd && k == "z" {
+            self.undo(cx);
+        } else if cmd && k == "a" {
+            self.select_all(cx);
+        } else if k == "delete" || k == "backspace" {
+            if self.selected_bus.is_some() {
+                self.delete_selected_bus(cx);
+            } else if !self.selected_nets.is_empty() {
+                self.delete_selected_nets(cx);
+            } else {
+                self.delete_selected(cx);
+            }
+        } else if k == "r" && !cmd {
+            self.rotate_selected(cx);
+        } else if k == "f" && !cmd {
+            self.fit_view(cx);
+        } else if k == "v" && !cmd {
+            self.tool = Tool::Select;
+            cx.emit(EditorEvent::ToolChanged("选择"));
+            cx.notify();
+        } else if k == "w" && m.shift && !cmd {
+            self.wire_style = if self.wire_style == crate::app::types::WireStyle::Orthogonal {
+                crate::app::types::WireStyle::FortyFive
+            } else {
+                crate::app::types::WireStyle::Orthogonal
+            };
+            self.status = match self.wire_style {
+                crate::app::types::WireStyle::FortyFive => "布线模式：45°".into(),
+                _ => "布线模式：正交".into(),
+            };
+            cx.notify();
+        } else if k == "w" && !cmd {
+            self.tool = Tool::Wire;
+            cx.emit(EditorEvent::ToolChanged("连线"));
+            cx.notify();
+        } else if (k == "?" || k == "f1") && !cmd {
+            self.help_open = !self.help_open;
+            cx.notify();
+        } else if (k == "=" || k == "+") && !cmd {
+            self.zoom = (self.zoom * 1.25).min(6.0);
+            cx.notify();
+        } else if k == "-" && !cmd {
+            self.zoom = (self.zoom / 1.25).max(0.2);
+            cx.notify();
+        } else if k == "0" && !cmd {
+            self.zoom = 1.0;
+            self.cam = (0.0, 0.0);
+            cx.notify();
+        } else if cmd && k == "e" {
+            self.export(cx);
+        } else if k == "g" && !cmd {
+            self.show_grid = !self.show_grid;
+            self.status = if self.show_grid { "显示网格".into() } else { "隐藏网格".into() };
+            cx.notify();
+        } else if k == "x" && !cmd {
+            self.mirror_selected(cx);
+        } else if cmd && m.alt && k == "r" {
+            self.auto_route_all(cx);
+        } else if cmd && (k == "," || k == "comma") {
+            self.settings_open = !self.settings_open;
+            cx.notify();
+        } else if cmd && k == "f" {
+            self.find_open = true;
+            self.find_buffer.clear();
+        } else if cmd && k == "d" {
+            self.duplicate_selected(cx);
+        } else if k == "escape" && self.cancel_drag() {
+            // 拖拽中 Esc：只取消拖拽（恢复快照），保留选择
+            self.status = self.t("已取消拖动");
+            cx.notify();
+        } else if k == "escape" {
+            self.selected.clear();
+            self.selected_nets.clear();
+            self.selected_bus = None;
+            self.settings_open = false;
+            self.tool = Tool::Select;
+            self.ui.menu = None;
+            self.wire_from = None;
+            self.context_menu = None;
+            self.help_open = false;
+            self.drag_session = None;
+            self.hover_net = None;
+            cx.notify();
+        } else if let Some((ux, uy)) = crate::app::drag::arrow_dir(k) {
+            let step = if m.shift { self.grid() * 5.0 } else { self.grid() };
+            self.nudge_selected(ux * step, uy * step, cx);
+        }
+    }
+
+    // ── UI 片段 ─────────────────────────────────────────────────────
+
+}
+

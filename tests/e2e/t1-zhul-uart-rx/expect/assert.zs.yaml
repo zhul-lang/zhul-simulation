@@ -1,0 +1,7 @@
+assertions:
+  - type: "event_sequence"
+    sequence: ["image_loaded", "mcu_reset", "gpio:PC13=low", "run_stop"]
+    note: "读完注入的行 → led.set(n>0) → PC13 低电平（板载 LED 点亮的电平）"
+  - type: "event_sequence"
+    sequence: ["uart_line:hellohellohellohello"]
+    note: "固件把收到的行内容回显到 USART1 —— 说明整行真的进了行缓冲"

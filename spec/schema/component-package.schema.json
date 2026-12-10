@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zhul-simulation.dev/spec/schema/component-package.schema.json",
+  "title": "元器件包清单 component-package.yaml（.zspkg 的入口）",
+  "description": "包是可版本化、可校验、可签名的最小分发单元。头部之外的文件布局见 docs/14§2。",
+  "type": "object",
+  "required": ["schema_version", "package"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+$" },
+    "package": {
+      "type": "object",
+      "required": ["name", "version", "components"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$" },
+        "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+        "license": { "type": "string" },
+        "authors": { "type": "array", "items": { "type": "string" } },
+        "components": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["id", "file"],
+            "additionalProperties": false,
+            "properties": {
+              "id": { "type": "string" },
+              "file": { "type": "string", "description": "相对包根的 component.yaml 路径" }
+            }
+          }
+        },
+        "runtime_api": { "type": "object", "additionalProperties": { "type": "string" } },
+        "permissions": {
+          "type": "array",
+          "description": "代码型模型申请的权限。默认（空数组）只有纯计算能力：无文件、无网络、无宿主设备。",
+          "items": { "enum": ["fs.read", "fs.write", "net", "audio.device", "display.window", "process.spawn"] }
+        },
+        "trust": { "enum": ["builtin", "verified", "community", "untrusted"] },
+        "checksums": {
+          "type": "object",
+          "additionalProperties": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+          "description": "相对路径 → sha256。发布必须全量填写；校验失败即拒绝加载（E-Y4002）。"
+        },
+        "signature": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": { "kind": { "enum": ["none", "minisign", "sigstore"] }, "value": { "type": "string" }, "key_id": { "type": "string" } }
+        }
+      }
+    }
+  }
+}

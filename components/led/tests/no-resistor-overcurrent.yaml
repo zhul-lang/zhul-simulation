@@ -1,0 +1,46 @@
+schema_version: "1.0"
+
+# 反例：同样的 LED 直接接在 VCC 与 GND 之间，没有任何限流元件。
+# 期望行为是「电流被自身的串联电阻与正向压降限制在模型允许的范围内，并报出过流警告」，
+# **不是**「因为接到了电源所以就点亮」。
+#
+# 这条用例的价值在于：它把「逻辑级 LED」（GPIO 高 = 亮）与「电气级 LED」区分开。
+# 如果实现里存在 `if gpio_high { lit = true }` 这种捷径，本用例会失败。
+test:
+  id: "led.without_resistor.reports_overcurrent"
+  component: "indicator.led"
+  level: "circuit_integration"
+  timeout_ms: 10
+  setup:
+    seed: 0
+    supply_voltage: 3.3
+    ground: "GND"
+    nodes:
+      VCC: 3.3
+      GND: 0.0
+
+circuit:
+  elements:
+    - id: "V1"
+      component: "passive.dc_source"
+      pins: { pos: "VCC", neg: "GND" }
+      parameters: { voltage: 3.3 }
+    - id: "D1"
+      component: "indicator.led"
+      pins: { anode: "VCC", cathode: "GND" }
+      parameters: { forward_voltage_v: 2.0, series_resistance_ohm: 10 }
+
+actions:
+  - step: "1ms"
+
+assertions:
+  - type: "current_range"
+    through: "D1"
+    min: 0.1
+    max: 0.2
+    tolerance: 0.05
+    note: "(3.3 - 2.0) / 10 = 130 mA —— 求解器必须算得出这个数"
+
+  - type: "event_sequence"
+    sequence: ["component.over_current"]
+    note: "超出额定电流（20 mA）必须产生明确事件，而不是静默点亮"

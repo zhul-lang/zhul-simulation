@@ -1,0 +1,32 @@
+schema_version: "1.0"
+
+test:
+  id: "t1.xtensa.gpio_input"
+  component: "espressif/esp8266"
+  level: "firmware_e2e"
+  timeout_ms: 10
+  setup:
+    seed: 20261117
+
+circuit:
+  elements:
+    - id: "U1"
+      component: "espressif/esp8266"
+      pins: { "3v3": "VCC", gnd: "GND", GPIO2: "BTN" }
+
+actions:
+  - step: "500us"
+
+assertions:
+  - type: "pin_electrical"
+    pin: "GPIO2"
+    level: "high"
+    min_v: 3.2
+    max_v: 3.4
+    note: "外部 10k 上拉到 3.3V（网表声明 input_pullup）"
+
+  - type: "event_sequence"
+    sequence: ["uart_line:UART0:11"]
+    note: >
+      `GPIO_IN` bit2 读到高 ⇒ 自证程序每轮打 `1`（500 µs 内两个字节）；
+      这是「电路 → GPIO_IN → 固件」闭环的可断言证据。

@@ -1,0 +1,133 @@
+//! 文件读写与导出：保存 / 自动保存恢复 / znet/1 / SVG / PDF / 波形 HTML。
+//!
+//! 从 `state.rs` 按职责拆出（行为不变，测试守护）。
+
+use crate::app::events::EditorEvent;
+use crate::prelude::*;
+
+impl Editor {
+    pub(crate) fn save(&mut self, cx: &mut Context<Self>) {
+        match self.scene.save(&self.scene_path) {
+            Ok(()) => {
+                self.dirty = false;
+                self.status = self.t("已保存");
+            }
+            Err(e) => {
+                self.status = e;
+                cx.emit(EditorEvent::Status(self.status.clone()));
+            }
+        }
+        crate::app::autosave::clear(&self.scene_path);
+        cx.emit(EditorEvent::Saved);
+        cx.notify();
+    }
+
+    /// 从自动保存恢复场景（崩溃恢复）。
+    pub(crate) fn restore_autosave(&mut self, cx: &mut Context<Self>) {
+        let Some(scene) = crate::app::autosave::load(&self.scene_path) else {
+            self.status = "没有可恢复的自动保存".into();
+            cx.notify();
+            return;
+        };
+        self.scene = scene;
+        self.selected.clear();
+        self.selected_nets.clear();
+        self.dirty = true;
+        self.status = "已从自动保存恢复（建议另存/保存场景）".into();
+        cx.emit(EditorEvent::SceneEdited);
+        cx.notify();
+    }
+
+    pub(crate) fn export_znet(&self) -> Result<String, String> {
+        let merged = crate::model::labels::merge_global(&self.scene.nets, &self.scene.net_labels);
+        let mut scene = self.scene.clone();
+        scene.nets = merged;
+        let io_v = self.scene.io_v.unwrap_or(3.3);
+        let json = crate::model::export_znet_json(&scene, &self.lib, io_v)?;
+        let stem = self
+            .scene_path
+            .file_name()
+            .map(|s| s.to_string_lossy().to_string())
+            .unwrap_or_default()
+            .trim_end_matches(".zsch.json")
+            .trim_end_matches(".json")
+            .to_string();
+        let path = self.scene_path.with_file_name(format!("{stem}.znet.json"));
+        std::fs::write(&path, json).map_err(|e| format!("写 {} 失败：{e}", path.display()))?;
+        Ok(path.display().to_string())
+    }
+
+    pub(crate) fn export(&mut self, cx: &mut Context<Self>) {
+        match self.export_znet() {
+            Ok(p) => {
+                self.status = format!("已导出网表 {p}");
+                cx.emit(EditorEvent::Exported(p));
+            }
+            Err(e) => {
+                self.status = e;
+                cx.emit(EditorEvent::Status(self.status.clone()));
+            }
+        }
+        cx.notify();
+    }
+
+    /// 导出当前场景为 SVG（与画布共用 Prim 管线）。
+    pub(crate) fn export_svg(&mut self, cx: &mut Context<Self>) {
+        let out = self.scene_path.with_extension("svg");
+        match crate::render::svg::export_scene_svg(&self.scene, &self.lib, &out) {
+            Ok(()) => {
+                self.status = format!("已导出 SVG {}", out.display());
+                cx.emit(EditorEvent::Exported(out.display().to_string()));
+            }
+            Err(e) => self.status = e,
+        }
+        cx.notify();
+    }
+
+    /// 导出当前场景为单页 PDF（与画布/SVG 共用 Prim 管线；可直接打印）。
+    ///
+    /// 只读操作：不写撤销栈、不改场景，也不置 dirty；输出路径规则与 SVG 一致（替换最后一段扩展名）。
+    pub(crate) fn export_pdf(&mut self, cx: &mut Context<Self>) {
+        let out = self.scene_path.with_extension("pdf");
+        match crate::render::pdf::export_scene_pdf(&self.scene, &self.lib, &out) {
+            Ok(()) => {
+                self.status = format!("已导出 PDF {}", out.display());
+                cx.emit(EditorEvent::Exported(out.display().to_string()));
+            }
+            Err(e) => self.status = e,
+        }
+        cx.notify();
+    }
+
+    /// 导出探针波形为自包含 HTML（内嵌 ECharts）。
+    pub(crate) fn export_waves_html(&mut self, cx: &mut Context<Self>) {
+        let series = self.probe_series();
+        if series.is_empty() {
+            self.status = self.t("还没有探针：右键网络 → 添加仿真探针");
+            cx.notify();
+            return;
+        }
+        let Some(js_path) = crate::paths::asset_file("viz/echarts.min.js") else {
+            self.status = format!("找不到 ECharts 资源：{}", "assets/viz/echarts.min.js");
+            cx.notify();
+            return;
+        };
+        let js = std::fs::read_to_string(&js_path).unwrap_or_default();
+        let times: Vec<f64> = self.trace.samples.iter().map(|s| s.t_us as f64).collect();
+        let title = self
+            .scene_path
+            .file_name()
+            .map(|n| n.to_string_lossy().to_string())
+            .unwrap_or_default();
+        let html = crate::app::wave_export::render_html(&title, &times, &series, &js);
+        let out = self.scene_path.with_extension("waves.html");
+        match std::fs::write(&out, html) {
+            Ok(()) => {
+                self.status = format!("已导出波形 {}", out.display());
+                cx.emit(EditorEvent::Exported(out.display().to_string()));
+            }
+            Err(e) => self.status = format!("写波形失败：{e}"),
+        }
+        cx.notify();
+    }
+}

@@ -1,0 +1,32 @@
+schema_version: "1.0"
+
+# 8051 核的断言：用统一 trace 事件（\`pin:P3.4=high\` 是 8051 的数字端口口径）。
+test:
+  id: "t1.mcs51.blink_pin_toggle"
+  component: "stc/stc8h8k64u"
+  level: "firmware_e2e"
+  timeout_ms: 10
+  setup:
+    seed: 20261116
+
+circuit:
+  elements:
+    - id: "U1"
+      component: "stc/stc8h8k64u"
+      pins: { "3v3": "VCC", gnd: "GND", P3_4: "STATUS" }
+
+actions:
+  - step: "1s"
+
+assertions:
+  # ① 至少出现一次 P3.4 **低**电平事件（STC8H 上电口锁存=0xFF，第一次 `CPL` 把灯点亮）。
+  - type: "event_sequence"
+    sequence: ["pin:P3.4=low"]
+    note: >
+      zhul 8051 后端的 \`led.toggle()\` = 一条 \`CPL P3.4\`；仿真把它翻成
+      \`{"kind":"pin","port":3,"pin":4,...}\`，断言口径是 \`pin:P3.4=high\`。
+  # ② 至少出现一次低电平事件（交替的另一半）。
+  - type: "event_sequence"
+    sequence: ["pin:P3.4=low", "pin:P3.4=high"]
+    note: >
+      交替翻转说明不是"只写了一次就停"；这对应真板 T1 的「亮↔灭循环」判据。

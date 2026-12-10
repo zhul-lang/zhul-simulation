@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"/>
+<title>__TITLE__ · zhul-simulation 仿真回放</title>
+<script src="__ASSETS__/echarts.min.js"></script>
+<style>
+  :root{--bg:#0b1020;--card:#121a2e;--card2:#0f1626;--line:#22304f;--text:#e6edf7;--dim:#8b9bb4;
+        --cyan:#22d3ee;--pink:#f472b6;--amber:#facc15;--green:#34d399;--violet:#a78bfa}
+  *{box-sizing:border-box}
+  body{margin:0;color:var(--text);font-family:-apple-system,"PingFang SC","Noto Sans CJK SC","Helvetica Neue",Arial,sans-serif;
+       background:radial-gradient(1200px 620px at 18% -12%, #17243f 0%, var(--bg) 52%, #06090f 100%)}
+  .wrap{padding:26px 34px 30px;max-width:1520px;margin:0 auto}
+  header{display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:16px;gap:20px}
+  .title{font-size:28px;font-weight:800;letter-spacing:.4px}
+  .title b{color:var(--cyan)}
+  .sub{color:var(--dim);font-size:12.5px;margin-top:7px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+  .badges{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+  .badge{border:1px solid var(--line);background:#111a2c;color:var(--dim);padding:6px 10px;border-radius:999px;font-size:12px}
+  .badge b{color:var(--text);font-weight:600}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .card{background:linear-gradient(180deg,var(--card),var(--card2));border:1px solid var(--line);
+        border-radius:16px;padding:14px 18px 8px;box-shadow:0 12px 34px rgba(0,0,0,.38)}
+  .card h2{font-size:14px;margin:0 0 3px;display:flex;align-items:center;gap:8px}
+  .dot{width:9px;height:9px;border-radius:50%}
+  .meta{color:var(--dim);font-size:11.5px;margin:0 0 6px;font-family:ui-monospace,Menlo,monospace}
+  .full{grid-column:1/-1}
+  .chart{width:100%}
+  .empty{color:var(--dim);font-size:13px;padding:24px 0;text-align:center}
+  .foot{color:var(--dim);font-size:11.5px;margin-top:14px;display:flex;justify-content:space-between;gap:20px}
+</style></head>
+<body><div class="wrap">
+  <header>
+    <div>
+      <div class="title">zhul-simulation · <b>仿真回放</b></div>
+      <div class="sub">trace replay · <span id="source">trace</span> · 渲染 Apache ECharts 6.1（vendor · Apache-2.0）</div>
+    </div>
+    <div class="badges" id="badges"></div>
+  </header>
+  <div class="grid" id="grid"></div>
+  <div class="foot">
+    <span>由 <b>zs wave --html</b> 生成 · 事件式仿真（虚拟时间由 CPU 周期换算，非实时）</span>
+    <span>zhul-simulation · 三核产物验证</span>
+  </div>
+</div>
+<script>
+const D = __DATA__;
+const Q = new URLSearchParams(location.search);
+const REVEAL = Q.get('reveal') === null ? 1 : Math.min(1, Math.max(0, parseFloat(Q.get('reveal'))));
+
+const AX = {axisLine:{lineStyle:{color:'#22304f'}},axisTick:{show:false},
+            axisLabel:{color:'#8b9bb4',fontSize:10.5},
+            splitLine:{lineStyle:{color:'rgba(34,48,79,.55)'}}};
+const TIP = {backgroundColor:'#0f1626',borderColor:'#22304f',textStyle:{color:'#e6edf7',fontSize:12}};
+const GRAD = (a,b) => new echarts.graphic.LinearGradient(0,0,0,1,[{offset:0,color:a},{offset:1,color:b}]);
+const COLOR = ['#22d3ee','#34d399','#facc15','#f472b6','#a78bfa','#fb923c'];
+const fmt_t = us => us >= 1e6 ? (us/1e6).toFixed(3)+' s' : us >= 1e3 ? (us/1e3).toFixed(2)+' ms' : us.toFixed(0)+' µs';
+
+function sectionCard(title, meta, full, dot, height) {
+  const sec = document.createElement('section');
+  sec.className = 'card' + (full ? ' full' : '');
+  sec.innerHTML = '<h2><span class="dot" style="background:'+(dot||'var(--cyan)')+'"></span>'+title+'</h2>'
+                + '<p class="meta">'+meta+'</p><div class="chart" style="height:'+height+'px"></div>';
+  document.getElementById('grid').appendChild(sec);
+  return echarts.init(sec.querySelector('.chart'), null, {renderer:'canvas'});
+}
+
+// ── 徽章：汇总 ──────────────────────────────────────────────────────
+let nDig=0, nUart=0, nPwm=0, nEv=0, tMax=0;
+for (const s of D.sections) {
+  nDig += s.digital.length; nUart += s.uart.length; nPwm += s.pwm.length; nEv += s.events;
+  tMax = Math.max(tMax, s.to_us);
+}
+for (const [k,v] of [['窗口', fmt_t(tMax)],['事件', String(nEv)],['信号', String(nDig)],['UART', String(nUart)],['PWM', String(nPwm)]]) {
+  const b = document.createElement('div'); b.className='badge';
+  b.innerHTML = k + ' <b>' + v + '</b>';
+  document.getElementById('badges').appendChild(b);
+}
+const st = D.sections.map(s=>s.title).join(' · ');
+document.getElementById('source').textContent = st.length > 110 ? st.slice(0,110)+'…' : st;
+
+// ── 逐 section 出卡 ─────────────────────────────────────────────────
+for (const s of D.sections) {
+  const T0 = s.from_us/1000.0;
+  const TMAX = T0 + (s.to_us/1000.0 - T0) * REVEAL;
+  const metaLast = '窗口 ' + fmt_t(s.from_us) + ' .. ' + fmt_t(s.to_us) + ' · ' + s.events + ' 事件';
+
+  if (s.digital.length) {
+    const c = sectionCard(s.title, metaLast + ' · 阶梯波形（HIGH/LOW 按 lane 排布）', true, 'var(--cyan)', 230);
+    const lanes = s.digital;
+    c.setOption({
+      animation:false, backgroundColor:'transparent',
+      grid:{left:64,right:24,top:10,bottom:28},
+      xAxis:{type:'value',min:T0,max:s.to_us/1000.0,name:'ms',nameTextStyle:{color:'#8b9bb4'},...AX},
+      yAxis:{type:'value',min:-0.05,max:lanes.length-0.05,interval:1,...AX,
+             axisLabel:{color:'#8b9bb4',fontSize:11,
+                        formatter:v=>{const i=Math.round(v); return (i>=0&&i<lanes.length)?lanes[i].name:'';}}},
+      tooltip:{...TIP,trigger:'axis'},
+      series: lanes.map((p,i)=>({
+        name:p.name, type:'line', step:'end', showSymbol:false,
+        lineStyle:{width:2.4,color:p.color||COLOR[i%COLOR.length]},
+        itemStyle:{color:p.color||COLOR[i%COLOR.length]},
+        areaStyle:{origin:'start',color:GRAD('rgba(34,211,238,.15)','rgba(34,211,238,.01)')},
+        data:p.points.filter(q=>q[0]/1000.0<=TMAX+0.0001).map(q=>[q[0]/1000.0, i + (q[1]?0.78:0.22)]),
+      })),
+    });
+  }
+
+  if (s.pwm.length) {
+    const c = sectionCard(s.title + ' · PWM 占空比', metaLast + ' · 占空比 %（事件式）', false, 'var(--pink)', 230);
+    c.setOption({
+      animation:false, backgroundColor:'transparent',
+      grid:{left:44,right:16,top:14,bottom:26},
+      xAxis:{type:'value',min:T0,max:s.to_us/1000.0,name:'ms',nameTextStyle:{color:'#8b9bb4'},...AX},
+      yAxis:{type:'value',min:0,max:100,name:'%',nameTextStyle:{color:'#8b9bb4'},...AX},
+      tooltip:{...TIP,trigger:'axis'},
+      legend:{show:s.pwm.length>1,textStyle:{color:'#8b9bb4',fontSize:11},top:0,right:0},
+      series: s.pwm.map((p,i)=>({
+        name:p.name, type:'line', showSymbol:false,
+        lineStyle:{width:2.2,color:COLOR[(i+3)%COLOR.length]},
+        areaStyle:{color:GRAD('rgba(244,114,182,.28)','rgba(244,114,182,.02)')},
+        data:p.points.filter(q=>q[0]/1000.0<=TMAX+0.0001).map(q=>[q[0]/1000.0,q[1]]),
+        markLine:{silent:true,symbol:'none',label:{color:'#8b9bb4',fontSize:10,formatter:'100%'},
+                  lineStyle:{color:'#2d3b5e',type:'dashed'},data:[{yAxis:100}]},
+      })),
+    });
+  }
+
+  if (s.uart.length) {
+    const c = sectionCard(s.title + ' · UART 文本', metaLast + ' · 每行一个点（整行完成时刻）', false, 'var(--amber)', 230);
+    c.setOption({
+      animation:false, backgroundColor:'transparent',
+      grid:{left:54,right:20,top:30,bottom:26},
+      xAxis:{type:'value',min:T0,max:s.to_us/1000.0,name:'ms',nameTextStyle:{color:'#8b9bb4'},...AX},
+      yAxis:{type:'value',min:-0.4,max:Math.max(0.4,(s.uart.length-1)+0.4),show:false},
+      tooltip:{...TIP,formatter:q=>'t = '+fmt_t(q.data[0]*1000)+'<br/>'+q.data[2]},
+      series: s.uart.map((p,i)=>({
+        name:p.port, type:'scatter', symbolSize:9, itemStyle:{color:COLOR[(i+2)%COLOR.length]},
+        label:{show:true,position:'top',fontSize:11,lineHeight:14,
+               fontFamily:'ui-monospace,Menlo,monospace',color:COLOR[(i+2)%COLOR.length],
+               formatter:q=>q.data[2]},
+        data:p.points.filter(q=>q[0]/1000.0<=TMAX+0.0001).map((q,k)=>[q[0]/1000.0, i, q[1]]),
+        markLine:{silent:true,symbol:'none',label:{position:'start',color:COLOR[(i+2)%COLOR.length],fontSize:10.5,formatter:p.port+' 完成'},
+                  lineStyle:{color:COLOR[(i+2)%COLOR.length],width:1,type:'dashed'},
+                  data:[{xAxis:p.end_us/1000.0}]},
+      })),
+    });
+  }
+}
+
+if (!document.querySelector('.card')) {
+  document.getElementById('grid').innerHTML = '<div class="card full"><p class="empty">trace 里没有可画的信号（pin/UART/PWM 都为空）</p></div>';
+}
+</script>
+</body></html>

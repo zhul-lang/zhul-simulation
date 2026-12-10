@@ -1,0 +1,25 @@
+schema_version: "1.0"
+
+footprint:
+  name: "tact.6mm.through_hole"
+  mounting: "through_hole"
+  package_code: "SW-TACT-6MM"
+  height_mm: 5.0
+  pads:
+    - name: "P1"
+      number: "1"
+      at: [-3.25, -2.25]
+      size: [1.8, 1.8]
+      shape: "circle"
+      drill: 1.0
+    - name: "P2"
+      number: "2"
+      at: [3.25, 2.25]
+      size: [1.8, 1.8]
+      shape: "circle"
+      drill: 1.0
+  courtyard_mm: [8.5, 8.5]
+  manufacturing:
+    layer_stack: ["F.Cu", "B.Cu"]
+    min_clearance_mm: 0.2
+    min_track_mm: 0.2

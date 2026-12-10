@@ -1,0 +1,87 @@
+schema_version: "1.0"
+
+# MCU 型号专属字段。字段契约见 spec/schema/mcu-model.schema.json。
+# 与声明式电气模型的区别：这里只描述「地址空间 + 寄存器语义 + 引脚复用 + 中断 + CPU 事实」，
+# **不描述电学等效**（那是通用引脚模型的事，docs/05§5.1）。
+mcu:
+  id: "st.stm32f103c8t6"
+  aliases: ["stm32f103c8", "STM32F103C8T6"]
+  cpu:
+    arch: "armv7-m"
+    profile: "cortex-m3"
+    nvic_prio_bits: 4
+    fpu: false
+    instruction_subset: []
+
+  memory:
+    - { kind: "flash", origin: "0x08000000", length: "64K", writable: "self_program", page_size: "1K" }
+    - { kind: "ram", origin: "0x20000000", length: "20K" }
+    - { kind: "peripheral", origin: "0x40000000", length: "512K" }
+    - { kind: "system", origin: "0xE0000000", length: "1M" }
+
+  clock:
+    sources:
+      - { id: "hsi", hz: 8000000, startup_us: 2 }
+      - { id: "hse", hz: 8000000, startup_us: 1000 }
+      - { id: "lsi", hz: 40000, startup_us: 40 }
+    default_chain: { src: "hsi", sysclk: 8000000, ahb_div: 1, apb1_div: 1, apb2_div: 1 }
+    max_hz: { sysclk: 72000000, pclk1: 36000000, pclk2: 72000000 }
+    gates: ["RCC_APB2ENR.IOPAEN", "RCC_APB2ENR.USART1EN"]
+
+  peripheral_blocks:
+    - id: "GPIOA"
+      kind: "Gpio.Output"
+      base: "0x40010800"
+      clock_gate: { bus: "apb2", bit: "RCC_APB2ENR.IOPAEN" }
+      resources: ["gpio_port:A"]
+      registers:
+        - { name: "CRL",  offset: "0x00", width: 32, access: "rw", readback: "cached_last_write" }
+        - { name: "CRH",  offset: "0x04", width: 32, access: "rw", readback: "cached_last_write" }
+        - { name: "IDR",  offset: "0x08", width: 32, access: "ro", readback: "live_status",
+            note: "必须来自电气求解结果，Unknown 电平不得塌成 0（docs/04§4）" }
+        - { name: "ODR",  offset: "0x0C", width: 32, access: "rw", readback: "cached_last_write" }
+        - { name: "BSRR", offset: "0x10", width: 32, access: "wo", readback: "zero" }
+        - { name: "BRR",  offset: "0x14", width: 32, access: "wo", readback: "zero" }
+    - id: "USART1"
+      kind: "Uart"
+      derived_from: "USART"
+      base: "0x40013800"
+      clock_gate: { bus: "apb2", bit: "RCC_APB2ENR.USART1EN" }
+      clock_source: { bus: "pclk2" }
+      resources: ["usart:1"]
+      registers:
+        - { name: "SR",   offset: "0x00", width: 32, access: "rw", readback: "clear_on_read",
+            fields: [{ name: "TXE", bits: "[7:7]" }, { name: "RXNE", bits: "[5:5]" }] }
+        - { name: "DR",   offset: "0x04", width: 32, access: "rw", readback: "live_status" }
+        - { name: "BRR",  offset: "0x08", width: 32, access: "rw", readback: "cached_last_write",
+            note: "115200 @ PCLK2=72MHz → 0x271，误差 0%（docs/04§8）" }
+        - { name: "CR1",  offset: "0x0C", width: 32, access: "rw", readback: "cached_last_write" }
+
+  pins:
+    - { id: "PA5",  number: "15", port: "A", index: 5, analog_channel: "ADC1_IN5" }
+    - { id: "PA9",  number: "30", port: "A", index: 9 }
+    - { id: "PA10", number: "31", port: "A", index: 10 }
+    - { id: "PA15", number: "38", port: "A", index: 15, default_af: "JTDI" }
+    - { id: "PC13", number: "2",  port: "C", index: 13 }
+
+  alternate_functions:
+    - { signal: "USART1_TX", pin: "PA9",  exclusive: true, requires: { clock_gate: "apb2.usart1" } }
+    - { signal: "USART1_RX", pin: "PA10", exclusive: true, requires: { clock_gate: "apb2.usart1" } }
+    - { signal: "SPI1_SCK",  pin: "PA5",  exclusive: true, requires: { clock_gate: "apb2.spi1" } }
+    - { signal: "JTDI",      pin: "PA15", exclusive: true, requires: { debug_release: ["JTAG"] } }
+
+  interrupts:
+    - { name: "USART1", number: 37, source: "peripheral:USART1" }
+    - { name: "EXTI0",  number: 6,  source: "pin:PA0" }
+    - { name: "EXTI1",  number: 7,  source: "pin:PA1" }
+
+  svd_provenance:
+    svd_file: "STM32F103.svd"
+    datasheet: "RM0008 Rev 21 / DS5319 Rev 17"
+    generated_at: "2026-10-13"
+    handwritten:
+      - "封装管脚号（SVD 不含封装引脚，全部手写）"
+      - "引脚复用矩阵（alternate_functions）"
+      - "时钟树结构与可达上限"
+    unverified:
+      - "CAN / USB / RTC 的寄存器基址与门控位（待与真实 SVD 核对，宁可缺实例也不猜地址）"

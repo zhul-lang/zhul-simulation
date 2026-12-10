@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zhul-simulation.dev/spec/schema/pin-type.json",
+  "title": "引脚电气类型电气语义表",
+  "description": "电气类型是连接规则的取值域，不是完整的电气行为。求解器按 (类型, drive_mode, 已解出的节点电压) 推断端子在每个求解步的等效行为；连接检查按本表给出 E-Y3xxx 级诊断。",
+  "schema_version": "1.0",
+  "electrical_types": {
+    "power_in": {
+      "summary": "电源输入",
+      "solver_role": "no_source",
+      "connection_rules": ["不得与另一个 power_in 直连（E-Y3101）", "必须能通过某条路径到 ground（E-Y3102）"]
+    },
+    "power_out": {
+      "summary": "电源输出（稳压器、基准、模块输出）",
+      "solver_role": "voltage_source",
+      "connection_rules": ["与其他 power_out 直连只有电压一致的型号之间允许（E-Y3103）"]
+    },
+    "ground": {
+      "summary": "地",
+      "solver_role": "reference_node",
+      "connection_rules": ["全网必须有且仅有一个参考节点；出现多个独立地网时先报 E-Y3204"]
+    },
+    "input": {
+      "summary": "数字输入",
+      "solver_role": "high_impedance",
+      "connection_rules": ["不得悬空，除非型号声明允许（E-Y3110）", "驱动它的必须是 output/bidirectional/open_collector 或经无源网络"]
+    },
+    "output": {
+      "summary": "数字输出（推挽）",
+      "solver_role": "switch_to_rail",
+      "connection_rules": ["不得与其他 output 直连（E-Y3104）"]
+    },
+    "bidirectional": {
+      "summary": "数字双向",
+      "solver_role": "high_impedance_or_switch",
+      "connection_rules": ["直连多个 bidirectional 时按 drive_mode 判定冲突"]
+    },
+    "open_collector": {
+      "summary": "开集电极 / 开漏",
+      "solver_role": "switch_to_ground",
+      "connection_rules": ["必须有上拉路径（元件内或网络内），否则 E-Y3105"]
+    },
+    "open_emitter": {
+      "summary": "开射极",
+      "solver_role": "switch_to_rail",
+      "connection_rules": ["必须有下拉路径，否则 E-Y3105"]
+    },
+    "analog": {
+      "summary": "模拟信号端",
+      "solver_role": "continuous",
+      "connection_rules": ["可与 passive / analog 自由相连", "与 output 直连时给出警告 W-Y3111（数字驱动模拟，通常需要滤波或分压）"]
+    },
+    "passive": {
+      "summary": "无源端子（电阻、电容、电感的两端）",
+      "solver_role": "continuous",
+      "connection_rules": ["无方向约束"]
+    },
+    "nc": {
+      "summary": "不连接",
+      "solver_role": "none",
+      "connection_rules": ["禁止连线，连上即 E-Y3120"]
+    }
+  },
+  "drive_modes": {
+    "push_pull": { "summary": "推挽", "conflict_class": "strong" },
+    "open_drain": { "summary": "开漏", "conflict_class": "weak_ground" },
+    "open_source": { "summary": "开源", "conflict_class": "weak_rail" },
+    "tri_state": { "summary": "三态", "conflict_class": "conditional" },
+    "analog_drive": { "summary": "模拟输出", "conflict_class": "continuous" },
+    "none": { "summary": "无驱动（无源 / 输入）", "conflict_class": "none" }
+  },
+  "conflict_resolution": [
+    "同类冲突（strong vs strong 且电平不同）→ 报错 E-Y3104，并在诊断里给出两个驱动源及其所属元器件",
+    "弱冲突（weak_ground vs weak_rail）→ 允许，求解器按上拉/下拉等效电阻求解，结果通常是中间电平，附带 W-Y3106 提示",
+    "强 vs 弱（strong 与 weak 同向）→ 允许；反向 → 报错 E-Y3107",
+    "任何冲突都要能定位到「元器件 + 引脚 id + 网络名」，不允许只报网络号"
+  ]
+}

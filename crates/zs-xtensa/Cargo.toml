@@ -1,0 +1,13 @@
+[package]
+name = "zs-xtensa"
+description = "zhul-simulation 的 Xtensa（ESP8266 / LX106）执行核：吃 zhul AVR 之后的第三块 ISA 产物"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+zs-core.workspace = true
+
+[lints]
+workspace = true

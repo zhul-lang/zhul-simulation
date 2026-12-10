@@ -1,0 +1,245 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zhul-simulation.dev/spec/schema/model.schema.json",
+  "title": "声明式电气/行为模型 models/*.yaml",
+  "description": "只描述电气与逻辑行为，不描述外观。kind 是闭集：新增一种抽象必须先改本 schema + 求解器，再允许元器件使用（与zhul「kind 是闭集」同一条纪律，见 zhul-simulation/docs/05-外设与协议.md§2）。",
+  "type": "object",
+  "required": ["schema_version", "model"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+$" },
+    "model": {
+      "type": "object",
+      "required": ["kind", "fidelity"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": { "$ref": "#/$defs/kind" },
+        "fidelity": {
+          "enum": ["logic", "simplified_electrical", "continuous_time", "advanced"],
+          "description": "该声明的实现级别，取值域见 docs/05-电气网络与求解器.md§6。求解器按运行档位拒绝高于当前档位的模型（E-Y3501）。"
+        },
+        "parameters": { "type": "object", "description": "kind 定义里引用的参数名 → 表达式，值可引用 $parameters.<param>" }
+      },
+      "allOf": [
+        { "if": { "properties": { "kind": { "const": "resistor" } }, "required": ["kind"] }, "then": { "$ref": "#/$defs/resistor" } },
+        { "if": { "properties": { "kind": { "const": "capacitor" } }, "required": ["kind"] }, "then": { "$ref": "#/$defs/capacitor" } },
+        { "if": { "properties": { "kind": { "const": "inductor" } }, "required": ["kind"] }, "then": { "$ref": "#/$defs/inductor" } },
+        { "if": { "properties": { "kind": { "const": "led" } }, "required": ["kind"] }, "then": { "$ref": "#/$defs/led" } },
+        { "if": { "properties": { "kind": { "const": "diode" } }, "required": ["kind"] }, "then": { "$ref": "#/$defs/diode" } },
+        { "if": { "properties": { "kind": { "const": "switch" } }, "required": ["kind"] }, "then": { "$ref": "#/$defs/switch" } },
+        { "if": { "properties": { "kind": { "const": "bjt" } }, "required": ["kind"] }, "then": { "$ref": "#/$defs/bjt" } },
+        { "if": { "properties": { "kind": { "const": "mosfet" } }, "required": ["kind"] }, "then": { "$ref": "#/$defs/mosfet" } },
+        { "if": { "properties": { "kind": { "const": "buzzer" } }, "required": ["kind"] }, "then": { "$ref": "#/$defs/buzzer" } },
+        { "if": { "properties": { "kind": { "const": "dc_source" } }, "required": ["kind"] }, "then": { "$ref": "#/$defs/dcSource" } },
+        { "if": { "properties": { "kind": { "const": "composite" } }, "required": ["kind"] }, "then": { "$ref": "#/$defs/composite" } },
+        { "if": { "properties": { "kind": { "const": "no_connect" } }, "required": ["kind"] }, "then": { "$ref": "#/$defs/noConnect" } }
+      ]
+    }
+  },
+  "$defs": {
+    "kind": {
+      "enum": ["resistor", "capacitor", "inductor", "led", "diode", "switch", "bjt", "mosfet", "buzzer", "dc_source", "composite", "no_connect"]
+    },
+    "terminalPair": {
+      "type": "object",
+      "required": ["positive", "negative"],
+      "additionalProperties": false,
+      "properties": {
+        "positive": { "type": "string", "description": "引脚 id" },
+        "negative": { "type": "string" }
+      }
+    },
+    "resistor": {
+      "type": "object",
+      "required": ["terminals", "resistance"],
+      "properties": {
+        "terminals": { "$ref": "#/$defs/terminalPair" },
+        "resistance": { "type": "string", "description": "欧姆表达式，例如 \"$parameters.resistance\"" },
+        "tolerance_percent": { "type": "number" },
+        "power_rating_w": { "type": "number" },
+        "temperature_coefficient_ppm": { "type": "number" }
+      }
+    },
+    "capacitor": {
+      "type": "object",
+      "required": ["terminals", "capacitance"],
+      "properties": {
+        "terminals": { "$ref": "#/$defs/terminalPair" },
+        "capacitance": { "type": "string" },
+        "initial_voltage": { "type": "string" },
+        "esr_ohm": { "type": "number" },
+        "leakage_ohm": { "type": "number" },
+        "integration": { "enum": ["backward_euler", "trapezoidal"], "description": "该元件的首选积分法；求解器可按稳定性策略覆盖并在 trace 里记录实际选择" }
+      }
+    },
+    "inductor": {
+      "type": "object",
+      "required": ["terminals", "inductance"],
+      "properties": {
+        "terminals": { "$ref": "#/$defs/terminalPair" },
+        "inductance": { "type": "string" },
+        "initial_current": { "type": "string" },
+        "series_resistance_ohm": { "type": "number" },
+        "saturation_current_a": { "type": "number" },
+        "integration": { "enum": ["backward_euler", "trapezoidal"] }
+      }
+    },
+    "led": {
+      "type": "object",
+      "required": ["terminals", "forward_voltage_v", "brightness_curve"],
+      "properties": {
+        "terminals": { "$ref": "#/$defs/terminalPair" },
+        "forward_voltage_v": { "type": "number" },
+        "forward_voltage_model": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": { "enum": ["piecewise_linear", "shockley"] },
+            "series_resistance_ohm": { "type": "number" },
+            "saturation_current_a": { "type": "number" },
+            "emission_coefficient": { "type": "number" }
+          }
+        },
+        "reverse_breakdown_v": { "type": "number" },
+        "brightness_curve": {
+          "type": "object",
+          "description": "亮度只能由解出的电流/电压决定，禁止直接映射 GPIO 电平（见 docs/02§5 数据流方向）。",
+          "required": ["kind"],
+          "additionalProperties": false,
+          "properties": {
+            "kind": { "enum": ["linear_current", "gamma", "lookup"] },
+            "rated_current_a": { "type": "number" },
+            "gamma": { "type": "number" },
+            "points": { "type": "array", "items": { "type": "object" } }
+          }
+        },
+        "color": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": { "r": { "type": "number" }, "g": { "type": "number" }, "b": { "type": "number" } }
+        }
+      }
+    },
+    "diode": {
+      "type": "object",
+      "required": ["terminals"],
+      "properties": {
+        "terminals": { "$ref": "#/$defs/terminalPair" },
+        "model": { "enum": ["ideal", "piecewise_linear", "shockley"] },
+        "forward_voltage_v": { "type": "number" },
+        "series_resistance_ohm": { "type": "number" },
+        "saturation_current_a": { "type": "number" },
+        "emission_coefficient": { "type": "number" },
+        "reverse_breakdown_v": { "type": "number" },
+        "junction_capacitance_f": { "type": "number" }
+      }
+    },
+    "switch": {
+      "type": "object",
+      "required": ["terminals"],
+      "properties": {
+        "terminals": { "type": "object", "required": ["a", "b"], "additionalProperties": false, "properties": { "a": { "type": "string" }, "b": { "type": "string" } } },
+        "control": {
+          "type": "object",
+          "description": "有控制端的开关（三极管、模拟开关、继电器）。无控制端则为手动开关。",
+          "additionalProperties": false,
+          "properties": { "pin": { "type": "string" }, "on_threshold_v": { "type": "number" }, "off_threshold_v": { "type": "number" } }
+        },
+        "initial_state": { "enum": ["open", "closed"] },
+        "on_resistance_ohm": { "type": "number" },
+        "off_resistance_ohm": { "type": "number" },
+        "bounce_ms": { "type": "number", "description": "按键抖动窗口；虚拟时间下的确定性抖动（同种子同结果）" }
+      }
+    },
+    "bjt": {
+      "type": "object",
+      "required": ["terminals", "polarity"],
+      "properties": {
+        "terminals": {
+          "type": "object",
+          "required": ["base", "collector", "emitter"],
+          "additionalProperties": false,
+          "properties": { "base": { "type": "string" }, "collector": { "type": "string" }, "emitter": { "type": "string" } }
+        },
+        "polarity": { "enum": ["npn", "pnp"] },
+        "model": { "enum": ["switch", "ebers_moll", "gummel_poon"] },
+        "beta": { "type": "number" },
+        "vbe_on_v": { "type": "number" },
+        "vce_sat_v": { "type": "number" },
+        "early_voltage_v": { "type": "number" }
+      }
+    },
+    "mosfet": {
+      "type": "object",
+      "required": ["terminals", "channel"],
+      "properties": {
+        "terminals": {
+          "type": "object",
+          "required": ["gate", "drain", "source"],
+          "additionalProperties": false,
+          "properties": { "gate": { "type": "string" }, "drain": { "type": "string" }, "source": { "type": "string" }, "bulk": { "type": "string" } }
+        },
+        "channel": { "enum": ["n", "p"] },
+        "model": { "enum": ["switch", "square_law", "shichman_hodges"] },
+        "vth_v": { "type": "number" },
+        "rds_on_ohm": { "type": "number" },
+        "transconductance": { "type": "number" }
+      }
+    },
+    "buzzer": {
+      "type": "object",
+      "required": ["terminals", "buzzer_type"],
+      "properties": {
+        "terminals": { "$ref": "#/$defs/terminalPair" },
+        "buzzer_type": { "enum": ["active", "passive"] },
+        "rated_voltage_v": { "type": "number" },
+        "resonant_frequency_hz": { "type": "number" },
+        "coil_resistance_ohm": { "type": "number" },
+        "audio_output": {
+          "type": "object",
+          "description": "只声明「要什么能力」，不声明「怎么播放」；播放方式由设备能力适配层决定。",
+          "required": ["capability"],
+          "additionalProperties": false,
+          "properties": {
+            "capability": { "const": "audio.output" },
+            "waveform": { "enum": ["square", "sine", "triangle"] },
+            "amplitude_v": { "type": "number" }
+          }
+        }
+      }
+    },
+    "composite": {
+      "type": "object",
+      "required": ["netlist"],
+      "properties": {
+        "netlist": { "type": "string", "description": "子网表文件，相对元器件包根目录" },
+        "exposed_pins": {
+          "type": "array",
+          "description": "子网表内部节点 → 本元器件引脚 id 的映射；未列出的内部节点保持内部可见性",
+          "items": {
+            "type": "object",
+            "required": ["pin", "internal"],
+            "additionalProperties": false,
+            "properties": { "pin": { "type": "string" }, "internal": { "type": "string" } }
+          }
+        }
+      }
+    },
+    "noConnect": {
+      "type": "object",
+      "description": "显式的不连接端子，用于让「故意不接」与「忘了接」在诊断里可区分（E-Y3120 vs E-Y3110）。",
+      "properties": { "reason": { "type": "string" } }
+    },
+    "dcSource": {
+      "type": "object",
+      "description": "理想直流电压源（可带内阻）：电路级测试的标准激励。理想源与理想源并联会产生奇异矩阵（E-Y3403）。",
+      "required": ["terminals", "voltage"],
+      "properties": {
+        "terminals": { "$ref": "#/$defs/terminalPair" },
+        "voltage": { "type": "string" },
+        "series_resistance_ohm": { "type": "number" },
+        "current_limit_a": { "type": "number" }
+      }
+    }
+  }
+}

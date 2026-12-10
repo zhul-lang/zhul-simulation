@@ -1,0 +1,47 @@
+schema_version: "1.0"
+
+# **Xtensa 第二批：MIR 下译的 UART 回环产物（ESP32-S3 / LX7）**用例（2026-11-17 第二十六轮）：
+# `examples/echo-s3`：先打 `S3-ECHO`，再循环 `keyboard.read()` → `console.write([b])`。
+# 仿真注入 `Hi`（`run.uart_rx`）⇒ 必须原样回显。
+case:
+  id: "t1.xtensa.s3_mir_echo"
+  class: "boot"
+  intent: >
+    守「UART0 RX（STATUS.RXFIFO_CNT + 读 FIFO 出队）→ 固件 → UART0 TX（等空间 + 写 FIFO）」
+    这条 MIR 下译产物的双向契约：注入 `Hi` 必须回显。
+
+firmware:
+  image: "image/echo-s3.hex"
+  sha256: "336c6247f393d0a240fd1a6e3dd2e7726e651a7487dc80863dbbb05a0bedc8f6"
+  provenance:
+    note: >
+      由 zhul 仓库 `zl build --release --target espressif/xtensa-lx7 examples/echo-s3/main.zl` 产出
+      （起始 0x4200_0000；启动垫片 → `console.write("S3-ECHO")` → 循环读 RX FIFO 并回写 TX FIFO）。
+
+variants: []
+
+circuit:
+  netlist: "circuit.net.yaml"
+  config:
+    mcu:
+      model: "espressif/esp32s3"
+      clock_hz: 240000000
+    circuit:
+      supply: { vcc: 3.3, ground_net: "GND" }
+    capabilities:
+      trace.output:
+        provider: "headless"
+        path: "out/t1-xtensa-s3-echo.trace.jsonl"
+        format: "jsonl"
+
+inject: []
+
+run:
+  entry: "0x42000000"
+  uart_rx: "Hi"
+  virtual_time_limit: "250us"
+  seed: 20261117
+
+expect:
+  assert: "expect/assert.zs.yaml"
+  trace: "expect/trace.jsonl"

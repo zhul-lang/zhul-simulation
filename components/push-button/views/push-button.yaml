@@ -1,0 +1,21 @@
+schema_version: "1.0"
+
+view:
+  name: "push_button.default"
+  render:
+    kind: "procedural"
+    canvas: [24, 24]
+    layers:
+      - { role: "body", shape: "circle", radius: 9 }
+      - { role: "cap", shape: "circle", radius: 5 }
+  bindings:
+    - source: "component.state"
+      target: "cap.offset_y"
+      map:
+        kind: "lookup"
+        ramp:
+          - { in: "open", out: -1 }
+          - { in: "closed", out: 1 }
+  fallback:
+    events: ["component.state_changed"]
+    exports: ["jsonl"]

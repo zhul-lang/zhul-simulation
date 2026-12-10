@@ -1,0 +1,380 @@
+//! 多语言：以中文原文为 key 的轻量字典（覆盖界面外壳；场景/网名等数据不翻译）。
+
+use crate::app::settings::Lang;
+
+static EN: &[(&str, &str)] = &[
+    // 菜单栏 / 通用
+    ("文件", "File"), ("编辑", "Edit"), ("视图", "View"), ("帮助", "Help"),
+    ("已保存", "Saved"), ("没有可撤销的操作", "Nothing to undo"), ("已撤销", "Undone"),
+    ("没有可重做的操作", "Nothing to redo"), ("已重做", "Redone"), ("适合窗口", "Fit to window"),
+    ("不能把引脚连到自己", "Cannot connect a pin to itself"), ("已经是顶层图纸", "Already at the top sheet"), ("未保存", "Unsaved"), ("适合", "Fit"),
+    ("撤销", "Undo"), ("重做", "Redo"), ("旋转", "Rotate"), ("删除", "Delete"),
+    ("保存", "Save"), ("退出", "Quit"), ("导出网表", "Export netlist"), ("适合窗口", "Fit to window"),
+    ("导出 SVG", "Export SVG"), ("导出 PDF", "Export PDF"),
+    ("选择", "Select"), ("放置", "Place"), ("连线", "Wire"), ("平移", "Pan"),
+    // 左侧
+    ("器件库", "Library"), ("搜索器件…", "Search components..."), ("器件", "Components"),
+    // 属性
+    ("属性", "Properties"), ("未选中元件", "No selection"), ("元件", "Element"),
+    ("原理图编辑器", "Schematic Editor"), ("参数", "Parameters"), ("无问题", "No issues"),
+    ("宽度", "Width"), ("高度", "Height"), ("子图", "Subsheets"), ("标签", "Labels"), ("总线", "Buses"), ("已选中", "Selected"),
+    ("条连线", "nets"), ("未保存", "Unsaved"), ("未选中", "Nothing"), ("事件:", "event:"),
+    ("右键网络 → 添加探针，波形显示在这里", "Right-click a net → add probe; waveform shows here"),
+    ("网", "Nets"), ("格式", "Format"), ("场景", "Sheet"), ("引脚 / 网", "Pins / Nets"),
+    ("电气量（求解快照）", "Electrical values (snapshot)"), ("电压", "Voltage"),
+    ("电流", "Current"), ("亮度", "Brightness"),
+    // 时间轴
+    ("播放", "Play"), ("暂停", "Pause"), ("上一步", "Prev"), ("下一步", "Next"),
+    ("样本", "Sample"), ("事件驱动", "event-driven"), ("窗口", "window"),
+    // 状态栏
+    ("缩放", "Zoom"), ("网格", "Grid"), ("选中", "Selected"), ("无快照", "no snapshot"),
+    ("组件包", "Packages"), ("场景已加载", "scene loaded"), ("个连线", "nets"),
+    ("外置 trace", "external trace"), ("无 circuit-trace", "no circuit-trace"),
+    // 视图菜单
+    ("主题", "Theme"), ("设置", "Settings"), ("设置…", "Settings…"),
+    ("设置自动保存到用户配置目录", "Settings are saved to your user config directory"), ("深色（Zed）", "Dark (Zed)"), ("浅色", "Light"),
+    ("高对比", "High contrast"), ("深色", "Dark"), ("波形面板 ✓", "Waveforms ✓"), ("波形面板", "Waveforms"),
+    ("空格 + 拖", "Space + drag"), ("中键拖", "Middle-drag"), ("滚轮", "Wheel"), ("方向键", "Arrow keys"), ("语言", "Language"), ("字号", "Text size"),
+    ("小", "Small"), ("标准", "Default"), ("大", "Large"), ("无障碍", "Accessibility"),
+    // 语言名：中文模式下自称"中文"，英文模式下译作 Chinese（二者共用一条词条）
+    ("中文", "Chinese"),
+    // 帮助/右键
+    ("快捷键", "Shortcuts"), ("快捷键帮助", "Keyboard shortcuts"),
+    ("重命名连线", "Rename net"), ("自动布线（A*）", "Auto-route (A*)"), ("复制", "Duplicate"), ("全选", "Select all"),
+    ("删除元件", "Delete element"), ("删除连线", "Delete wire"), ("取消", "Cancel"),
+    ("确定", "OK"), ("重命名", "Rename"), ("当前", "current"),
+    // 快捷键面板分组/动作
+    ("工具", "Tools"), ("视图", "View"), ("编辑", "Edit"),
+    ("选择工具", "Select tool"), ("放置工具（点画布放器件）", "Place tool (click canvas)"),
+    ("连线工具（点/拖引脚）", "Wire tool (click/drag pins)"), ("临时平移", "Temporary pan"),
+    ("平移画布", "Pan canvas"), ("以光标为中心缩放", "Zoom at cursor"), ("放大", "Zoom in"),
+    ("缩小", "Zoom out"), ("缩放 100%", "Zoom 100%"), ("保存场景", "Save scene"),
+    ("导出网表 znet/1", "Export znet/1"), ("复制选中元件", "Duplicate selection"),
+    ("删除选中元件/连线", "Delete selection/net"), ("旋转 90°", "Rotate 90°"),
+    ("微调 1 格（Shift ×5）", "Nudge 1 grid (Shift ×5)"), ("取消选择/取消连线", "Cancel selection/wire"),
+    ("显示/隐藏快捷键帮助", "Toggle shortcut help"), ("显示网格 ✓", "Show grid ✓"),
+    ("显示网格", "Show grid"), ("隐藏网格", "Hide grid"), ("重命名连线", "Rename net"),
+    // 其它
+    ("重命名连线 · 当前", "Rename net · current"),
+    ("回车确认 · Esc 取消 · 重名会被拒绝", "Enter to confirm · Esc to cancel · duplicate names rejected"),
+    ("事件: —", "event: —"), ("事件:", "event:"), ("项", "items"),
+    ("电源", "Power"), ("地", "GND"), ("信号", "Signal"),
+    ("无快照", "no snapshot"), ("未保存", "Unsaved"), ("已保存", "Saved"),
+    ("主题已切换", "Theme changed"), ("语言已切换", "Language changed"),
+    ("重命名连线", "Rename net"), ("自动布线（A*）", "Auto-route (A*)"), ("全选", "Select all"),
+    ("P1：多选/框选/撤销/搜索/菜单已接", "P1: multi-select / rubber band / undo / search / menus wired"),
+    ("关于 zhul-simulation", "About zhul-simulation"),
+    ("无障碍", "Accessibility"), ("已选中", "selected"), ("条连线", "nets"),
+    ("点 + 放置 · 拖拽元件 · 滚轮缩放", "Click + to place · drag parts · wheel to zoom"), ("标准", "Default"), ("大", "Large"), ("小", "Small"),
+    ("Esc / 点击关闭", "Esc / click to close"), ("Enter 跳转 · Esc 关闭", "Enter to jump · Esc to close"),
+    ("无 circuit-trace（zs test --circuit-trace）", "No circuit-trace (zs test --circuit-trace)"),
+    // 状态栏 / 菜单里同名的静态短语（input.rs 布线模式、拖放取消等）
+    ("已取消拖动", "Drag canceled"), ("已取消拖放", "Drop canceled"),
+    ("布线模式：正交", "Routing: orthogonal"), ("布线模式：正交 ✓", "✓ Routing: orthogonal"),
+    ("布线模式：45°", "Routing: 45°"), ("布线模式：45° ✓", "✓ Routing: 45°"),
+    // 菜单栏 / macOS 系统菜单
+    ("左对齐", "Align left"), ("水平居中", "Align center horizontally"), ("右对齐", "Align right"),
+    ("顶对齐", "Align top"), ("垂直居中", "Align center vertically"), ("底对齐", "Align bottom"),
+    ("水平等距", "Distribute horizontally"), ("垂直等距", "Distribute vertically"),
+    ("水平镜像", "Mirror horizontally"), ("重新加载场景", "Reload scene"),
+    ("导出波形 HTML", "Export waveform HTML"), ("返回上级图纸", "Go to parent sheet"),
+    ("恢复自动保存", "Restore autosave"), ("服务", "Services"),
+    ("退出 zhul-simulation", "Quit zhul-simulation"),
+    ("zhul-simulation · GPUI 原理图编辑器 · ZSCH/1", "zhul-simulation · GPUI Schematic Editor · ZSCH/1"),
+    // 右键菜单 / 面板
+    ("移除探针", "Remove probe"), ("添加仿真探针", "Add simulation probe"),
+    ("放置网络标签（本地）", "Place net label (local)"), ("放置网络标签（全局）", "Place net label (global)"),
+    ("双击", "double-click"), ("放置总线", "Place bus"), ("删除总线", "Delete bus"),
+    ("原理图画布", "Schematic canvas"), ("查找位号 / 网名", "Find refdes / net"), ("探针", "Probe"),
+    // 事件日志 / 命中提示
+    ("场景已修改", "Scene modified"), ("已导出", "Exported"), ("右键菜单", "Context menu"),
+    ("悬空", "unconnected"),
+    ("交叉选择（右→左）", "Crossing selection (right→left)"), ("窗选（左→右）", "Window selection (left→right)"),
+    ("还没有探针：右键网络 → 添加仿真探针", "No probes yet: right-click a net → add a simulation probe"),
+];
+
+pub fn t(lang: Lang, zh: &str) -> String {
+    if lang == Lang::Zh {
+        return zh.to_string();
+    }
+    EN.iter().find(|(k, _)| *k == zh).map(|(_, v)| v.to_string()).unwrap_or_else(|| zh.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::model::shortcuts::SHORTCUTS;
+
+    #[test]
+    fn english_covers_all_shortcut_actions() {
+        let mut missing = Vec::new();
+        for s in SHORTCUTS {
+            let en = t(Lang::En, s.action);
+            if en == s.action {
+                missing.push(s.action);
+            }
+        }
+        assert!(missing.is_empty(), "缺英文翻译：{missing:?}");
+    }
+
+    #[test]
+    fn zh_is_identity() {
+        assert_eq!(t(Lang::Zh, "保存"), "保存");
+        assert_eq!(t(Lang::En, "保存"), "Save");
+        assert_eq!(t(Lang::En, "不存在的词"), "不存在的词");
+    }
+}
+
+/// 状态消息本地化：先精确查字典，再做短语替换（动态消息如 "已导出网表 /x/y"）。
+///
+/// 这是"状态栏/事件日志"的兜底：业务代码仍写中文文案（单一真源），
+/// 英文模式下在展示层翻译；新增文案记得往 MESSAGES 补一条。
+pub fn localize(lang: Lang, text: &str) -> String {
+    if lang == Lang::Zh {
+        return text.to_string();
+    }
+    let exact = t(lang, text);
+    if exact != text {
+        return exact;
+    }
+    let mut out = text.to_string();
+    for (zh, en) in MESSAGE_PHRASES {
+        if out.contains(zh) {
+            out = out.replace(zh, en);
+        }
+    }
+    out
+}
+
+/// 状态消息的短语替换表（按"长短语优先"匹配）。
+pub const MESSAGE_PHRASES: &[(&str, &str)] = &[
+    ("（端点手柄可脱线/改接）", " (endpoint handle: detach/reattach)"),
+    ("（拖动改走线：拖段/拖拐点，Delete 断开）", " (drag segment/corner to reroute; Delete disconnects)"),
+    ("：拖动主干改变走线（分支随主干）", ": drag trunk to reroute (branches follow)"),
+    (" 拉线：松在目标引脚上连接（Esc 取消）", " wire: release on a target pin to connect (Esc cancels)"),
+    ("，再点目标引脚", ", then click target pin"),
+    ("（文件→返回上级图纸）", " (File → Go to parent sheet)"),
+    ("（有自动保存：文件→恢复自动保存）", " (autosave available: File → Restore autosave)"),
+    ("（建议另存/保存场景）", " (save the scene to keep it)"),
+    ("（请跨元件连线）", " (wire across components)"),
+    ("（X 轴）", " (X axis)"),
+    ("重命名连线：输入新网名，回车确认", "Renaming net: type a name, Enter to confirm"),
+    ("同一元件内两引脚相连：暂不支持", "Pins on the same component are not supported"),
+    ("没有 circuit-trace：先跑 `zs test <case> --circuit-trace <file>`", "No circuit-trace: run `zs test <case> --circuit-trace <file>` first"),
+    ("连线已取消（点引脚开始）", "Wire canceled (click a pin to start)"),
+    ("未落在引脚上：未连线", "Not on a pin: not connected"),
+    ("端点回到原引脚：无变化", "Endpoint back on original pin: no change"),
+    ("已从自动保存恢复", "Restored from autosave"),
+    ("没有可恢复的自动保存", "No autosave to restore"),
+    ("先选中一条线，再放网络标签", "Select a wire, then place a net label"),
+    ("先选中元件再镜像", "Select elements before mirroring"),
+    ("已镜像选中元件", "Mirrored selection"),
+    ("对齐需要至少选中 2 个元件", "Align needs at least 2 elements"),
+    ("分布需要至少选中 3 个元件", "Distribute needs at least 3 elements"),
+    ("自动布线：没有可布的网", "Auto-route: no routable nets"),
+    ("A* 自动布线完成：", "A* auto-route done: "),
+    (" 条，", " routed, "),
+    (" 条失败", " failed"),
+    (" 条连线", " nets"),
+    ("自动布线：", "Auto-route: "),
+    ("已导出网表 ", "Exported netlist "),
+    ("已导出 SVG ", "Exported SVG "),
+    ("已导出 PDF ", "Exported PDF "),
+    ("已导出波形 ", "Exported waveform "),
+    ("已导出 ", "Exported "),
+    ("已连线 → 网 ", "Connected → net "),
+    ("已脱线：", "Detached: "),
+    (" 从网 ", " from net "),
+    (" 断开", " disconnected"),
+    ("已改接 ", "Reconnected "),
+    ("已断开 ", "Disconnected "),
+    ("已重命名 ", "Renamed "),
+    (" 已存在", " already exists"),
+    ("网名不能为空", "Net name cannot be empty"),
+    ("网名 ", "Net name "),
+    ("无问题", "No issues"),
+    ("已放置总线 ", "Placed bus "),
+    ("已删除总线 ", "Deleted bus "),
+    ("已放置网络标签 ", "Placed net label "),
+    ("{} 项", "{} item(s)"),
+    ("已放置 ", "Placed "),
+    ("已放置", "Placed "),
+    ("全局网络标签 ", "global net label "),
+    ("本地网络标签 ", "local net label "),
+    ("网络标签 ", " net label "),
+    ("全局", "global"),
+    ("本地", "local"),
+    ("已删除 ", "Deleted "),
+    ("进入子图 ", "Entered sheet "),
+    ("返回上级图纸（层级 ", "Back to parent sheet (depth "),
+    (" 层）", ")"),
+    ("打开子图失败：", "Failed to open sheet: "),
+    ("网格 = ", "Grid = "),
+    ("图纸 = ", "Sheet = "),
+    ("已添加探针 ", "Added probe "),
+    ("已移除探针 ", "Removed probe "),
+    ("跳转到 ERC：", "Jump to ERC: "),
+    ("拖动连线 ", "Drag wire "),
+    ("移动主干 ", "Move trunk "),
+    ("移动连线 ", "Move wire "),
+    ("，推开 ", ", pushing "),
+    (" 条相邻走线", " adjacent wire(s)"),
+    ("选中连线 ", "Selected net "),
+    ("选中总线 ", "Selected bus "),
+    ("（Delete 删除）", " (Delete to remove)"),
+    ("连线起点 ", "Wire start "),
+    ("已连到 ", "Connected to "),
+    ("；继续点下一引脚（Esc 结束）", "; click the next pin to continue (Esc to finish)"),
+    ("定位引脚 ", "Zoom to pin "),
+    ("引脚 ", "Pin "),
+    ("：拖动拉出连线", ": drag to draw a wire"),
+    ("多端网 ", "Multi-pin net "),
+    ("拖到画布放置 ", "Drag to canvas to place "),
+    ("时间轴跳到样本 ", "Timeline jumped to sample "),
+    (" 个 · 场景已加载", " · scene loaded"),
+    ("· 场景已加载", "· scene loaded"),
+    ("组件包 ", "Packages "),
+    (" 参数 ", " param "),
+    (" 已恢复默认", " reset to default"),
+    ("已保存", "Saved"),
+    ("无问题", "No issues"),
+    ("项", "items"),
+    ("重新加载：P2 接文件对话框", "Reload: P2 file dialog pending"),
+    ("无障碍：高对比主题 + 全键盘操作；屏幕阅读器语义待组件层迁移", "Accessibility: high-contrast theme + full keyboard control; screen-reader semantics pending component-layer migration"),
+    ("原理图编辑器 · GPUI Kit 0.11 · ZSCH/1 · 组件包驱动", "Schematic Editor · GPUI Kit 0.11 · ZSCH/1 · package-driven"),
+    // 文件写入 / 导出错误（中段是路径，拆成"前缀 + 尾缀"两段）
+    ("写波形失败：", "Failed to write waveform: "),
+    ("找不到 ECharts 资源：", "ECharts asset not found: "),
+    ("写 ", "Failed to write "),
+    (" 失败：", ": "),
+    // 重命名浮层（动态网名后缀）
+    ("重命名连线 · 当前 ", "Rename net · current "),
+    ("重命名 ", "Rename "),
+    // 兜底：动态起点 "从 R1·1 拉线…"（必须排在所有含"从"的短语之后）
+    ("从 ", "From "),
+];
+
+#[cfg(test)]
+mod localize_tests {
+    use super::*;
+
+    #[test]
+    fn message_phrases_translate_dynamic_status() {
+        assert_eq!(localize(Lang::En, "已导出网表 /tmp/a.znet.json"), "Exported netlist /tmp/a.znet.json");
+        assert_eq!(localize(Lang::En, "已放置 R3"), "Placed R3");
+        assert_eq!(localize(Lang::En, "网名不能为空"), "Net name cannot be empty");
+        let init = format!("{} 6 {} · {}", "组件包", "个", "场景已加载");
+        let _ = init;
+        assert_eq!(localize(Lang::En, "组件包 6 个 · 场景已加载"), "Packages 6 · scene loaded");
+        assert_eq!(localize(Lang::Zh, "已放置 R3"), "已放置 R3");
+    }
+
+    #[test]
+    fn chrome_keys_have_english() {
+        for key in [
+            "原理图编辑器", "旋转", "亮度", "参数", "无问题", "组件包", "场景已加载",
+            "右键网络 → 添加探针，波形显示在这里", "未选中元件", "已选中", "宽度", "高度", "子图", "标签", "总线",
+            "事件:", "样本", "窗口", "事件驱动", "选中", "条连线", "未保存",
+        ] {
+            assert_ne!(t(Lang::En, key), key, "缺英文翻译：{key}");
+        }
+    }
+
+    /// 汉字/CJK 标点检测：英文模式的产物里不应再出现。
+    fn has_cjk(s: &str) -> bool {
+        s.chars().any(|c| matches!(c, '\u{3000}'..='\u{303f}' | '\u{3400}'..='\u{9fff}' | '\u{ff00}'..='\u{ffef}'))
+    }
+
+    /// `src/app/input.rs` 里写进 `self.status` 的每一条文案。
+    ///
+    /// 这些行仍以中文为单一真源（由状态栏 `localize` 在展示层翻译），
+    /// 所以这里按 `format!` 的结果逐条钉死英文产物：一旦有人新增状态文案却忘了补词条，
+    /// 这个测试会先红，而不是等英文模式漏出中文。
+    #[test]
+    fn input_status_messages_are_localized() {
+        let cases: &[(&str, &str)] = &[
+            ("连线起点 R1·1，再点目标引脚", "Wire start R1·1, then click target pin"),
+            ("已连到 R2·1；继续点下一引脚（Esc 结束）", "Connected to R2·1; click the next pin to continue (Esc to finish)"),
+            ("同一元件内两引脚相连：暂不支持（请跨元件连线）", "Pins on the same component are not supported (wire across components)"),
+            ("连线已取消（点引脚开始）", "Wire canceled (click a pin to start)"),
+            ("重命名连线：输入新网名，回车确认", "Renaming net: type a name, Enter to confirm"),
+            ("选中总线 VCC（Delete 删除）", "Selected bus VCC (Delete to remove)"),
+            ("拖动连线 N1（端点手柄可脱线/改接）", "Drag wire N1 (endpoint handle: detach/reattach)"),
+            ("选中连线 N1（拖动改走线：拖段/拖拐点，Delete 断开）", "Selected net N1 (drag segment/corner to reroute; Delete disconnects)"),
+            ("已取消拖放", "Drop canceled"),
+            ("已取消拖动", "Drag canceled"),
+            ("布线模式：45°", "Routing: 45°"),
+            ("布线模式：正交", "Routing: orthogonal"),
+            ("显示网格", "Show grid"),
+            ("隐藏网格", "Hide grid"),
+        ];
+        for (zh, want) in cases {
+            let got = localize(Lang::En, zh);
+            assert_eq!(got, *want, "输入/状态栏文案英文不对：{zh}");
+            assert!(!has_cjk(&got), "英文模式仍残留中文：{got}");
+        }
+    }
+
+    /// 菜单栏 / 右键菜单 / 面板标题：这些走 `t()` 精确查表，缺一条就会在英文模式漏中文。
+    #[test]
+    fn menus_and_panels_are_localized() {
+        for key in [
+            "左对齐", "水平居中", "右对齐", "顶对齐", "垂直居中", "底对齐", "水平等距", "垂直等距",
+            "水平镜像", "重新加载场景", "导出波形 HTML", "返回上级图纸", "恢复自动保存",
+            "服务", "退出 zhul-simulation", "zhul-simulation · GPUI 原理图编辑器 · ZSCH/1",
+            "移除探针", "添加仿真探针", "放置网络标签（本地）", "放置网络标签（全局）",
+            "双击", "放置总线", "删除总线", "原理图画布", "查找位号 / 网名", "探针",
+            "悬空", "场景已修改", "已导出", "右键菜单",
+            "交叉选择（右→左）", "窗选（左→右）",
+            "还没有探针：右键网络 → 添加仿真探针",
+            "中文",
+        ] {
+            let en = t(Lang::En, key);
+            assert_ne!(en, key, "缺英文翻译：{key}");
+            assert!(!has_cjk(&en), "词条仍含中文：{key} → {en}");
+        }
+        // 语言名是"自带语境"的词条：中文模式仍显示自称，英文模式才译成 Chinese
+        assert_eq!(t(Lang::Zh, "中文"), "中文");
+        assert_eq!(t(Lang::En, "中文"), "Chinese");
+        assert_eq!(t(Lang::En, "English"), "English");
+    }
+
+    /// 带动态参数的状态文案：整句过 `localize` 后必须整句英文。
+    #[test]
+    fn dynamic_status_with_arguments_is_localized() {
+        let cases: &[(&str, &str)] = &[
+            ("移动主干 N1 → 40，推开 2 条相邻走线", "Move trunk N1 → 40, pushing 2 adjacent wire(s)"),
+            ("移动连线 N1 → (40, 20)", "Move wire N1 → (40, 20)"),
+            ("从 R1·1 拉线：松在目标引脚上连接（Esc 取消）", "From R1·1 wire: release on a target pin to connect (Esc cancels)"),
+            ("定位引脚 R1", "Zoom to pin R1"),
+            ("已放置全局网络标签 N1", "Placed global net label N1"),
+            ("已放置本地网络标签 N1", "Placed local net label N1"),
+            ("返回上级图纸（层级 2 层）", "Back to parent sheet (depth 2)"),
+            ("A* 自动布线完成：3 条，2 条失败", "A* auto-route done: 3 routed, 2 failed"),
+            ("写 /tmp/a.znet.json 失败：permission denied", "Failed to write /tmp/a.znet.json: permission denied"),
+            ("写波形失败：disk full", "Failed to write waveform: disk full"),
+            ("找不到 ECharts 资源：assets/viz/echarts.min.js", "ECharts asset not found: assets/viz/echarts.min.js"),
+            ("重命名 N1", "Rename N1"),
+            ("重命名连线 · 当前 N1", "Rename net · current N1"),
+        ];
+        for (zh, want) in cases {
+            let got = localize(Lang::En, zh);
+            assert_eq!(got, *want, "动态状态英文不对：{zh}");
+            assert!(!has_cjk(&got), "英文模式仍残留中文：{got}");
+        }
+    }
+
+    /// `EditorEvent::ToolChanged` 载的是中文原文（`选择`/`连线`），
+    /// 但事件展示层会再过一次 `t()`；这里钉住"英文模式下不残留中文"，
+    /// 避免再次出现"事件日志漏出中文工具名"的回归。
+    #[test]
+    fn tool_changed_event_labels_are_localized() {
+        use crate::app::events::EditorEvent;
+        for tool in ["选择", "连线", "放置", "平移"] {
+            let en = EditorEvent::ToolChanged(tool).label_lang(Lang::En);
+            assert!(!has_cjk(&en), "工具切换事件未翻译：{en}");
+            let zh = EditorEvent::ToolChanged(tool).label_lang(Lang::Zh);
+            assert!(has_cjk(&zh), "中文模式应保留中文：{zh}");
+        }
+    }
+}

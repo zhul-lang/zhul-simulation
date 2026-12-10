@@ -1,0 +1,37 @@
+schema_version: "1.0"
+
+footprint:
+  name: "module.oled-0.96in"
+  mounting: "module"
+  package_code: "MODULE-4PIN"
+  height_mm: 4.0
+  pads:
+    - name: "gnd"
+      number: "1"
+      at: [-1.27, 11.43]
+      size: [1.6, 1.6]
+      shape: "circle"
+      drill: 1.0
+    - name: "vcc"
+      number: "2"
+      at: [1.27, 11.43]
+      size: [1.6, 1.6]
+      shape: "circle"
+      drill: 1.0
+    - name: "scl"
+      number: "3"
+      at: [3.81, 11.43]
+      size: [1.6, 1.6]
+      shape: "circle"
+      drill: 1.0
+    - name: "sda"
+      number: "4"
+      at: [6.35, 11.43]
+      size: [1.6, 1.6]
+      shape: "circle"
+      drill: 1.0
+  courtyard_mm: [27.0, 30.0]
+  manufacturing:
+    layer_stack: ["F.Cu", "B.Cu"]
+    min_clearance_mm: 0.2
+    min_track_mm: 0.2

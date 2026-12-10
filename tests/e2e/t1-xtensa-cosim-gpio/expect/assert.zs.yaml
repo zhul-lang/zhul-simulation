@@ -1,0 +1,37 @@
+schema_version: "1.0"
+
+test:
+  id: "t1.xtensa.cosim_gpio2"
+  component: "espressif/esp8266"
+  level: "firmware_e2e"
+  timeout_ms: 10
+  setup:
+    seed: 20261116
+
+circuit:
+  elements:
+    - id: "U1"
+      component: "espressif/esp8266"
+      pins: { "3v3": "VCC", gnd: "GND", GPIO2: "LED_K" }
+
+actions:
+  - step: "2ms"
+
+assertions:
+  - type: "event_sequence"
+    sequence: ["pin:P0.2=high", "pin:P0.2=low"]
+    note: "读回程序每轮把 GPIO2 置位再清零（`GPIO_OUT_W1TS/W1TC`）"
+
+  - type: "pin_electrical"
+    pin: "GPIO2"
+    level: "low"
+    min_v: 0.0
+    max_v: 0.5
+    note: "最后一轮清零 ⇒ 求解器把 GPIO2 建成拉低的 MOS，节点电压接近 0 V"
+
+  - type: "observable"
+    id: "R_led"
+    field: "current_a"
+    min: 0.006
+    max: 0.011
+    note: "3.3V—330Ω LED 支路电流 ≈ (3.3V − 节点电压) / 330Ω"

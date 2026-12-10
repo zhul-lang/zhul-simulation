@@ -1,0 +1,32 @@
+schema_version: "1.0"
+
+test:
+  id: "t1.avr.input_readback_mirror"
+  component: "microchip/atmega328p"
+  level: "firmware_e2e"
+  timeout_ms: 10
+  setup:
+    seed: 20261116
+
+circuit:
+  elements:
+    - id: "U1"
+      component: "microchip/atmega328p"
+      pins: { "5v": "VCC", gnd: "GND", PB5: "BTN", PB3: "MIRROR" }
+
+actions:
+  - step: "200us"
+
+assertions:
+  - type: "pin_electrical"
+    pin: "PB5"
+    level: "high"
+    min_v: 4.9
+    max_v: 5.1
+    note: "外部 10k 上拉到 5V（网表声明 input_pullup）"
+
+  - type: "event_sequence"
+    sequence: ["gpio:PB3=high"]
+    note: >
+      固件 `btn.is_high()` 读到外部上拉的高电平 ⇒ `led.high()` 把 PB3 拉高；
+      这是输入读回闭环的可断言证据（旧模型读 PINx 只会拿到 PORT 锁存=0）。

@@ -1,0 +1,38 @@
+schema_version: "1.0"
+
+test:
+  id: "t1.avr.blink_uno_every"
+  component: "microchip/atmega328p"
+  level: "firmware_e2e"
+  timeout_ms: 10
+  setup:
+    seed: 20261116
+
+circuit:
+  elements:
+    - id: "U1"
+      component: "microchip/atmega328p"
+      pins: { "5v": "VCC", gnd: "GND", PB5: "STATUS" }
+
+actions:
+  - step: "1200ms"
+
+assertions:
+  # ① 500 ms 的 `every`：PB5 先亮后灭（1.2 s 内两次翻转）。
+  - type: "event_sequence"
+    sequence: ["gpio:PB5=high", "gpio:PB5=low"]
+    note: >
+      `every 500ms { led.toggle() }` 走 Timer0 溢出中断（向量 17，字地址 0x0020）+
+      软件计数器；仿真里两次翻转出现在 ≈499 ms / ≈998 ms。
+
+  # ② 1 s 的 `every`：串口一行 `UNO-ALIVE`（与真板实测的 0.9984 s 一致）。
+  - type: "event_sequence"
+    sequence: ["gpio:PB5=low", "uart_line:USART0:UNO-ALIVE"]
+    note: >
+      两个 `every` 共用一个 Timer0 溢出中断、各带软件计数器；这行出现时间 ≈998 ms，
+      与 zhul `zl-probe` 记录的真板实测周期 0.9984 s 对齐。
+
+  # ③ 跑满 1.2 s 的虚拟时间预算（`main` 末尾是空转，不是停机）。
+  - type: "event_sequence"
+    sequence: ["uart_line:USART0:UNO-ALIVE", "run_stop"]
+    note: "空转期间继续累计 CPU 周期，直到 1.2 s 预算"

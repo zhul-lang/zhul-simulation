@@ -1,0 +1,31 @@
+schema_version: "1.0"
+
+symbol:
+  name: "push_button.iec"
+  unit_count: 1
+  graphics:
+    - shape: "circle"
+      layer: "body"
+      at: [-14, 0]
+      size: [3, 3]
+    - shape: "circle"
+      layer: "body"
+      at: [14, 0]
+      size: [3, 3]
+    - shape: "polyline"
+      layer: "body"
+      points: [[-14, 0], [10, 10]]
+    - shape: "polyline"
+      layer: "foreground"
+      points: [[-4, 14], [4, 14]]
+  pins:
+    - id: "a"
+      at: [-40, 0]
+      rotation: 0
+      length: 26
+      style: "line"
+    - id: "b"
+      at: [40, 0]
+      rotation: 180
+      length: 26
+      style: "line"

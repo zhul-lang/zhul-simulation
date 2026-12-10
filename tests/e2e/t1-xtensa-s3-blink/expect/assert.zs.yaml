@@ -1,0 +1,29 @@
+schema_version: "1.0"
+
+test:
+  id: "t1.xtensa.s3_mir_blink"
+  component: "espressif/esp32s3"
+  level: "firmware_e2e"
+  timeout_ms: 10
+  setup:
+    seed: 20261117
+
+circuit:
+  elements:
+    - id: "U1"
+      component: "espressif/esp32s3"
+      pins: { "3v3": "VCC", gnd: "GND", GPIO45: "LED" }
+
+actions:
+  - step: "84us"
+
+assertions:
+  - type: "event_sequence"
+    sequence: ["uart_line:UART0:S3-OK"]
+    note: "MIR 下译产物经 `s8i` 写 UART0 FIFO 打出 `S3-OK`（等同 ESP-IDF 的 UART 输出路径）"
+
+  - type: "event_sequence"
+    sequence: ["pin:P0.45=high", "pin:P0.45=low", "pin:P0.45=high"]
+    note: >
+      GPIO45 走 S3 的 bank1：`GPIO_ENABLE1_W1TS` 开输出使能、`GPIO_OUT1_W1TS/W1TC` 写电平；
+      trace 里按全局 GPIO 号记 `P0.45`（本模型把 S3 引脚统一记在 port 0）。

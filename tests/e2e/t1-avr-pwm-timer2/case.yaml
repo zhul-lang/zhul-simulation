@@ -1,0 +1,44 @@
+schema_version: "1.0"
+
+# **AVR Timer2 Fast PWM（OC2A=PB3，WGM=3/TOP=0xFF）**用例（2026-11-17 第二十七轮）：
+# `Pwm(hz = 1_000) on chip.pb3` + `lamp.set(25)` ⇒ PB3 上约 976.6 Hz、25% 占空比方波。
+case:
+  id: "t1.avr.pwm_timer2"
+  class: "boot"
+  intent: >
+    守「Timer2 计数/比较 → OC2A 引脚波形」这条契约：PB3 必须出现周期 ≈1024 µs、
+    占空比 ≈25% 的方波（`OCR2A = round(25×256/100) − 1 = 63`）。
+
+firmware:
+  image: "image/pwm-timer2.hex"
+  sha256: "7f0b83fdec685a6d9afa4e12809db2d28c44a03c732475d322c9251857ae9c4d"
+  provenance:
+    note: >
+      由 zhul 仓库 `zl build --release --target zhul/avr` 产出（源码：`periph lamp: Pwm(hz = 1_000)
+      on chip.pb3` + `lamp.set(25u8)`）。Timer2 8 位 Fast PWM（WGM=3、TOP=0xFF、N=64）。
+
+variants: []
+
+circuit:
+  netlist: "circuit.net.yaml"
+  config:
+    mcu:
+      model: "microchip/atmega328p"
+      clock_hz: 16000000
+    circuit:
+      supply: { vcc: 5.0, ground_net: "GND" }
+    capabilities:
+      trace.output:
+        provider: "headless"
+        path: "out/t1-avr-pwm-timer2.trace.jsonl"
+        format: "jsonl"
+
+inject: []
+
+run:
+  virtual_time_limit: "100ms"
+  seed: 20261117
+
+expect:
+  assert: "expect/assert.zs.yaml"
+  trace: "expect/trace.jsonl"

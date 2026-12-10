@@ -1,0 +1,206 @@
+//! macOS 系统菜单栏（NSMenu）：菜单放到屏幕顶部全局菜单栏，而不是窗口内自绘。
+//!
+//! Windows/Linux 没有系统菜单栏，继续用窗口内菜单（ui/menu_bar.rs）。
+//! 动作通过 GPUI `actions!` + `App::on_action` 转发到当前 Editor（全局 WeakEntity 引用）。
+
+use std::cell::RefCell;
+
+use gpui_kit::{actions, App, Context, Global, KeyBinding, Menu, MenuItem, WeakEntity};
+
+use crate::app::editor::Editor;
+
+actions!(schematic, [
+    SaveScene,
+    ExportNetlist,
+    ExportSvg,
+    ExportPdf,
+    ExportWavesHtml,
+    RestoreAutosave,
+    UndoSchematic,
+    RedoSchematic,
+    SelectAllItems,
+    DeleteSelection,
+    RotateSelection,
+    AutoRouteAll,
+    FitView,
+    ZoomIn,
+    ZoomOut,
+    ToggleGrid,
+    ToggleWaves,
+    ToggleShortcuts,
+    ToggleSettings,
+    ThemeDark,
+    ThemeLight,
+    ThemeHighContrast,
+    LangZh,
+    LangEn,
+    ParentSheet,
+    QuitApp,
+    About,
+]);
+
+struct EditorRef(RefCell<Option<WeakEntity<Editor>>>);
+impl Global for EditorRef {}
+
+/// 窗口创建后登记当前 Editor（系统菜单动作要找到它）。
+pub fn set_editor(cx: &mut App, editor: WeakEntity<Editor>) {
+    if cx.has_global::<EditorRef>() {
+        *cx.global::<EditorRef>().0.borrow_mut() = Some(editor);
+    } else {
+        cx.set_global(EditorRef(RefCell::new(Some(editor))));
+    }
+}
+
+fn with_editor(cx: &mut App, f: impl FnOnce(&mut Editor, &mut Context<Editor>)) {
+    let weak = {
+        let Some(g) = cx.try_global::<EditorRef>() else { return };
+        let bound = g.0.borrow();
+        bound.clone()
+    };
+    if let Some(weak) = weak {
+        let _ = weak.update(cx, |editor, cx| f(editor, cx));
+    }
+}
+
+fn t(zh: &'static str) -> String {
+    crate::i18n::t(crate::app::settings::load().lang(), zh)
+}
+
+pub fn install(cx: &mut App) {
+    // 只在 macOS 用系统菜单栏；其它平台保留窗口内菜单
+    if !cfg!(target_os = "macos") {
+        return;
+    }
+    cx.on_action(|_: &SaveScene, cx: &mut App| with_editor(cx, |ed, cx| ed.save(cx)));
+    cx.on_action(|_: &ExportNetlist, cx: &mut App| with_editor(cx, |ed, cx| ed.export(cx)));
+    cx.on_action(|_: &ExportSvg, cx: &mut App| with_editor(cx, |ed, cx| ed.export_svg(cx)));
+    cx.on_action(|_: &ExportPdf, cx: &mut App| with_editor(cx, |ed, cx| ed.export_pdf(cx)));
+    cx.on_action(|_: &ExportWavesHtml, cx: &mut App| with_editor(cx, |ed, cx| ed.export_waves_html(cx)));
+    cx.on_action(|_: &RestoreAutosave, cx: &mut App| with_editor(cx, |ed, cx| ed.restore_autosave(cx)));
+    cx.on_action(|_: &UndoSchematic, cx: &mut App| with_editor(cx, |ed, cx| ed.undo(cx)));
+    cx.on_action(|_: &RedoSchematic, cx: &mut App| with_editor(cx, |ed, cx| ed.redo(cx)));
+    cx.on_action(|_: &SelectAllItems, cx: &mut App| with_editor(cx, |ed, cx| ed.select_all(cx)));
+    cx.on_action(|_: &DeleteSelection, cx: &mut App| with_editor(cx, |ed, cx| ed.delete_selected(cx)));
+    cx.on_action(|_: &RotateSelection, cx: &mut App| with_editor(cx, |ed, cx| ed.rotate_selected(cx)));
+    cx.on_action(|_: &AutoRouteAll, cx: &mut App| with_editor(cx, |ed, cx| ed.auto_route_all(cx)));
+    cx.on_action(|_: &FitView, cx: &mut App| with_editor(cx, |ed, cx| ed.fit_view(cx)));
+    cx.on_action(|_: &ZoomIn, cx: &mut App| with_editor(cx, |ed, cx| {
+        ed.zoom = (ed.zoom * 1.25).min(6.0);
+        cx.notify();
+    }));
+    cx.on_action(|_: &ZoomOut, cx: &mut App| with_editor(cx, |ed, cx| {
+        ed.zoom = (ed.zoom / 1.25).max(0.2);
+        cx.notify();
+    }));
+    cx.on_action(|_: &ToggleGrid, cx: &mut App| with_editor(cx, |ed, cx| {
+        ed.show_grid = !ed.show_grid;
+        cx.notify();
+    }));
+    cx.on_action(|_: &ToggleWaves, cx: &mut App| with_editor(cx, |ed, cx| {
+        ed.wave_panel = !ed.wave_panel;
+        cx.notify();
+    }));
+    cx.on_action(|_: &ToggleShortcuts, cx: &mut App| with_editor(cx, |ed, cx| {
+        ed.help_open = !ed.help_open;
+        cx.notify();
+    }));
+    cx.on_action(|_: &ToggleSettings, cx: &mut App| with_editor(cx, |ed, cx| {
+        ed.settings_open = !ed.settings_open;
+        cx.notify();
+    }));
+    cx.on_action(|_: &ThemeDark, cx: &mut App| {
+        with_editor(cx, |ed, cx| ed.set_theme(crate::theme::ThemeKind::Dark, cx))
+    });
+    cx.on_action(|_: &ThemeLight, cx: &mut App| {
+        with_editor(cx, |ed, cx| ed.set_theme(crate::theme::ThemeKind::Light, cx))
+    });
+    cx.on_action(|_: &ThemeHighContrast, cx: &mut App| {
+        with_editor(cx, |ed, cx| ed.set_theme(crate::theme::ThemeKind::HighContrast, cx))
+    });
+    cx.on_action(|_: &LangZh, cx: &mut App| {
+        with_editor(cx, |ed, cx| ed.set_lang(crate::app::settings::Lang::Zh, cx))
+    });
+    cx.on_action(|_: &LangEn, cx: &mut App| {
+        with_editor(cx, |ed, cx| ed.set_lang(crate::app::settings::Lang::En, cx))
+    });
+    cx.on_action(|_: &ParentSheet, cx: &mut App| with_editor(cx, |ed, cx| ed.back_to_parent(cx)));
+    cx.on_action(|_: &About, cx: &mut App| with_editor(cx, |ed, cx| {
+        ed.status = "zhul-simulation · GPUI 原理图编辑器 · ZSCH/1".into();
+        cx.notify();
+    }));
+    cx.on_action(|_: &QuitApp, cx: &mut App| cx.quit());
+
+    // 常见 Cmd 组合的菜单快捷键（单键快捷键仍由窗口内 on_key 处理）
+    cx.bind_keys([
+        KeyBinding::new("cmd-s", SaveScene, None),
+        KeyBinding::new("cmd-e", ExportNetlist, None),
+        KeyBinding::new("cmd-z", UndoSchematic, None),
+        KeyBinding::new("cmd-shift-z", RedoSchematic, None),
+        KeyBinding::new("cmd-a", SelectAllItems, None),
+        KeyBinding::new("cmd-alt-r", AutoRouteAll, None),
+        KeyBinding::new("cmd-,", ToggleSettings, None),
+    ]);
+
+    let theme_mark = |k: crate::theme::ThemeKind| {
+        if crate::app::settings::load().theme() == k { "✓ " } else { "" }
+    };
+    let lang_mark = |l: crate::app::settings::Lang| {
+        if crate::app::settings::load().lang() == l { "✓ " } else { "" }
+    };
+    cx.set_menus([
+        // macOS 第一个菜单是"应用菜单"（显示为 App 名）：About / 服务 / 退出
+        Menu::new("zhul-simulation").items([
+            MenuItem::action(t("关于 zhul-simulation"), About),
+            MenuItem::separator(),
+            MenuItem::os_submenu(t("服务"), gpui_kit::SystemMenuType::Services),
+            MenuItem::separator(),
+            MenuItem::action(t("退出 zhul-simulation"), QuitApp),
+        ]),
+        Menu::new(t("文件")).items([
+            MenuItem::action(t("保存"), SaveScene),
+            MenuItem::action(t("导出网表"), ExportNetlist),
+            MenuItem::separator(),
+            MenuItem::action(t("导出 SVG"), ExportSvg),
+            MenuItem::action(t("导出 PDF"), ExportPdf),
+            MenuItem::action(t("导出波形 HTML"), ExportWavesHtml),
+            MenuItem::separator(),
+            MenuItem::action(t("恢复自动保存"), RestoreAutosave),
+        ]),
+        Menu::new(t("编辑")).items([
+            MenuItem::action(t("撤销"), UndoSchematic),
+            MenuItem::action(t("重做"), RedoSchematic),
+            MenuItem::separator(),
+            MenuItem::action(t("全选"), SelectAllItems),
+            MenuItem::action(t("删除"), DeleteSelection),
+            MenuItem::action(t("旋转 90°"), RotateSelection),
+            MenuItem::separator(),
+            MenuItem::action(t("自动布线（A*）"), AutoRouteAll),
+            MenuItem::separator(),
+            MenuItem::action(t("返回上级图纸"), ParentSheet),
+        ]),
+        Menu::new(t("视图")).items([
+            MenuItem::action(t("适合窗口"), FitView),
+            MenuItem::action(t("放大"), ZoomIn),
+            MenuItem::action(t("缩小"), ZoomOut),
+            MenuItem::separator(),
+            MenuItem::action(t("显示网格"), ToggleGrid),
+            MenuItem::action(t("波形面板"), ToggleWaves),
+            MenuItem::separator(),
+            MenuItem::submenu(Menu::new(t("主题")).items([
+                MenuItem::action(format!("{}{}", theme_mark(crate::theme::ThemeKind::Dark), t("深色（Zed）")), ThemeDark),
+                MenuItem::action(format!("{}{}", theme_mark(crate::theme::ThemeKind::Light), t("浅色")), ThemeLight),
+                MenuItem::action(format!("{}{}", theme_mark(crate::theme::ThemeKind::HighContrast), t("高对比")), ThemeHighContrast),
+            ])),
+            MenuItem::submenu(Menu::new(t("语言")).items([
+                MenuItem::action(format!("{}{}", lang_mark(crate::app::settings::Lang::Zh), t("中文")), LangZh),
+                MenuItem::action(format!("{}English", lang_mark(crate::app::settings::Lang::En)), LangEn),
+            ])),
+            MenuItem::separator(),
+            MenuItem::action(t("设置…"), ToggleSettings),
+        ]),
+        Menu::new(t("帮助")).items([
+            MenuItem::action(t("快捷键帮助"), ToggleShortcuts),
+            MenuItem::action(t("关于 zhul-simulation"), About),
+        ]),
+    ]);
+}

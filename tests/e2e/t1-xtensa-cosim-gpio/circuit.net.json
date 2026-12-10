@@ -1,0 +1,12 @@
+{
+  "format": "znet/1",
+  "ground": "GND",
+  "io_v": 3.3,
+  "elements": [
+    {"id": "V1", "kind": "vsource", "pins": ["V33", "GND"], "voltage_v": 3.3},
+    {"id": "R_led", "kind": "resistor", "pins": ["V33", "LED_K"], "resistance_ohm": 330}
+  ],
+  "pins": [
+    {"id": "GPIO2", "node": "LED_K", "drive": "highz"}
+  ]
+}

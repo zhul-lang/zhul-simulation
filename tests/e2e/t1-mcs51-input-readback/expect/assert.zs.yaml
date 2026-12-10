@@ -1,0 +1,32 @@
+schema_version: "1.0"
+
+test:
+  id: "t1.mcs51.input_readback_mirror"
+  component: "stc/stc8h8k64u"
+  level: "firmware_e2e"
+  timeout_ms: 10
+  setup:
+    seed: 20261116
+
+circuit:
+  elements:
+    - id: "U1"
+      component: "stc/stc8h8k64u"
+      pins: { "3v3": "VCC", gnd: "GND", P1_0: "BTN", P1_2: "MIRROR" }
+
+actions:
+  - step: "500us"
+
+assertions:
+  - type: "pin_electrical"
+    pin: "P1.0"
+    level: "high"
+    min_v: 3.2
+    max_v: 3.4
+    note: "外部 10k 上拉到 3.3V（网表声明 input_pullup）"
+
+  - type: "event_sequence"
+    sequence: ["pin:P1.2=low", "pin:P1.2=high"]
+    note: >
+      先 `led.low()` 产生低事件（8051 复位口锁存=0xFF），随后读到 P1.0 高 ⇒ P1.2 拉高；
+      这是输入读回闭环的可断言证据。

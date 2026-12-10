@@ -1,0 +1,51 @@
+schema_version: "1.0"
+
+# zhul产物 + **串口接收端到端**（第 6 条 e2e）。
+#
+# 这条用例证明：往 USART1 注入一行文本后，固件能**读到整行**，
+# 并据此做决策（点亮 LED）与回显。它曾经是"注入看起来生效、实际没生效"的坑：
+#   · D46：16 位移位不置 N/Z → 固件以为 RXNE 没置 → DR 永不读；
+#   · D47：32 位外设读被拆成 4 次字节读 → 一次 ldr 吃掉 4 个字节。
+# 两个都修掉之后，这条才可能通过（docs/20 D46/D47）。
+case:
+  id: "t1.zhul_uart_rx_roundtrip"
+  class: "boot"
+  intent: >
+    注入 "hello\r\n" 后，固件应读到整行（take_line 返回 5）、
+    点亮板载 LED（PC13 低电平），并把行内容回显到 USART1。
+firmware:
+  image: "image/app.elf"
+  sha256: "a9eb4ad0f1c859d9e92aa09c1d5b78177498f0da796544062d366b87b9ac6fa0"
+  provenance:
+    toolchain: "zhul-simulation"
+    source_hint: "zhul-simulation examples/uart-line/main.zl"
+    rebuild: >
+      在zhul仓库执行：
+        zl build --target thumbv7m-none-eabi --release examples/uart-line/main.zl
+      产物位于 zhul-simulation/target/zl-build/thumbv7m-release-uart-line-main/app.elf。
+circuit:
+  netlist: "circuit.net.json"
+  config:
+    mcu:
+      model: "st.stm32f103c8t6"
+      clock_hz: 72000000
+    circuit:
+      supply: { vcc: 3.3, ground_net: "GND" }
+    capabilities:
+      trace.output:
+        provider: "headless"
+        path: "out/t1-zhul-uart-rx.trace.jsonl"
+        format: "jsonl"
+
+inject:
+  - kind: "uart.rx"
+    port: 1
+    text: "hello\r\n"
+    at: "1ms"
+
+run:
+  virtual_time_limit: "500ms"
+  seed: 20261021
+expect:
+  assert: "expect/assert.zs.yaml"
+  trace: "expect/trace.jsonl"

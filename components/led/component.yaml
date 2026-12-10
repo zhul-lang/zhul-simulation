@@ -1,0 +1,84 @@
+schema_version: "1.0"
+
+component:
+  id: "indicator.led"
+  name: "LED"
+  category: "indicator"
+  model_type: "declarative"
+  version: "1.0.0"
+  model_version: "1.0.0"
+  license: "MIT"
+  authors: ["zhul-simulation-core"]
+  summary: "发光二极管：电气行为（分段线性正向特性）+ 亮度映射 + 一种设备能力依赖（display.pixel）"
+
+parameters:
+  forward_voltage_v:
+    type: "quantity"
+    unit: "V"
+    default: 2.0
+    min: 0.5
+    max: 5.0
+  rated_current_a:
+    type: "quantity"
+    unit: "A"
+    default: 0.02
+    min: 0.0001
+  series_resistance_ohm:
+    type: "quantity"
+    unit: "ohm"
+    default: 10
+    min: 0
+  color:
+    type: "enum"
+    values: ["red", "green", "blue", "yellow", "white"]
+    default: "red"
+
+pins:
+  - id: "anode"
+    number: "1"
+    name: "A"
+    aliases: ["+", "A"]
+    electrical_type: "passive"
+    direction: "none"
+    drive_mode: "none"
+    voltage_domain: { nominal: 2.0, min: -5.0, max: 5.0 }
+  - id: "cathode"
+    number: "2"
+    name: "K"
+    aliases: ["-", "K"]
+    electrical_type: "passive"
+    direction: "none"
+    drive_mode: "none"
+
+model:
+  kind: "declarative"
+  file: "models/led.yaml"
+  interfaces: ["electrical"]
+  capabilities_used: ["display.pixel"]
+
+footprints:
+  - file: "footprints/led-5mm.yaml"
+    name: "led.5mm.through_hole"
+    pin_map:
+      anode: "A"
+      cathode: "K"
+
+symbols:
+  - file: "symbols/led.yaml"
+    name: "led.iec"
+
+views:
+  - file: "views/led.yaml"
+    name: "led.default"
+
+runtime_api:
+  electrical: "1.0"
+  device_capability: "1.0"
+
+provenance:
+  source: "内置基础元件"
+  datasheet: "典型 5mm 红色 LED 数量级"
+  notes: >
+    亮度映射在 model 里（brightness_curve），呈现映射在 view 里。
+    两者都必须以解出的电流为输入：GPIO 高电平不等于 LED 亮 —— 没接限流电阻或没接地时，
+    求解器算出的电流会说明问题，这个区别是本平台与「逻辑级 LED」的分水岭。

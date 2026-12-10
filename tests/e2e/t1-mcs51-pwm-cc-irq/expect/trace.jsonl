@@ -1,0 +1,26 @@
+{"t_us":45,"kind":"pwm_duty","timer":"PWMA","channel":2,"compare":0,"period":1000}
+{"t_us":52,"kind":"pin","port":1,"pin":2,"level":"low"}
+{"t_us":63,"kind":"pwm_duty","timer":"PWMA","channel":2,"compare":250,"period":1000}
+{"t_us":109,"kind":"pwm_duty","timer":"PWMA","channel":2,"compare":250,"period":1000}
+{"t_us":142,"kind":"pin","port":1,"pin":2,"level":"high"}
+{"t_us":154,"kind":"pwm_duty","timer":"PWMA","channel":2,"compare":250,"period":1000}
+{"t_us":200,"kind":"pwm_duty","timer":"PWMA","channel":2,"compare":250,"period":1000}
+{"t_us":245,"kind":"pwm_duty","timer":"PWMA","channel":2,"compare":250,"period":1000}
+{"t_us":291,"kind":"pwm_duty","timer":"PWMA","channel":2,"compare":250,"period":1000}
+{"t_us":336,"kind":"pwm_duty","timer":"PWMA","channel":2,"compare":250,"period":1000}
+{"t_us":382,"kind":"pwm_duty","timer":"PWMA","channel":2,"compare":250,"period":1000}
+{"t_us":427,"kind":"pwm_duty","timer":"PWMA","channel":2,"compare":250,"period":1000}
+{"t_us":473,"kind":"pwm_duty","timer":"PWMA","channel":2,"compare":250,"period":1000}
+{"t_us":518,"kind":"pwm_duty","timer":"PWMA","channel":2,"compare":250,"period":1000}
+{"t_us":564,"kind":"pwm_duty","timer":"PWMA","channel":2,"compare":250,"period":1000}
+{"t_us":609,"kind":"pwm_duty","timer":"PWMA","channel":2,"compare":250,"period":1000}
+{"t_us":655,"kind":"pwm_duty","timer":"PWMA","channel":2,"compare":250,"period":1000}
+{"t_us":700,"kind":"pwm_duty","timer":"PWMA","channel":2,"compare":250,"period":1000}
+{"t_us":746,"kind":"pwm_duty","timer":"PWMA","channel":2,"compare":250,"period":1000}
+{"t_us":791,"kind":"pwm_duty","timer":"PWMA","channel":2,"compare":250,"period":1000}
+{"t_us":837,"kind":"pwm_duty","timer":"PWMA","channel":2,"compare":250,"period":1000}
+{"t_us":882,"kind":"pwm_duty","timer":"PWMA","channel":2,"compare":250,"period":1000}
+{"t_us":928,"kind":"pwm_duty","timer":"PWMA","channel":2,"compare":250,"period":1000}
+{"t_us":973,"kind":"pwm_duty","timer":"PWMA","channel":2,"compare":250,"period":1000}
+{"t_us":1000,"kind":"run_stop","reason":"cycle_budget","instructions":1352,"cycles":2000,"detail":"core=mcs51 steps=1352"}
+{"t_us":1000,"kind":"summary","instructions":1352,"cycles":2000,"faults":0}

@@ -1,0 +1,26 @@
+schema_version: "1.0"
+
+view:
+  name: "led.default"
+  render:
+    kind: "procedural"
+    canvas: [24, 24]
+    layers:
+      - { role: "body", shape: "circle", radius: 8 }
+      - { role: "light", shape: "circle", radius: 6 }
+  bindings:
+    - source: "component.current"
+      target: "light.intensity"
+      map:
+        kind: "linear"
+        in_min: 0.0
+        in_max: 0.02
+        out_min: 0.0
+        out_max: 1.0
+    - source: "component.color"
+      target: "light.color"
+      map:
+        kind: "identity"
+  fallback:
+    events: ["component.visual_state_changed"]
+    exports: ["jsonl"]

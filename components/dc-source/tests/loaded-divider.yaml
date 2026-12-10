@@ -1,0 +1,51 @@
+schema_version: "1.0"
+
+# 激励源的自我校验：理想 3.3 V 源经 100 Ω 接 330 Ω 负载，节点电压应为 3.3 * 330/430 ≈ 2.53 V。
+# 这条用例是求解器的「冒烟测试」：如果它算不对，后面所有电路级用例的结果都不值得看。
+test:
+  id: "dc_source.loaded_divider"
+  component: "passive.dc_source"
+  level: "circuit_integration"
+  timeout_ms: 5
+  setup:
+    seed: 0
+    supply_voltage: 3.3
+    ground: "GND"
+    nodes:
+      GND: 0.0
+
+circuit:
+  elements:
+    - id: "V1"
+      component: "passive.dc_source"
+      pins: { pos: "VCC", neg: "GND" }
+      parameters: { voltage: 3.3, series_resistance_ohm: 100 }
+    - id: "R1"
+      component: "passive.resistor"
+      pins: { a: "VCC", b: "GND" }
+      parameters: { resistance: 330 }
+
+actions:
+  - step: "1ms"
+
+assertions:
+  - type: "voltage_range"
+    across: ["VCC", "GND"]
+    min: 2.48
+    max: 2.58
+    tolerance: 0.02
+    note: "3.3 × 330 / (100 + 330) ≈ 2.533 V"
+
+  - type: "current_range"
+    through: "V1"
+    min: 0.0072
+    max: 0.0080
+    tolerance: 0.02
+    note: "3.3 / 430 ≈ 7.67 mA"
+
+  - type: "resistance_check"
+    across: ["VCC", "GND"]
+    min: 320
+    max: 340
+    tolerance: 0.02
+    note: "从源端看进去：负载 330 Ω（内阻不计入等效负载）"

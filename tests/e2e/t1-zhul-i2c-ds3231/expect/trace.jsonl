@@ -1,0 +1,7 @@
+{"t_us":0,"kind":"image_loaded","format":"elf","bytes":6124,"entry":"0x0800037D"}
+{"t_us":0,"kind":"mcu_reset","sp":"0x20005000","reset":"0x0800037D","clock_hz":72000000}
+{"t_us":42,"kind":"i2c","port":1,"addr":"0x68","dir":"write","byte":"0xD0","ack":true}
+{"t_us":43,"kind":"i2c","port":1,"addr":"0x68","dir":"write","byte":"0x00","ack":true}
+{"t_us":45,"kind":"i2c","port":1,"addr":"0x68","dir":"read","byte":"0xD1","ack":true}
+{"t_us":200001,"kind":"run_stop","reason":"virtual_time_limit","instructions":6718810,"cycles":14402071,"detail":"虚拟时间上限 200000us"}
+{"t_us":200001,"kind":"summary","instructions":6718810,"cycles":14402071,"faults":0}

@@ -1,0 +1,47 @@
+schema_version: "1.0"
+
+# **8051 × 电路联合仿真**首条用例（2026-11-16 第六轮）：
+# 固件把 P3.4 推挽拉低（zhul 真产物），网表是 3.3V—330Ω—P3.4 的 LED 支路。
+# 断言落在**电路解出来的量**上：P3.4 节点 ≈0 V（低电平）、电阻电流 ≈10 mA。
+case:
+  id: "t1.mcs51.cosim_led_branch"
+  class: "boot"
+  intent: >
+    守「8051 引脚事件 → 网表求解 → 电气观测量可断言」这条契约：
+    固件拉低 P3.4 后，电路必须解出 P3.4 低电平（≈0 V）与 LED 支路电流 ≈3.3V/330Ω=10mA。
+
+firmware:
+  image: "image/gpio-low.hex"
+  sha256: "9e42998c0604b71762c0ad45848657ade4bdb250ad2b94eea0ce3ae570cac72c"
+  provenance:
+    note: >
+      由 zhul 仓库 `zl build --release --target stc/mcs51` 产出（源码：`periph led: Gpio.Output on chip.p3_4` +
+      `led.low()` + `loop {}`；bin 78 B）。
+
+variants: []
+
+circuit:
+  netlist: "circuit.net.json"
+  cosim: true
+  config:
+    mcu:
+      model: "stc/stc8h8k64u"
+      clock_hz: 24000000
+    circuit:
+      supply: { vcc: 3.3, ground_net: "GND" }
+      solver: { fidelity: "simplified_electrical", max_step: "10us" }
+    capabilities:
+      trace.output:
+        provider: "headless"
+        path: "out/t1-mcs51-cosim.trace.jsonl"
+        format: "jsonl"
+
+inject: []
+
+run:
+  virtual_time_limit: "200us"
+  seed: 20261116
+
+expect:
+  assert: "expect/assert.zs.yaml"
+  trace: "expect/trace.jsonl"

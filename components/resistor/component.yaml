@@ -1,0 +1,74 @@
+schema_version: "1.0"
+
+component:
+  id: "passive.resistor"
+  name: "Resistor"
+  category: "passive"
+  model_type: "declarative"
+  version: "1.0.0"
+  model_version: "1.0.0"
+  license: "MIT"
+  authors: ["zhul-simulation-core"]
+  summary: "两端无源电阻，理想 V=IR；可选容差与功率额定值"
+
+parameters:
+  resistance:
+    type: "quantity"
+    unit: "ohm"
+    default: 1000
+    min: 0.001
+    description: "标称阻值"
+  tolerance_percent:
+    type: "quantity"
+    unit: "%"
+    default: 5
+    min: 0
+    max: 100
+  power_rating_w:
+    type: "quantity"
+    unit: "W"
+    default: 0.25
+    min: 0.001
+
+pins:
+  - id: "a"
+    number: "1"
+    name: "A"
+    electrical_type: "passive"
+    direction: "none"
+    drive_mode: "none"
+    default_state: "high_z"
+  - id: "b"
+    number: "2"
+    name: "B"
+    electrical_type: "passive"
+    direction: "none"
+    drive_mode: "none"
+    default_state: "high_z"
+
+model:
+  kind: "declarative"
+  file: "models/resistor.yaml"
+  interfaces: ["electrical"]
+
+footprints:
+  - file: "footprints/axial.yaml"
+    name: "axial.through_hole"
+    pin_map:
+      a: "P1"
+      b: "P2"
+
+symbols:
+  - file: "symbols/resistor.yaml"
+    name: "resistor.iec"
+
+views:
+  - file: "views/resistor.yaml"
+    name: "resistor.default"
+
+runtime_api:
+  electrical: "1.0"
+
+provenance:
+  source: "内置基础元件"
+  notes: "首期只实现 simplified_electrical 档；温度系数留字段不实现，写了不生效会在 validate 时报 W-Y7002"

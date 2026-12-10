@@ -1,0 +1,62 @@
+schema_version: "1.0"
+
+# 理想直流源。存在的意义是让「电路级」用例有个明确的激励源，
+# 而不是让测试自己去假设某个节点电压 —— 那样等于把答案写进了题面。
+component:
+  id: "passive.dc_source"
+  name: "DC Voltage Source"
+  category: "power"
+  model_type: "declarative"
+  version: "1.0.0"
+  model_version: "1.0.0"
+  license: "MIT"
+  summary: "理想直流电压源（带可选内阻）：电路级测试的标准激励"
+
+parameters:
+  voltage:
+    type: "quantity"
+    unit: "V"
+    default: 3.3
+    required: true
+  series_resistance_ohm:
+    type: "quantity"
+    unit: "ohm"
+    default: 0.0
+    min: 0.0
+    description: "内阻；0 表示理想源。理想源与理想源并联会在求解时报 E-Y3403（奇异矩阵）"
+
+pins:
+  - id: "pos"
+    number: "1"
+    name: "+"
+    electrical_type: "power_out"
+    direction: "out"
+    drive_mode: "push_pull"
+    default_state: "high"
+  - id: "neg"
+    number: "2"
+    name: "-"
+    electrical_type: "ground"
+    direction: "none"
+    drive_mode: "none"
+    default_state: "low"
+
+model:
+  kind: "declarative"
+  file: "models/dc-source.yaml"
+  interfaces: ["electrical"]
+
+symbols:
+  - file: "symbols/dc-source.yaml"
+    name: "dc_source.iec"
+
+views:
+  - file: "views/dc-source.yaml"
+    name: "dc_source.default"
+
+runtime_api:
+  electrical: "1.0"
+
+provenance:
+  source: "内置基础元件"
+  notes: "只用于测试与供电建模；真实电池/稳压器请用各自型号的模型"

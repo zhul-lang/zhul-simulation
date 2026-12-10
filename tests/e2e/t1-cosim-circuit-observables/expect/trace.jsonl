@@ -1,0 +1,5 @@
+{"t_us":0,"kind":"image_loaded","format":"intel_hex","bytes":40,"entry":"0x08000009"}
+{"t_us":0,"kind":"mcu_reset","sp":"0x20005000","reset":"0x08000009","clock_hz":72000000}
+{"t_us":0,"kind":"gpio","port":"A","pin":5,"level":"high"}
+{"t_us":10001,"kind":"run_stop","reason":"virtual_time_limit","instructions":240028,"cycles":720072,"detail":"虚拟时间上限 10000us"}
+{"t_us":10001,"kind":"summary","instructions":240028,"cycles":720072,"faults":0}

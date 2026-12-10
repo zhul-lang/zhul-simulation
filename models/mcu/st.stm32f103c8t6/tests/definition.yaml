@@ -1,0 +1,37 @@
+schema_version: "1.0"
+
+# 型号包的第一层测试：**定义验证**，不执行任何代码。
+# 型号描述是一堆事实（地址、位宽、读回语义、复用矩阵），错一个就让所有后续仿真失去意义，
+# 所以它必须像元器件一样有自己的用例，而不是「反正能加载就算对」。
+test:
+  id: "stm32f103c8t6.definition.registers_declare_readback"
+  component: "st.stm32f103c8t6"
+  level: "definition"
+  timeout_ms: 0
+  setup:
+    seed: 0
+
+assertions:
+  - type: "pin_state"
+    pin: "PA9"
+    expected: "high_z"
+    note: >
+      定义验证：每个外设寄存器必须显式声明 access 与 readback（缺一即 E-Y2005）。
+      F103 上三种读回语义并存——ODR 读回缓存、BSRR 读回 0、SR 读真实状态并读清；
+      猜错会让固件在仿真里"正常"而真机上行为不同。
+
+  - type: "pin_state"
+    pin: "PA15"
+    expected: "high_z"
+    note: >
+      定义验证：PA15 复位后默认是 JTDI。复用矩阵必须把它标成 exclusive 并声明
+      requires.debug_release=["JTAG"]，否则"PB3/PB4/PA15 当 SPI1 用"会静默失效
+      （现场表现是"代码没错但 SPI 没波形"，见 docs/09 的复用冲突判定）。
+
+  - type: "event_sequence"
+    sequence: ["model.definition_verified"]
+    note: >
+      定义验证还要覆盖：存储器区间互不重叠、每个 peripheral_blocks[].base 落在
+      memory 的 peripheral 区间内、interrupts[].number 唯一、
+      alternate_functions[].pin 都能在 pins[] 里找到。
+      svd_provenance.unverified 非空时，报告必须把未核对项列出来（本型号的 CAN/USB/RTC 即属此类）。

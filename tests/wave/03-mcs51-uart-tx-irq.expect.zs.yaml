@@ -1,0 +1,8 @@
+schema_version: "1.0"
+
+# 8051 UART1 发送中断（TI）整行文本的数据级预期：
+# trace 由 `zs mcs51 crates/zs-mcs51/tests/fixtures/12-uart-tx-irq.hex --steps 300000` 生成。
+uart:
+  - port: UART1
+    min_bytes: 6
+    text_contains: "TX-IRQ"

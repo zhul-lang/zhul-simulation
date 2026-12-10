@@ -1,0 +1,18 @@
+{
+  "format": "znet/1",
+  "ground": "GND",
+  "io_v": 3.3,
+  "elements": [
+    {"id": "V1", "kind": "vsource", "pins": ["V33", "GND"], "voltage_v": 3.3},
+    {"id": "R_led", "kind": "resistor", "pins": ["V33", "LED_K"],
+     "resistance_ohm": {"nominal": 330, "tolerance": 0.01}},
+    {"id": "R_btn", "kind": "resistor", "pins": ["V33", "BTN"], "resistance_ohm": 10000},
+    {"id": "R_ldr_top", "kind": "resistor", "pins": ["V33", "LDR"], "resistance_ohm": 10000},
+    {"id": "R_ldr_bot", "kind": "resistor", "pins": ["LDR", "GND"], "resistance_ohm": 10000}
+  ],
+  "pins": [
+    {"id": "PC13", "node": "LED_K", "drive": "pushpull_low"},
+    {"id": "PA0", "node": "BTN", "drive": "input_pullup"},
+    {"id": "PA6", "node": "LDR", "drive": "analog"}
+  ]
+}

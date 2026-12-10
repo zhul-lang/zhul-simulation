@@ -1,0 +1,192 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zhul-simulation.dev/spec/schema/component.schema.json",
+  "title": "元器件定义 component.yaml",
+  "description": "元器件身份、参数、引脚与模型引用。只描述「是什么」，不描述「长什么样」（symbol/footprint/view 各管一摊）。",
+  "type": "object",
+  "required": ["schema_version", "component"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+$" },
+    "component": { "$ref": "#/$defs/component" },
+    "parameters": { "$ref": "#/$defs/parameters" },
+    "pins": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/pin" } },
+    "model": { "$ref": "#/$defs/modelRef" },
+    "footprints": { "type": "array", "items": { "$ref": "#/$defs/footprintRef" } },
+    "symbols": { "type": "array", "items": { "$ref": "#/$defs/symbolRef" } },
+    "views": { "type": "array", "items": { "$ref": "#/$defs/viewRef" } },
+    "dependencies": { "$ref": "#/$defs/dependencies" },
+    "runtime_api": { "$ref": "#/$defs/runtimeApi" },
+    "provenance": { "$ref": "#/$defs/provenance" }
+  },
+  "$defs": {
+    "component": {
+      "type": "object",
+      "required": ["id", "name", "category", "model_type", "version"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$",
+          "description": "全局唯一、稳定、带命名空间的 id，例如 passive.resistor / indicator.led"
+        },
+        "name": { "type": "string", "minLength": 1 },
+        "category": {
+          "enum": ["passive", "indicator", "interactive", "semiconductor", "display", "sensor", "memory", "module", "power", "mcu", "connector"],
+          "description": "分类标准见 docs/07-元器件规范与开发方式.md§3"
+        },
+        "model_type": { "enum": ["declarative", "code", "composite"] },
+        "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+        "model_version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+        "license": { "type": "string" },
+        "authors": { "type": "array", "items": { "type": "string" } },
+        "summary": { "type": "string" }
+      }
+    },
+    "parameters": {
+      "type": "object",
+      "description": "参数名 → 定义。数量型参数必须带 unit，符号型必须带 values。",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["type"],
+        "additionalProperties": false,
+        "properties": {
+          "type": { "enum": ["quantity", "int", "bool", "string", "enum"] },
+          "unit": { "type": "string", "description": "quantity 必填，例如 ohm / F / H / V / A / Hz / s" },
+          "default": {},
+          "min": { "type": "number" },
+          "max": { "type": "number" },
+          "values": { "type": "array", "items": { "type": "string" }, "description": "enum 必填" },
+          "required": { "type": "boolean" },
+          "description": { "type": "string" }
+        },
+        "allOf": [
+          {
+            "if": { "properties": { "type": { "const": "quantity" } }, "required": ["type"] },
+            "then": { "required": ["unit"] }
+          },
+          {
+            "if": { "properties": { "type": { "const": "enum" } }, "required": ["type"] },
+            "then": { "required": ["values"] }
+          }
+        ]
+      }
+    },
+    "pin": {
+      "type": "object",
+      "required": ["id", "electrical_type"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_]*$", "description": "稳定且唯一的内部标识，模型只能用 id 引用引脚" },
+        "number": { "type": "string", "description": "实际引脚编号，例如 \"1\" / \"A1\"；模块类可缺省" },
+        "name": { "type": "string", "description": "人类可读名，例如 VCC / GND / SDA" },
+        "electrical_type": {
+          "enum": ["power_in", "power_out", "ground", "input", "output", "bidirectional", "open_collector", "open_emitter", "analog", "passive", "nc"]
+        },
+        "direction": { "enum": ["in", "out", "bidir", "none"] },
+        "voltage_domain": { "$ref": "#/$defs/voltageDomain" },
+        "drive_mode": { "enum": ["push_pull", "open_drain", "open_source", "tri_state", "analog_drive", "none"] },
+        "default_state": { "enum": ["high_z", "low", "high", "unknown"] },
+        "capabilities": {
+          "type": "array",
+          "items": { "enum": ["gpio", "uart_tx", "uart_rx", "pwm", "adc", "dac", "i2c_scl", "i2c_sda", "spi_sck", "spi_mosi", "spi_miso", "spi_cs", "can", "exti", "clock", "reset"] }
+        },
+        "physical_mapping": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "mcu_pin": { "type": "string" },
+            "pad": { "type": "string" },
+            "net": { "type": "string" }
+          }
+        },
+        "aliases": { "type": "array", "items": { "type": "string" }, "description": "同一物理引脚的别名，例如 A/K 与 anode/cathode" }
+      }
+    },
+    "voltageDomain": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "nominal": { "type": "number" },
+        "min": { "type": "number" },
+        "max": { "type": "number" },
+        "tolerant_5v": { "type": "boolean" }
+      }
+    },
+    "modelRef": {
+      "type": "object",
+      "required": ["kind"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": { "enum": ["declarative", "code", "composite"] },
+        "file": { "type": "string", "description": "declarative: models/*.yaml 里的模型声明；code: 源码目录或产物；composite: models/*.yaml 里 kind=composite 的声明（子网表路径写在该声明的 netlist 字段，见 model.schema.json 的 $defs.composite）" },
+        "entry": { "type": "string", "description": "code 型：导出符号名" },
+        "interfaces": {
+          "type": "array",
+          "description": "该模型实现哪几类接口（见 docs/11§1 的四接口分层）。不允许出现未实现却声明的情况。",
+          "items": { "enum": ["electrical", "logic_protocol", "runtime_event"] }
+        },
+        "capabilities_used": {
+          "type": "array",
+          "items": { "type": "string", "pattern": "^(audio|display|input|clock|trace)\\.[a-z_]+$" },
+          "description": "声明式依赖的设备能力清单，用于权限审查与无头降级"
+        }
+      }
+    },
+    "footprintRef": {
+      "type": "object",
+      "required": ["file"],
+      "additionalProperties": false,
+      "properties": {
+        "file": { "type": "string" },
+        "name": { "type": "string" },
+        "pin_map": {
+          "type": "object",
+          "description": "引脚 id → 焊盘名。一个型号可绑多个封装，每个封装必须显式给出映射。",
+          "additionalProperties": { "type": "string" }
+        }
+      }
+    },
+    "symbolRef": {
+      "type": "object",
+      "required": ["file"],
+      "additionalProperties": false,
+      "properties": { "file": { "type": "string" }, "name": { "type": "string" } }
+    },
+    "viewRef": {
+      "type": "object",
+      "required": ["file"],
+      "additionalProperties": false,
+      "properties": { "file": { "type": "string" }, "name": { "type": "string" } }
+    },
+    "dependencies": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "components": { "type": "array", "items": { "type": "string" } },
+        "models": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "runtimeApi": {
+      "type": "object",
+      "description": "声明兼容的运行时 API 版本（四接口各自独立版本）。不声明或超出支持范围 → 拒绝加载（E-Y4001）。",
+      "additionalProperties": false,
+      "properties": {
+        "electrical": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+$" },
+        "logic_protocol": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+$" },
+        "runtime_event": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+$" },
+        "device_capability": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+$" }
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "source": { "type": "string" },
+        "datasheet": { "type": "string" },
+        "retrieved_at": { "type": "string" },
+        "notes": { "type": "string" }
+      }
+    }
+  }
+}

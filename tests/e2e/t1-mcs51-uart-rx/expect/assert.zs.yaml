@@ -1,0 +1,26 @@
+schema_version: "1.0"
+
+test:
+  id: "t1.mcs51.uart_rx_echo"
+  component: "stc/stc8h8k64u"
+  level: "firmware_e2e"
+  timeout_ms: 10
+  setup:
+    seed: 20261116
+
+circuit:
+  elements:
+    - id: "U1"
+      component: "stc/stc8h8k64u"
+      pins: { "3v3": "VCC", gnd: "GND", P3_1: "TX" }
+
+actions:
+  - step: "20ms"
+
+assertions:
+  # 注入的两个字节（0x41='A'、0x42='B'）都应被固件读到并回显成十进制。
+  - type: "event_sequence"
+    sequence:
+      - "uart_line:UART1:GOT 65"
+      - "uart_line:UART1:GOT 66"
+    note: "非阻塞轮询 console.read()：JNB RI → 读 SBUF → 软件清 RI；回显经 UART1 文本输出"

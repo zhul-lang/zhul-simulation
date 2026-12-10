@@ -1,0 +1,12 @@
+{
+  "format": "znet/1",
+  "ground": "GND",
+  "io_v": 3.3,
+  "elements": [
+    {"id": "V1", "kind": "vsource", "pins": ["V33", "GND"], "voltage_v": 3.3},
+    {"id": "R_pull", "kind": "resistor", "pins": ["V33", "BTN"], "resistance_ohm": 10000}
+  ],
+  "pins": [
+    {"id": "P1.0", "node": "BTN", "drive": "input_pullup"}
+  ]
+}

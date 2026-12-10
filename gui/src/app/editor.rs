@@ -1,0 +1,365 @@
+//! 根视图 Editor：状态字段 + 构造函数 + 输入处理 + Render 组合各 UI 组件。
+
+use std::path::PathBuf;
+
+use crate::app::context::EditorContext;
+use crate::app::events::EditorEvent;
+use crate::prelude::*;
+use crate::model::Sheet;
+
+/// 线段空间索引缓存：(所索引的那份线段, 索引)；以 Rc 指针相等判定是否同源。
+pub(crate) type SegIndexCache = (std::rc::Rc<Vec<crate::model::routing::Seg>>, std::rc::Rc<crate::engine::SegIndex>);
+/// 引脚命中缓存：(场景签名, 全场景引脚表, 引脚点索引)。
+pub(crate) type PinCache = (u64, std::rc::Rc<Vec<crate::model::pin_query::PinPos>>, std::rc::Rc<crate::engine::SegIndex>);
+
+pub struct Editor {
+    pub(crate) lib: Library,
+    pub(crate) scene: Scene,
+    pub(crate) scene_path: PathBuf,
+    pub(crate) cam: (f32, f32),
+    pub(crate) zoom: f32,
+    /// 统一拖拽会话：元件移动/框选/平移/拉新线（`DragSession::Element`）与既有连线改形
+    /// （`DragSession::Net`，含端点脱线/改接）互斥，由枚举本身保证同一时刻只有一种。
+    pub(crate) drag_session: Option<crate::app::types::DragSession>,
+    pub(crate) selected: Vec<usize>,
+    pub(crate) tool: Tool,
+    /// 布线模式（正交 / 45°）
+    pub(crate) wire_style: crate::app::types::WireStyle,
+    pub(crate) hover: Option<(f32, f32)>,
+    pub(crate) dirty: bool,
+    pub(crate) status: String,
+    pub(crate) undo: Vec<UndoCmd>,
+    pub(crate) redo: Vec<UndoCmd>,
+    /// 连线起点：(元件下标, 引脚 id, 引脚世界坐标)
+    pub(crate) wire_from: Option<(usize, String, (f32, f32))>,
+    /// 拉线避让预览缓存：(场景签名+起止点 key, 折线)。光标在同一网格内移动时不重跑 A*。
+    pub(crate) wire_route_cache: crate::app::wire_route::WireRouteCache,
+    /// 电路求解快照（`zs test --circuit-trace`）
+    pub(crate) trace: CircuitTrace,
+    pub(crate) sample_idx: usize,
+    pub(crate) playing: bool,
+    /// 当前选中的网（连线，可多选）
+    pub(crate) selected_nets: Vec<String>,
+    /// 光标悬停的网（预高亮）
+    pub(crate) hover_net: Option<String>,
+    /// 光标悬停的引脚世界坐标（吸附环）
+    pub(crate) hover_pin: Option<(f32, f32)>,
+    /// 空格键按下（临时平移）
+    pub(crate) space_held: bool,
+    /// 快捷键帮助面板
+    pub(crate) help_open: bool,
+    /// 右键菜单（屏幕坐标）
+    pub(crate) context_menu: Option<(f32, f32)>,
+    /// 底图 Prim 缓存（场景签名 + 视图 key）
+    pub(crate) prim_cache: crate::app::render_cache::PrimsCache,
+    /// 走线缓存：(场景签名, 全场景线段)。命中测试/叠加层/底图共用，场景不变时不重复路由。
+    pub(crate) seg_cache: std::cell::RefCell<Option<(u64, std::rc::Rc<Vec<crate::model::routing::Seg>>)>>,
+    /// `seg_cache` 那份线段的空间索引（以同一 Rc 指针为键，线段重算即失效）
+    pub(crate) seg_index_cache: std::cell::RefCell<Option<SegIndexCache>>,
+    /// 引脚表 + 点索引缓存（按场景签名失效；`pin_at` 悬停/落点热路径用）
+    pub(crate) pin_cache: std::cell::RefCell<Option<PinCache>>,
+    /// 仿真探针（网名）
+    pub(crate) probes: Vec<String>,
+    /// 波形面板开关
+    pub(crate) wave_panel: bool,
+    /// 层级图纸返回栈：(父场景路径, 父场景)
+    pub(crate) sheet_stack: Vec<(std::path::PathBuf, Scene)>,
+    /// 选中的总线
+    pub(crate) selected_bus: Option<usize>,
+    /// 上次自动保存时间
+    pub(crate) last_autosave: Option<std::time::Instant>,
+    /// 是否显示网格
+    pub(crate) show_grid: bool,
+    /// 从器件库拖拽中的组件包目录
+    pub(crate) lib_drag: Option<String>,
+    /// 设置面板
+    pub(crate) settings_open: bool,
+    /// 查找面板
+    pub(crate) find_open: bool,
+    pub(crate) find_buffer: String,
+    /// 正在重命名的网
+    pub(crate) renaming_net: Option<String>,
+    /// 重命名输入缓冲（自管，避免焦点/输入法状态机耦合）
+    pub(crate) rename_buffer: String,
+    /// 内联重命名的锚点（画布容器相对坐标；None = 居中面板）
+    pub(crate) rename_anchor: Option<(f32, f32)>,
+    /// 用户个性化设置（主题/语言/字号）
+    pub(crate) settings: crate::app::settings::Settings,
+    /// 共享上下文：焦点/搜索/菜单/事件日志
+    pub(crate) ui: EditorContext,
+}
+
+impl gpui_kit::EventEmitter<EditorEvent> for Editor {}
+
+impl Editor {
+    pub fn new(scene_path: PathBuf, roots: PathBuf, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let lib = Library::load(&roots);
+        let pkg_count = lib.packages.len();
+        let scene = Scene::load(&scene_path).unwrap_or_else(|e| {
+            eprintln!("{e}；用空场景");
+            Scene {
+                format: "zsch/1".into(),
+                sheet: Sheet { w: 800.0, h: 760.0, grid: 20.0, symbol_scale: None },
+                elements: Vec::new(),
+                nets: Default::default(),
+                values: Default::default(),
+                io_v: None,
+                net_routes: Default::default(),
+                wire_45: Default::default(),
+                net_trunks: Default::default(),
+                net_labels: Default::default(),
+            buses: Default::default(),
+            subsheets: Default::default(),
+            }
+        });
+        let focus = cx.focus_handle();
+        window.focus(&focus, cx);
+        let boot_lang = crate::app::settings::load().lang();
+        let search = cx.new(|cx| {
+            gpui_kit::base::input::InputState::new(window, cx)
+                .placeholder(crate::i18n::t(boot_lang, "搜索器件…"))
+        });
+        cx.observe(&search, |_, _, cx| cx.notify()).detach();
+        let mut selected: Vec<usize> = if scene.elements.is_empty() { Vec::new() } else { vec![1.min(scene.elements.len() - 1)] };
+        if let Ok(v) = std::env::var("ZS_GUI_SELECT") {
+            if v.trim() == "none" {
+                selected.clear();
+            }
+            let parsed: Vec<usize> = v.split(',').filter_map(|x| x.trim().parse().ok()).collect();
+            if !parsed.is_empty() {
+                selected = parsed.into_iter().filter(|i| *i < scene.elements.len()).collect();
+            }
+        }
+        let menu = std::env::var("ZS_GUI_MENU").ok().and_then(|m| match m.as_str() {
+            "file" => Some(Menu::File),
+            "edit" => Some(Menu::Edit),
+            "view" => Some(Menu::View),
+            "help" => Some(Menu::Help),
+            _ => None,
+        });
+        let mut ed = Self {
+            lib,
+            scene,
+            scene_path,
+            cam: (0.0, 0.0),
+            zoom: 1.0,
+            drag_session: None,
+            selected,
+            tool: Tool::Select,
+            wire_style: if std::env::var("ZS_GUI_STYLE").map(|v| v == "45").unwrap_or(false) {
+                crate::app::types::WireStyle::FortyFive
+            } else {
+                crate::app::types::WireStyle::Orthogonal
+            },
+            hover: None,
+            dirty: false,
+            status: format!(
+                "{} {pkg_count} · {}",
+                crate::i18n::t(crate::app::settings::load().lang(), "组件包"),
+                crate::i18n::t(crate::app::settings::load().lang(), "场景已加载")
+            ),
+            settings: {
+                let mut s = crate::app::settings::load();
+                if let Ok(v) = std::env::var("ZS_GUI_THEME") {
+                    s.set_theme(match v.as_str() {
+                        "light" => crate::theme::ThemeKind::Light,
+                        "hc" | "high_contrast" => crate::theme::ThemeKind::HighContrast,
+                        _ => crate::theme::ThemeKind::Dark,
+                    });
+                }
+                if let Ok(v) = std::env::var("ZS_GUI_LANG") {
+                    s.set_lang(if v == "en" { crate::app::settings::Lang::En } else { crate::app::settings::Lang::Zh });
+                }
+                if let Ok(v) = std::env::var("ZS_GUI_FONT") {
+                    if let Ok(f) = v.parse::<f32>() { s.font_scale = f; }
+                }
+                crate::app::settings::apply(&s);
+                s
+            },
+            ui: {
+                let mut ctx = EditorContext::new(focus, search);
+                ctx.menu = menu;
+                ctx
+            },
+            undo: Vec::new(),
+            redo: Vec::new(),
+            wire_from: None,
+            wire_route_cache: Default::default(),
+            selected_nets: Vec::new(),
+            prim_cache: crate::app::render_cache::PrimsCache::new(),
+            seg_cache: Default::default(),
+            seg_index_cache: Default::default(),
+            pin_cache: Default::default(),
+            probes: Vec::new(),
+            wave_panel: std::env::var("ZS_GUI_WAVES").map(|v| v != "0").unwrap_or(true),
+            sheet_stack: Vec::new(),
+            selected_bus: None,
+            last_autosave: None,
+            show_grid: std::env::var("ZS_GUI_GRID").map(|v| v != "0").unwrap_or(true),
+            lib_drag: None,
+            settings_open: false,
+            find_open: false,
+            find_buffer: String::new(),
+            renaming_net: None,
+            rename_buffer: String::new(),
+            rename_anchor: None,
+            hover_net: None,
+            hover_pin: None,
+            space_held: false,
+            help_open: false,
+            context_menu: None,
+            trace: CircuitTrace::default(),
+            sample_idx: 0,
+            playing: false,
+        };
+        // 电路快照：ZS_GUI_TRACE 指定，或场景同目录 <stem>.circuit.jsonl
+        let trace_path = std::env::var("ZS_GUI_TRACE")
+            .map(PathBuf::from)
+            .unwrap_or_else(|_| {
+                let stem = ed
+                    .scene_path
+                    .file_name()
+                    .map(|s| s.to_string_lossy().to_string())
+                    .unwrap_or_default()
+                    .trim_end_matches(".zsch.json")
+                    .trim_end_matches(".json")
+                    .to_string();
+                ed.scene_path.with_file_name(format!("{stem}.circuit.jsonl"))
+            });
+        if trace_path.is_file() {
+            if let Ok(t) = CircuitTrace::load(&trace_path) {
+                ed.sample_idx = t.samples.len().saturating_sub(1);
+                ed.trace = t;
+            }
+        }
+        if let Ok(v) = std::env::var("ZS_GUI_T") {
+            if let Ok(t_us) = v.parse::<u64>() {
+                ed.sample_idx = ed.trace.index_for_t(t_us);
+            }
+        }
+        if std::env::var("ZS_GUI_HELP").is_ok() {
+            ed.help_open = true;
+        }
+        if let Ok(net) = std::env::var("ZS_GUI_NET") {
+            ed.selected_nets = vec![net];
+            ed.selected.clear();
+        }
+        if let Ok(nets) = std::env::var("ZS_GUI_NETS") {
+            ed.selected_nets = nets.split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect();
+            ed.selected.clear();
+        }
+        if let Ok(net) = std::env::var("ZS_GUI_RENAME") {
+            if std::env::var("ZS_GUI_INLINE").is_ok() {
+                if let Some(pos) = ed.overlay_label_position(&net) {
+                    ed.rename_anchor = Some(pos);
+                }
+            }
+            ed.renaming_net = Some(net.clone());
+            ed.rename_buffer = net;
+        }
+        if std::env::var("ZS_GUI_CTX").is_ok() {
+            ed.context_menu = Some((t::CANVAS_X + 320.0, t::CANVAS_Y + 240.0));
+        }
+        if std::env::var("ZS_GUI_EXPORT").is_ok() {
+            match ed.export_znet() {
+                Ok(p) => ed.status = format!("已导出网表 {}", p),
+                Err(e) => ed.status = e,
+            }
+        }
+        if crate::app::autosave::is_newer_than(&ed.scene_path) {
+            ed.status = format!("{}（有自动保存：文件→恢复自动保存）", ed.status);
+        }
+        if let Ok(list) = std::env::var("ZS_GUI_PROBES") {
+            ed.probes = list.split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect();
+        }
+        if std::env::var("ZS_GUI_SETTINGS").is_ok() {
+            ed.settings_open = true;
+        }
+        if std::env::var("ZS_GUI_EXPORT_WAVES").is_ok() {
+            ed.export_waves_html(cx);
+        }
+        if std::env::var("ZS_GUI_AUTOROUTE").is_ok() {
+            ed.auto_route_all(cx);
+        }
+        // 自动保存：每 4s 检查脏数据并落盘（崩溃恢复用）
+        cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor().timer(std::time::Duration::from_secs(4)).await;
+                let keep = this
+                    .update(cx, |this, _cx| {
+                        if !this.dirty {
+                            return false;
+                        }
+                        let due = this.last_autosave.map(|t| t.elapsed().as_secs() >= 3).unwrap_or(true);
+                        if due {
+                            crate::app::autosave::save(&this.scene_path, &this.scene);
+                            this.last_autosave = Some(std::time::Instant::now());
+                        }
+                        false
+                    })
+                    .unwrap_or(false);
+                let _ = keep;
+            }
+        })
+        .detach();
+        // 事件总线：订阅自己，把事件记录进 context（组件之间靠事件解耦）
+        cx.subscribe_self(|this, ev: &EditorEvent, cx| {
+            this.ui.log(ev.clone());
+            cx.notify();
+        })
+        .detach();
+        ed
+    }
+
+
+}
+
+impl Render for Editor {
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let menu = self.menu_bar(cx);
+        let toolbar = self.toolbar(cx);
+        let library = self.library(cx);
+        let canvas = self.canvas_area(cx);
+        let inspector = self.inspector(cx);
+        let waves = self.wave_panel(cx);
+        let timeline = self.timeline(cx);
+        let status = self.status_bar();
+        let dropdown = if self.ui.menu.is_some() { Some(self.menu_dropdown(cx)) } else { None };
+        let context = if self.context_menu.is_some() { Some(self.context_menu(cx)) } else { None };
+        let help = if self.help_open { Some(self.help_panel(cx)) } else { None };
+        let rename = if self.renaming_net.is_some() { Some(self.rename_panel(cx)) } else { None };
+        let find = if self.find_open { Some(self.find_panel(cx)) } else { None };
+        let settings = if self.settings_open { Some(self.settings_panel(cx)) } else { None };
+        div()
+            .size_full()
+            .relative()
+            .flex()
+            .flex_col()
+            .bg(rgb(t::BG0()))
+            .text_color(rgb(t::TEXT()))
+            .track_focus(&self.ui.focus)
+            .on_key_down(cx.listener(Self::on_key))
+            .on_key_up(cx.listener(Self::on_key_up))
+            .child(menu)
+            .child(toolbar)
+            .child(
+                div()
+                    .flex_1()
+                    .flex()
+                    .flex_row()
+                    .overflow_hidden()
+                    .child(library)
+                    .child(canvas)
+                    .child(inspector),
+            )
+            .child(waves)
+            .child(timeline)
+            .child(status)
+            .children(dropdown)
+            .children(context)
+            .children(help)
+            .children(rename)
+            .children(find)
+            .children(settings)
+    }
+}

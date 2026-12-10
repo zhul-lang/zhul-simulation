@@ -1,0 +1,75 @@
+schema_version: "1.0"
+
+# 电路级端到端演示（无头）：跑一份 hex，读 GPIO 驱动的 LED 亮度。
+# 与本文件配套的 tests/led-blink.trace.jsonl 是**期望的 trace 形态**，
+# 用来固定「电气求解 → 元器件模型 → 设备能力」这条链路上每一步该产出什么事件。
+project:
+  name: "led-blink-headless"
+  description: "MCU 固件驱动 LED：亮度由解出的电流决定，而不是由 GPIO 电平决定"
+  determinism_seed: 12345
+
+image:
+  file: "firmware/blink.hex"
+  format: "auto"
+  verify_checksum: true
+
+mcu:
+  model: "stm32f103c8t6"
+  clock_hz: 72000000
+  peripherals:
+    gpioa:
+      pin_5: { net: "LED_A" }
+
+circuit:
+  nets: "circuit.net.yaml"
+  supply:
+    vcc: 3.3
+    ground_net: "GND"
+  solver:
+    fidelity: "simplified_electrical"
+    max_step: "10us"
+    reltol: 0.001
+    on_nonconvergence: "error"
+
+components:
+  - ref: "passive.resistor"
+    version: "1.0.0"
+    as: "R1"
+    parameters: { resistance: 150 }
+  - ref: "indicator.led"
+    version: "1.0.0"
+    as: "D1"
+    parameters: { forward_voltage_v: 2.0, rated_current_a: 0.02, color: "red" }
+  - ref: "indicator.push_button"
+    version: "1.0.0"
+    as: "SW1"
+
+capabilities:
+  display.pixel:
+    provider: "headless"
+    size: [64, 64]
+    export_frames: "out/frames/"
+  trace.output:
+    provider: "headless"
+    path: "out/led-blink.trace.jsonl"
+    format: "jsonl"
+    signals: ["D1.current", "D1.brightness", "GPIOA5.voltage", "SW1.state"]
+  input.button:
+    provider: "headless"
+    keys: ["SW1"]
+    script: "scripts/button.jsonl"
+  clock.virtual:
+    provider: "headless"
+    mode: "virtual"
+    max_advance_per_step: "1ms"
+    wall_clock_budget_s: 30
+
+run:
+  virtual_time_limit: "250ms"
+  stop_on: ["fault", "assert_fail"]
+  jit: "interpreter"
+
+report:
+  coverage: true
+  energy: false
+  exports: ["out/report.json"]

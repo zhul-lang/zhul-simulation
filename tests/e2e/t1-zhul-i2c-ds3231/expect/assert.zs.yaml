@@ -1,0 +1,23 @@
+assertions:
+  - type: "event_sequence"
+    sequence: ["image_loaded", "mcu_reset", "run_stop"]
+    note: "装载、复位、可解释地停止"
+
+  # **I2C 事务可断言**：载荷 = "端口:地址:方向:字节[:nack]"
+  - type: "event_sequence"
+    sequence: ["i2c:1:68:w:D0"]
+    note: >
+      固件对 0x68 发起写事务，第一个数据字节是 0xD0（DS3231 的寄存器地址）。
+      能断言到"地址 + 方向 + 字节"，说明 I2C 不再只是"跑通"，而是**可核对**。
+
+  - type: "event_sequence"
+    sequence: ["i2c:1:68:r:D1"]
+    note: >
+      随后发起读事务（地址字节 0xD1 = 0x68<<1 | 1）。
+      这一条证明「重复起始 + 读方向寻址」在模型里成立。
+
+  - type: "note"
+    text: >
+      未断言（诚实边界）：① 读方向的**数据字节**——固件在读方向寻址后立刻发起了新的事务，
+      我们还没查清是模型 SR1/RXNE 的时序问题还是固件侧行为，已记进 docs/23 §4.3；
+      ② SCL 频率/时序细节、总线仲裁，属于时序层。

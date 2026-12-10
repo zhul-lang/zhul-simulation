@@ -1,0 +1,25 @@
+schema_version: "1.0"
+
+footprint:
+  name: "led.5mm.through_hole"
+  mounting: "through_hole"
+  package_code: "LED-5MM"
+  height_mm: 8.6
+  pads:
+    - name: "A"
+      number: "1"
+      at: [-1.27, 0]
+      size: [2.0, 2.0]
+      shape: "circle"
+      drill: 0.9
+    - name: "K"
+      number: "2"
+      at: [1.27, 0]
+      size: [2.0, 2.0]
+      shape: "circle"
+      drill: 0.9
+  courtyard_mm: [7.0, 5.0]
+  manufacturing:
+    layer_stack: ["F.Cu", "B.Cu"]
+    min_clearance_mm: 0.2
+    min_track_mm: 0.2

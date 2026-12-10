@@ -1,0 +1,21 @@
+schema_version: "1.0"
+
+model:
+  kind: "led"
+  fidelity: "simplified_electrical"
+  terminals:
+    positive: "anode"
+    negative: "cathode"
+  forward_voltage_v: "$parameters.forward_voltage_v"
+  forward_voltage_model:
+    kind: "piecewise_linear"
+    series_resistance_ohm: "$parameters.series_resistance_ohm"
+  reverse_breakdown_v: -5.0
+  brightness_curve:
+    kind: "gamma"
+    rated_current_a: "$parameters.rated_current_a"
+    gamma: 0.7
+  color:
+    red: 1.0
+    green: 0.12
+    blue: 0.08

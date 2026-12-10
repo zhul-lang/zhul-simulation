@@ -1,0 +1,26 @@
+# Rust（不加锚点：同时忽略根目录 target/ 与 gui/target/）
+target/
+**/*.rs.bk
+
+# 前端 / Python
+node_modules/
+__pycache__/
+*.py[cod]
+
+# 本地凭据（不许提交）
+*.local.toml
+.env
+.env.*
+
+# zhul-simulation的运行产物（trace / 帧导出 / 音频导出 / 报告）
+/out/
+*.trace.jsonl
+!tests/**/*.trace.jsonl
+
+# 元器件包产物
+*.yzpkg
+
+# 编辑器 / 系统
+.DS_Store
+.idea/
+.vscode/

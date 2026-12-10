@@ -1,0 +1,48 @@
+schema_version: "1.0"
+
+# **AVR 完整示例**用例（2026-11-16 第九轮）：`examples/blink-uno` 整份跑通。
+#
+# 固件同时用两个 `every`（同一个 Timer0 溢出中断、各带软件计数器）：
+#   every 500ms { led.toggle() }         → PB5（D13）翻转
+#   every 1s    { console.write("UNO-ALIVE\r\n") }
+# 真板实测：串口每 0.9984 s 一行（见 zhul `zl-probe/src/avr_stk500.rs` 的说明）。
+case:
+  id: "t1.avr.blink_uno_every"
+  class: "boot"
+  intent: >
+    守「Timer0 溢出中断 + every 软件计数器 → GPIO/串口两种行为都可断言」这条契约：
+    1.2 s 内 PB5 必须翻转 2 次（每 500 ms 一次），且串口出现一行 `UNO-ALIVE`（每 1 s 一次）。
+
+firmware:
+  image: "image/blink-uno.hex"
+  sha256: "25f1233ca3fa80cffa7a284e5dc0a4374aa6c013bbfc70f6c748b9f4dca14df1"
+  provenance:
+    note: >
+      由 zhul 仓库 `zl build --target zhul/avr examples/blink-uno/main.zl` 产出（450 B / 225 条指令；
+      `F_CPU = 16 MHz`；Timer0 = 普通模式 + clk/1024、向量 17、ISR 里补偿 TCNT0）。
+
+variants: []
+
+circuit:
+  netlist: "circuit.net.yaml"
+  config:
+    mcu:
+      model: "microchip/atmega328p"
+      clock_hz: 16000000
+    circuit:
+      supply: { vcc: 5.0, ground_net: "GND" }
+    capabilities:
+      trace.output:
+        provider: "headless"
+        path: "out/t1-avr-blink-uno.trace.jsonl"
+        format: "jsonl"
+
+inject: []
+
+run:
+  virtual_time_limit: "1200ms"
+  seed: 20261116
+
+expect:
+  assert: "expect/assert.zs.yaml"
+  trace: "expect/trace.jsonl"

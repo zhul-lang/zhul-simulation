@@ -1,0 +1,24 @@
+schema_version: "1.0"
+case:
+  id: "t1.cosim.circuit_observables"
+  class: "boot"
+  intent: "固件跑到引脚后，**电路解出来的**观测量可被断言：模拟输入落在阈值带 = unknown，LED 支路电流与电阻自洽"
+firmware:
+  image: "../t1-boot-real-firmware/image/blink.hex"
+  sha256: "b7180eb243ab5b1e95efed51f6e8138234b05f94311743a74d650f13972d7902"
+  provenance:
+    command: "zl build --target thumbv7m-none-eabi examples/blink/main.zl"
+circuit:
+  netlist: "circuit.net.json"
+  cosim: true
+  config:
+    mcu:
+      model: "st.stm32f103c8t6"
+      clock_hz: 72000000
+inject: []
+run:
+  virtual_time_limit: "10ms"
+  seed: 0
+expect:
+  assert: "expect/assert.zs.yaml"
+  trace: "expect/trace.jsonl"

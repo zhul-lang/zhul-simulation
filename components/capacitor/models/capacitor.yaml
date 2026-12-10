@@ -1,0 +1,12 @@
+schema_version: "1.0"
+
+model:
+  kind: "capacitor"
+  fidelity: "continuous_time"
+  terminals:
+    positive: "pos"
+    negative: "neg"
+  capacitance: "$parameters.capacitance"
+  esr_ohm: "$parameters.esr_ohm"
+  initial_voltage: "$parameters.initial_voltage"
+  integration: "trapezoidal"

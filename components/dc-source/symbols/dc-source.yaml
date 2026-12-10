@@ -1,0 +1,31 @@
+schema_version: "1.0"
+
+symbol:
+  name: "dc_source.iec"
+  unit_count: 1
+  graphics:
+    - shape: "circle"
+      layer: "body"
+      at: [0, 0]
+      size: [11, 11]
+    - shape: "polyline"
+      layer: "foreground"
+      points: [[-5, 0], [5, 0]]
+    - shape: "polyline"
+      layer: "foreground"
+      points: [[0, -5], [0, 5]]
+    - shape: "text"
+      layer: "foreground"
+      text: "+"
+      at: [14, -6]
+  pins:
+    - id: "pos"
+      at: [-30, 0]
+      rotation: 0
+      length: 21
+      style: "line"
+    - id: "neg"
+      at: [30, 0]
+      rotation: 180
+      length: 21
+      style: "line"

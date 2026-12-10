@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zhul-simulation.dev/spec/schema/footprint.schema.json",
+  "title": "封装 footprints/*.yaml",
+  "description": "封装不是电气模型：同一 TO-92 外形可以对应多种器件，同类三极管不同型号引脚排列也可能不同。因此型号 → 封装的引脚映射写在 component.yaml 的 footprints[].pin_map 里，本文件只提供焊盘事实。第二期只需定义数据契约，不实现 PCB 编辑器（见 docs/10§3）。",
+  "type": "object",
+  "required": ["schema_version", "footprint"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+$" },
+    "footprint": {
+      "type": "object",
+      "required": ["name", "mounting", "pads"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string" },
+        "mounting": { "enum": ["through_hole", "smd", "module", "virtual"] },
+        "package_code": { "type": "string", "description": "DIP / SOP / QFP / QFN / TO-92 / TO-220 / SOT-23 …" },
+        "pads": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["name", "at", "size"],
+            "additionalProperties": false,
+            "properties": {
+              "name": { "type": "string", "description": "焊盘名，与 component.yaml 的 pin_map 值对应" },
+              "number": { "type": "string" },
+              "at": { "type": "array", "items": { "type": "number" } },
+              "size": { "type": "array", "items": { "type": "number" } },
+              "shape": { "enum": ["rect", "circle", "oval", "roundrect"] },
+              "drill": { "type": "number", "description": "通孔钻孔直径；通孔封装必填" },
+              "paste": { "type": "boolean" }
+            }
+          }
+        },
+        "courtyard": { "type": "object", "additionalProperties": true },
+        "courtyard_mm": { "type": "array", "items": { "type": "number" } },
+        "height_mm": { "type": "number" },
+        "manufacturing": {
+          "type": "object",
+          "description": "第二期只承载数据，不保证可制造",
+          "additionalProperties": true,
+          "properties": {
+            "layer_stack": { "type": "array", "items": { "type": "string" } },
+            "min_clearance_mm": { "type": "number" },
+            "min_track_mm": { "type": "number" },
+            "thermal_pad": { "type": "boolean" }
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "mounting": { "const": "through_hole" } }, "required": ["mounting"] },
+          "then": { "properties": { "pads": { "items": { "required": ["drill"] } } } }
+        }
+      ]
+    }
+  }
+}

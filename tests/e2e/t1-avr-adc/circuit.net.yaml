@@ -1,0 +1,19 @@
+schema_version: "1.0"
+# 网表只为满足用例 schema 的 `circuit.netlist` 必填项；本用例不参与电路求解。
+project: "t1-avr-adc"
+
+nets:
+  - name: "VCC"
+    kind: "power"
+    nodes: ["R1.a"]
+  - name: "GND"
+    kind: "ground"
+    nodes: ["R1.b"]
+
+elements:
+  - id: "R1"
+    component: "passive.resistor"
+    as: "R1"
+    position: [40, 0]
+    pins: { a: "VCC", b: "GND" }
+    parameters: { resistance: 10000 }

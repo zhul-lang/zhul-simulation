@@ -1,0 +1,57 @@
+schema_version: "1.0"
+
+# T1 启动序列的**正向**用例：一份真实固件（rustc + rust-lld 产出，见 firmware/build.sh）
+# 从装载一路跑到第一次外设访问。
+#
+# 这条用例守三个契约：
+#   ① 真实工具链产物能被装载（ELF/HEX 均可，这里用 HEX 以覆盖"记录级校验"）；
+#   ② 向量表的 SP/Reset 被正确解读（RB 地址与 Thumb 位）；
+#   ③ 固件的第一次寄存器写落在**外设区间边界上精确报出** —— 这是 Y1 的可见产出。
+#
+# 固化镜像而不是现场编译：CI 不该依赖宿主有没有 thumbv7m target。
+# 镜像来源与重建方式记在 firmware/build.sh，哈希在下（固件变更必须显式登记）。
+case:
+  id: "t1.boot.real_firmware_first_peripheral_write"
+  class: "boot"
+  intent: >
+    守「真实工具链产物 → 装载 → 执行 → 在外设边界精确停下」这条契约：
+    固件第一次触碰硬件（RCC_APB2ENR 写）时必须被报出确切地址与值，
+    而不是静默成功或报成未映射地址。
+
+firmware:
+  image: "image/blink.hex"
+  sha256: "b7180eb243ab5b1e95efed51f6e8138234b05f94311743a74d650f13972d7902"
+  provenance:
+    note: >
+      由 `firmware/build.sh` 产出：rustc --target thumbv7m-none-eabi -O
+      （global_asm 手写向量表与复位处理）+ rust-lld 按 firmware/linker.ld 链接，
+      再转成 Intel HEX。这是与zhul无关的一条工具链路径。
+
+variants: []
+
+circuit:
+  netlist: "circuit.net.yaml"
+  config:
+    mcu:
+      model: "st.stm32f103c8t6"
+      clock_hz: 72000000
+    circuit:
+      supply: { vcc: 3.3, ground_net: "GND" }
+      solver: { fidelity: "simplified_electrical", max_step: "10us" }
+    capabilities:
+      trace.output:
+        provider: "headless"
+        path: "out/t1-boot-real.trace.jsonl"
+        format: "jsonl"
+
+inject: []
+
+run:
+  virtual_time_limit: "10ms"
+  seed: 20261013
+  stop_on: ["fault", "assert_fail", "peripheral_access"]
+
+expect:
+  assert: "expect/assert.zs.yaml"
+  trace: "expect/trace.jsonl"
+  required_on_device: []

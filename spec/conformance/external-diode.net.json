@@ -1,0 +1,10 @@
+{
+  "format": "znet/1",
+  "ground": "GND",
+  "elements": [
+    {"id": "V1", "kind": "vsource", "pins": ["V33", "GND"], "voltage_v": 3.3},
+    {"id": "R1", "kind": "resistor", "pins": ["V33", "A"], "resistance_ohm": 330},
+    {"id": "D1", "kind": "external", "pins": ["A", "GND"], "model": "behavioral_diode",
+     "params": {"is_a": 1e-12, "emission_n": 1.8, "thermal_v": 0.025852}}
+  ]
+}

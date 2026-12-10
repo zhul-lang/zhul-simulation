@@ -1,0 +1,98 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zhul-simulation.dev/spec/schema/device-capability.schema.json",
+  "title": "设备能力声明与 Provider 配置",
+  "description": "设备能力是宿主或虚拟环境「能提供什么」，元器件只声明依赖，不直接调用操作系统 API（见 docs/11）。同一能力有两种 Provider：headless 与 interactive；两者下元器件的电气行为必须一致。",
+  "type": "object",
+  "required": ["schema_version", "capabilities"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+$" },
+    "capabilities": {
+      "type": "object",
+      "description": "能力名 → 提供者配置。缺省 = 该能力不可用；元器件请求不可用能力时按 docs/11§4 降级或报 E-Y3701。",
+      "additionalProperties": false,
+      "properties": {
+        "audio.output": { "$ref": "#/$defs/audio" },
+        "display.pixel": { "$ref": "#/$defs/pixel" },
+        "display.text": { "$ref": "#/$defs/text" },
+        "input.button": { "$ref": "#/$defs/button" },
+        "input.pointer": { "$ref": "#/$defs/pointer" },
+        "clock.virtual": { "$ref": "#/$defs/clock" },
+        "trace.output": { "$ref": "#/$defs/trace" }
+      }
+    }
+  },
+  "$defs": {
+    "providerKind": { "enum": ["headless", "interactive", "null"] },
+    "audio": {
+      "type": "object",
+      "required": ["provider"],
+      "additionalProperties": false,
+      "properties": {
+        "provider": { "$ref": "#/$defs/providerKind" },
+        "sample_rate": { "type": "integer", "default": 48000 },
+        "channels": { "type": "integer", "default": 1 },
+        "export_wav": { "type": "string", "description": "headless 下把音频片段写到该路径；不填则只产出事件" },
+        "realtime": { "type": "boolean", "description": "interactive 默认 true；headless 下必须为 false（虚拟时间不得等待墙钟）" }
+      }
+    },
+    "pixel": {
+      "type": "object",
+      "required": ["provider"],
+      "additionalProperties": false,
+      "properties": {
+        "provider": { "$ref": "#/$defs/providerKind" },
+        "size": { "type": "array", "items": { "type": "integer" } },
+        "dirty_regions": { "type": "boolean", "default": true, "description": "只推送变化区域；OLED 类器件按页/按区域刷新" },
+        "export_frames": { "type": "string", "description": "headless 下的帧导出目录（png/ppm + 序号）" },
+        "color_format": { "enum": ["mono1", "rgb565", "rgb888", "argb8888"] }
+      }
+    },
+    "text": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "provider": { "$ref": "#/$defs/providerKind" },
+        "rows": { "type": "integer" },
+        "cols": { "type": "integer" },
+        "font": { "type": "string" },
+        "export_text": { "type": "string" }
+      }
+    },
+    "button": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "provider": { "$ref": "#/$defs/providerKind" },
+        "keys": { "type": "array", "items": { "type": "string" } },
+        "script": { "type": "string", "description": "headless 下按键脚本（虚拟时间点 → 按下/抬起），保证可复现" }
+      }
+    },
+    "pointer": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": { "provider": { "$ref": "#/$defs/providerKind" }, "script": { "type": "string" } }
+    },
+    "clock": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "provider": { "$ref": "#/$defs/providerKind" },
+        "mode": { "const": "virtual", "description": "本源只有一个取值：虚拟时间。真实时钟是内核的敌人（见 docs/06§6）。" },
+        "max_advance_per_step": { "type": "string" },
+        "wall_clock_budget_s": { "type": "number", "description": "仿真挂死保护：虚拟时间推不动或墙钟超限即中止并报 E-Y3603" }
+      }
+    },
+    "trace": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "provider": { "$ref": "#/$defs/providerKind" },
+        "path": { "type": "string" },
+        "format": { "enum": ["jsonl", "csv", "vcd"] },
+        "signals": { "type": "array", "items": { "type": "string" } }
+      }
+    }
+  }
+}

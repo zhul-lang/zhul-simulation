@@ -1,0 +1,45 @@
+schema_version: "1.0"
+
+# **8051 UART1 发送中断（TI，向量 0023H）**用例（2026-11-17 第二十一轮）：
+# `Uart(baud = 115_200, tx_interrupt = true)`：首字节主循环直接写 SBUF 启动，其余进 32 B 发送环，
+# 每个字节发完（停止位 ⇒ TI）才由 ISR 搬下一个。这条守「发送中断把环逐个搬空」。
+case:
+  id: "t1.mcs51.uart_tx_interrupt"
+  class: "boot"
+  intent: >
+    守「TI 中断 + 32 B 发送环 + 与发送完成时刻对齐」这条契约：UART1 必须出现完整 `TX-IRQ` 行。
+
+firmware:
+  image: "image/uart-tx-irq.hex"
+  sha256: "707bb875667e9f05a27dfedb8fcb4625ceadea345aba2c21665adacff04e521b"
+  provenance:
+    note: >
+      由 zhul 仓库 `zl build --release --target stc/mcs51` 产出
+      （源码：`periph console: Uart(baud = 115_200, tx_interrupt = true) on chip.p3_1` +
+      `console.write("TX-IRQ\r\n")`）。
+
+variants: []
+
+circuit:
+  netlist: "circuit.net.yaml"
+  config:
+    mcu:
+      model: "stc/stc8h8k64u"
+      clock_hz: 24000000
+    circuit:
+      supply: { vcc: 3.3, ground_net: "GND" }
+    capabilities:
+      trace.output:
+        provider: "headless"
+        path: "out/t1-mcs51-uart-tx-irq.trace.jsonl"
+        format: "jsonl"
+
+inject: []
+
+run:
+  virtual_time_limit: "10ms"
+  seed: 20261117
+
+expect:
+  assert: "expect/assert.zs.yaml"
+  trace: "expect/trace.jsonl"

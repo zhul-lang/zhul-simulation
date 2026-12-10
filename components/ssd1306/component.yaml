@@ -1,0 +1,88 @@
+schema_version: "1.0"
+
+# 代码型元器件的包结构示范。
+# 注意：本包只提供**结构与契约**（模型要实现的接口、要用的设备能力、要跑的行为用例），
+# 不提供实现 —— 实现属于 P2.4，见 ../docs/17-路线图与成熟度模型.md。
+component:
+  id: "display.ssd1306"
+  name: "SSD1306 OLED 128x64"
+  category: "display"
+  model_type: "code"
+  version: "0.1.0"
+  model_version: "0.1.0"
+  license: "MIT"
+  summary: "I²C/SPI 单色 OLED 控制器：命令解析 + 显存 + 区域刷新事件"
+
+parameters:
+  interface:
+    type: "enum"
+    values: ["i2c", "spi"]
+    default: "i2c"
+    required: true
+  address:
+    type: "quantity"
+    unit: "hex"
+    default: 60
+    description: "7 位 I²C 地址；0x3C = 60、0x3D = 61"
+  width:
+    type: "int"
+    default: 128
+  height:
+    type: "int"
+    default: 64
+
+pins:
+  - id: "scl"
+    number: "1"
+    name: "SCLK"
+    electrical_type: "input"
+    drive_mode: "none"
+    capabilities: ["i2c_scl", "spi_sck"]
+  - id: "sda"
+    number: "2"
+    name: "SDATA"
+    electrical_type: "bidirectional"
+    drive_mode: "open_drain"
+    capabilities: ["i2c_sda", "spi_mosi"]
+  - id: "vcc"
+    number: "3"
+    name: "VCC"
+    electrical_type: "power_in"
+    voltage_domain: { nominal: 3.3, min: 1.65, max: 3.6 }
+  - id: "gnd"
+    number: "4"
+    name: "GND"
+    electrical_type: "ground"
+
+model:
+  kind: "code"
+  file: "model/"
+  entry: "ssd1306_create"
+  interfaces: ["electrical", "logic_protocol", "runtime_event"]
+  capabilities_used: ["display.pixel", "trace.output"]
+
+footprints:
+  - file: "footprints/oled-module.yaml"
+    name: "module.oled-0.96in"
+    pin_map:
+      scl: "scl"
+      sda: "sda"
+      vcc: "vcc"
+      gnd: "gnd"
+
+symbols:
+  - file: "symbols/ssd1306.yaml"
+    name: "ssd1306.module"
+
+runtime_api:
+  electrical: "1.0"
+  logic_protocol: "1.0"
+  runtime_event: "1.0"
+  device_capability: "1.0"
+
+provenance:
+  source: "SSD1306 数据手册命令表"
+  notes: >
+    控制器行为（命令解析、显存布局、页寻址）与屏幕渲染必须分离：
+    控制器产出的应是「显存脏区域」事件，渲染由 display.pixel Provider 负责。
+    这样无头环境下也能断言「写入某条命令后第几页第几列应当变化」。

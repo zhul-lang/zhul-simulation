@@ -1,0 +1,17 @@
+[package]
+name = "zs-gui"
+version = "0.1.0"
+edition = "2021"
+description = "zhul-simulation 原理图编辑器（GPUI Kit 原生壳，ZSCH/1）"
+license = "MIT OR Apache-2.0"
+
+# 独立 workspace：GUI 允许第三方依赖；`crates/*`（仿真内核）保持零外部依赖。
+[workspace]
+
+[dependencies]
+# gpui-kit 固定配套的 GPUI（gpui-pre 0.3.14 快照）并 re-export，避免自己锁 gpui 版本。
+gpui-kit = { version = "0.11", default-features = false, features = ["component", "assets", "test-support"] }
+image = { version = "0.25", default-features = false, features = ["png"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+serde_yaml = "0.9"

@@ -1,0 +1,48 @@
+schema_version: "1.0"
+
+# **AVR 输入读回**用例（2026-11-17 第十七轮）：
+# 固件读 PB5（网表里被外部 10k 上拉到 5V），把结果镜像到输出 PB3。
+# 这是"外部电路 → 引脚读回 → 固件行为"的闭环：旧模型读 PINx 只会拿到 PORT 锁存（=0），
+# 现在由求解结果写回，必须读到高、于是 PB3 也拉高。
+case:
+  id: "t1.avr.input_readback_mirror"
+  class: "boot"
+  intent: >
+    守「电路解出的引脚电平 → 固件读 PINx → 输出行为随动」这条契约：
+    外部上拉 ⇒ 固件读到高 ⇒ 镜像输出 PB3 变高。
+
+firmware:
+  image: "image/input-readback.hex"
+  sha256: "8b40746ee8425759332c4bcdf1121d421b84f81ba6d901ef478b93a7f8f88db6"
+  provenance:
+    note: >
+      由 zhul 仓库 `zl build --target zhul/avr` 产出（源码：`periph btn: Gpio.Input on chip.pb5`
+      + `periph led: Gpio.Output on chip.pb3` + `if btn.is_high() { led.high() }`）。
+
+variants: []
+
+circuit:
+  netlist: "circuit.net.json"
+  cosim: true
+  config:
+    mcu:
+      model: "microchip/atmega328p"
+      clock_hz: 16000000
+    circuit:
+      supply: { vcc: 5.0, ground_net: "GND" }
+      solver: { fidelity: "simplified_electrical", max_step: "10us" }
+    capabilities:
+      trace.output:
+        provider: "headless"
+        path: "out/t1-avr-input-readback.trace.jsonl"
+        format: "jsonl"
+
+inject: []
+
+run:
+  virtual_time_limit: "200us"
+  seed: 20261116
+
+expect:
+  assert: "expect/assert.zs.yaml"
+  trace: "expect/trace.jsonl"

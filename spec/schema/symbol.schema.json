@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zhul-simulation.dev/spec/schema/symbol.schema.json",
+  "title": "原理图符号 symbols/*.yaml",
+  "description": "只描述原理图里怎么画、引脚显示在哪里。电气行为一律不在这里（见 docs/10§1）。无头仿真不加载本文件。",
+  "type": "object",
+  "required": ["schema_version", "symbol"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+$" },
+    "symbol": {
+      "type": "object",
+      "required": ["name", "graphics", "pins"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string" },
+        "unit_count": { "type": "integer", "minimum": 1, "default": 1, "description": "多单元器件（如双运放）的单元数" },
+        "graphics": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["shape"],
+            "additionalProperties": false,
+            "properties": {
+              "shape": { "enum": ["rect", "polyline", "circle", "arc", "text"] },
+              "unit": { "type": "integer", "minimum": 1 },
+              "at": { "type": "array", "items": { "type": "number" } },
+              "size": { "type": "array", "items": { "type": "number" } },
+              "points": { "type": "array", "items": { "type": "array", "items": { "type": "number" } } },
+              "text": { "type": "string" },
+              "layer": { "enum": ["body", "background", "foreground"] }
+            }
+          }
+        },
+        "pins": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["id", "at"],
+            "additionalProperties": false,
+            "properties": {
+              "id": { "type": "string", "description": "必须能在 component.yaml 的 pins 里找到，否则 E-Y3301" },
+              "at": { "type": "array", "items": { "type": "number" } },
+              "rotation": { "type": "number" },
+              "length": { "type": "number" },
+              "unit": { "type": "integer", "minimum": 1 },
+              "style": { "enum": ["line", "inverted", "clock", "analog"] },
+              "hidden": { "type": "boolean", "description": "隐藏引脚只影响绘制，不改变电气连接规则" }
+            }
+          }
+        }
+      }
+    }
+  }
+}

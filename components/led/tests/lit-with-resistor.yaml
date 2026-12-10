@@ -1,0 +1,52 @@
+schema_version: "1.0"
+
+# 正例：LED + 限流电阻接在 3.3 V 上，电流应当落在 5–15 mA。
+# 这是「电气模型真的在算」的回归锚点。
+test:
+  id: "led.with_series_resistor.lights"
+  component: "indicator.led"
+  level: "circuit_integration"
+  timeout_ms: 10
+  setup:
+    seed: 0
+    supply_voltage: 3.3
+    ground: "GND"
+    nodes:
+      VCC: 3.3
+      GND: 0.0
+
+circuit:
+  elements:
+    - id: "V1"
+      component: "passive.dc_source"
+      pins: { pos: "VCC", neg: "GND" }
+      parameters: { voltage: 3.3 }
+    - id: "R1"
+      component: "passive.resistor"
+      pins: { a: "VCC", b: "ANODE" }
+      parameters: { resistance: 150 }
+    - id: "D1"
+      component: "indicator.led"
+      pins: { anode: "ANODE", cathode: "GND" }
+      parameters: { forward_voltage_v: 2.0, rated_current_a: 0.02 }
+
+actions:
+  - step: "1ms"
+
+assertions:
+  - type: "current_range"
+    through: "D1"
+    min: 0.005
+    max: 0.015
+    tolerance: 0.02
+    note: "(3.3 - 2.0) / 150 ≈ 8.7 mA"
+
+  - type: "voltage_range"
+    across: ["ANODE", "GND"]
+    min: 1.9
+    max: 2.3
+    tolerance: 0.02
+
+  - type: "event_sequence"
+    sequence: ["component.visual_state_changed"]
+    note: "亮度变化只能由解出的电流触发，不能由任何逻辑电平触发"

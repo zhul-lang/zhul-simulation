@@ -1,0 +1,43 @@
+schema_version: "1.0"
+
+# **原理图模式示范用例**（2026-11-17）：8051 把 P3.4 推挽拉低，电流经 3.3V → R1(330Ω) → D1(LED) → P3.4。
+# `zs schematic` 用这份网表画原理图（电源/电阻/LED/MCU 引脚 + 实时电压电流与 LED 亮度）。
+case:
+  id: "t1.mcs51.schematic_led"
+  class: "boot"
+  intent: >
+    守「电路 → 固件 → 电路」闭环中的电气量：P3.4 拉低 ⇒ LED 支路导通、亮度 > 0。
+
+firmware:
+  image: "image/gpio-low.hex"
+  sha256: "9e42998c0604b71762c0ad45848657ade4bdb250ad2b94eea0ce3ae570cac72c"
+  provenance:
+    note: 由 zhul `zl build --release --target stc/mcs51` 产出（P3.4 推挽拉低，见 crates/zs-mcs51/tests/fixtures/07-gpio-low.hex）。
+
+variants: []
+
+circuit:
+  netlist: "circuit.net.json"
+  cosim: true
+  config:
+    mcu:
+      model: "stc/stc8h8k64u"
+      clock_hz: 24000000
+    circuit:
+      supply: { vcc: 3.3, ground_net: "GND" }
+      solver: { fidelity: "simplified_electrical", max_step: "10us" }
+    capabilities:
+      trace.output:
+        provider: "headless"
+        path: "out/t1-mcs51-schematic-led.trace.jsonl"
+        format: "jsonl"
+
+inject: []
+
+run:
+  virtual_time_limit: "500us"
+  seed: 20261117
+
+expect:
+  assert: "expect/assert.zs.yaml"
+  trace: "expect/trace.jsonl"

@@ -1,0 +1,46 @@
+schema_version: "1.0"
+# 网表：谁和谁连在一起。第二期由手写 / 由原理图导出；两种来源产出的必须是同一种结构，
+# 否则「先手写、后画图」会变成两套真相。
+project: "led-blink-headless"
+
+nets:
+  - name: "VCC"
+    kind: "power"
+    nodes: ["U1.3v3", "R1.a", "SW1.a"]
+  - name: "GND"
+    kind: "ground"
+    nodes: ["U1.gnd", "D1.cathode", "SW1.b"]
+  - name: "LED_A"
+    kind: "signal"
+    nodes: ["U1.PA5", "R1.b"]
+  - name: "LED_K"
+    kind: "signal"
+    nodes: ["R1.a", "D1.anode"]
+    note: "示范用的中间网：R1 与 D1 串联"
+
+elements:
+  - id: "U1"
+    component: "board.bluepill"
+    position: [0, 0]
+    pins:
+      "3v3": "VCC"
+      gnd: "GND"
+      PA5: "LED_A"
+  - id: "R1"
+    component: "passive.resistor"
+    as: "R1"
+    position: [40, 0]
+    pins: { a: "LED_K", b: "LED_A" }
+    parameters: { resistance: 150 }
+  - id: "D1"
+    component: "indicator.led"
+    as: "D1"
+    position: [60, 0]
+    pins: { anode: "LED_K", cathode: "GND" }
+    parameters: { forward_voltage_v: 2.0, rated_current_a: 0.02, color: "red" }
+  - id: "SW1"
+    component: "indicator.push_button"
+    as: "SW1"
+    position: [20, 40]
+    pins: { a: "VCC", b: "GND" }
+    parameters: { bounce_ms: 5, bounce_seed: 12345 }

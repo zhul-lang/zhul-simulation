@@ -1,0 +1,19 @@
+schema_version: "1.0"
+
+# AVR Timer0 Fast PWM（OC0A=PD6，`lamp.set(40)`）的**数据级预期**。
+# trace 生成：
+#   zs avr crates/zs-avr/tests/fixtures/09-avr-pwm-timer0.hex \
+#     --steps 4000000 --cycles 200000 --clock-hz 16000000 --idle-loop > /tmp/trace.jsonl
+# 核对：
+#   zs wave /tmp/trace.jsonl --from 0ms --to 6144us \
+#     --expect tests/wave/01-avr-timer0-pwm.expect.zs.yaml
+#
+# 判据解释：
+#   edges 11..13 —— 6 ms 窗口约 6 个周期 × 2 个边沿；
+#   duty_pct 39..42 —— OCR0A=101 ⇒ 102/256 ≈ 39.8%；
+#   rising_period_us 1000..1060 —— 16 MHz/(64×256) ≈ 976.6 Hz ⇒ 1024 µs。
+pin:
+  - name: PD6
+    edges: {min: 11, max: 13}
+    duty_pct: {min: 39, max: 42}
+    rising_period_us: {min: 1000, max: 1060}

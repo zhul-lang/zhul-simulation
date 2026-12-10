@@ -1,0 +1,56 @@
+schema_version: "1.0"
+
+# 代码型元器件的电路级用例骨架。
+# 实现落地后（P2.4）本用例应能真的跑起来；现在它固定的是**断言维度**：
+# 显示屏类器件必须能在无头环境下被断言「显存里第几页第几列应该是什么」，
+# 而不是只能靠人眼看窗口。
+test:
+  id: "ssd1306.i2c.init_sequence.touches_expected_pages"
+  component: "display.ssd1306"
+  level: "model_unit"
+  timeout_ms: 20
+  setup:
+    seed: 0
+    supply_voltage: 3.3
+    ground: "GND"
+    nodes:
+      VCC: 3.3
+      GND: 0.0
+
+circuit:
+  elements:
+    - id: "U1"
+      component: "display.ssd1306"
+      pins: { vcc: "VCC", gnd: "GND", scl: "SCL", sda: "SDA" }
+      parameters: { interface: "i2c", address: 60, width: 128, height: 64 }
+
+actions:
+  - acquire_bus:
+      bus: "i2c1"
+      address: 60
+      write: [0x00, 0xAE]
+  - acquire_bus:
+      bus: "i2c1"
+      address: 60
+      write: [0x00, 0xB0]
+  - acquire_bus:
+      bus: "i2c1"
+      address: 60
+      write: [0x40, 0xFF, 0xFF, 0xFF, 0xFF]
+  - step: "1ms"
+
+assertions:
+  - type: "framebuffer_match"
+    region: { page: 0, column: 0, width: 32, height: 8 }
+    expected: "all_bits_set"
+    tolerance: 0.0
+    note: "写入 4 个 0xFF 后，页面 0 的前 32 列应当全亮：这是控制器行为，与有没有窗口无关"
+
+  - type: "event_sequence"
+    sequence: ["display.dirty_region"]
+    note: "显存变化必须产生脏区域事件；不允许每步全屏重传"
+
+  - type: "pin_state"
+    pin: "sda"
+    expected: "high_z"
+    note: "I²C 从设备的 SDA 是开漏，空闲时必须呈高阻（靠外部上拉）"

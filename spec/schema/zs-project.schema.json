@@ -1,0 +1,130 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zhul-simulation.dev/spec/schema/zs-project.schema.json",
+  "title": "zhul-simulation工程清单 zs.toml",
+  "description": "一次仿真运行的全部输入。核心是 image：zhul-simulation吃的是**编译产物**（hex/bin/elf），不是源码；源码→产物由zhul或任何第三方工具链负责（见 docs/01§2）。",
+  "type": "object",
+  "required": ["schema_version", "project", "image", "mcu"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+$" },
+    "project": {
+      "type": "object",
+      "required": ["name"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "determinism_seed": { "type": "integer", "default": 0 }
+      }
+    },
+    "image": {
+      "type": "object",
+      "required": ["file"],
+      "additionalProperties": false,
+      "properties": {
+        "file": { "type": "string", "description": "*.hex / *.bin / *.elf / *.srec" },
+        "format": { "enum": ["auto", "intel_hex", "srec", "raw_bin", "elf"], "default": "auto" },
+        "load_address": { "type": "string", "description": "raw_bin 必填（如 0x08000000）；hex/srec/elf 自带地址信息，填了则必须一致，否则 E-Y1003" },
+        "entry": { "type": "string", "description": "覆盖向量表推断出的入口；用于 bootloader + app 组合场景" },
+        "symbols": { "type": "string", "description": "可选符号表（elf 或 .sym），有它故障与 trace 才能回显函数名" },
+        "verify_checksum": { "type": "boolean", "default": true }
+      }
+    },
+    "mcu": {
+      "type": "object",
+      "required": ["model"],
+      "additionalProperties": false,
+      "properties": {
+        "model": { "type": "string", "description": "例如 stm32f103c8t6；必须能在元器件/芯片库中解析（E-Y2001）" },
+        "clock_hz": { "type": "integer", "description": "缺省用芯片型号的默认时钟树；显式给出则覆盖" },
+        "memory_overrides": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["kind", "origin", "length"],
+            "additionalProperties": false,
+            "properties": {
+              "kind": { "enum": ["flash", "ram", "eeprom", "otp", "peripheral"] },
+              "origin": { "type": "string" },
+              "length": { "type": "string" }
+            }
+          }
+        },
+        "peripherals": {
+          "type": "object",
+          "description": "外设实例 → 电路网络/设备模型绑定，例如 { usart1: { peer: at_peer, net: UART1 } }",
+          "additionalProperties": true
+        }
+      }
+    },
+    "circuit": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "nets": { "type": "string", "description": "网表文件（*.net.yaml 或未来从原理图导出）" },
+        "supply": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "vcc": { "type": "number", "default": 3.3 },
+            "vdd_io": { "type": "number" },
+            "ground_net": { "type": "string", "default": "GND" }
+          }
+        },
+        "solver": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "fidelity": { "enum": ["logic", "simplified_electrical", "continuous_time"], "default": "simplified_electrical" },
+            "max_step": { "type": "string" },
+            "reltol": { "type": "number", "default": 0.001 },
+            "abstol": { "type": "number", "default": 1e-9 },
+            "max_iterations": { "type": "integer", "default": 50 },
+            "on_nonconvergence": { "enum": ["error", "warn_and_hold", "reduce_step"], "default": "error" }
+          }
+        }
+      }
+    },
+    "components": {
+      "type": "array",
+      "description": "本次工程用到的元器件包与实例。",
+      "items": {
+        "type": "object",
+        "required": ["ref"],
+        "additionalProperties": false,
+        "properties": {
+          "ref": { "type": "string", "description": "内置 id 或 .zspkg 路径" },
+          "version": { "type": "string" },
+          "as": { "type": "string", "description": "实例前缀（trace 与诊断里的可读名）" },
+          "parameters": { "type": "object", "additionalProperties": true },
+          "pin_map": { "type": "object", "additionalProperties": { "type": "string" } }
+        }
+      }
+    },
+    "capabilities": {
+      "type": "object",
+      "description": "设备能力提供者配置；结构见 device-capability.schema.json 的 capabilities 字段",
+      "additionalProperties": true
+    },
+    "run": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "virtual_time_limit": { "type": "string", "description": "例如 \"250ms\"；达到即正常结束（不是错误）" },
+        "stop_on": { "type": "array", "items": { "type": "string" }, "description": "例如 [\"fault\", \"assert_fail\", \"idle\"]" },
+        "trace": { "type": "string", "description": "trace 输出路径（jsonl）" },
+        "jit": { "enum": ["interpreter", "block_cache"], "default": "interpreter" }
+      }
+    },
+    "report": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "coverage": { "type": "boolean", "description": "指令/外设寄存器/网络节点覆盖率" },
+        "energy": { "type": "boolean", "description": "功耗估算；只有模型声明了对应参数才算，否则明确报「不可用」而不是给假数" },
+        "exports": { "type": "array", "items": { "type": "string" } }
+      }
+    }
+  }
+}

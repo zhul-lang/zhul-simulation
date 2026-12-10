@@ -1,0 +1,41 @@
+schema_version: "1.0"
+# T1 最小网表：一颗 MCU + 一只状态 LED。
+# MCU 型号不是电路元件，它由 case.yaml 的 circuit.config.mcu.model 引用（docs/04§2.1），
+# 因此这里不出现 st.stm32f103c8t6；出现在 elements 里会报 E-Y3003。
+project: "t1-boot"
+
+nets:
+  - name: "VCC"
+    kind: "power"
+    nodes: ["R1.a"]
+  - name: "GND"
+    kind: "ground"
+    nodes: ["D1.cathode", "U1.VSS"]
+  - name: "STATUS"
+    kind: "signal"
+    nodes: ["U1.PA5", "R1.b"]
+  - name: "LED_A"
+    kind: "signal"
+    nodes: ["R1.a", "D1.anode"]
+
+elements:
+  - id: "U1"
+    component: "board.bluepill"
+    position: [0, 0]
+    pins:
+      "3v3": "VCC"
+      gnd: "GND"
+      VSS: "GND"
+      PA5: "STATUS"
+  - id: "R1"
+    component: "passive.resistor"
+    as: "R1"
+    position: [40, 0]
+    pins: { a: "VCC", b: "STATUS" }
+    parameters: { resistance: 150 }
+  - id: "D1"
+    component: "indicator.led"
+    as: "D1"
+    position: [60, 0]
+    pins: { anode: "LED_A", cathode: "GND" }
+    parameters: { forward_voltage_v: 2.0, rated_current_a: 0.02, color: "green" }

@@ -1,0 +1,46 @@
+schema_version: "1.0"
+
+# **Xtensa 第二批：MIR 下译的普通产物（ESP32-S3 / LX7）**用例（2026-11-17 第二十五轮）：
+# `examples/blink-s3` 走自研 `zl-cgen-xtensa::mir_lower`（启动垫片 + GPIO45 高→低→高 + UART0 `S3-OK`）。
+case:
+  id: "t1.xtensa.s3_mir_blink"
+  class: "boot"
+  intent: >
+    守「MIR 下译的 Xtensa 普通产物（不只是手写自证程序）→ 装载 → 执行 → GPIO/UART 可断言」这条契约：
+    GPIO45 必须高→低→高，UART0 必须打出 `S3-OK`。
+
+firmware:
+  image: "image/blink-s3.hex"
+  sha256: "d5bebb295b44fb759d11be49455352ee3a215844489d9f423a2051b6226c623b"
+  provenance:
+    note: >
+      由 zhul 仓库 `zl build --release --target espressif/xtensa-lx7 examples/blink-s3/main.zl` 产出
+      （起始 0x4200_0000：启动垫片 `j code`＋字面池＋`a1←栈顶 → 清 state → call0 main → j .`；
+      GPIO45 走 IO_MUX 0x1A00 ＋ `GPIO_ENABLE1_W1TS` ＋ `GPIO_OUT1_W1TS/W1TC`）。
+
+variants: []
+
+circuit:
+  netlist: "circuit.net.yaml"
+  config:
+    mcu:
+      model: "espressif/esp32s3"
+      clock_hz: 240000000
+    circuit:
+      supply: { vcc: 3.3, ground_net: "GND" }
+    capabilities:
+      trace.output:
+        provider: "headless"
+        path: "out/t1-xtensa-s3-blink.trace.jsonl"
+        format: "jsonl"
+
+inject: []
+
+run:
+  entry: "0x42000000"
+  virtual_time_limit: "84us"
+  seed: 20261117
+
+expect:
+  assert: "expect/assert.zs.yaml"
+  trace: "expect/trace.jsonl"

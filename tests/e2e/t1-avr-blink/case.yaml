@@ -1,0 +1,45 @@
+schema_version: "1.0"
+
+# **AVR（ATmega328P）核的 E2E 用例**（2026-11-16 第八轮）：
+# 同一套 case.yaml / trace / 断言管道，按 `circuit.config.mcu.model` 选到 AVR 核。
+# 固件是 zhul 自研 AVR 后端（`zl-cgen-avr`）产出的真实产物：D13 = PB5 翻转一次。
+case:
+  id: "t1.avr.blink_pb5"
+  class: "boot"
+  intent: >
+    守「zhul AVR 产物 → 装载 → 执行 → GPIO 事件可断言」这条契约：
+    PB5（Arduino UNO 的 D13）必须被置高，trace 里出现 `gpio:PB5=high`。
+
+firmware:
+  image: "image/blink-avr.hex"
+  sha256: "ff82bc627463e784f34687372879c57e5c204a684c3815fc8c6eb93a58a1f787"
+  provenance:
+    note: >
+      由 zhul 仓库 `zl build --target zhul/avr` 产出（源码：`periph led: Gpio.Output on chip.pb5` +
+      `led.toggle()` + `loop {}`；bin 36 B）。
+
+variants: []
+
+circuit:
+  netlist: "circuit.net.yaml"
+  config:
+    mcu:
+      model: "microchip/atmega328p"
+      clock_hz: 16000000
+    circuit:
+      supply: { vcc: 5.0, ground_net: "GND" }
+    capabilities:
+      trace.output:
+        provider: "headless"
+        path: "out/t1-avr-blink.trace.jsonl"
+        format: "jsonl"
+
+inject: []
+
+run:
+  virtual_time_limit: "100us"
+  seed: 20261116
+
+expect:
+  assert: "expect/assert.zs.yaml"
+  trace: "expect/trace.jsonl"

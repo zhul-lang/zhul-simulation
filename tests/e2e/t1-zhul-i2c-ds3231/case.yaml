@@ -1,0 +1,49 @@
+schema_version: "1.0"
+
+# zhul产物 + **I2C 事务可断言**（第 8 条 e2e）。
+#
+# 这条用例证明：I2C 的**地址阶段、数据字节、方向、ACK** 都能进 trace 并被断言。
+# 之前 I2C 只能"跑通、看不到内容"——四个 I2C 示例都是"✅ 但无事件可断言"。
+case:
+  id: "t1.zhul_i2c_ds3231"
+  class: "boot"
+  intent: >
+    DS3231 示例对 0x68 发起 I2C 事务：先写寄存器地址、再读时间字节。
+    trace 必须能看出「往哪个地址、写还是读、发了/收了什么字节、有没有 ACK」。
+firmware:
+  image: "image/app.elf"
+  sha256: "5f9add9fcc30892125f861c814b3231961bd849b9615f6492de666fe1cdbfb9e"
+  provenance:
+    toolchain: "zhul-simulation"
+    source_hint: "zhul-simulation examples/ds3231-clock/src/main.zl"
+    rebuild: >
+      在zhul仓库执行：
+        zl build --target thumbv7m-none-eabi --release examples/ds3231-clock/src/main.zl
+      产物位于 zhul-simulation/target/zl-build/thumbv7m-release-ds3231-clock-main/app.elf。
+circuit:
+  netlist: "circuit.net.json"
+  config:
+    mcu:
+      model: "st.stm32f103c8t6"
+      clock_hz: 72000000
+    circuit:
+      supply: { vcc: 3.3, ground_net: "GND" }
+    capabilities:
+      trace.output:
+        provider: "headless"
+        path: "out/t1-zhul-i2c.trace.jsonl"
+        format: "jsonl"
+
+# I2C1 从机：地址 0x68（DS3231），脚本给出一串时间寄存器字节。
+inject:
+  - kind: "i2c.slave"
+    port: 1
+    addr: 0x68
+    reads: [0x00, 0x00, 0x00, 0x00, 0x12, 0x01, 0x01]
+
+run:
+  virtual_time_limit: "200ms"
+  seed: 20261021
+expect:
+  assert: "expect/assert.zs.yaml"
+  trace: "expect/trace.jsonl"

@@ -1,0 +1,44 @@
+[workspace]
+resolver = "2"
+# 只列**已经开始实现**的 crate。docs/02§8 的目标布局还包含 zs-comp / zs-cap /
+# zs-wasm / zs-model / zs-time：它们按 Y2–Y4 的切片逐个落地，届时再加进来。
+# `zs-net`（电气网络求解器）已按 docs/05 §11 的切片 1 落地。
+# 为什么不先建空成员：`cargo check` 不该把「还没写」伪装成「已存在」。
+exclude = ["gui"]
+members = [
+  "crates/zs-spec",
+  "crates/zs-core",
+  "crates/zs-net",
+  "crates/zs-mcs51",
+  "crates/zs-avr",
+  "crates/zs-xtensa",
+  "crates/zs-cli",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.75"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/zhul-lang/zhul-simulation"
+
+[workspace.dependencies]
+zs-spec = { path = "crates/zs-spec" }
+zs-core = { path = "crates/zs-core" }
+zs-net = { path = "crates/zs-net" }
+zs-mcs51 = { path = "crates/zs-mcs51" }
+zs-avr = { path = "crates/zs-avr" }
+zs-xtensa = { path = "crates/zs-xtensa" }
+
+# 工作区级 lint 纪律。刻意保守：只保留「会真的抓出 bug」的那几条，
+# 不引入风格类 lint（风格交给 rustfmt），否则每个 crate 都要花时间调噪音。
+[workspace.lints.rust]
+unsafe_code = "deny"          # 仿真内核不需要 unsafe；真需要时应当是一次显式评审
+missing_debug_implementations = "warn"
+
+[workspace.lints.clippy]
+todo = "warn"                 # TODO 必须可见，不能埋在注释里
+
+[profile.release]
+lto = "thin"
+codegen-units = 1

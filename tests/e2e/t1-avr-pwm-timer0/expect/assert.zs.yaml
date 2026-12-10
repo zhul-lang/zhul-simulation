@@ -1,0 +1,29 @@
+schema_version: "1.0"
+
+test:
+  id: "t1.avr.pwm_timer0"
+  component: "microchip/atmega328p"
+  level: "firmware_e2e"
+  timeout_ms: 20
+  setup:
+    seed: 20261117
+
+circuit:
+  elements:
+    - id: "U1"
+      component: "microchip/atmega328p"
+      pins: { "5v": "VCC", gnd: "GND", PD6: "PWM_OUT" }
+
+actions:
+  - step: "100ms"
+
+assertions:
+  - type: "event_sequence"
+    sequence: ["gpio:PD6=high", "gpio:PD6=low", "gpio:PD6=high"]
+    note: >
+      Timer0 Fast PWM（WGM=3、TOP=0xFF）在 OC0A（PD6）出方波：BOTTOM 置高、比较匹配（OCR0A=101）清零
+      ⇒ 高电平 102/256 ≈ 40% 周期；16 MHz/(64×256) ≈ 976.6 Hz ⇒ 周期 1024 µs。
+
+  - type: "event_sequence"
+    sequence: ["gpio:PD6=low", "run_stop"]
+    note: "波形持续到 100 ms 预算上限"

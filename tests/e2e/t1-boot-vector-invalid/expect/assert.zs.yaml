@@ -1,0 +1,66 @@
+schema_version: "1.0"
+
+# **负向用例**的断言。
+#
+# 这条用例的镜像是占位 hex（向量表全 0），它的契约是"**必须被拒绝**"，
+# 而不是"必须跑起来"。所以断言的对象是**拒绝这件事本身**：
+# 报出正确的诊断码、并且不得执行任何指令。
+#
+# 这份文件原先是从正向启动用例复制过来的（期望 `mcu_reset` / `clock_init` / `enter_main`），
+# 与它自己的 `case.intent` 直接矛盾——`zs test` 一跑就把它暴露出来了。
+# 记住这条教训：**负向用例不能照抄正向用例的断言**。
+test:
+  id: "t1.boot.vector_table_and_clock"
+  component: "st.stm32f103c8t6"
+  level: "firmware_e2e"
+  timeout_ms: 10
+  setup:
+    seed: 20261013
+
+circuit:
+  elements:
+    - id: "U1"
+      component: "board.bluepill"
+      pins: { "3v3": "VCC", gnd: "GND", PA5: "STATUS" }
+
+actions:
+  - step: "10ms"
+
+assertions:
+  # ① **决定性断言**：必须报出 E-Y1006（向量表非法）并停下。
+  #
+  #    限定名 `diagnostic:E-Y1006` 同时约束"出现了诊断事件"与"码就是它"，
+  #    避免"报了个别的错也算过"。`run_stop:fault` 再钉住"停止原因是故障"。
+  - type: "event_sequence"
+    sequence: ["image_loaded", "diagnostic:E-Y1006", "run_stop:fault"]
+    note: >
+      占位镜像的向量表全 0 → 初始栈顶不在任何 RAM 区间、Reset 最低位为 0。
+      装载阶段必须报 E-Y1006，给出实际 SP/Reset 值与合法区间，
+      并且**不得继续执行**（所以 `run_stop` 必须紧跟其后）。
+      若实现选择"容忍"非法向量表，这条会失败——这正是它存在的意义。
+
+  # ② 一个指令都不许执行：非法向量表不是警告。
+  - type: "time_interval"
+    expected: "image_loaded_to_run_stop"
+    min: 0.0
+    max: 0.0
+    tolerance: 0.0
+    note: >
+      报错必须发生在装载阶段，中间不产生任何虚拟时间。
+      `image_loaded → diagnostic → run_stop` 三者的时间差必须是 0。
+
+  # ③ 引脚从未被驱动：既然一条指令都没跑，PA5 必定仍是高阻。
+  #
+  #    这条断言顺带守住"报错后不得继续执行"——若实现偷偷跑了几条指令，
+  #    只要它碰了 GPIO，这里就会失败。
+  - type: "pin_state"
+    pin: "PA5"
+    expected: "high_z"
+    note: "拒绝发生在装载阶段，固件没有任何机会驱动引脚"
+
+  # ④ 诚实记录：这条用例在两者之间划的界线。
+  - type: "note"
+    text: >
+      本用例只断言"非法向量表被拒绝"。它**不断言**时钟树、引脚复用或电气结果——
+      那些是正向用例（t1-boot-zhul-firmware / t1-boot-real-firmware）的范围。
+      负向用例断言"坏输入被挡住"，正向用例断言"好输入被正确执行"，两者不可互换。

@@ -1,0 +1,45 @@
+schema_version: "1.0"
+
+# zhul产物 + **串口输出可断言**。
+#
+# 这条用例证明：固件打印到 USART1 的**文字**能被抓成 trace 事件并直接断言。
+# 在此之前，串口是"未建模外设"——7 个示例（uart-*/gps/esp8266/str-demo/test-double）
+# 全部停在第一次写 BRR 上，什么都测不了。
+case:
+  id: "t1.zhul-simulation.uart_text"
+  class: "boot"
+  intent: >
+    zhul wokwi-bluepill 示例跑满虚拟时间，且它打印到 USART1 的那行文字
+    （"t=0 p=1 b=0"）可被断言——串口从"未建模"变成"可测"。
+firmware:
+  image: "image/wokwi-bluepill.elf"
+  sha256: "a2bcac301214232ffd34332c83f4bfc3147e97ed9da6ec6aa6b973898a0d6929"
+  provenance:
+    toolchain: "zhul-simulation"
+    source_hint: "zhul-simulation examples/wokwi-bluepill/main.zl"
+    rebuild: >
+      在zhul仓库执行：
+        zl build --target thumbv7m-none-eabi --release examples/wokwi-bluepill/main.zl
+      产物位于 zhul-simulation/target/zl-build/thumbv7m-release-wokwi-bluepill-main/app.elf。
+circuit:
+  netlist: "circuit.net.json"
+  config:
+    mcu:
+      model: "st.stm32f103c8t6"
+      clock_hz: 72000000
+    circuit:
+      supply: { vcc: 3.3, ground_net: "GND" }
+    capabilities:
+      trace.output:
+        provider: "headless"
+        path: "out/t1-zhul-uart.trace.jsonl"
+        format: "jsonl"
+
+inject: []
+
+run:
+  virtual_time_limit: "200ms"
+  seed: 20261021
+expect:
+  assert: "expect/assert.zs.yaml"
+  trace: "expect/trace.jsonl"

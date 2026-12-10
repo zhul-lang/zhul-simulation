@@ -1,0 +1,389 @@
+//! 组件包（components/*）加载：component.yaml + symbols/*.yaml → 符号/引脚/默认参数。
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+use serde::Deserialize;
+
+use crate::model::scene::Element;
+// ── 组件包加载 ──────────────────────────────────────────────────────
+#[derive(Debug, Clone, Default)]
+pub struct Library {
+    pub packages: Vec<Package>,
+    by_dir: BTreeMap<String, usize>,
+}
+
+#[derive(Debug, Clone)]
+#[allow(dead_code)]
+pub struct Package {
+    pub dir: String,
+    pub id: String,
+    pub name: String,
+    pub symbol: Symbol,
+    pub pins: Vec<PinDecl>,
+    /// `parameters.*.default`（数值型）——导出 znet/1 时的缺省值。
+    pub defaults: BTreeMap<String, f64>,
+    /// 参数元数据（单位/范围/描述），用于属性面板编辑。
+    pub params: BTreeMap<String, ParamSpec>,
+}
+
+/// 组件包参数的元数据。
+#[derive(Debug, Clone, Default)]
+pub struct ParamSpec {
+    pub name: String,
+    pub unit: String,
+    pub default: f64,
+    pub min: Option<f64>,
+    pub max: Option<f64>,
+    pub description: String,
+}
+
+impl ParamSpec {
+    /// 步进器一次的增量（按量级自适应）。
+    pub fn step(&self) -> f64 {
+        if self.default >= 100.0 {
+            10.0
+        } else if self.default >= 1.0 {
+            1.0
+        } else if self.default > 0.0 {
+            self.default / 10.0
+        } else {
+            0.1
+        }
+    }
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct Symbol {
+    pub name: String,
+    /// 已展开成折线的图元（rect→4 点、circle→采样点、arc→采样点）。
+    pub graphic: Vec<Graphic>,
+    pub pins: Vec<SymPin>,
+}
+
+#[derive(Debug, Clone)]
+pub struct Graphic {
+    pub layer: Layer,
+    pub points: Vec<(f32, f32)>,
+    pub closed: bool,
+    pub text: Option<String>,
+    pub text_at: (f32, f32),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Layer {
+    Body,
+    Background,
+    Foreground,
+}
+
+#[derive(Debug, Clone)]
+pub struct SymPin {
+    pub id: String,
+    pub at: (f32, f32),
+    pub rotation: i32,
+    pub length: f32,
+    pub hidden: bool,
+}
+
+#[derive(Debug, Clone)]
+#[allow(dead_code)]
+pub struct PinDecl {
+    pub id: String,
+    pub name: String,
+    pub number: String,
+}
+
+impl Library {
+    /// 扫 `root/components/*/component.yaml`（跳过没有符号的包）。
+    pub fn load(root: &Path) -> Self {
+        let mut packages = Vec::new();
+        let mut by_dir = BTreeMap::new();
+        let dir = root.join("components");
+        let mut entries: Vec<PathBuf> = std::fs::read_dir(&dir)
+            .map(|rd| rd.flatten().map(|e| e.path()).collect())
+            .unwrap_or_default();
+        entries.sort();
+        for comp_dir in entries {
+            if !comp_dir.is_dir() {
+                continue;
+            }
+            let Ok(meta_src) = std::fs::read_to_string(comp_dir.join("component.yaml")) else {
+                continue;
+            };
+            let Ok(meta) = serde_yaml::from_str::<ComponentYaml>(&meta_src) else {
+                continue;
+            };
+            let Some(sym_ref) = meta.symbols.as_ref().and_then(|s| s.first()) else {
+                continue;
+            };
+            let Ok(sym_src) = std::fs::read_to_string(comp_dir.join(&sym_ref.file)) else {
+                continue;
+            };
+            let Ok(sym_yaml) = serde_yaml::from_str::<SymbolYaml>(&sym_src) else {
+                continue;
+            };
+            let symbol = sym_yaml.symbol.into_symbol();
+            let pins = meta
+                .pins
+                .iter()
+                .map(|p| PinDecl {
+                    id: p.id.clone(),
+                    name: p.name.clone().unwrap_or_else(|| p.id.clone()),
+                    number: p.number.clone().unwrap_or_default(),
+                })
+                .collect();
+            let defaults = meta
+                .parameters
+                .as_ref()
+                .map(|m| {
+                    m.iter()
+                        .filter_map(|(k, v)| v.default.as_ref().and_then(|d| d.as_f64()).map(|d| (k.clone(), d)))
+                        .collect()
+                })
+                .unwrap_or_default();
+            let params: BTreeMap<String, ParamSpec> = meta
+                .parameters
+                .as_ref()
+                .map(|m| {
+                    m.iter()
+                        .filter_map(|(k, v)| {
+                            let default = v.default.as_ref().and_then(|d| d.as_f64())?;
+                            Some((
+                                k.clone(),
+                                ParamSpec {
+                                    name: k.clone(),
+                                    unit: v.unit.clone().unwrap_or_default(),
+                                    default,
+                                    min: v.min,
+                                    max: v.max,
+                                    description: v.description.clone().unwrap_or_default(),
+                                },
+                            ))
+                        })
+                        .collect()
+                })
+                .unwrap_or_default();
+            let pkg = Package {
+                dir: comp_dir
+                    .file_name()
+                    .map(|s| s.to_string_lossy().to_string())
+                    .unwrap_or_default(),
+                id: meta.component.id,
+                name: meta.component.name,
+                symbol,
+                pins,
+                defaults,
+                params,
+            };
+            by_dir.insert(pkg.dir.clone(), packages.len());
+            packages.push(pkg);
+        }
+        Self { packages, by_dir }
+    }
+
+    pub fn get(&self, dir: &str) -> Option<&Package> {
+        self.by_dir.get(dir).map(|i| &self.packages[*i])
+    }
+}
+
+// ── YAML 反序列化形状（只取用到的字段）──────────────────────────────
+#[derive(Deserialize)]
+struct ComponentYaml {
+    component: ComponentHead,
+    #[serde(default)]
+    pins: Vec<PinYaml>,
+    #[serde(default)]
+    symbols: Option<Vec<SymbolRef>>,
+    #[serde(default)]
+    parameters: Option<BTreeMap<String, ParamYaml>>,
+}
+
+#[derive(Deserialize)]
+struct ParamYaml {
+    /// 可能是数字（quantity）或字符串（enum），只要数字进 defaults。
+    #[serde(default)]
+    default: Option<serde_yaml::Value>,
+    #[serde(default)]
+    unit: Option<String>,
+    #[serde(default)]
+    min: Option<f64>,
+    #[serde(default)]
+    max: Option<f64>,
+    #[serde(default)]
+    description: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct ComponentHead {
+    id: String,
+    name: String,
+}
+
+#[derive(Deserialize)]
+struct PinYaml {
+    id: String,
+    #[serde(default)]
+    name: Option<String>,
+    #[serde(default)]
+    number: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct SymbolRef {
+    file: String,
+}
+
+#[derive(Deserialize)]
+struct SymbolYaml {
+    symbol: SymbolBody,
+}
+
+#[derive(Deserialize)]
+struct SymbolBody {
+    #[serde(default)]
+    name: String,
+    #[serde(default)]
+    graphics: Vec<GraphicYaml>,
+    #[serde(default)]
+    pins: Vec<PinYaml2>,
+}
+
+#[derive(Deserialize)]
+struct GraphicYaml {
+    shape: String,
+    #[serde(default)]
+    layer: Option<String>,
+    #[serde(default)]
+    at: Option<Vec<f32>>,
+    #[serde(default)]
+    size: Option<Vec<f32>>,
+    #[serde(default)]
+    points: Option<Vec<Vec<f32>>>,
+    #[serde(default)]
+    text: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct PinYaml2 {
+    id: String,
+    at: Vec<f32>,
+    #[serde(default)]
+    rotation: Option<f32>,
+    #[serde(default)]
+    length: Option<f32>,
+    #[serde(default)]
+    hidden: bool,
+}
+
+impl SymbolBody {
+    fn into_symbol(self) -> Symbol {
+        let mut graphic = Vec::new();
+        for g in self.graphics {
+            let layer = match g.layer.as_deref() {
+                Some("background") => Layer::Background,
+                Some("foreground") => Layer::Foreground,
+                _ => Layer::Body,
+            };
+            let at = g.at.unwrap_or_default();
+            let size = g.size.unwrap_or_default();
+            let (points, closed) = match g.shape.as_str() {
+                "rect" if at.len() >= 2 && size.len() >= 2 => (
+                    vec![
+                        (at[0], at[1]),
+                        (at[0] + size[0], at[1]),
+                        (at[0] + size[0], at[1] + size[1]),
+                        (at[0], at[1] + size[1]),
+                    ],
+                    true,
+                ),
+                "polyline" => (
+                    g.points
+                        .unwrap_or_default()
+                        .into_iter()
+                        .filter(|p| p.len() >= 2)
+                        .map(|p| (p[0], p[1]))
+                        .collect(),
+                    false,
+                ),
+                "circle" if at.len() >= 2 && !size.is_empty() => {
+                    let r = size[0];
+                    let pts = (0..32)
+                        .map(|i| {
+                            let a = i as f32 / 32.0 * std::f32::consts::TAU;
+                            (at[0] + r * a.cos(), at[1] + r * a.sin())
+                        })
+                        .collect();
+                    (pts, true)
+                }
+                "arc" if at.len() >= 2 && !size.is_empty() => {
+                    let r = size[0];
+                    let pts = (0..12)
+                        .map(|i| {
+                            let a = i as f32 / 12.0 * std::f32::consts::FRAC_PI_2;
+                            (at[0] + r * a.cos(), at[1] + r * a.sin())
+                        })
+                        .collect();
+                    (pts, false)
+                }
+                _ => (Vec::new(), false),
+            };
+            graphic.push(Graphic {
+                layer,
+                points,
+                closed,
+                text: g.text,
+                text_at: if at.len() >= 2 { (at[0], at[1]) } else { (0.0, 0.0) },
+            });
+        }
+        let pins = self
+            .pins
+            .into_iter()
+            .map(|p| SymPin {
+                id: p.id,
+                at: (p.at.first().copied().unwrap_or(0.0), p.at.get(1).copied().unwrap_or(0.0)),
+                rotation: p.rotation.unwrap_or(0.0) as i32,
+                length: p.length.unwrap_or(0.0),
+                hidden: p.hidden,
+            })
+            .collect();
+        Symbol {
+            name: self.name,
+            graphic,
+            pins,
+        }
+    }
+}
+
+
+impl Library {
+    /// 组件包符号的借用版（热路径用，避免每帧 clone）。
+    pub fn symbol_ref(&self, element: &Element) -> Option<&Symbol> {
+        self.get(&element.component).map(|pkg| &pkg.symbol)
+    }
+
+    pub fn symbol_for(&self, element: &Element) -> Symbol {
+        self.symbol_ref(element)
+            .cloned()
+            .unwrap_or_else(|| builtin_mcu_symbol(&element.id))
+    }
+}
+
+/// 场景里的 MCU 不是组件包（引脚来自固件），给一个内置方块符号。
+pub(crate) fn builtin_mcu_symbol(_id: &str) -> Symbol {
+    Symbol {
+        name: "mcu.box".into(),
+        graphic: vec![Graphic {
+            layer: Layer::Body,
+            points: vec![(-26.0, -26.0), (26.0, -26.0), (26.0, 26.0), (-26.0, 26.0)],
+            closed: true,
+            text: None,
+            text_at: (0.0, 0.0),
+        }],
+        pins: vec![
+            SymPin { id: "P3.4".into(), at: (-12.0, -26.0), rotation: 90, length: 10.0, hidden: false },
+        ],
+    }
+}
+
+

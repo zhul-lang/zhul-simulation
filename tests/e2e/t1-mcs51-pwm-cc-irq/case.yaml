@@ -1,0 +1,40 @@
+schema_version: "1.0"
+
+# **8051 PWMA 比较中断**用例（2026-11-16 第十一轮）：
+# 固件 `Pwm(hz = 1_000, cc_irq = true) on chip.p2_2`（通道 2）——
+# 每次 `set()` 写 CCR2 + `EGR.UG`，在输出使能的通道 2 上产生一次 `CC2IF`（PWMA_SR1.B2），
+# 向量 00D3H 的 ISR 读 SR1 → 写 0 清 CC2IF（读-改-写）→ 计数 +1。
+case:
+  id: "t1.mcs51.pwm_cc_interrupt"
+  class: "boot"
+  intent: >
+    守「PWMA 比较中断（cc_irq，向量 00D3H）+ irq_count()」这条契约：
+    两次比较事件后 P1.2 必须被点亮，且 PWMA_IER 的 CC2IE 位被写过。
+
+firmware:
+  image: "image/pwm-cc-irq.hex"
+  sha256: "23527741bc6c068d36560c5b85698646bf5d9fa64913510ed32d8a50e5c50623"
+  provenance:
+    note: >
+      由 zhul 仓库 `zl build --release --target stc/mcs51` 产出（源码：`periph fan:
+      Pwm(hz = 1_000, cc_irq = true) on chip.p2_2` + 循环 `fan.set(25)` + `fan.irq_count()`；
+      bin 490 B）。
+
+variants: []
+
+circuit:
+  netlist: "circuit.net.yaml"
+  config:
+    mcu:
+      model: "stc/stc8h8k64u"
+      clock_hz: 24000000
+
+inject: []
+
+run:
+  virtual_time_limit: "1ms"
+  seed: 20261116
+
+expect:
+  assert: "expect/assert.zs.yaml"
+  trace: "expect/trace.jsonl"

@@ -1,0 +1,4 @@
+{"t_us":25962,"kind":"uart_line","port":"UART1","text":"GOT 65","partial":false}
+{"t_us":55550,"kind":"uart_line","port":"UART1","text":"GOT 66","partial":false}
+{"t_us":100000,"kind":"run_stop","reason":"cycle_budget","instructions":115329,"cycles":200000,"detail":"core=mcs51 steps=115329"}
+{"t_us":100000,"kind":"summary","instructions":115329,"cycles":200000,"faults":0}

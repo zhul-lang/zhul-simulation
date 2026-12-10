@@ -1,0 +1,53 @@
+schema_version: "1.0"
+
+# T1 启动序列用例的最小实例（结构示范，不是可跑用例）。
+#
+# 为什么现在就有这个目录：E2E 用例的组织方式必须在使用前定下来 —— 等实现完了再定，
+# 已经攒下的用例就得全部搬家。这里的镜像是一个**占位 hex**（全 0 向量表），
+# 它恰好用来演示本类最重要的一条验收：非法向量表必须报 E-Y1006，而不是"跑起来看着没事"。
+#
+# 字段契约见 docs/19-固件E2E测试分类.md§5；e2e-case.schema.json 待实现期产出。
+case:
+  id: "t1.boot.vector_table_and_clock"
+  class: "boot"
+  intent: >
+    守「从上电到 main」这条契约：向量表可信（SP 在 RAM 内、Reset 最低位为 1）、
+    时钟树被显式配置、外设门控在首次使用前使能。这条用例同时是装载器的负例门禁。
+
+firmware:
+  image: "image/firmware.hex"
+  sha256: "a3dfa74d4e7b24941984554c2fb205964a9d51778017e2a277c00a793bbc56d6"
+  provenance:
+    note: >
+      占位镜像（GCC 交叉编译产物待补）。实现落地后必须替换为真实固件，
+      并在 src.mk 或这里记录编译命令与源码 commit —— 没有来源的 hex 是化石，没人敢动。
+
+variants: []
+
+circuit:
+  netlist: "circuit.net.yaml"
+  config:
+    mcu:
+      model: "st.stm32f103c8t6"
+      clock_hz: 72000000
+    circuit:
+      supply: { vcc: 3.3, ground_net: "GND" }
+      solver: { fidelity: "simplified_electrical", max_step: "10us" }
+    capabilities:
+      trace.output:
+        provider: "headless"
+        path: "out/t1-boot.trace.jsonl"
+        format: "jsonl"
+
+inject: []
+
+run:
+  virtual_time_limit: "10ms"
+  seed: 20261013
+  stop_on: ["fault", "assert_fail", "enter_main"]
+
+expect:
+  assert: "expect/assert.zs.yaml"
+  trace: "expect/trace.jsonl"
+  required_on_device:
+    - "t1.reset_to_main_latency"

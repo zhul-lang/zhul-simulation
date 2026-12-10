@@ -1,0 +1,13 @@
+[package]
+name = "zs-core"
+description = "zhul-simulation执行内核：镜像装载、存储器模型、ARMv7-M 执行、虚拟时间"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+zs-spec.workspace = true
+
+[lints]
+workspace = true

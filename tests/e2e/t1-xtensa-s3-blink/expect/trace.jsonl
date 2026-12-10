@@ -1,0 +1,6 @@
+{"t_us":0,"kind":"uart_line","port":"UART0","text":"S3-OK","partial":false}
+{"t_us":0,"kind":"pin","port":0,"pin":45,"level":"high"}
+{"t_us":0,"kind":"pin","port":0,"pin":45,"level":"low"}
+{"t_us":0,"kind":"pin","port":0,"pin":45,"level":"high"}
+{"t_us":84,"kind":"run_stop","reason":"cycle_budget","instructions":20160,"cycles":20160,"detail":"core=xtensa steps=20160"}
+{"t_us":84,"kind":"summary","instructions":20160,"cycles":20160,"faults":0}

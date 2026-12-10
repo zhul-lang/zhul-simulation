@@ -1,0 +1,53 @@
+schema_version: "1.0"
+
+test:
+  id: "resistor.divider.ohms_law"
+  component: "passive.resistor"
+  level: "circuit_integration"
+  timeout_ms: 5
+  setup:
+    seed: 0
+    supply_voltage: 3.3
+    ground: "GND"
+    nodes:
+      VCC: 3.3
+      GND: 0.0
+
+circuit:
+  elements:
+    - id: "V1"
+      component: "passive.dc_source"
+      pins: { pos: "VCC", neg: "GND" }
+      parameters: { voltage: 3.3 }
+    - id: "R1"
+      component: "passive.resistor"
+      pins: { a: "VCC", b: "MID" }
+      parameters: { resistance: 1000 }
+    - id: "R2"
+      component: "passive.resistor"
+      pins: { a: "MID", b: "GND" }
+      parameters: { resistance: 1000 }
+
+actions:
+  - step: "1ms"
+
+assertions:
+  - type: "voltage_range"
+    across: ["MID", "GND"]
+    min: 1.60
+    max: 1.70
+    tolerance: 0.01
+    note: "等值分压 → VCC/2；阈值来自求解器的节点解，不是按配置回填的常数"
+
+  - type: "current_range"
+    through: "R1"
+    min: 0.0015
+    max: 0.0018
+    tolerance: 0.01
+
+  - type: "resistance_check"
+    across: ["VCC", "GND"]
+    min: 1900
+    max: 2100
+    tolerance: 0.01
+    note: "串联等效电阻 2 kΩ"

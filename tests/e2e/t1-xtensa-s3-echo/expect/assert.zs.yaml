@@ -1,0 +1,29 @@
+schema_version: "1.0"
+
+test:
+  id: "t1.xtensa.s3_mir_echo"
+  component: "espressif/esp32s3"
+  level: "firmware_e2e"
+  timeout_ms: 10
+  setup:
+    seed: 20261117
+
+circuit:
+  elements:
+    - id: "U1"
+      component: "espressif/esp32s3"
+      pins: { "3v3": "VCC", gnd: "GND", U0TXD: "UART0_TX", U0RXD: "UART0_RX" }
+
+actions:
+  - step: "250us"
+
+assertions:
+  - type: "event_sequence"
+    sequence: ["uart_line:UART0:S3-ECHO"]
+    note: "启动垫片后先打横幅（`console.write` → 等 `TXFIFO_CNT` 空间 → `s8i` 写 FIFO）"
+
+  - type: "event_sequence"
+    sequence: ["uart_line:UART0:S3-ECHO", "uart_line:UART0:Hi"]
+    note: >
+      `run.uart_rx: "Hi"` 预装 RX FIFO；固件 `keyboard.read()` 轮询 `STATUS.RXFIFO_CNT`（bits 9:0）
+      读到非 0 ⇒ 读 `UART_FIFO_REG` 出队 ⇒ 再写回 TX FIFO。`Hi` 没有换行，所以以 `partial: true` 收尾。

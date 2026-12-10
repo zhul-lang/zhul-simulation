@@ -1,0 +1,20 @@
+schema_version: "1.0"
+
+test:
+  id: "resistor.definition.valid"
+  component: "passive.resistor"
+  level: "definition"
+  setup:
+    seed: 0
+  assertions:
+    - type: "pin_state"
+      pin: "a"
+      expected: "high_z"
+      note: "定义验证：引脚 id 唯一、参数类型与单位齐全、封装映射覆盖全部引脚"
+
+    - type: "resistance_check"
+      across: ["a", "b"]
+      min: 950
+      max: 1050
+      tolerance: 0.01
+      note: "1 kΩ ±5% 的声明式模型必须解出落在容差内的等效电阻"

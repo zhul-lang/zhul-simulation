@@ -1,0 +1,22 @@
+[package]
+name = "zs-cli"
+description = "zhul-simulation命令行入口 zs"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "zs"
+path = "src/main.rs"
+
+[dependencies]
+zs-spec.workspace = true
+zs-core.workspace = true
+zs-net.workspace = true
+zs-mcs51.workspace = true
+zs-avr.workspace = true
+zs-xtensa.workspace = true
+
+[lints]
+workspace = true

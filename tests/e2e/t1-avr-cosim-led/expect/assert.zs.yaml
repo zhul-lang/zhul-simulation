@@ -1,0 +1,37 @@
+schema_version: "1.0"
+
+test:
+  id: "t1.avr.cosim_led_branch"
+  component: "microchip/atmega328p"
+  level: "firmware_e2e"
+  timeout_ms: 10
+  setup:
+    seed: 20261116
+
+circuit:
+  elements:
+    - id: "U1"
+      component: "microchip/atmega328p"
+      pins: { "5v": "VCC", gnd: "GND", PB5: "LED_K" }
+
+actions:
+  - step: "200us"
+
+assertions:
+  - type: "event_sequence"
+    sequence: ["gpio:PB5=low"]
+    note: "AVR 固件的 `led.low()` 写 DDRB/PORTB.B5；trace 里是 `gpio:PB5=low`"
+
+  - type: "pin_electrical"
+    pin: "PB5"
+    level: "low"
+    min_v: 0.0
+    max_v: 0.5
+    note: "推挽拉低 ⇒ 节点被固件拉到接近 0 V（求解器把推挽输出建成有导通电阻的 MOS）"
+
+  - type: "observable"
+    id: "R_led"
+    field: "current_a"
+    min: 0.010
+    max: 0.016
+    note: "LED 支路电流 ≈ (5V − 节点电压) / 330Ω"

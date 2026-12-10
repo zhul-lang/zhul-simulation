@@ -1,0 +1,172 @@
+//! 场景模型（ZSCH/1）：元件实例、图纸、电气量静态值。
+
+use std::collections::BTreeMap;
+use std::path::Path;
+
+use serde::{Deserialize, Serialize};
+
+use crate::model::library::Symbol;
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Scene {
+    pub format: String,
+    pub sheet: Sheet,
+    pub elements: Vec<Element>,
+    #[serde(default)]
+    pub nets: BTreeMap<String, Vec<String>>,
+    #[serde(default)]
+    pub values: BTreeMap<String, ElemValue>,
+    /// IO 供电电压（znet/1 的 `io_v`），默认 3.3。
+    #[serde(default)]
+    pub io_v: Option<f64>,
+    /// 手动路由：网名 → 折线点（拖拽过线后记录）。
+    #[serde(default)]
+    pub net_routes: BTreeMap<String, Vec<(f32, f32)>>,
+    /// 使用 45° 走线的网（这些网的 net_routes 不做正交化，保留斜段）。
+    #[serde(default)]
+    pub wire_45: std::collections::BTreeSet<String>,
+    /// 多端网（≥3 引脚）的主干定义：网名 → 主干方向 + 坐标（P1-4）。
+    /// 有记录的多端网按"主干 + 垂直分支"渲染（`engine::topology`），无记录的保持逐对路由。
+    /// 空表不写盘，旧场景文件与截图基线不受影响。
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub net_trunks: BTreeMap<String, crate::engine::Trunk>,
+    /// 网络标签（local / global）。
+    #[serde(default)]
+    pub net_labels: Vec<crate::model::labels::NetLabel>,
+    /// 总线（粗线 + 成员网）。
+    #[serde(default)]
+    pub buses: Vec<crate::model::bus::Bus>,
+    /// 子图（层级图纸）
+    #[serde(default)]
+    pub subsheets: Vec<crate::model::sheet::SheetRef>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Sheet {
+    pub w: f32,
+    pub h: f32,
+    pub grid: f32,
+    /// 符号单位 → 场景单位（原理图里一个 symbol 单位画多少 px）；默认 4。
+    #[serde(default)]
+    pub symbol_scale: Option<f32>,
+}
+
+impl Sheet {
+    pub fn scale(&self) -> f32 {
+        self.symbol_scale.unwrap_or(4.0)
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Element {
+    pub id: String,
+    pub component: String,
+    #[serde(default)]
+    pub symbol: String,
+    pub x: f32,
+    pub y: f32,
+    #[serde(default)]
+    pub rotation: i32,
+    #[serde(default)]
+    pub mirror: bool,
+    #[serde(default)]
+    pub pins: BTreeMap<String, String>,
+    /// 实例参数覆盖（如 `resistance`），缺省用组件包默认值。
+    #[serde(default)]
+    pub params: BTreeMap<String, f64>,
+    /// MCU 引脚的初始驱动（`pushpull_low` 等），cosim 运行时会由固件覆盖。
+    #[serde(default)]
+    pub pin_drives: BTreeMap<String, String>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct ElemValue {
+    #[serde(default)]
+    pub voltage_v: f32,
+    #[serde(default)]
+    pub current_a: f32,
+    #[serde(default)]
+    pub brightness: Option<f32>,
+}
+
+impl Scene {
+    pub fn load(path: &Path) -> Result<Self, String> {
+        let src = std::fs::read_to_string(path).map_err(|e| format!("读不到场景 {}: {e}", path.display()))?;
+        let scene: Scene = serde_json::from_str(&src).map_err(|e| format!("解析场景 {}: {e}", path.display()))?;
+        Ok(scene)
+    }
+
+    pub fn save(&self, path: &Path) -> Result<(), String> {
+        let mut json = serde_json::to_string_pretty(self).map_err(|e| format!("序列化失败: {e}"))?;
+        json.push('\n');
+        std::fs::write(path, json).map_err(|e| format!("写 {} 失败: {e}", path.display()))
+    }
+}
+
+// ── 几何工具（旋转/包围盒/引脚世界坐标）──────────────────────────────
+pub fn rotate(p: (f32, f32), deg: i32) -> (f32, f32) {
+    let a = (deg as f32).to_radians();
+    let (s, c) = a.sin_cos();
+    (p.0 * c - p.1 * s, p.0 * s + p.1 * c)
+}
+
+impl Element {
+    /// 局部坐标（symbol 单位）→ 场景坐标（含缩放/旋转/镜像）。
+    pub fn to_world(&self, local: (f32, f32), scale: f32) -> (f32, f32) {
+        let local = (local.0 * scale, local.1 * scale);
+        let mut p = rotate(local, self.rotation);
+        if self.mirror {
+            // 镜像后再旋转已在 rotate 内；这里按先镜像后旋转的常见约定
+            p.0 = -p.0;
+        }
+        (self.x + p.0, self.y + p.1)
+    }
+
+    /// 引脚"向外"方向（世界坐标单位向量）：用于连线从引脚垂直引出的小尾巴。
+    pub fn pin_dir(&self, sym: &Symbol, pin_id: &str) -> Option<(f32, f32)> {
+        let pin = sym.pins.iter().find(|p| p.id == pin_id)?;
+        let (x, y) = pin.at;
+        let mut d = if x.abs() >= y.abs() {
+            (if x >= 0.0 { 1.0 } else { -1.0 }, 0.0)
+        } else {
+            (0.0, if y >= 0.0 { 1.0 } else { -1.0 })
+        };
+        d = rotate(d, self.rotation);
+        if self.mirror {
+            d.0 = -d.0;
+        }
+        Some(d)
+    }
+
+    pub fn pin_world(&self, sym: &Symbol, pin_id: &str, scale: f32) -> Option<(f32, f32)> {
+        sym.pins
+            .iter()
+            .find(|p| p.id == pin_id)
+            .map(|p| self.to_world(p.at, scale))
+    }
+
+    /// 屏幕像素包围盒（用于命中测试与选中框）。
+    pub fn bbox(&self, sym: &Symbol, scale: f32) -> (f32, f32, f32, f32) {
+        let mut min = (f32::INFINITY, f32::INFINITY);
+        let mut max = (f32::NEG_INFINITY, f32::NEG_INFINITY);
+        let add = |p: (f32, f32), min: &mut (f32, f32), max: &mut (f32, f32)| {
+            min.0 = min.0.min(p.0);
+            min.1 = min.1.min(p.1);
+            max.0 = max.0.max(p.0);
+            max.1 = max.1.max(p.1);
+        };
+        for g in &sym.graphic {
+            for &p in &g.points {
+                add(self.to_world(p, scale), &mut min, &mut max);
+            }
+        }
+        for p in &sym.pins {
+            add(self.to_world(p.at, scale), &mut min, &mut max);
+        }
+        if !min.0.is_finite() {
+            min = (-20.0, -20.0);
+            max = (20.0, 20.0);
+        }
+        (min.0, min.1, max.0, max.1)
+    }
+}
+

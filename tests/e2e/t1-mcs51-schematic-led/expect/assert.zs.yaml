@@ -1,0 +1,44 @@
+schema_version: "1.0"
+
+test:
+  id: "t1.mcs51.schematic_led"
+  component: "stc/stc8h8k64u"
+  level: "firmware_e2e"
+  timeout_ms: 10
+  setup:
+    seed: 20261117
+
+circuit:
+  elements:
+    - id: "U1"
+      component: "stc/stc8h8k64u"
+      pins: { "3v3": "VCC", gnd: "GND", P3_4: "LED_K" }
+
+actions:
+  - step: "500us"
+
+assertions:
+  - type: "event_sequence"
+    sequence: ["pin:P3.4=low"]
+    note: "固件 `led.low()` = CLR P3.4（推挽拉低）"
+
+  - type: "pin_electrical"
+    pin: "P3.4"
+    level: "low"
+    min_v: 0.0
+    max_v: 0.6
+    note: "LED 支路导通时 P3.4 作为灌电流端被抬到约 0.3-0.5 V"
+
+  - type: "observable"
+    id: "D1"
+    field: "brightness"
+    min: 0.05
+    max: 1.0
+    note: "LED 有电流 ⇒ 亮度大于 0"
+
+  - type: "observable"
+    id: "R1"
+    field: "current_a"
+    min: 0.002
+    max: 0.01
+    note: "≈ (3.3 − 2.0 − 0.4)/330 ≈ 2.7 mA"

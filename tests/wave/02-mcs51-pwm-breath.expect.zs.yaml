@@ -1,0 +1,18 @@
+schema_version: "1.0"
+
+# 8051 PWMA 通道 4 呼吸灯（`lamp.set(0..100..0)`）的数据级预期。
+# trace 生成：
+#   zs mcs51 crates/zs-mcs51/tests/fixtures/02-pwm-breath.hex --steps 2000000 --idle-loop \
+#     > /tmp/trace.jsonl
+# 核对：
+#   zs wave /tmp/trace.jsonl --expect tests/wave/02-mcs51-pwm-breath.expect.zs.yaml
+#
+# 判据解释：
+#   samples 100..200 —— 每个占空比步进记一个 `pwm_duty` 事件（2M 步内约 135 个）；
+#   min_pct 0..2      —— 呼吸谷底接近 0%；
+#   max_pct 99..100   —— 呼吸峰顶到 100%。
+pwm:
+  - name: "PWMA ch4"
+    samples: {min: 100, max: 300}
+    min_pct: {min: 0, max: 2}
+    max_pct: {min: 99, max: 100}

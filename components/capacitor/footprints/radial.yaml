@@ -1,0 +1,25 @@
+schema_version: "1.0"
+
+footprint:
+  name: "radial.through_hole"
+  mounting: "through_hole"
+  package_code: "RADIAL"
+  height_mm: 5.0
+  pads:
+    - name: "P1"
+      number: "1"
+      at: [-1.27, 0]
+      size: [1.8, 1.8]
+      shape: "circle"
+      drill: 0.8
+    - name: "P2"
+      number: "2"
+      at: [1.27, 0]
+      size: [1.8, 1.8]
+      shape: "circle"
+      drill: 0.8
+  courtyard_mm: [5.0, 3.0]
+  manufacturing:
+    layer_stack: ["F.Cu", "B.Cu"]
+    min_clearance_mm: 0.2
+    min_track_mm: 0.2

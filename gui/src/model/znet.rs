@@ -1,0 +1,116 @@
+//! 连线并网 + 场景 → `znet/1` 网表导出。
+
+use std::collections::BTreeMap;
+
+use crate::model::library::Library;
+use crate::model::scene::Scene;
+// ── 连线/并网（纯函数，便于单测）────────────────────────────────────
+/// 把两个引脚引用连到一起：复用已有网（任一端点已属某网）或新建 `Nk`；
+/// 合并时保留两端点原来的网名之一，空网会被清掉。
+pub fn connect_refs(
+    nets: &BTreeMap<String, Vec<String>>,
+    ra: &str,
+    rb: &str,
+) -> (BTreeMap<String, Vec<String>>, String) {
+    let mut out: BTreeMap<String, Vec<String>> = nets
+        .iter()
+        .map(|(k, v)| (k.clone(), v.iter().filter(|r| *r != ra && *r != rb).cloned().collect::<Vec<_>>()))
+        .filter(|(_, v)| !v.is_empty())
+        .collect();
+    let name = nets
+        .iter()
+        .find(|(_, refs)| refs.iter().any(|r| r == ra || r == rb))
+        .map(|(n, _)| n.clone())
+        .unwrap_or_else(|| {
+            let mut k = 1;
+            loop {
+                let cand = format!("N{k}");
+                if !out.contains_key(&cand) {
+                    break cand;
+                }
+                k += 1;
+            }
+        });
+    let entry = out.entry(name.clone()).or_default();
+    for r in [ra, rb] {
+        if !entry.iter().any(|x| x == r) {
+            entry.push(r.to_string());
+        }
+    }
+    (out, name)
+}
+
+// ── 网表导出（ZSCH → znet/1）────────────────────────────────────────
+/// 组件包 → znet/1 元件种类 + 参数映射。
+pub(crate) fn elem_mapping(component: &str) -> Option<(&'static str, &'static str, &'static str)> {
+    // (znet kind, 包参数名, znet 字段名)
+    Some(match component {
+        "resistor" => ("resistor", "resistance", "resistance_ohm"),
+        "capacitor" => ("capacitor", "capacitance", "capacitance_f"),
+        "dc-source" => ("vsource", "voltage", "voltage_v"),
+        "led" => ("led", "forward_voltage_v", "forward_voltage_v"),
+        "inductor" => ("inductor", "inductance", "inductance_h"),
+        _ => return None,
+    })
+}
+
+/// 把场景编译成 `znet/1` 网表 JSON（纯函数，便于单测/CI）。
+pub fn export_znet_json(scene: &Scene, lib: &Library, io_v: f64) -> Result<String, String> {
+    let mut elements = Vec::new();
+    let mut pins = Vec::new();
+    for el in &scene.elements {
+        if el.component == "mcu" {
+            for (pin, net) in &el.pins {
+                let drive = el.pin_drives.get(pin).cloned().unwrap_or_else(|| "highz".into());
+                pins.push(serde_json::json!({ "id": pin, "node": net, "drive": drive }));
+            }
+            continue;
+        }
+        let Some((kind, pkg_param, field)) = elem_mapping(&el.component) else {
+            return Err(format!("元件 {} 的组件包 {} 还不能导出到 znet/1", el.id, el.component));
+        };
+        let sym = lib.symbol_for(el);
+        let terminal = |pin: &str| -> Result<String, String> {
+            el.pins
+                .get(pin)
+                .cloned()
+                .ok_or_else(|| format!("元件 {} 的引脚 {pin} 未连线", el.id))
+        };
+        let a = terminal(sym.pins.first().map(|p| p.id.as_str()).unwrap_or("a"))?;
+        let b = terminal(sym.pins.get(1).map(|p| p.id.as_str()).unwrap_or("b"))?;
+        let value = el
+            .params
+            .get(pkg_param)
+            .copied()
+            .or_else(|| lib.get(&el.component).and_then(|p| p.defaults.get(pkg_param).copied()))
+            .ok_or_else(|| format!("元件 {} 缺少参数 {pkg_param}", el.id))?;
+        let mut obj = serde_json::json!({
+            "id": el.id,
+            "kind": kind,
+            "pins": [a, b],
+        });
+        obj[field] = serde_json::json!(value);
+        elements.push(obj);
+    }
+    let doc = serde_json::json!({
+        "format": "znet/1",
+        "ground": "GND",
+        "io_v": io_v,
+        "elements": elements,
+        "pins": pins,
+    });
+    serde_json::to_string_pretty(&doc).map_err(|e| format!("序列化失败：{e}"))
+}
+
+
+
+pub fn export_znet_file(
+    scene_path: &std::path::Path,
+    roots: &std::path::Path,
+    out: &std::path::Path,
+) -> Result<(), String> {
+    let scene = Scene::load(scene_path)?;
+    let lib = Library::load(roots);
+    let json = export_znet_json(&scene, &lib, scene.io_v.unwrap_or(3.3))?;
+    std::fs::write(out, json).map_err(|e| format!("写 {} 失败：{e}", out.display()))
+}

@@ -1,0 +1,97 @@
+schema_version: "1.0"
+
+# 跨工具链用例：**zhul编译出的真机固件**在zhul-simulation里跑。
+#
+# 这条用例回答的是zhul-simulation定位里最硬的一个问题："你能不能装载并执行别人工具链的产物？"
+# zhul与zhul-simulation是两套独立实现：zhul负责"语言 → thumbv7m 机器码"，
+# zhul-simulation只拿到 ELF，不看源码、不读中间表示。
+#
+# 为什么这条用例有价值（而不是"又跑了一遍 blink"）：
+#   它实际发现的第一个问题是一个**掩码写反**——`ADD/SUB SP` 的判据
+#   `h & 0xFF80 == 0xB000` 在数学上只有 0xB000 本身能成立，
+#   于是 `SUB SP, SP, #8`（0xB082，函数序言里极常见）永远匹配不上，
+#   zhul固件在第 3 条指令就停下。这条用例就是用来钉住那个修复的。
+#
+# 固化的镜像而不是现场构建：CI 不该依赖zhul仓库与 C 交叉编译器。
+# 重建方式与上架口径见下面的 provenance。
+case:
+  id: "t1.boot.zhul_firmware_runs"
+  class: "boot"
+  intent: >
+    承载用户确认的**交付门槛**：zhul blink 固件在zhul-simulation里跑满虚拟时间、
+    GPIO 写序列可被断言、同输入双跑 trace 逐字节一致。
+
+    门槛里有一处必须写明的时间尺度问题：`blink` 的任务是 `every 100ms`，
+    而 10ms 只够 SysTick 走到第 10 个 tick，**10ms 窗口内不可能出现 GPIO 写入**。
+    所以本用例的时间上限是 300ms（够第 100 个 tick），
+    并用 `time_interval` 的下限钉住"至少跑满 10ms 才停"。
+
+    本用例是zhul-simulation最有效的缺陷发现器，先后暴露并促成修复了：
+    16 位分支基址、`MOV.W` 误判为 `BL`、`MOVT` 误判为 `MOV.W`、`CBZ`/`CBNZ` 的 op 位、
+    宽访存的三种形式、`0x1`/`0x3`/`0x4`/`0x5`/`0xA` 组的字段提取、
+    `IT` 块状态机（错误条件化导致指令被静默跳过）、`MOV`/`MVN` 别名、`UMULL` 字段顺序。
+    **交付门槛已达成**：zhul侧缺陷 U4（`ADC_SR.EOC` 掩码写成位 0，真机是位 1）
+    已在其芯片包里修复（`while ((ZL_R(a->SR) & (1u << 1)) == 0u)`），
+    本用例据此换用修复后的产物并通过——任务在 100ms 周期上真正执行，
+    PC13 产生可断言的电平序列。
+
+    换产物时zhul-simulation侧又暴露出三个缺陷（都已修复，见 docs/20）：
+    ① IT 块里的**32 位指令**没有应用 IT 条件（`addeq.w` 被无条件执行，
+       把 GPIOC 算成了 GPIOD，电平事件全部消失）；
+    ② ADC 采样按"值相同"去重（固件真的又转了一次，事件被吞）；
+    ③ PWM 占空比同样按值去重（"任务又跑了一轮、占空比没变"看不见）。
+    这三个都是**静默**的，只有换一个真会周期写外设的固件才暴露出来。
+
+firmware:
+  image: "image/blink-zl.elf"
+  sha256: "84fbcc0679878c969307ef00f7a52c79e11d62ec99d3f767380ea5ca58204162"
+  provenance:
+    toolchain: "zhul-simulation"
+    source_hint: "zhul-simulation examples/blink/main.zl（zhul仓库内）"
+    rebuild: >
+      在zhul仓库执行：
+        zl build --target thumbv7m-none-eabi --release examples/blink/main.zl
+      产物位于 zhul-simulation/target/zl-build/thumbv7m-release-blink-main/app.elf。
+      （当前夹具就是 2026-10 zhul修完 U4 之后的这一份，约 5.2 KiB。）
+      zhul会用宿主 C 交叉编译器（或 rust 的 lld）产出 ELF，与zhul-simulation完全无关。
+    note: >
+      这份 ELF 约 5.2 KiB（release 档，符号信息另外在 .sym）。
+      它属于"真实业务固件的形态"：SysTick 中断、语言层状态、GPIO/PWM 钩子调用，
+      正好用来压测执行内核的指令覆盖度。
+
+circuit:
+  netlist: "circuit.net.yaml"
+  config:
+    mcu:
+      model: "st.stm32f103c8t6"
+      clock_hz: 72000000
+    circuit:
+      supply: { vcc: 3.3, ground_net: "GND" }
+      solver: { fidelity: "simplified_electrical", max_step: "10us" }
+    capabilities:
+      trace.output:
+        provider: "headless"
+        path: "out/t1-boot-zhul.trace.jsonl"
+        format: "jsonl"
+
+inject:
+  # 注入会变化的光照，跨过固件里 `dark()` 的阈值（30）。
+  #
+  # **为什么必须注入**：`blink` 的 LED 在 PC13 且低电平点亮，复位后 ODR 已经是 0
+  # （= 已点亮），所以恒定光照下 `led.set(true)` 在**寄存器层面是无变化的**，
+  # 永远不会产生电平事件。没有这条注入，"任务跑起来了"与"引脚变了"无法区分。
+  - kind: "adc.value"
+    # 序列要**跨过阈值两次**：复位时 PC13 已经是低电平（ODR=0），
+    # 只有当光照跨过阈值才会出现电平跳变；首值取 120（亮）让第一个事件是 high，
+    # 然后回到 0（暗）产生 low —— 断言要的正是这个 low。
+    series: [120, 0, 120]
+
+run:
+  virtual_time_limit: "300ms"
+  seed: 20261013
+  stop_on: ["fault", "assert_fail", "peripheral_access"]
+
+expect:
+  assert: "expect/assert.zs.yaml"
+  trace: "expect/trace.jsonl"
+  required_on_device: []

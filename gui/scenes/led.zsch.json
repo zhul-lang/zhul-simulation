@@ -1,0 +1,103 @@
+{
+  "format": "zsch/1",
+  "sheet": {
+    "w": 820,
+    "h": 760,
+    "grid": 20,
+    "symbol_scale": 4.0
+  },
+  "elements": [
+    {
+      "id": "V1",
+      "component": "dc-source",
+      "symbol": "dc_source.iec",
+      "x": 150,
+      "y": 220,
+      "rotation": 0,
+      "pins": {
+        "pos": "V33",
+        "neg": "GND"
+      },
+      "params": {
+        "voltage": 3.3
+      }
+    },
+    {
+      "id": "R1",
+      "component": "resistor",
+      "symbol": "resistor.iec",
+      "x": 400,
+      "y": 220,
+      "rotation": 0,
+      "pins": {
+        "a": "V33",
+        "b": "LED_A"
+      },
+      "params": {
+        "resistance": 330
+      }
+    },
+    {
+      "id": "D1",
+      "component": "led",
+      "symbol": "led.iec",
+      "x": 660,
+      "y": 220,
+      "rotation": 0,
+      "pins": {
+        "anode": "LED_A",
+        "cathode": "LED_K"
+      },
+      "params": {
+        "forward_voltage_v": 2.0
+      }
+    },
+    {
+      "id": "U1",
+      "component": "mcu",
+      "symbol": "mcu.box",
+      "x": 430,
+      "y": 560,
+      "rotation": 0,
+      "pins": {
+        "P3.4": "LED_K"
+      },
+      "pin_drives": {
+        "P3.4": "pushpull_low"
+      }
+    }
+  ],
+  "nets": {
+    "V33": [
+      "V1.pos",
+      "R1.a"
+    ],
+    "LED_A": [
+      "R1.b",
+      "D1.anode"
+    ],
+    "LED_K": [
+      "D1.cathode",
+      "U1.P3.4"
+    ],
+    "GND": [
+      "V1.neg"
+    ]
+  },
+  "values": {
+    "V1": {
+      "voltage_v": 3.3,
+      "current_a": -0.00356
+    },
+    "R1": {
+      "voltage_v": 1.18,
+      "current_a": 0.00356
+    },
+    "D1": {
+      "voltage_v": 2.04,
+      "current_a": 0.00356,
+      "brightness": 0.3
+    }
+  },
+  "io_v": 3.3
+}

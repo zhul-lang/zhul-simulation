@@ -1,0 +1,45 @@
+schema_version: "1.0"
+
+# **Xtensa（ESP8266 / LX106）核首条用例**（2026-11-16 第十二轮）：
+# 固件是 zhul 自研 Xtensa 后端里**手写（不经 MIR）**的自证程序：往 UART0 FIFO 反复打印
+# `ZL8266-ALIVE`（真板实测 2 s 收到 145 行）。这是第三块 ISA 从 0 到 1 的最小切片。
+case:
+  id: "t1.xtensa.esp8266_alive"
+  class: "boot"
+  intent: >
+    守「Xtensa 产物 → 装载 → 执行 → UART0 文本可断言」这条契约：
+    程序必须在 UART0 上打印至少两行 `ZL8266-ALIVE`。
+
+firmware:
+  image: "image/alive.hex"
+  sha256: "c900e33b49eb2573fa44d8bb0436dba7d1a290e2072f07da87c8677386d871fd"
+  provenance:
+    note: >
+      由 zhul 的 `zl-cgen-xtensa::alive::alive_program()` 导出（176 B，IRAM 0x4010_0000 起：
+      前 8 字节常量池 [UART0 基址, WDT 基址]，入口 = 0x4010_0008；一次 32 位 FIFO 写 = 一个字节）。
+
+variants: []
+
+circuit:
+  netlist: "circuit.net.yaml"
+  config:
+    mcu:
+      model: "espressif/esp8266"
+      clock_hz: 80000000
+    circuit:
+      supply: { vcc: 3.3, ground_net: "GND" }
+    capabilities:
+      trace.output:
+        provider: "headless"
+        path: "out/t1-xtensa-alive.trace.jsonl"
+        format: "jsonl"
+
+inject: []
+
+run:
+  virtual_time_limit: "20ms"
+  seed: 20261116
+
+expect:
+  assert: "expect/assert.zs.yaml"
+  trace: "expect/trace.jsonl"

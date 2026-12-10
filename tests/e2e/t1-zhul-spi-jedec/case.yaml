@@ -1,0 +1,51 @@
+schema_version: "1.0"
+
+# zhul产物 + **SPI 总线字节可断言**（第 7 条 e2e）。
+#
+# 这条用例证明：注入的从机应答**确实被固件读走**，而且是逐字节可断言的。
+# 它不依赖固件"碰巧点个灯"——器件没有 LED/串口时，总线上的字节就是唯一事实。
+case:
+  id: "t1.zhul_spi_jedec"
+  class: "boot"
+  intent: >
+    W25Q64 示例发 JEDEC 读命令（0x9F），从机应答脚本给出 ID 字节；
+    trace 里必须能逐字节看到 "固件发了什么、读回了什么"。
+firmware:
+  image: "image/app.elf"
+  sha256: "a0a669a8551a2d79b503e49b846bf93931026e4868cc57d55c960d02e6c8a253"
+  provenance:
+    toolchain: "zhul-simulation"
+    source_hint: "zhul-simulation examples/w25q64-jedec/src/main.zl"
+    rebuild: >
+      在zhul仓库执行：
+        zl build --target thumbv7m-none-eabi --release examples/w25q64-jedec/src/main.zl
+      产物位于 zhul-simulation/target/zl-build/thumbv7m-release-w25q64-jedec-main/app.elf。
+circuit:
+  netlist: "circuit.net.json"
+  config:
+    mcu:
+      model: "st.stm32f103c8t6"
+      clock_hz: 72000000
+    circuit:
+      supply: { vcc: 3.3, ground_net: "GND" }
+    capabilities:
+      trace.output:
+        provider: "headless"
+        path: "out/t1-zhul-spi.trace.jsonl"
+        format: "jsonl"
+
+# SPI1 从机应答：第 1 个字节对应命令 0x9F，随后 3 个是 JEDEC ID。
+# 这里故意给 **W25Q64JV-IM/JM 的 4018h**（不是 IQ/JQ 的 4017h）：
+# 固件会判 ERR_BAD_ID 而不再往下走，从而避开zhul侧的 U6（SPI 传输写 RAM 顶端之外），
+# 让本用例只验证"注入 → 总线字节 → 断言"这条链路。
+inject:
+  - kind: "spi.slave"
+    port: 1
+    reads: [0x00, 0xEF, 0x40, 0x18]
+
+run:
+  virtual_time_limit: "200ms"
+  seed: 20261021
+expect:
+  assert: "expect/assert.zs.yaml"
+  trace: "expect/trace.jsonl"

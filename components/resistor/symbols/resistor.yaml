@@ -1,0 +1,21 @@
+schema_version: "1.0"
+
+symbol:
+  name: "resistor.iec"
+  unit_count: 1
+  graphics:
+    - shape: "rect"
+      layer: "body"
+      at: [-20, -10]
+      size: [40, 20]
+  pins:
+    - id: "a"
+      at: [-40, 0]
+      rotation: 0
+      length: 20
+      style: "line"
+    - id: "b"
+      at: [40, 0]
+      rotation: 180
+      length: 20
+      style: "line"

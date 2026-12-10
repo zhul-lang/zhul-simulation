@@ -1,0 +1,45 @@
+schema_version: "1.0"
+
+# **AVR Timer0 Fast PWM（OC0A=PD6，WGM=3/TOP=0xFF）**用例（2026-11-17 第二十八轮）：
+# `Pwm(hz = 1_000) on chip.pd6` + `lamp.set(40)` ⇒ PD6 上约 976.6 Hz、40% 占空比方波。
+case:
+  id: "t1.avr.pwm_timer0"
+  class: "boot"
+  intent: >
+    守「Timer0 计数/比较 → OC0A 引脚波形」这条契约：PD6 必须出现周期 ≈1024 µs、
+    占空比 ≈40% 的方波（`OCR0A = round(40×256/100) − 1 = 101`）。
+    固件**不用 `every`**（`every` 会占用 Timer0 溢出中断，zhul 会 E8002 仲裁）。
+
+firmware:
+  image: "image/pwm-timer0.hex"
+  sha256: "7b6ffa60bfae017fc609c3c5e3468025e8ca27d1980b1437b7c46da57ddc9872"
+  provenance:
+    note: >
+      由 zhul 仓库 `zl build --release --target zhul/avr` 产出（源码：`periph lamp: Pwm(hz = 1_000)
+      on chip.pd6` + `lamp.set(40u8)`）。Timer0 8 位 Fast PWM（WGM=3、TOP=0xFF、N=64）。
+
+variants: []
+
+circuit:
+  netlist: "circuit.net.yaml"
+  config:
+    mcu:
+      model: "microchip/atmega328p"
+      clock_hz: 16000000
+    circuit:
+      supply: { vcc: 5.0, ground_net: "GND" }
+    capabilities:
+      trace.output:
+        provider: "headless"
+        path: "out/t1-avr-pwm-timer0.trace.jsonl"
+        format: "jsonl"
+
+inject: []
+
+run:
+  virtual_time_limit: "100ms"
+  seed: 20261117
+
+expect:
+  assert: "expect/assert.zs.yaml"
+  trace: "expect/trace.jsonl"

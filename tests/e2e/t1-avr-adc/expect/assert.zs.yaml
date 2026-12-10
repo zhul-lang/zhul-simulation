@@ -1,0 +1,29 @@
+schema_version: "1.0"
+
+test:
+  id: "t1.avr.adc_read"
+  component: "microchip/atmega328p"
+  level: "firmware_e2e"
+  timeout_ms: 10
+  setup:
+    seed: 20261117
+
+circuit:
+  elements:
+    - id: "U1"
+      component: "microchip/atmega328p"
+      pins: { "5v": "VCC", gnd: "GND", PC0: "ADC0", PB3: "LED" }
+
+actions:
+  - step: "5ms"
+
+assertions:
+  - type: "event_sequence"
+    sequence: ["gpio:PB3=high"]
+    note: >
+      ADC raw=768（默认，≈3.75 V@5 V）> 阈值 512 ⇒ 固件读完 ADC 后 PB3 保持高；
+      转换时序：ADSC 置位 → 13 个 ADC 时钟（ADPS 分频）→ 写 ADCL/ADCH、置 ADIF、清 ADSC。
+
+  - type: "event_sequence"
+    sequence: ["gpio:PB3=high", "run_stop"]
+    note: "读出 ADC 后跑到 5 ms 虚拟时间预算"

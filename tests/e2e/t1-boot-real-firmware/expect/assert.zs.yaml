@@ -1,0 +1,70 @@
+schema_version: "1.0"
+
+# 真实固件的启动断言。
+#
+# 这份固件（`image/blink.hex`，由 rustc + rust-lld 产出，与zhul无关）做三件事：
+#   使能 GPIOA 时钟（RCC_APB2ENR）→ 把 PA5 置高（GPIOA_BSRR）→ 自旋。
+#
+# **它不依赖中断**，所以是"把寄存器写变成可断言事实"这条通路最干净的验证：
+# 没有它，zhul-simulation只能比对寄存器地址，说不清"引脚到底变没变"。
+test:
+  id: "t1.boot.real_firmware_first_peripheral_write"
+  component: "st.stm32f103c8t6"
+  level: "firmware_e2e"
+  timeout_ms: 50
+  setup:
+    seed: 20261013
+
+circuit:
+  elements:
+    - id: "U1"
+      component: "board.bluepill"
+      pins: { "3v3": "VCC", gnd: "GND", PA5: "STATUS" }
+
+actions:
+  - step: "10ms"
+
+assertions:
+  # ① 镜像被装载，且向量表被正确解读。
+  - type: "event_sequence"
+    sequence: ["image_loaded", "mcu_reset"]
+    note: "装载 → 复位是启动路径上最先出现的两个可观测事件"
+
+  # ② 复位之后、固件动手之前，PA5 必须是高阻。
+  #
+  #    **`through` 是必须的**：不写它，求值时机就变成"运行结束"，
+  #    而那时固件早已把 PA5 拉高——同一个期望值会因为时机不同得出相反结论。
+  #    这条断言原先就漏了 `through`，被 `zs test` 判失败后补上。
+  - type: "pin_state"
+    pin: "PA5"
+    expected: "high_z"
+    through: "mcu_reset"
+    note: "复位后 PA5 尚未配置，应为高阻；固件还没机会写 GPIO"
+
+  # ③ **决定性断言**：固件对 `GPIOA_BSRR` 的写入必须被翻译成**引脚电平事件**。
+  #
+  #    这是"能不能断言固件行为"的分界：没有它，就只能说"固件写了某个地址"，
+  #    说不出"PA5 变成了高电平"。寄存器写 → 电平事件 → 可断言的事实，三步都要在。
+  - type: "event_sequence"
+    sequence: ["gpio:PA5=high", "run_stop"]
+    note: >
+      固件写 `GPIOA_BSRR = 1<<5` 之后，trace 里必须出现
+      `{"kind":"gpio","port":"A","pin":5,"level":"high"}`。
+      限定名 `gpio:PA5=high` 同时约束事件种类与载荷，避免"有个 gpio 事件就算过"。
+
+  # ④ 时序：只作回归护栏（仿真给的是指令级近似时间）。
+  - type: "time_interval"
+    expected: "mcu_reset_to_gpio"
+    min: 0.0
+    max: 5.0
+    tolerance: 5.0
+    required_on_device: true
+    note: >
+      `mcu_reset` 到第一次 `gpio` 事件的仿真耗时。
+      真实延迟受总线与流水线影响，仿真值不可作验收依据，因此标 required_on_device。
+
+  # ⑤ 诚实记录：zhul-simulation没有电气求解器，所以**不能**断言 LED 亮不亮。
+  - type: "note"
+    text: >
+      未断言"LED 亮"：引脚电平 = 输出数据寄存器，没有电气求解器就回答不了
+      "这个电平下 LED 的电流是多少、亮到什么程度"。电平可断言，光学结果不可断言。

@@ -1,0 +1,3 @@
+{"t_us":3,"kind":"pin","port":3,"pin":4,"level":"low"}
+{"t_us":200,"kind":"run_stop","reason":"cycle_budget","instructions":201,"cycles":401,"detail":"core=mcs51 steps=201"}
+{"t_us":200,"kind":"summary","instructions":201,"cycles":401,"faults":0}

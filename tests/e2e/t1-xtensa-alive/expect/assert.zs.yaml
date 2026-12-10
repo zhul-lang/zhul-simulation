@@ -1,0 +1,33 @@
+schema_version: "1.0"
+
+test:
+  id: "t1.xtensa.esp8266_alive"
+  component: "espressif/esp8266"
+  level: "firmware_e2e"
+  timeout_ms: 10
+  setup:
+    seed: 20261116
+
+circuit:
+  elements:
+    - id: "U1"
+      component: "espressif/esp8266"
+      pins: { "3v3": "VCC", gnd: "GND", TXD: "UART0_TX" }
+
+actions:
+  - step: "20ms"
+
+assertions:
+  # 自证程序在主循环里反复打印同一行：20 ms 虚拟时间内至少两行。
+  - type: "event_sequence"
+    sequence:
+      - "uart_line:UART0:ZL8266-ALIVE"
+      - "uart_line:UART0:ZL8266-ALIVE"
+    note: >
+      Xtensa alive 程序：`L32R` 取常量池（UART0/WDT 基址）→ 关看门狗 → 逐字节写
+      UART0 FIFO（一次 32 位写 = 一个字节）→ `call0 delay` 软件延时 → `j loop`。
+      仿真里一行约 3.5 ms（近似周期表；真板实测约 14 ms/行——本模型不做流水线/ROM 停顿）。
+
+  - type: "event_sequence"
+    sequence: ["uart_line:UART0:ZL8266-ALIVE", "run_stop"]
+    note: "打印后跑到 20 ms 虚拟时间预算"

@@ -1,0 +1,47 @@
+schema_version: "1.0"
+
+# **Xtensa（ESP8266）GPIO 输入读回**用例（2026-11-17 第二十四轮）：
+# zhul 的 `gpio_input_program()` 每轮读 `GPIO_IN` 的 bit2（GPIO2），高电平打 `1`、低电平打 `0`。
+# 网表把 GPIO2 外部上拉到 3.3V ⇒ 固件应全打 `1`（电路 → 固件方向的闭环）。
+case:
+  id: "t1.xtensa.gpio_input"
+  class: "boot"
+  intent: >
+    守「外部电路电平 → GPIO_IN 读回 → 固件行为」这条契约：GPIO2 被上拉 ⇒ UART0 全 `1`。
+
+firmware:
+  image: "image/gpio-input.hex"
+  sha256: "abe5e063410e71e230b5e202c2dd702505be5193289939f353eb2977f568d9cc"
+  provenance:
+    note: >
+      由 zhul 的 `zl-cgen-xtensa::alive::gpio_input_program()` 导出（88 B；常量池 4 个字
+      ⇒ 入口 0x4010_0010；读 `GPIO_IN(+0x18)` 的 bit2，`and` 掩码后打 `1`/`0`）。
+
+variants: []
+
+circuit:
+  netlist: "circuit.net.json"
+  cosim: true
+  config:
+    mcu:
+      model: "espressif/esp8266"
+      clock_hz: 80000000
+    circuit:
+      supply: { vcc: 3.3, ground_net: "GND" }
+      solver: { fidelity: "simplified_electrical", max_step: "10us" }
+    capabilities:
+      trace.output:
+        provider: "headless"
+        path: "out/t1-xtensa-input.trace.jsonl"
+        format: "jsonl"
+
+inject: []
+
+run:
+  entry: "0x40100010"
+  virtual_time_limit: "500us"
+  seed: 20261117
+
+expect:
+  assert: "expect/assert.zs.yaml"
+  trace: "expect/trace.jsonl"
