@@ -233,7 +233,8 @@ pub const R_MD: f32 = 6.0;
 pub const R_LG: f32 = 10.0;
 
 // ── 布局尺寸 ───────────────────────────────────────────────────────
-pub const MENU_H: f32 = 34.0;
+/// macOS 使用系统原生菜单栏，窗口内不保留空菜单栏占位；Windows/Linux 窗口内自绘菜单栏。
+pub const MENU_H: f32 = if cfg!(target_os = "macos") { 0.0 } else { 34.0 };
 pub const TOOLBAR_H: f32 = 40.0;
 pub const STATUS_H: f32 = 26.0;
 pub const LEFT_W: f32 = 232.0;

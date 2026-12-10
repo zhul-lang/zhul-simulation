@@ -27,6 +27,7 @@ impl Editor {
             return;
         };
         self.apply_cmd(&cmd, false);
+        self.selected_seg = None;
         self.redo.push(cmd);
         self.dirty = true;
         self.status = self.t("已撤销");
@@ -41,6 +42,7 @@ impl Editor {
             return;
         };
         self.apply_cmd(&cmd, true);
+        self.selected_seg = None;
         self.undo.push(cmd);
         self.dirty = true;
         self.status = self.t("已重做");

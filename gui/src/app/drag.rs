@@ -139,6 +139,9 @@ impl Editor {
                 let coord = self.preview_trunk(&nd.net, t0, pw, w);
                 // 主干新线段作为被拖线推开邻居（两端网级联 + 其它主干单波），以快照为基准幂等
                 let seg = self.trunk_segment(&nd.net);
+                if seg.len() >= 2 {
+                    self.selected_seg = Some((nd.net.clone(), seg[0], seg[1]));
+                }
                 let pushed = self.apply_shove(&nd.shove0, &seg);
                 self.dirty = true;
                 self.status = if pushed > 0 {
@@ -159,6 +162,7 @@ impl Editor {
             let mut rd = RouteDrag::new(origin, engine_grab(nd.grab), Point::new(pw.0, pw.1), 0.0);
             let route: Vec<(f32, f32)> = rd.update(Point::new(w.0, w.1), grid).iter().map(|p| (p.x, p.y)).collect();
             nd.points = route.clone();
+            self.sync_selected_seg(&nd.net, &route, nd.grab, w);
             self.scene.net_routes.insert(nd.net.clone(), route);
             let pushed = self.apply_shove(&nd.shove0, &nd.points);
             self.dirty = true;
@@ -170,6 +174,45 @@ impl Editor {
         }
         nd.last = s;
         nd
+    }
+
+    /// 拖线预览时让 `selected_seg` 同步跟随当前被拖动的线段，避免高亮条滞留在旧位置。
+    fn sync_selected_seg(
+        &mut self,
+        net: &str,
+        route: &[(f32, f32)],
+        grab: crate::app::types::WireGrab,
+        cursor: (f32, f32),
+    ) {
+        let horizontal_pref = match grab {
+            crate::app::types::WireGrab::Segment { horizontal, .. } => Some(horizontal),
+            crate::app::types::WireGrab::Corner { .. } => None,
+            _ => {
+                self.selected_seg = None;
+                return;
+            }
+        };
+        let mut best_pref: Option<(f32, (f32, f32), (f32, f32))> = None;
+        let mut best_any: Option<(f32, (f32, f32), (f32, f32))> = None;
+        for w in route.windows(2) {
+            let (a, b) = (w[0], w[1]);
+            if (a.0 - b.0).abs() < 0.5 && (a.1 - b.1).abs() < 0.5 {
+                continue;
+            }
+            let d = crate::model::routing::dist_to_segment(cursor, a, b);
+            if best_any.map(|x| d < x.0).unwrap_or(true) {
+                best_any = Some((d, a, b));
+            }
+            if let Some(want_h) = horizontal_pref {
+                let is_h = (a.1 - b.1).abs() < 0.5;
+                if is_h == want_h && best_pref.map(|x| d < x.0).unwrap_or(true) {
+                    best_pref = Some((d, a, b));
+                }
+            }
+        }
+        if let Some((_, a, b)) = best_pref.or(best_any) {
+            self.selected_seg = Some((net.to_string(), a, b));
+        }
     }
 
     /// `DragSession::Element` 分支的预览更新（原 `drag_update` 的 drag 处理逻辑，行为不变）。
@@ -341,6 +384,7 @@ impl Editor {
                     }
                     self.restore_shove(&nd.shove0);
                     self.restore_route(&nd.net, nd.before);
+                    self.selected_seg = None;
                 }
                 true
             }

@@ -10,7 +10,10 @@ use gpui_kit::AppContext as _;
 
 use crate::app::editor::Editor;
 
-pub(crate) const CANVAS_ORIGIN: (f32, f32) = (250.0, 92.0); // CANVAS_X+RULER, CANVAS_Y+RULER
+pub(crate) const CANVAS_ORIGIN: (f32, f32) = (
+    crate::theme::CANVAS_X + crate::theme::RULER,
+    crate::theme::CANVAS_Y + crate::theme::RULER,
+);
 
 pub(crate) fn screen(world: (f32, f32)) -> gpui_kit::Point<gpui_kit::Pixels> {
     point(px(CANVAS_ORIGIN.0 + world.0), px(CANVAS_ORIGIN.1 + world.1))
@@ -915,4 +918,33 @@ fn delete_single_segment_on_multi_pin_net_detaches_only_branch_and_is_undoable(c
     vcx.simulate_keystrokes("cmd-z");
     let restored = editor.read_with(&vcx, |e, _| e.scene.nets.get("V33").cloned().unwrap_or_default());
     assert_eq!(restored.len(), 3, "一次 Cmd+Z 应完整恢复 3 引脚网");
+}
+
+#[gpui_kit::test]
+fn dragging_wire_segment_moves_selected_seg_highlight(cx: &mut TestAppContext) {
+    let (editor, mut vcx) = open(cx);
+    // 找 V33 水平段中点并向下拖拽 60px，确认 selected_seg 跟随移动而不是滞留在原位
+    let (start_s, old_y) = editor.read_with(&vcx, |e, _| {
+        let seg = e
+            .segs()
+            .into_iter()
+            .find(|s| s.net == "V33" && (s.a.1 - s.b.1).abs() < 0.5)
+            .expect("V33 应有水平段");
+        let mid = ((seg.a.0 + seg.b.0) * 0.5, seg.a.1);
+        (e.w2s(mid), seg.a.1)
+    });
+    let end_s = (start_s.0, start_s.1 + 60.0);
+    let p_start = gpui_kit::point(px(start_s.0), px(start_s.1));
+    let p_end = gpui_kit::point(px(end_s.0), px(end_s.1));
+    vcx.simulate_mouse_move(p_start, None, gpui_kit::Modifiers::none());
+    vcx.simulate_mouse_down(p_start, MouseButton::Left, gpui_kit::Modifiers::none());
+    vcx.simulate_mouse_move(p_end, Some(MouseButton::Left), gpui_kit::Modifiers::none());
+    let moved_seg = editor.read_with(&vcx, |e, _| e.selected_seg.clone());
+    vcx.simulate_mouse_up(p_end, MouseButton::Left, gpui_kit::Modifiers::none());
+    let (net, sa, sb) = moved_seg.expect("拖线后 selected_seg 应保持选中");
+    assert_eq!(net, "V33");
+    assert!(
+        (sa.1 - old_y).abs() > 20.0 && (sb.1 - old_y).abs() > 20.0,
+        "selected_seg 应跟随拖动到新 Y，不能滞留在旧位置 old_y={old_y}：({sa:?}, {sb:?})"
+    );
 }

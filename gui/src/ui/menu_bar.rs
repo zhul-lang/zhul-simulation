@@ -140,21 +140,23 @@ impl Editor {
     pub(crate) fn menu_bar(&mut self, cx: &mut Context<Self>) -> impl IntoElement {
         let _dirty = self.dirty;
         let lang = self.settings.lang();
-        // macOS：菜单在系统菜单栏（app/native_menu.rs），窗口内只保留标题/状态；
+        // macOS：菜单在系统原生顶部菜单栏（app/native_menu.rs），窗口内不渲染空白占位条；
         // Windows/Linux 没有系统菜单栏，窗口内自绘 File/Edit/View/Help。
-        let mut menus = div().flex().items_center().gap_2();
-        if !cfg!(target_os = "macos") {
-            menus = menus
-                .child(self.menu_button(crate::i18n::t(lang, "文件"), Menu::File, cx))
-                .child(self.menu_button(crate::i18n::t(lang, "编辑"), Menu::Edit, cx))
-                .child(self.menu_button(crate::i18n::t(lang, "视图"), Menu::View, cx))
-                .child(self.menu_button(crate::i18n::t(lang, "帮助"), Menu::Help, cx));
+        if cfg!(target_os = "macos") {
+            return div().h(px(0.0));
         }
+        let menus = div()
+            .flex()
+            .items_center()
+            .gap_2()
+            .child(self.menu_button(crate::i18n::t(lang, "文件"), Menu::File, cx))
+            .child(self.menu_button(crate::i18n::t(lang, "编辑"), Menu::Edit, cx))
+            .child(self.menu_button(crate::i18n::t(lang, "视图"), Menu::View, cx))
+            .child(self.menu_button(crate::i18n::t(lang, "帮助"), Menu::Help, cx));
         div()
             .h(px(t::MENU_H))
             .w_full()
             .px_3()
-            .when(cfg!(target_os = "macos"), |d| d.pl(px(76.0)))
             .flex()
             .items_center()
             .justify_between()

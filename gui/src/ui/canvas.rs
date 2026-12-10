@@ -351,13 +351,15 @@ impl Editor {
             v
         });
         let mut overlay = crate::render::prim::build_overlay_prims(&inp);
-        if let Some((_net, sa, sb)) = &self.selected_seg {
-            let a = self.w2s(*sa);
-            let b = self.w2s(*sb);
-            let mut halo = rgb(t::LED());
-            halo.a = 0.28;
-            overlay.push(crate::render::Prim::Stroke { pts: vec![a, b], w: 8.0, color: halo, dashed: false, closed: false });
-            overlay.push(crate::render::Prim::Stroke { pts: vec![a, b], w: 3.4, color: rgb(t::LED()), dashed: false, closed: false });
+        if let Some((net, sa, sb)) = &self.selected_seg {
+            if self.selected_nets.contains(net) {
+                let a = self.w2s(*sa);
+                let b = self.w2s(*sb);
+                let mut halo = rgb(t::LED());
+                halo.a = 0.28;
+                overlay.push(crate::render::Prim::Stroke { pts: vec![a, b], w: 8.0, color: halo, dashed: false, closed: false });
+                overlay.push(crate::render::Prim::Stroke { pts: vec![a, b], w: 3.4, color: rgb(t::LED()), dashed: false, closed: false });
+            }
         }
         if std::env::var("ZS_GUI_PERF_CACHE").is_ok() {
             eprintln!(
