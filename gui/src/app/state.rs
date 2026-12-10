@@ -80,12 +80,13 @@ impl Editor {
             params: Default::default(),
             pin_drives: Default::default(),
         };
+        let disp = pkg.display_name(self.settings.lang());
         self.scene.elements.push(el.clone());
         let idx = self.scene.elements.len() - 1;
         self.push_undo(UndoCmd::Add { idx, elem: el.clone() });
         self.selected = vec![idx];
         self.dirty = true;
-        self.status = format!("已放置 {dir}");
+        self.status = format!("已放置 {disp}");
         cx.emit(EditorEvent::SceneEdited);
         cx.notify();
     }

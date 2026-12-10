@@ -5,6 +5,7 @@ schema_version: "1.0"
 component:
   id: "passive.dc_source"
   name: "DC Voltage Source"
+  name_zh: "直流电压源"
   category: "power"
   model_type: "declarative"
   version: "1.0.0"

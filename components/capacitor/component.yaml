@@ -3,6 +3,7 @@ schema_version: "1.0"
 component:
   id: "passive.capacitor"
   name: "Capacitor"
+  name_zh: "电容"
   category: "passive"
   model_type: "declarative"
   version: "1.0.0"

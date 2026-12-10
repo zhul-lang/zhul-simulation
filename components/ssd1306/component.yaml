@@ -6,6 +6,7 @@ schema_version: "1.0"
 component:
   id: "display.ssd1306"
   name: "SSD1306 OLED 128x64"
+  name_zh: "OLED 128×64 显示屏"
   category: "display"
   model_type: "code"
   version: "0.1.0"

@@ -12,17 +12,18 @@ impl Editor {
                 let pin_rows: Vec<(String, String)> = el.pins.iter().map(|(p, n)| (p.clone(), n.clone())).collect();
                 let reading = self.elem_values().get(&el.id).copied();
                 let idx = self.selected[0];
+                let lang = self.settings.lang();
+                let comp_display = match self.lib.get(&el.component) {
+                    Some(pkg) => pkg.display_name(lang),
+                    None => crate::i18n::component_name(lang, &el.component, &el.component, None),
+                };
                 // 参数行：组件包元数据 + 实例覆盖（覆盖值用高亮色）
                 let param_rows: Vec<(String, String, String, bool)> = self
                     .param_specs(idx)
                     .into_iter()
                     .filter_map(|(key, spec)| {
                         let value = self.effective_param(idx, &key)?;
-                        let label = if spec.description.is_empty() || self.settings.lang() != crate::app::settings::Lang::Zh {
-                            spec.name.clone()
-                        } else {
-                            spec.description.clone()
-                        };
+                        let label = crate::i18n::param_label(lang, &key, &spec.description);
                         let overridden = self.param_is_override(idx, &key);
                         Some((key, label, crate::app::params::format_param_value(value, &spec.unit), overridden))
                     })
@@ -37,7 +38,7 @@ impl Editor {
                             .child(div().text_size(px(t::fs(t::FS_MD))).text_color(rgb(t::TEXT())).child(el.id.clone()))
                             .child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT3())).child(format!("{}×{}", (x1 - x0).round(), (y1 - y0).round()))),
                     )
-                    .child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT3())).child(format!("{} · {}", el.component, el.symbol)))
+                    .child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT3())).child(format!("{comp_display} · {}", el.component)))
                     .child(self.stepper("X", format!("{x:.0}"), cx, move |this, d| {
                         let step = this.grid();
                         if let Some(el) = this.scene.elements.get_mut(idx) {
@@ -139,6 +140,7 @@ impl Editor {
                     .child(div().h(px(1.0)).bg(rgb(t::LINE())).my_1())
                     .child(div().text_size(px(t::fs(t::FS_SM))).text_color(rgb(t::TEXT2())).child(self.t("引脚 / 网")))
                     .child(div().flex().flex_col().gap_1().children(pin_rows.into_iter().map(|(p, n)| {
+                        let p_disp = crate::i18n::pin_label(lang, &p);
                         div()
                             .flex()
                             .items_center()
@@ -147,7 +149,7 @@ impl Editor {
                             .py_1()
                             .rounded(px(t::R_SM))
                             .bg(rgb(t::BG0()))
-                            .child(div().text_size(px(t::fs(t::FS_SM))).text_color(rgb(t::TEXT2())).child(p))
+                            .child(div().text_size(px(t::fs(t::FS_SM))).text_color(rgb(t::TEXT2())).child(p_disp))
                             .child(div().text_size(px(t::fs(t::FS_SM))).text_color(rgb(t::SIGNAL())).child(n))
                     })))
                     .child(div().h(px(1.0)).bg(rgb(t::LINE())).my_1())

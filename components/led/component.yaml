@@ -3,6 +3,7 @@ schema_version: "1.0"
 component:
   id: "indicator.led"
   name: "LED"
+  name_zh: "发光二极管 (LED)"
   category: "indicator"
   model_type: "declarative"
   version: "1.0.0"

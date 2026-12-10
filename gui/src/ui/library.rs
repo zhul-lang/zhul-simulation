@@ -78,17 +78,30 @@ fn symbol_thumbnail_prims(sym: &Symbol, w: f32, h: f32) -> Vec<Prim> {
 
 impl Editor {
     pub(crate) fn library(&mut self, cx: &mut Context<Self>) -> impl IntoElement {
+        let lang = self.settings.lang();
         let query = self.ui.search.read(cx).value().to_string().to_lowercase();
         let items: Vec<(String, String, String, usize, Symbol)> = self
             .lib
             .packages
             .iter()
-            .filter(|p| query.is_empty() || p.name.to_lowercase().contains(&query) || p.id.to_lowercase().contains(&query))
-            .map(|p| (p.dir.clone(), p.name.clone(), p.id.clone(), p.pins.len(), p.symbol.clone()))
+            .filter(|p| {
+                if query.is_empty() {
+                    return true;
+                }
+                let disp = p.display_name(lang).to_lowercase();
+                let zh = p.display_name(crate::app::settings::Lang::Zh).to_lowercase();
+                disp.contains(&query)
+                    || zh.contains(&query)
+                    || p.name.to_lowercase().contains(&query)
+                    || p.id.to_lowercase().contains(&query)
+                    || p.dir.to_lowercase().contains(&query)
+            })
+            .map(|p| (p.dir.clone(), p.display_name(lang), p.id.clone(), p.pins.len(), p.symbol.clone()))
             .collect();
         let mut list = div().flex().flex_col().gap_1();
         for (dir, name, id, pin_count, sym) in items {
             let d = dir.clone();
+            let drag_name = name.clone();
             let thumb_prims = symbol_thumbnail_prims(&sym, 36.0, 26.0);
             let thumb = div()
                 .w(px(36.0))
@@ -139,9 +152,10 @@ impl Editor {
                         MouseButton::Left,
                         cx.listener({
                             let d = d.clone();
+                            let drag_name = drag_name.clone();
                             move |this, _ev: &MouseDownEvent, _w, cx| {
                                 this.lib_drag = Some(d.clone());
-                                this.status = this.t_fmt("拖到画布放置 {}", &[&d]);
+                                this.status = this.t_fmt("拖到画布放置 {}", &[&drag_name]);
                                 cx.notify();
                             }
                         }),
@@ -177,7 +191,7 @@ impl Editor {
                     )
                     .child(
                         div()
-                            .id(ElementId::Name(SharedString::from(format!("place-{name}"))))
+                            .id(ElementId::Name(SharedString::from(format!("place-{dir}"))))
                             .role(Role::Button)
                             .aria_label(format!("{} {}", self.t("放置"), name))
                             .px_1()

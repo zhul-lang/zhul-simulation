@@ -100,6 +100,86 @@ pub fn t(lang: Lang, zh: &str) -> String {
     EN.iter().find(|(k, _)| *k == zh).map(|(_, v)| v.to_string()).unwrap_or_else(|| zh.to_string())
 }
 
+/// 引脚逻辑电平本地化（求解快照中的 `"high"` / `"low"` / `"unknown"`）。
+pub fn level_label(lang: Lang, level: &str) -> String {
+    match (lang, level) {
+        (Lang::Zh, "high") => "高".into(),
+        (Lang::Zh, "low") => "低".into(),
+        (Lang::Zh, "unknown") => "不确定".into(),
+        (Lang::En, "high") => "high".into(),
+        (Lang::En, "low") => "low".into(),
+        (Lang::En, "unknown") => "unknown".into(),
+        _ => level.to_string(),
+    }
+}
+
+/// 组件名称本地化（优先使用包内 `name_zh`，缺失时按包 ID / 目录名兜底）。
+pub fn component_name(lang: Lang, key: &str, name_en: &str, name_zh: Option<&str>) -> String {
+    if lang == Lang::En {
+        return match key {
+            "mcu" => "MCU".into(),
+            _ => name_en.to_string(),
+        };
+    }
+    if let Some(zh) = name_zh.filter(|s| !s.is_empty()) {
+        return zh.to_string();
+    }
+    match key {
+        "passive.capacitor" | "capacitor" => "电容".into(),
+        "passive.dc_source" | "dc-source" => "直流电压源".into(),
+        "indicator.led" | "led" => "发光二极管 (LED)".into(),
+        "indicator.push_button" | "push-button" => "轻触按键".into(),
+        "passive.resistor" | "resistor" => "电阻".into(),
+        "display.ssd1306" | "ssd1306" => "OLED 128×64 显示屏".into(),
+        "mcu" => "微控制器 (MCU)".into(),
+        _ => name_en.to_string(),
+    }
+}
+
+/// 组件参数名称本地化（中英文都给出紧凑易读的标签，避免属性栏溢出或显示下划线键名）。
+pub fn param_label(lang: Lang, key: &str, fallback_desc: &str) -> String {
+    const PARAMS: &[(&str, &str, &str)] = &[
+        ("resistance", "阻值", "Resistance"),
+        ("tolerance_percent", "容差", "Tolerance"),
+        ("power_rating_w", "额定功率", "Power rating"),
+        ("capacitance", "容值", "Capacitance"),
+        ("esr_ohm", "等效串联电阻", "ESR"),
+        ("initial_voltage", "初始电压", "Initial voltage"),
+        ("voltage", "电压", "Voltage"),
+        ("series_resistance_ohm", "串联内阻", "Series resistance"),
+        ("forward_voltage_v", "正向压降", "Forward voltage"),
+        ("rated_current_a", "额定电流", "Rated current"),
+        ("on_resistance_ohm", "导通电阻", "On resistance"),
+        ("off_resistance_ohm", "关断电阻", "Off resistance"),
+        ("bounce_ms", "抖动时间", "Bounce time"),
+        ("address", "I²C 地址", "I²C address"),
+        ("width", "宽度", "Width"),
+        ("height", "高度", "Height"),
+    ];
+    if let Some(&(_, zh, en)) = PARAMS.iter().find(|(k, _, _)| *k == key) {
+        return if lang == Lang::Zh { zh.into() } else { en.into() };
+    }
+    if lang == Lang::Zh && !fallback_desc.is_empty() {
+        fallback_desc.to_string()
+    } else {
+        key.to_string()
+    }
+}
+
+/// 常见通用引脚名称本地化（中文模式下保留原始引脚号并附中文含义，MCU 引脚如 `P3.4` 原样保留）。
+pub fn pin_label(lang: Lang, pin_id: &str) -> String {
+    if lang == Lang::En {
+        return pin_id.to_string();
+    }
+    match pin_id {
+        "pos" => "pos（正极）".into(),
+        "neg" => "neg（负极）".into(),
+        "anode" => "anode（阳极）".into(),
+        "cathode" => "cathode（阴极）".into(),
+        _ => pin_id.to_string(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -376,5 +456,46 @@ mod localize_tests {
             let zh = EditorEvent::ToolChanged(tool).label_lang(Lang::Zh);
             assert!(has_cjk(&zh), "中文模式应保留中文：{zh}");
         }
+    }
+
+    #[test]
+    fn levels_components_and_params_are_localized() {
+        assert_eq!(level_label(Lang::Zh, "high"), "高");
+        assert_eq!(level_label(Lang::Zh, "low"), "低");
+        assert_eq!(level_label(Lang::Zh, "unknown"), "不确定");
+        assert_eq!(level_label(Lang::En, "unknown"), "unknown");
+
+        for (id, en) in [
+            ("passive.capacitor", "Capacitor"),
+            ("passive.dc_source", "DC Voltage Source"),
+            ("indicator.led", "LED"),
+            ("indicator.push_button", "Push Button"),
+            ("passive.resistor", "Resistor"),
+            ("display.ssd1306", "SSD1306 OLED 128x64"),
+            ("mcu", "MCU"),
+        ] {
+            let zh = component_name(Lang::Zh, id, en, None);
+            assert!(has_cjk(&zh), "组件 {id} 中文名缺汉字：{zh}");
+            let got_en = component_name(Lang::En, id, en, Some(&zh));
+            assert!(!has_cjk(&got_en), "组件 {id} 英文名含汉字：{got_en}");
+        }
+
+        for key in [
+            "resistance", "tolerance_percent", "power_rating_w",
+            "capacitance", "esr_ohm", "initial_voltage",
+            "voltage", "series_resistance_ohm",
+            "forward_voltage_v", "rated_current_a",
+            "on_resistance_ohm", "off_resistance_ohm", "bounce_ms",
+            "address", "width", "height",
+        ] {
+            let zh = param_label(Lang::Zh, key, "");
+            let en = param_label(Lang::En, key, "");
+            assert!(has_cjk(&zh), "参数 {key} 缺中文：{zh}");
+            assert!(!has_cjk(&en), "参数 {key} 英文含中文：{en}");
+        }
+
+        assert_eq!(pin_label(Lang::Zh, "anode"), "anode（阳极）");
+        assert_eq!(pin_label(Lang::En, "anode"), "anode");
+        assert_eq!(pin_label(Lang::Zh, "P3.4"), "P3.4");
     }
 }

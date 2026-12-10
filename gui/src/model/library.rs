@@ -19,6 +19,7 @@ pub struct Package {
     pub dir: String,
     pub id: String,
     pub name: String,
+    pub name_zh: Option<String>,
     pub symbol: Symbol,
     pub pins: Vec<PinDecl>,
     /// `parameters.*.default`（数值型）——导出 znet/1 时的缺省值。
@@ -27,8 +28,16 @@ pub struct Package {
     pub params: BTreeMap<String, ParamSpec>,
 }
 
+impl Package {
+    /// 按当前语言返回组件显示名（优先使用 `component.yaml` 中的 `name_zh`）。
+    pub fn display_name(&self, lang: crate::app::settings::Lang) -> String {
+        crate::i18n::component_name(lang, &self.id, &self.name, self.name_zh.as_deref())
+    }
+}
+
 /// 组件包参数的元数据。
 #[derive(Debug, Clone, Default)]
+#[allow(dead_code)]
 pub struct ParamSpec {
     pub name: String,
     pub unit: String,
@@ -171,6 +180,7 @@ impl Library {
                     .unwrap_or_default(),
                 id: meta.component.id,
                 name: meta.component.name,
+                name_zh: meta.component.name_zh,
                 symbol,
                 pins,
                 defaults,
@@ -218,6 +228,8 @@ struct ParamYaml {
 struct ComponentHead {
     id: String,
     name: String,
+    #[serde(default)]
+    name_zh: Option<String>,
 }
 
 #[derive(Deserialize)]

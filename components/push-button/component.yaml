@@ -7,6 +7,7 @@ schema_version: "1.0"
 component:
   id: "indicator.push_button"
   name: "Push Button"
+  name_zh: "轻触按键"
   category: "interactive"
   model_type: "declarative"
   version: "1.0.0"

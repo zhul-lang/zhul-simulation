@@ -73,10 +73,14 @@ impl Editor {
             }
             // MCU 引脚：电压/电平（放在引脚内侧下方，与 Pin-1 圆点零重叠）
             if el.component == "mcu" {
+                let lang = self.settings.lang();
                 for pin in &sym.pins {
                     let p = rel(self.w2s(el.to_world(pin.at, scale)));
                     let label = match self.sample().and_then(|s| s.pins.get(&pin.id)) {
-                        Some((v, level)) => format!("{} · {:.2}V {level}", pin.id, v),
+                        Some((v, level)) => {
+                            let lv = crate::i18n::level_label(lang, level);
+                            format!("{} · {:.2}V {lv}", pin.id, v)
+                        }
                         None => pin.id.clone(),
                     };
                     let color = match self.sample().and_then(|s| s.pins.get(&pin.id)) {
