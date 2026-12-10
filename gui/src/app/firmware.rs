@@ -46,9 +46,10 @@ impl Editor {
                         .and_then(|s| s.to_str())
                         .unwrap_or("firmware")
                         .to_string();
+                    let el_id = el.id.clone();
                     el.firmware = Some(path_str);
                     ed.dirty = true;
-                    ed.firmware_summary = Some(format!("{name} (ready)"));
+                    ed.firmware_summaries.insert(el_id, format!("{name} (ready)"));
                     // 换了新固件后清空旧固件轨迹，避免误看旧轨迹
                     ed.trace = CircuitTrace::default();
                     ed.sample_idx = 0;
@@ -108,13 +109,17 @@ impl Editor {
 
     /// 真实执行选中 MCU 上加载的 `.hex`/`.bin`/`.elf` 固件，并把真实 trace 事件驱动到电路求解与外设表面。
     pub(crate) fn run_mcu_firmware(&mut self, idx: usize, cx: &mut Context<Self>) {
+        if self.sim_running {
+            return;
+        }
         let Some(el) = self.scene.elements.get(idx).cloned() else { return };
         if !is_mcu_component(&el.component) {
             return;
         }
+        let el_id = el.id.clone();
         let Some(raw_fw) = el.firmware.as_deref().filter(|s| !s.is_empty()) else {
             let msg = "请先上传固件文件（.hex / .bin / .elf）".to_string();
-            self.firmware_summary = Some(msg.clone());
+            self.firmware_summaries.insert(el_id, msg.clone());
             self.status = msg;
             cx.notify();
             return;
@@ -122,7 +127,7 @@ impl Editor {
         let fw_path = self.resolve_firmware_path(raw_fw);
         if !fw_path.is_file() {
             let msg = format!("找不到固件文件：{}", fw_path.display());
-            self.firmware_summary = Some(msg.clone());
+            self.firmware_summaries.insert(el_id, msg.clone());
             self.status = msg;
             cx.notify();
             return;
@@ -174,7 +179,8 @@ impl Editor {
 
         // 先提示用户正在按目标时长仿真，放到后台线程执行，避免 1s / 10s 仿真阻塞界面
         let running_msg = format!("正在仿真 {fw_name} ({dur_label})...");
-        self.firmware_summary = Some(running_msg.clone());
+        self.sim_running = true;
+        self.firmware_summaries.insert(el_id.clone(), running_msg.clone());
         self.status = running_msg;
         self.playing = false;
         cx.notify();
@@ -270,6 +276,7 @@ impl Editor {
                 .await;
 
             let _ = this.update(cx, |ed, cx| {
+                ed.sim_running = false;
                 let zs_bin = ed.find_zs_binary();
                 // 从真实执行产出的 `run.trace.jsonl` 重建画布轨迹（绝不复用旧场景的假帧）
                 let real_samples = ed.build_samples_from_real_trace(&zs_bin, &trace_file, io_v, virtual_us_end, znet_ok);
@@ -282,12 +289,12 @@ impl Editor {
 
                 if let Some(s) = summary {
                     let msg = format!("{fw_name}: {s}");
-                    ed.firmware_summary = Some(msg.clone());
+                    ed.firmware_summaries.insert(el_id.clone(), msg.clone());
                     ed.status = format!("固件仿真完成：{msg}");
                 } else {
                     let detail = last_err.unwrap_or_else(|| "请确认固件格式与芯片型号匹配".into());
                     let msg = format!("{fw_name}: {detail}");
-                    ed.firmware_summary = Some(msg.clone());
+                    ed.firmware_summaries.insert(el_id.clone(), msg.clone());
                     ed.status = format!("运行固件失败：{msg}");
                 }
                 if ed.trace.samples.len() > 1 {
@@ -355,8 +362,8 @@ impl Editor {
             }
         }
 
-        // 若整个执行期间未产生任何外部引脚/总线事件，至少记录末态时刻 t = virtual_us_end（诚实反映无外设动作）
-        if samples.len() == 1 && virtual_us_end > 0 {
+        // 始终在末态时刻 virtual_us_end 补一帧稳态快照，确保时间轴完整覆盖实际仿真结束时刻
+        if virtual_us_end > samples.last().map(|s| s.t_us).unwrap_or(0) {
             samples.push(self.solve_snapshot(
                 zs_bin,
                 virtual_us_end,

@@ -117,6 +117,8 @@ mod tests {
             net_labels: Default::default(),
             buses: Default::default(),
             subsheets: Default::default(),
+            sim_duration_ms: None,
+            sim_step_us: None,
         };
         scene.nets.insert("V33".into(), vec!["R1.a".into()]);
         scene

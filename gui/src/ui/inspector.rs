@@ -75,7 +75,8 @@ impl Editor {
                                 .to_string()
                         })
                         .unwrap_or_else(|| self.t("未加载固件"));
-                    let fw_summary = self.firmware_summary.clone();
+                    let fw_summary = self.firmware_summaries.get(&el.id).cloned();
+                    let sim_running = self.sim_running;
                     let cur_dir = cur_spec.map(|s| s.dir).unwrap_or("");
                     let mut model_row = div().flex().flex_wrap().gap_1();
                     for spec in crate::model::mcu_catalog::MCU_SPECS {
@@ -96,6 +97,7 @@ impl Editor {
                                 .on_mouse_down(
                                     MouseButton::Left,
                                     cx.listener(move |this, _ev: &MouseDownEvent, _w, cx| {
+                                        cx.stop_propagation();
                                         this.set_mcu_model(idx, target_dir, cx);
                                     }),
                                 )
@@ -121,7 +123,13 @@ impl Editor {
                                 .on_mouse_down(
                                     MouseButton::Left,
                                     cx.listener(move |this, _ev: &MouseDownEvent, _w, cx| {
+                                        cx.stop_propagation();
                                         this.sim_duration_ms = ms;
+                                        this.scene.sim_duration_ms = Some(ms);
+                                        this.settings.sim_duration_ms = ms;
+                                        crate::app::settings::save(&this.settings);
+                                        this.dirty = true;
+                                        cx.emit(crate::app::events::EditorEvent::SceneEdited);
                                         cx.notify();
                                     }),
                                 )
@@ -147,7 +155,13 @@ impl Editor {
                                 .on_mouse_down(
                                     MouseButton::Left,
                                     cx.listener(move |this, _ev: &MouseDownEvent, _w, cx| {
+                                        cx.stop_propagation();
                                         this.sim_step_us = us;
+                                        this.scene.sim_step_us = Some(us);
+                                        this.settings.sim_step_us = us;
+                                        crate::app::settings::save(&this.settings);
+                                        this.dirty = true;
+                                        cx.emit(crate::app::events::EditorEvent::SceneEdited);
                                         cx.notify();
                                     }),
                                 )
@@ -200,6 +214,7 @@ impl Editor {
                                         .on_mouse_down(
                                             MouseButton::Left,
                                             cx.listener(move |this, _ev: &MouseDownEvent, _w, cx| {
+                                                cx.stop_propagation();
                                                 this.pick_firmware_for_mcu(idx, cx);
                                             }),
                                         )
@@ -220,10 +235,11 @@ impl Editor {
                                         .on_mouse_down(
                                             MouseButton::Left,
                                             cx.listener(move |this, _ev: &MouseDownEvent, _w, cx| {
+                                                cx.stop_propagation();
                                                 this.run_mcu_firmware(idx, cx);
                                             }),
                                         )
-                                        .child(self.t("运行仿真")),
+                                        .child(self.t(if sim_running { "仿真中…" } else { "运行仿真" })),
                                 ),
                         );
                     if let Some(summary) = fw_summary {

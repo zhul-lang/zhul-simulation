@@ -65,8 +65,10 @@ pub struct Editor {
     pub(crate) probes: Vec<String>,
     /// 波形面板开关
     pub(crate) wave_panel: bool,
-    /// 最近一次 MCU 固件仿真的执行摘要
-    pub(crate) firmware_summary: Option<String>,
+    /// 每个 MCU 元件独立的固件仿真执行摘要（按元件 id 索引，切换选中不丢失）
+    pub(crate) firmware_summaries: std::collections::BTreeMap<String, String>,
+    /// 后台仿真进程是否正在运行
+    pub(crate) sim_running: bool,
     /// 示例下拉菜单开关
     pub(crate) examples_open: bool,
     /// 用户指定的仿真运行总时长（毫秒，默认 1000ms = 1s）
@@ -121,11 +123,16 @@ impl Editor {
                 net_labels: Default::default(),
             buses: Default::default(),
             subsheets: Default::default(),
+                sim_duration_ms: None,
+                sim_step_us: None,
             }
         });
         let focus = cx.focus_handle();
         window.focus(&focus, cx);
-        let boot_lang = crate::app::settings::load().lang();
+        let boot_settings = crate::app::settings::load();
+        let boot_lang = boot_settings.lang();
+        let init_dur_ms = scene.sim_duration_ms.unwrap_or(boot_settings.sim_duration_ms.max(1));
+        let init_step_us = scene.sim_step_us.unwrap_or(boot_settings.sim_step_us.max(1));
         let search = cx.new(|cx| {
             gpui_kit::base::input::InputState::new(window, cx)
                 .placeholder(crate::i18n::t(boot_lang, "搜索器件…"))
@@ -205,10 +212,11 @@ impl Editor {
             pin_cache: Default::default(),
             probes: Vec::new(),
             wave_panel: std::env::var("ZS_GUI_WAVES").map(|v| v != "0").unwrap_or(true),
-            firmware_summary: None,
+            firmware_summaries: std::collections::BTreeMap::new(),
+            sim_running: false,
             examples_open: false,
-            sim_duration_ms: 1000,
-            sim_step_us: 100_000,
+            sim_duration_ms: init_dur_ms,
+            sim_step_us: init_step_us,
             sheet_stack: Vec::new(),
             selected_bus: None,
             last_autosave: None,

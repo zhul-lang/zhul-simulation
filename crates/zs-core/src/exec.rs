@@ -1708,6 +1708,21 @@ impl Cpu {
             let rn = (h1 & 0xF) as u32;
             let rd = ((h2 >> 8) & 0xF) as u32;
             let rm = (h2 & 0xF) as u32;
+            // `SXTH.W / UXTH.W / SXTB.W / UXTB.W`：`1111 1010 0 op3 1111 | 1111 Rd 10 rot Rm`
+            // （例如 `0xFA5F 0xFE8C` = `uxtb.w lr, r12`）。不改标志位。
+            if rn == 0xF && (h2 & 0x00C0) == 0x0080 && matches!(op, 0x0 | 0x1 | 0x4 | 0x5) {
+                let rot = (((h2 >> 4) & 0x3) as u32) * 8;
+                let rotated = self.regs[rm as usize].rotate_right(rot);
+                let r = match op {
+                    0x0 => (rotated as u16 as i16 as i32) as u32, // SXTH.W
+                    0x1 => rotated & 0xFFFF,                      // UXTH.W
+                    0x4 => (rotated as u8 as i8 as i32) as u32,   // SXTB.W
+                    0x5 => rotated & 0xFF,                        // UXTB.W
+                    _ => unreachable!(),
+                };
+                self.write_reg(rd, r);
+                return Ok(());
+            }
             let n = self.regs[rm as usize] & 0xFF;
             let v = self.regs[rn as usize];
             // `CLZ Rd, Rm`（真机 `0xFAB0 0xF080`）：op = 0xB，**第二个操作数是 h1 的低 4 位**，

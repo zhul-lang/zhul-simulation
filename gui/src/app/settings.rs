@@ -38,6 +38,18 @@ pub struct Settings {
     /// 最近打开的项目场景路径（最新在前，最多保留 8 条）。
     #[serde(default)]
     pub recent_projects: Vec<String>,
+    /// 上次使用的仿真时长（毫秒）与步长（微秒）。
+    #[serde(default = "default_sim_duration_ms")]
+    pub sim_duration_ms: u64,
+    #[serde(default = "default_sim_step_us")]
+    pub sim_step_us: u64,
+}
+
+fn default_sim_duration_ms() -> u64 {
+    1000
+}
+fn default_sim_step_us() -> u64 {
+    100_000
 }
 
 impl Default for Settings {
@@ -47,6 +59,8 @@ impl Default for Settings {
             lang: LangSerde(Lang::Zh),
             font_scale: 1.0,
             recent_projects: Vec::new(),
+            sim_duration_ms: default_sim_duration_ms(),
+            sim_step_us: default_sim_step_us(),
         }
     }
 }

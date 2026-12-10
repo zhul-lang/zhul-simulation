@@ -38,6 +38,11 @@ pub struct Scene {
     /// 子图（层级图纸）
     #[serde(default)]
     pub subsheets: Vec<crate::model::sheet::SheetRef>,
+    /// 场景记住的仿真时长（毫秒）与步长（微秒），避免切换/重开项目丢失表单状态。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sim_duration_ms: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sim_step_us: Option<u64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

@@ -19,6 +19,8 @@ pub fn perf_scene(roots: &std::path::Path, n: usize) -> (Library, Scene) {
                 net_labels: Default::default(),
             buses: Default::default(),
             subsheets: Default::default(),
+        sim_duration_ms: None,
+        sim_step_us: None,
     };
     let cols = 32usize;
     for k in 0..n {

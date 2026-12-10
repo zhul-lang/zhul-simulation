@@ -8,6 +8,8 @@ impl Editor {
         let idx = self.sample_idx.min(n.saturating_sub(1));
         let t_now = self.trace.samples.get(idx).map(|s| s.t_us).unwrap_or(0);
         let t_max = self.trace.samples.last().map(|s| s.t_us).unwrap_or(0);
+        // 窗口始终以用户选中的仿真时长为下限，不被指令截断或稀疏事件压成几十 µs
+        let t_window = (self.sim_duration_ms.max(1) * 1000).max(t_max);
         let playing = self.playing;
         // 采样点分段（事件驱动：每段一个样本）
         let mut segs = div().flex().items_center().gap_1().h(px(18.0)).flex_1().px_2();
@@ -81,7 +83,7 @@ impl Editor {
                     .child(format!("t = {}", fmt_sim_time(t_now)))
                     .child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT3())).child(format!("{} {}/{}", self.t("样本"), idx + 1, n)))
                     .child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT3())).child(format!("{} {}", self.t("步长"), fmt_sim_time(self.sim_step_us))))
-                    .child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT3())).child(format!("{} {}", self.t("窗口"), fmt_sim_time(t_max)))),
+                    .child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT3())).child(format!("{} {}", self.t("窗口"), fmt_sim_time(t_window)))),
             );
         if n == 0 {
             row = row.child(

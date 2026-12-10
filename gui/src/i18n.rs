@@ -97,6 +97,7 @@ static EN: &[(&str, &str)] = &[
     ("未加载固件", "No firmware loaded"),
     ("上传 .hex/.bin", "Upload .hex/.bin"),
     ("运行仿真", "Run Sim"),
+    ("仿真中…", "Simulating…"),
     ("仿真时长", "Duration"),
     ("仿真步长", "Step (dt)"),
     ("步长", "dt"),

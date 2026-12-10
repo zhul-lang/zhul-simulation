@@ -35,7 +35,10 @@ impl Editor {
                 self.undo.clear();
                 self.redo.clear();
                 self.probes.clear();
-                self.firmware_summary = None;
+                self.firmware_summaries.clear();
+                self.sim_running = false;
+                self.sim_duration_ms = self.scene.sim_duration_ms.unwrap_or(self.settings.sim_duration_ms.max(1));
+                self.sim_step_us = self.scene.sim_step_us.unwrap_or(self.settings.sim_step_us.max(1));
                 self.dirty = false;
                 self.playing = false;
                 self.examples_open = false;
