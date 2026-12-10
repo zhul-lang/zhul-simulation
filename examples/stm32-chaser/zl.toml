@@ -1,0 +1,10 @@
+[package]
+name        = "stm32-chaser"
+version     = "0.1.0"
+kind        = "app"
+description = "STM32F103C8T6 4 路流水灯（PA0 → PA1 → PA2 → PA3）"
+license     = "MIT OR Apache-2.0"
+zl          = ">=0.3.0"
+
+[dependencies]
+"zhul/bluepill" = { path = "../../../zhul/packages/board/zhul/bluepill" }

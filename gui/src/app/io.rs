@@ -6,6 +6,50 @@ use crate::app::events::EditorEvent;
 use crate::prelude::*;
 
 impl Editor {
+    /// 加载仓库内置示例场景（自动加载同目录 `.circuit.jsonl` 仿真轨迹并适配画布）。
+    pub(crate) fn open_example(&mut self, rel_path: &str, label: &str, cx: &mut Context<Self>) {
+        let path = self.roots.join(rel_path);
+        match crate::model::Scene::load(&path) {
+            Ok(scene) => {
+                self.scene = scene;
+                self.scene_path = path.clone();
+                self.selected.clear();
+                self.selected_nets.clear();
+                self.selected_seg = None;
+                self.undo.clear();
+                self.redo.clear();
+                self.probes.clear();
+                self.firmware_summary = None;
+                self.dirty = false;
+                self.playing = false;
+                self.examples_open = false;
+                let stem = path
+                    .file_name()
+                    .map(|s| s.to_string_lossy().to_string())
+                    .unwrap_or_default()
+                    .trim_end_matches(".zsch.json")
+                    .trim_end_matches(".json")
+                    .to_string();
+                let trace_path = path.with_file_name(format!("{stem}.circuit.jsonl"));
+                self.trace = if trace_path.exists() {
+                    crate::model::CircuitTrace::load(&trace_path).unwrap_or_default()
+                } else {
+                    crate::model::CircuitTrace::default()
+                };
+                self.sample_idx = self.trace.samples.len().saturating_sub(1);
+                self.fit_view(cx);
+                self.status = format!("已加载示例 {label}");
+                cx.emit(EditorEvent::SceneEdited);
+                cx.notify();
+            }
+            Err(e) => {
+                self.status = e;
+                self.examples_open = false;
+                cx.notify();
+            }
+        }
+    }
+
     pub(crate) fn save(&mut self, cx: &mut Context<Self>) {
         match self.scene.save(&self.scene_path) {
             Ok(()) => {

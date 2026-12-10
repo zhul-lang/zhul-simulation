@@ -1,0 +1,66 @@
+{
+  "format": "zsch/1",
+  "sheet": {
+    "w": 1120,
+    "h": 820,
+    "grid": 20,
+    "symbol_scale": 4.0
+  },
+  "elements": [
+    {
+      "id": "V1",
+      "component": "dc-source",
+      "symbol": "dc_source.iec",
+      "x": 160,
+      "y": 100,
+      "rotation": 0,
+      "pins": { "pos": "V33", "neg": "GND" },
+      "params": { "voltage": 3.3 }
+    },
+    {
+      "id": "U1",
+      "component": "mcu.esp32s3",
+      "symbol": "mcu.box",
+      "x": 200,
+      "y": 460,
+      "rotation": 0,
+      "pins": {
+        "3V3": "V33",
+        "GND": "GND",
+        "GPIO45": "LED_DRV"
+      },
+      "pin_drives": {
+        "GPIO45": "pushpull_high"
+      },
+      "firmware": "firmware/app.hex"
+    },
+    {
+      "id": "R1",
+      "component": "resistor",
+      "symbol": "resistor.iec",
+      "x": 580,
+      "y": 460,
+      "rotation": 0,
+      "pins": { "a": "LED_DRV", "b": "LED_A" },
+      "params": { "resistance": 330 }
+    },
+    {
+      "id": "D1",
+      "component": "led",
+      "symbol": "led.iec",
+      "x": 920,
+      "y": 460,
+      "rotation": 0,
+      "pins": { "anode": "LED_A", "cathode": "GND" },
+      "params": { "forward_voltage_v": 2.0 }
+    }
+  ],
+  "nets": {
+    "V33": ["V1.pos", "U1.3V3"],
+    "GND": ["V1.neg", "U1.GND", "D1.cathode"],
+    "LED_DRV": ["U1.GPIO45", "R1.a"],
+    "LED_A": ["R1.b", "D1.anode"]
+  },
+  "values": {},
+  "io_v": 3.3
+}

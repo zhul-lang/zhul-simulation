@@ -1,0 +1,11 @@
+[package]
+name        = "stm32-ssd1306"
+version     = "0.1.0"
+kind        = "app"
+description = "STM32F103C8T6 通过 I2C1 (PB6/PB7) 驱动 SSD1306 128x64 OLED 显示屏"
+license     = "MIT OR Apache-2.0"
+zl          = ">=0.3.0"
+
+[dependencies]
+"st/stm32f103c8t6" = { path = "../../../zhul/packages/chip/st/stm32f103c8t6" }
+"solomon/ssd1306"  = { path = "../../../zhul/packages/driver/solomon/ssd1306" }

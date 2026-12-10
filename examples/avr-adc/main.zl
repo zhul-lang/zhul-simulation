@@ -1,0 +1,14 @@
+// AVR ATmega328P ADC 模数转换采样：读 PC0 (ADC0) 模拟电压，过半量程 (512/1023 ≈ 2.5V) 点亮 PB3 LED。
+import "microchip/atmega328p" as chip
+
+periph knob: AnalogIn    on chip.pc0
+periph led:  Gpio.Output on chip.pb3
+
+every 1ms {
+  let v: u16 = knob.read()
+  if v > 512u16 {
+    led.high()
+  } else {
+    led.low()
+  }
+}

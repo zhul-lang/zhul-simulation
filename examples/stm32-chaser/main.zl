@@ -1,0 +1,21 @@
+// STM32F103C8T6 四路流水灯：每 200ms 依次点亮 PC13 → PB12 → PB13 → PB0。
+// 编译：zl build --target thumbv7m-none-eabi --backend zl examples/stm32-chaser/main.zl
+import "zhul/bluepill" as board
+
+periph led0: Gpio.Output on board.led1
+periph led1: Gpio.Output on board.led2
+periph led2: Gpio.Output on board.led3
+periph led3: Gpio.Output on board.led4
+
+state Chaser = {
+  step: u8 = 0
+}
+
+every 200ms {
+  let s: u8 = state.step
+  led0.set(s == 0u8)
+  led1.set(s == 1u8)
+  led2.set(s == 2u8)
+  led3.set(s == 3u8)
+  state.step = if s >= 3u8 { 0u8 } else { s +% 1u8 }
+}

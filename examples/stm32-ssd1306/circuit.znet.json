@@ -1,0 +1,46 @@
+{
+  "format": "znet/1",
+  "ground": "GND",
+  "io_v": 3.3,
+  "elements": [
+    {
+      "id": "V1",
+      "kind": "vsource",
+      "pins": [
+        "V33",
+        "GND"
+      ],
+      "voltage_v": 3.3
+    },
+    {
+      "id": "R1",
+      "kind": "resistor",
+      "pins": [
+        "V33",
+        "I2C_SCL"
+      ],
+      "resistance_ohm": 4700.0
+    },
+    {
+      "id": "R2",
+      "kind": "resistor",
+      "pins": [
+        "V33",
+        "I2C_SDA"
+      ],
+      "resistance_ohm": 4700.0
+    }
+  ],
+  "pins": [
+    {
+      "id": "PB6",
+      "node": "I2C_SCL",
+      "drive": "opendrain_high"
+    },
+    {
+      "id": "PB7",
+      "node": "I2C_SDA",
+      "drive": "opendrain_high"
+    }
+  ]
+}

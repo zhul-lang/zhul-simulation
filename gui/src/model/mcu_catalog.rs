@@ -34,8 +34,8 @@ pub const MCU_SPECS: &[McuSpec] = &[
         clock_hz: 72_000_000,
         io_v: 3.3,
         default_pins: &[
-            "VDD", "NRST", "PA0", "PA1", "PA2", "PA3", "PA4", "PA5",
-            "GND", "PC13", "PB0", "PB1", "PB6", "PB7", "PA9", "PA10",
+            "VDD", "NRST", "PA0", "PA1", "PA5", "PA6", "PA7", "PB0",
+            "GND", "PC13", "PB12", "PB13", "PB6", "PB7", "PA9", "PA10",
         ],
     },
     McuSpec {

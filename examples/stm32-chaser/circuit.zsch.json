@@ -1,0 +1,138 @@
+{
+  "format": "zsch/1",
+  "sheet": {
+    "w": 1160,
+    "h": 820,
+    "grid": 20,
+    "symbol_scale": 4.0
+  },
+  "elements": [
+    {
+      "id": "V1",
+      "component": "dc-source",
+      "symbol": "dc_source.iec",
+      "x": 160,
+      "y": 100,
+      "rotation": 0,
+      "pins": { "pos": "V33", "neg": "GND" },
+      "params": { "voltage": 3.3 }
+    },
+    {
+      "id": "U1",
+      "component": "mcu.stm32f103c8t6",
+      "symbol": "mcu.box",
+      "x": 200,
+      "y": 440,
+      "rotation": 0,
+      "pins": {
+        "VDD": "V33",
+        "GND": "GND",
+        "PC13": "CH0",
+        "PB12": "CH1",
+        "PB13": "CH2",
+        "PB0": "CH3"
+      },
+      "pin_drives": {
+        "PC13": "pushpull_high",
+        "PB12": "pushpull_low",
+        "PB13": "pushpull_low",
+        "PB0": "pushpull_low"
+      },
+      "firmware": "firmware/app.hex"
+    },
+    {
+      "id": "R1",
+      "component": "resistor",
+      "symbol": "resistor.iec",
+      "x": 580,
+      "y": 180,
+      "rotation": 0,
+      "pins": { "a": "CH0", "b": "LED0_A" },
+      "params": { "resistance": 330 }
+    },
+    {
+      "id": "D1",
+      "component": "led",
+      "symbol": "led.iec",
+      "x": 920,
+      "y": 180,
+      "rotation": 0,
+      "pins": { "anode": "LED0_A", "cathode": "GND" },
+      "params": { "forward_voltage_v": 2.0 }
+    },
+    {
+      "id": "R2",
+      "component": "resistor",
+      "symbol": "resistor.iec",
+      "x": 580,
+      "y": 340,
+      "rotation": 0,
+      "pins": { "a": "CH1", "b": "LED1_A" },
+      "params": { "resistance": 330 }
+    },
+    {
+      "id": "D2",
+      "component": "led",
+      "symbol": "led.iec",
+      "x": 920,
+      "y": 340,
+      "rotation": 0,
+      "pins": { "anode": "LED1_A", "cathode": "GND" },
+      "params": { "forward_voltage_v": 2.0 }
+    },
+    {
+      "id": "R3",
+      "component": "resistor",
+      "symbol": "resistor.iec",
+      "x": 580,
+      "y": 500,
+      "rotation": 0,
+      "pins": { "a": "CH2", "b": "LED2_A" },
+      "params": { "resistance": 330 }
+    },
+    {
+      "id": "D3",
+      "component": "led",
+      "symbol": "led.iec",
+      "x": 920,
+      "y": 500,
+      "rotation": 0,
+      "pins": { "anode": "LED2_A", "cathode": "GND" },
+      "params": { "forward_voltage_v": 2.0 }
+    },
+    {
+      "id": "R4",
+      "component": "resistor",
+      "symbol": "resistor.iec",
+      "x": 580,
+      "y": 660,
+      "rotation": 0,
+      "pins": { "a": "CH3", "b": "LED3_A" },
+      "params": { "resistance": 330 }
+    },
+    {
+      "id": "D4",
+      "component": "led",
+      "symbol": "led.iec",
+      "x": 920,
+      "y": 660,
+      "rotation": 0,
+      "pins": { "anode": "LED3_A", "cathode": "GND" },
+      "params": { "forward_voltage_v": 2.0 }
+    }
+  ],
+  "nets": {
+    "V33": ["V1.pos", "U1.VDD"],
+    "GND": ["V1.neg", "U1.GND", "D1.cathode", "D2.cathode", "D3.cathode", "D4.cathode"],
+    "CH0": ["U1.PC13", "R1.a"],
+    "LED0_A": ["R1.b", "D1.anode"],
+    "CH1": ["U1.PB12", "R2.a"],
+    "LED1_A": ["R2.b", "D2.anode"],
+    "CH2": ["U1.PB13", "R3.a"],
+    "LED2_A": ["R3.b", "D3.anode"],
+    "CH3": ["U1.PB0", "R4.a"],
+    "LED3_A": ["R4.b", "D4.anode"]
+  },
+  "values": {},
+  "io_v": 3.3
+}

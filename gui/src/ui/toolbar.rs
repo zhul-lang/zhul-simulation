@@ -32,7 +32,12 @@ impl Editor {
                     .child(self.action_button(self.t("删除"), Some(gpui_kit::assets::IconName::Trash), cx, |this, cx| this.delete_selected(cx)))
                     .child(div().w(px(1.0)).h(px(18.0)).bg(rgb(t::LINE2())).mx_1())
                     .child(self.action_button(self.t("保存"), Some(gpui_kit::assets::IconName::Save), cx, |this, cx| this.save(cx)))
-                    .child(self.action_button(self.t("导出网表"), Some(gpui_kit::assets::IconName::FileText), cx, |this, cx| this.export(cx))),
+                    .child(self.action_button(self.t("导出网表"), Some(gpui_kit::assets::IconName::FileText), cx, |this, cx| this.export(cx)))
+                    .child(div().w(px(1.0)).h(px(18.0)).bg(rgb(t::LINE2())).mx_1())
+                    .child(self.action_button(self.t("示例"), Some(gpui_kit::assets::IconName::FolderOpen), cx, |this, cx| {
+                        this.examples_open = !this.examples_open;
+                        cx.notify();
+                    })),
             )
             .child(
                 div()
@@ -52,5 +57,46 @@ impl Editor {
             )
     }
 
-
+    pub(crate) fn examples_dropdown(&mut self, cx: &mut Context<Self>) -> impl IntoElement {
+        const EXAMPLES: &[(&str, &str, &str)] = &[
+            ("STM32 流水灯", "examples/stm32-chaser/circuit.zsch.json", "STM32F103C8T6 · 4×LED · main.zl + app.hex"),
+            ("STM32 + SSD1306 OLED", "examples/stm32-ssd1306/circuit.zsch.json", "STM32F103C8T6 · I²C · main.zl + app.hex"),
+            ("ESP32-S3 GPIO45 闪烁", "examples/esp32s3-blink/circuit.zsch.json", "ESP32-S3 · Xtensa · main.zl + app.hex"),
+            ("AVR ADC 采样", "examples/avr-adc/circuit.zsch.json", "ATmega328P · RC + ADC0 · main.zl + adc.hex"),
+            ("8051 基础 LED", "gui/scenes/led.zsch.json", "STC8H8K64U · GPIO · led.zsch.json"),
+        ];
+        let mut col = div().flex().flex_col().py_1();
+        for &(title, path, sub) in EXAMPLES {
+            let disp = self.t(title);
+            let disp2 = disp.clone();
+            col = col.child(
+                div()
+                    .px_3()
+                    .py_1()
+                    .flex()
+                    .flex_col()
+                    .cursor(gpui_kit::CursorStyle::PointingHand)
+                    .hover(|s| s.bg(rgb(t::BG3())))
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(move |this, _ev: &MouseDownEvent, _w, cx| {
+                            this.open_example(path, &disp2, cx);
+                        }),
+                    )
+                    .child(div().text_size(px(t::fs(t::FS_SM))).text_color(rgb(t::TEXT())).child(disp))
+                    .child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT3())).child(sub)),
+            );
+        }
+        div()
+            .absolute()
+            .left(px(540.0))
+            .top(px(t::CANVAS_Y))
+            .w(px(290.0))
+            .rounded(px(t::R_MD))
+            .bg(rgb(t::BG2()))
+            .border_1()
+            .border_color(rgb(t::LINE2()))
+            .shadow_lg()
+            .child(col)
+    }
 }

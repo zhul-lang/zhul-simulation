@@ -1,0 +1,10 @@
+[package]
+name        = "esp32s3-blink"
+version     = "0.1.0"
+kind        = "app"
+description = "ESP32-S3 (Xtensa LX7) GPIO45 LED 闪烁 + UART0 控制台输出"
+license     = "MIT OR Apache-2.0"
+zl          = ">=0.3.0"
+
+[dependencies]
+"espressif/esp32s3" = { path = "../../../zhul/packages/chip/espressif/esp32s3" }

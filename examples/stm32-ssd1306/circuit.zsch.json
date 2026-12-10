@@ -1,0 +1,85 @@
+{
+  "format": "zsch/1",
+  "sheet": {
+    "w": 1160,
+    "h": 820,
+    "grid": 20,
+    "symbol_scale": 4.0
+  },
+  "elements": [
+    {
+      "id": "V1",
+      "component": "dc-source",
+      "symbol": "dc_source.iec",
+      "x": 160,
+      "y": 100,
+      "rotation": 0,
+      "pins": { "pos": "V33", "neg": "GND" },
+      "params": { "voltage": 3.3 }
+    },
+    {
+      "id": "R1",
+      "component": "resistor",
+      "symbol": "resistor.iec",
+      "x": 540,
+      "y": 100,
+      "rotation": 0,
+      "pins": { "a": "V33", "b": "I2C_SCL" },
+      "params": { "resistance": 4700 }
+    },
+    {
+      "id": "R2",
+      "component": "resistor",
+      "symbol": "resistor.iec",
+      "x": 540,
+      "y": 240,
+      "rotation": 0,
+      "pins": { "a": "V33", "b": "I2C_SDA" },
+      "params": { "resistance": 4700 }
+    },
+    {
+      "id": "U1",
+      "component": "mcu.stm32f103c8t6",
+      "symbol": "mcu.box",
+      "x": 200,
+      "y": 500,
+      "rotation": 0,
+      "pins": {
+        "VDD": "V33",
+        "GND": "GND",
+        "PB6": "I2C_SCL",
+        "PB7": "I2C_SDA"
+      },
+      "pin_drives": {
+        "PB6": "opendrain_high",
+        "PB7": "opendrain_high"
+      },
+      "firmware": "firmware/app.hex"
+    },
+    {
+      "id": "U2",
+      "component": "ssd1306",
+      "symbol": "ssd1306.module",
+      "x": 860,
+      "y": 500,
+      "rotation": 0,
+      "pins": {
+        "scl": "I2C_SCL",
+        "sda": "I2C_SDA",
+        "vcc": "V33",
+        "gnd": "GND"
+      },
+      "params": {
+        "address": 60
+      }
+    }
+  ],
+  "nets": {
+    "V33": ["V1.pos", "R1.a", "R2.a", "U1.VDD", "U2.vcc"],
+    "GND": ["V1.neg", "U1.GND", "U2.gnd"],
+    "I2C_SCL": ["U1.PB6", "R1.b", "U2.scl"],
+    "I2C_SDA": ["U1.PB7", "R2.b", "U2.sda"]
+  },
+  "values": {},
+  "io_v": 3.3
+}

@@ -1,0 +1,41 @@
+{
+  "format": "znet/1",
+  "ground": "GND",
+  "io_v": 3.3,
+  "elements": [
+    {
+      "id": "V1",
+      "kind": "vsource",
+      "pins": [
+        "V33",
+        "GND"
+      ],
+      "voltage_v": 3.3
+    },
+    {
+      "id": "R1",
+      "kind": "resistor",
+      "pins": [
+        "LED_DRV",
+        "LED_A"
+      ],
+      "resistance_ohm": 330.0
+    },
+    {
+      "id": "D1",
+      "kind": "led",
+      "pins": [
+        "LED_A",
+        "GND"
+      ],
+      "forward_voltage_v": 2.0
+    }
+  ],
+  "pins": [
+    {
+      "id": "GPIO45",
+      "node": "LED_DRV",
+      "drive": "pushpull_high"
+    }
+  ]
+}

@@ -97,6 +97,12 @@ static EN: &[(&str, &str)] = &[
     ("未加载固件", "No firmware loaded"),
     ("上传 .hex/.bin", "Upload .hex/.bin"),
     ("运行仿真", "Run Sim"),
+    ("示例", "Examples"),
+    ("STM32 流水灯", "STM32 LED Chaser"),
+    ("STM32 + SSD1306 OLED", "STM32 + SSD1306 OLED"),
+    ("ESP32-S3 GPIO45 闪烁", "ESP32-S3 GPIO45 Blink"),
+    ("AVR ADC 采样", "AVR ADC Sampling"),
+    ("8051 基础 LED", "8051 Basic LED"),
 ];
 
 pub fn t(lang: Lang, zh: &str) -> String {
@@ -286,6 +292,7 @@ pub const MESSAGE_PHRASES: &[(&str, &str)] = &[
     ("已放置 ", "Placed "),
     ("已切换芯片型号：", "Switched MCU model: "),
     ("已加载固件 ", "Loaded firmware "),
+    ("已加载示例 ", "Loaded example "),
     ("请先上传固件文件（.hex / .bin / .elf）", "Upload a firmware file (.hex / .bin / .elf) first"),
     ("找不到固件文件：", "Firmware file not found: "),
     ("写出仿真网表失败：", "Failed to write simulation netlist: "),

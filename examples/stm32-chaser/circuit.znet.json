@@ -1,0 +1,110 @@
+{
+  "format": "znet/1",
+  "ground": "GND",
+  "io_v": 3.3,
+  "elements": [
+    {
+      "id": "V1",
+      "kind": "vsource",
+      "pins": [
+        "V33",
+        "GND"
+      ],
+      "voltage_v": 3.3
+    },
+    {
+      "id": "R1",
+      "kind": "resistor",
+      "pins": [
+        "CH0",
+        "LED0_A"
+      ],
+      "resistance_ohm": 330.0
+    },
+    {
+      "id": "D1",
+      "kind": "led",
+      "pins": [
+        "LED0_A",
+        "GND"
+      ],
+      "forward_voltage_v": 2.0
+    },
+    {
+      "id": "R2",
+      "kind": "resistor",
+      "pins": [
+        "CH1",
+        "LED1_A"
+      ],
+      "resistance_ohm": 330.0
+    },
+    {
+      "id": "D2",
+      "kind": "led",
+      "pins": [
+        "LED1_A",
+        "GND"
+      ],
+      "forward_voltage_v": 2.0
+    },
+    {
+      "id": "R3",
+      "kind": "resistor",
+      "pins": [
+        "CH2",
+        "LED2_A"
+      ],
+      "resistance_ohm": 330.0
+    },
+    {
+      "id": "D3",
+      "kind": "led",
+      "pins": [
+        "LED2_A",
+        "GND"
+      ],
+      "forward_voltage_v": 2.0
+    },
+    {
+      "id": "R4",
+      "kind": "resistor",
+      "pins": [
+        "CH3",
+        "LED3_A"
+      ],
+      "resistance_ohm": 330.0
+    },
+    {
+      "id": "D4",
+      "kind": "led",
+      "pins": [
+        "LED3_A",
+        "GND"
+      ],
+      "forward_voltage_v": 2.0
+    }
+  ],
+  "pins": [
+    {
+      "id": "PC13",
+      "node": "CH0",
+      "drive": "pushpull_high"
+    },
+    {
+      "id": "PB12",
+      "node": "CH1",
+      "drive": "pushpull_low"
+    },
+    {
+      "id": "PB13",
+      "node": "CH2",
+      "drive": "pushpull_low"
+    },
+    {
+      "id": "PB0",
+      "node": "CH3",
+      "drive": "pushpull_low"
+    }
+  ]
+}

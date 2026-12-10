@@ -67,6 +67,8 @@ pub struct Editor {
     pub(crate) wave_panel: bool,
     /// 最近一次 MCU 固件仿真的执行摘要
     pub(crate) firmware_summary: Option<String>,
+    /// 示例下拉菜单开关
+    pub(crate) examples_open: bool,
     /// 层级图纸返回栈：(父场景路径, 父场景)
     pub(crate) sheet_stack: Vec<(std::path::PathBuf, Scene)>,
     /// 选中的总线
@@ -200,6 +202,7 @@ impl Editor {
             probes: Vec::new(),
             wave_panel: std::env::var("ZS_GUI_WAVES").map(|v| v != "0").unwrap_or(true),
             firmware_summary: None,
+            examples_open: false,
             sheet_stack: Vec::new(),
             selected_bus: None,
             last_autosave: None,
@@ -338,6 +341,7 @@ impl Render for Editor {
         let rename = if self.renaming_net.is_some() { Some(self.rename_panel(cx)) } else { None };
         let find = if self.find_open { Some(self.find_panel(cx)) } else { None };
         let settings = if self.settings_open { Some(self.settings_panel(cx)) } else { None };
+        let examples = if self.examples_open { Some(self.examples_dropdown(cx)) } else { None };
         div()
             .size_full()
             .relative()
@@ -369,5 +373,6 @@ impl Render for Editor {
             .children(rename)
             .children(find)
             .children(settings)
+            .children(examples)
     }
 }

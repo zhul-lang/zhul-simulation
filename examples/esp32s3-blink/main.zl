@@ -1,0 +1,13 @@
+// ESP32-S3 (Xtensa LX7) GPIO45 LED 闪烁 + UART0 输出 "S3-OK\r\n"。
+// 编译：zl build --target espressif/xtensa-lx7 examples/esp32s3-blink/main.zl
+import "espressif/esp32s3" as chip
+
+periph led:     Gpio.Output on chip.gpio45
+periph console: Uart(baud = 115_200) on chip.u0txd
+
+fn main() {
+  console.write("S3-OK\r\n")
+  led.high()
+  led.low()
+  led.high()
+}

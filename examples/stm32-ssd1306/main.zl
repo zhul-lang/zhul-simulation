@@ -1,0 +1,26 @@
+// STM32F103C8T6 + SSD1306 OLED (128x64, I2C 0x3C)：上电初始化 → 清屏 → 显示 "HELLO"。
+// 编译：zl build --target thumbv7m-none-eabi --backend zl examples/stm32-ssd1306/main.zl
+import "solomon/ssd1306" as oled
+import "st/stm32f103c8t6" as chip
+
+periph bus: I2c.Master(speed = Fast) on chip.pb6
+
+state Display = {
+  buf: u8[16] = [0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8],
+  msg: u8[5] = [0x48u8, 0x45u8, 0x4Cu8, 0x4Cu8, 0x4Fu8],
+  code: u8 = 0
+}
+
+fn hello() -> u8 {
+  let rc: u8 = oled.init(bus, oled.ADDR_3C)
+  if rc == oled.OK { rc = oled.clear(bus, oled.ADDR_3C, state.buf) } else { }
+  for i in 0u8..5u8 {
+    let c: u8 = oled.putc(bus, oled.ADDR_3C, state.msg[i])
+    if c != oled.OK and rc == oled.OK { rc = c } else { }
+  }
+  rc
+}
+
+fn main() {
+  state.code = hello()
+}
