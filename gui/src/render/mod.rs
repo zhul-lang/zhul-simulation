@@ -1,5 +1,6 @@
 //! 渲染层：Prim 指令、场景编译、标尺、SVG 预览、PDF 导出。
 
+pub mod components;
 pub mod label_layout;
 pub mod pdf;
 pub mod pixel_diff;

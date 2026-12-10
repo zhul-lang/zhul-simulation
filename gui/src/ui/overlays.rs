@@ -53,7 +53,11 @@ impl Editor {
                     }
                     this.context_menu = None;
                 }))
-                .child(self.menu_item(self.t("删除连线"), "Del", cx, |this, cx| {
+                .child(self.menu_item(self.t("删除此段连线"), "Del", cx, |this, cx| {
+                    this.delete_selected_segment(cx);
+                    this.context_menu = None;
+                }))
+                .child(self.menu_item(self.t("删除整条连线"), "Shift+Del", cx, |this, cx| {
                     this.delete_selected_nets(cx);
                     this.context_menu = None;
                 }));

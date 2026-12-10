@@ -7,7 +7,7 @@ use gpui_kit::{point, px, rgb, PathBuilder, Rgba, Window};
 
 use crate::model::routing::{crossing_hops, Seg};
 use crate::model::library::builtin_mcu_symbol;
-use crate::model::{rotate, Layer, Library, Scene, Symbol};
+use crate::model::{Library, Scene, Symbol};
 use crate::theme as t;
 
 #[derive(Clone, Debug)]
@@ -54,7 +54,7 @@ pub struct PrimsInput<'a> {
 }
 
 pub fn build_base_prims(inp: &PrimsInput<'_>) -> Vec<Prim> {
-    let PrimsInput { lib, scene, cam, zoom, values, pins: _, nodes, .. } = *inp;
+    let PrimsInput { lib, scene, cam, zoom, values, pins, nodes, .. } = *inp;
 
     // 借用组件包符号；MCU 没有组件包时用内置方块符号兜底（极少）
     let sym_of = |el: &crate::model::Element| -> std::borrow::Cow<'_, Symbol> {
@@ -80,43 +80,60 @@ pub fn build_base_prims(inp: &PrimsInput<'_>) -> Vec<Prim> {
     // 画布底
     out.push(Prim::Rect { x: t::CANVAS_X, y: t::CANVAS_Y, w: t::CANVAS_W, h: t::CANVAS_H, color: rgb(t::BG2()) });
 
-    // 网格：20 主网格 + 100 粗网格（可关闭）
+    // 现代点阵画布网格（Figma / Flux.ai 风格）：细腻点阵 + 极轻主参考线
     if !inp.show_grid {
         // 直接跳过网格绘制
     } else {
-    let mut minor = scene.sheet.grid.max(1.0);
-    while minor * zoom < 8.0 {
-        minor *= 5.0;
-    }
-    let major = minor * 5.0;
-    let w0 = s2w((t::CANVAS_X, t::CANVAS_Y));
-    let w1 = s2w((t::CANVAS_X + t::CANVAS_W, t::CANVAS_Y + t::CANVAS_H));
-    let mut x = (w0.0 / minor).floor() * minor;
-    while x < w1.0 {
-        let sx = w2s((x, 0.0)).0;
-        let is_major = ((x / major).round() * major - x).abs() < 0.01;
-        out.push(Prim::Stroke {
-            pts: vec![(sx, t::CANVAS_Y + t::RULER), (sx, t::CANVAS_Y + t::CANVAS_H)],
-            w: 1.0,
-            color: rgb(if is_major { t::GRID_MAJOR() } else { t::GRID_MINOR() }),
-            dashed: false,
-            closed: false,
-        });
-        x += minor;
-    }
-    let mut y = (w0.1 / minor).floor() * minor;
-    while y < w1.1 {
-        let sy = w2s((0.0, y)).1;
-        let is_major = ((y / major).round() * major - y).abs() < 0.01;
-        out.push(Prim::Stroke {
-            pts: vec![(t::CANVAS_X + t::RULER, sy), (t::CANVAS_X + t::CANVAS_W, sy)],
-            w: 1.0,
-            color: rgb(if is_major { t::GRID_MAJOR() } else { t::GRID_MINOR() }),
-            dashed: false,
-            closed: false,
-        });
-        y += minor;
-    }
+        let mut minor = scene.sheet.grid.max(1.0);
+        while minor * zoom < 14.0 {
+            minor *= 2.0;
+        }
+        let major = minor * 5.0;
+        let w0 = s2w((t::CANVAS_X, t::CANVAS_Y));
+        let w1 = s2w((t::CANVAS_X + t::CANVAS_W, t::CANVAS_Y + t::CANVAS_H));
+        // 极轻主网格线
+        let mut major_col = rgb(t::GRID_MAJOR());
+        major_col.a = 0.45;
+        let mut gx = (w0.0 / major).floor() * major;
+        while gx < w1.0 {
+            let sx = w2s((gx, 0.0)).0;
+            out.push(Prim::Stroke {
+                pts: vec![(sx, t::CANVAS_Y + t::RULER), (sx, t::CANVAS_Y + t::CANVAS_H)],
+                w: 1.0,
+                color: major_col,
+                dashed: false,
+                closed: false,
+            });
+            gx += major;
+        }
+        let mut gy = (w0.1 / major).floor() * major;
+        while gy < w1.1 {
+            let sy = w2s((0.0, gy)).1;
+            out.push(Prim::Stroke {
+                pts: vec![(t::CANVAS_X + t::RULER, sy), (t::CANVAS_X + t::CANVAS_W, sy)],
+                w: 1.0,
+                color: major_col,
+                dashed: false,
+                closed: false,
+            });
+            gy += major;
+        }
+        // 细腻交点点阵
+        let mut dot_col = rgb(t::LINE2());
+        dot_col.a = 0.45;
+        let mut x = (w0.0 / minor).floor() * minor;
+        while x < w1.0 {
+            let sx = w2s((x, 0.0)).0;
+            let mut y = (w0.1 / minor).floor() * minor;
+            while y < w1.1 {
+                let sy = w2s((0.0, y)).1;
+                if sx >= t::CANVAS_X + t::RULER && sy >= t::CANVAS_Y + t::RULER {
+                    out.push(Prim::Rect { x: sx - 0.8, y: sy - 0.8, w: 1.6, h: 1.6, color: dot_col });
+                }
+                y += minor;
+            }
+            x += minor;
+        }
     }
 
     // ── 连线（正交路由 + 交叉跳线 + 选中/悬停高亮）────────────────────
@@ -152,11 +169,19 @@ pub fn build_base_prims(inp: &PrimsInput<'_>) -> Vec<Prim> {
         let a = w2s(seg.a);
         let b = w2s(seg.b);
         let mut color = net_color(&seg.net);
-        if let Some(v) = nodes.get(&seg.net) {
+        let mut energized = false;
+        if let Some(&v) = nodes.get(&seg.net) {
             let io = scene.io_v.unwrap_or(3.3).max(0.1);
-            color.a = (0.30 + 0.70 * (v / io).clamp(0.0, 1.0)) as f32;
+            let ratio = (v / io).clamp(0.0, 1.0) as f32;
+            color.a = 0.36 + 0.64 * ratio;
+            energized = v > 0.5;
         }
-        out.push(Prim::Stroke { pts: vec![a, b], w: 2.0, color, dashed: false, closed: false });
+        if energized {
+            let mut glow = color;
+            glow.a = 0.16;
+            out.push(Prim::Stroke { pts: vec![a, b], w: 6.0, color: glow, dashed: false, closed: false });
+        }
+        out.push(Prim::Stroke { pts: vec![a, b], w: 2.2, color, dashed: false, closed: false });
     }
     // 交叉跳线：不同网正交相交处，用背景色"打断"水平线再画半圆
     let t_hop = std::time::Instant::now();
@@ -194,115 +219,27 @@ pub fn build_base_prims(inp: &PrimsInput<'_>) -> Vec<Prim> {
             }
         }
     }
-    // 元件（分层渲染：主体填充 → 发光光晕 → 符号描边 → IC 细节 → 引脚线与端头焊盘）
-    for (i, el) in scene.elements.iter().enumerate() {
+    // 元件（委托给 render::components 现代化分层渲染器）
+    for el in &scene.elements {
         let sym = sym_of(el);
         if !visible(el.bbox(&sym, scale)) {
             continue;
         }
-        // 1. 封闭主体填充：让元器件从网格背景中清晰浮起，不再是空心线框
-        for g in &sym.graphic {
-            if g.points.len() >= 3 && g.closed && g.layer == Layer::Body {
-                let pts: Vec<(f32, f32)> = g.points.iter().map(|p| w2s(el.to_world(*p, scale))).collect();
-                let mut fill_col = match el.component.as_str() {
-                    "mcu" => rgb(t::MCU_FILL()),
-                    "dc-source" => {
-                        let mut c = rgb(t::POWER());
-                        c.a = 0.10;
-                        c
-                    }
-                    "led" => {
-                        let mut c = rgb(t::LED());
-                        c.a = 0.12;
-                        c
-                    }
-                    _ => rgb(t::COMP_FILL()),
-                };
-                if el.component != "dc-source" && el.component != "led" {
-                    fill_col.a = 0.88;
-                }
-                out.push(Prim::Fill { pts, color: fill_col });
-            }
-        }
-        // 2. LED 仿真亮度：三层径向柔光晕（外晕 + 中光 + 亮核）
         let reading = values
             .and_then(|m| m.get(&el.id).copied())
             .or_else(|| scene.values.get(&el.id).map(|v| (v.voltage_v as f64, v.current_a as f64, v.brightness.map(|b| b as f64))));
-        if let Some((_, _, Some(b))) = reading {
-            let bf = (b as f32).clamp(0.0, 1.0);
-            let c = w2s(el.to_world((0.0, 0.0), scale));
-            for (r_mul, alpha) in [
-                (16.0 + 34.0 * bf, 0.06 + 0.14 * bf),
-                (10.0 + 22.0 * bf, 0.12 + 0.24 * bf),
-                (5.0 + 10.0 * bf, 0.24 + 0.44 * bf),
-            ] {
-                let mut col = rgb(t::LED());
-                col.a = alpha;
-                out.push(Prim::Fill { pts: circle_pts(c, r_mul * zoom, 28), color: col });
-            }
-        }
-        // 3. 符号图形描边与内部文字
-        for g in &sym.graphic {
-            if g.points.len() < 2 {
-                continue;
-            }
-            let color = match g.layer {
-                Layer::Body => rgb(t::BODY()),
-                Layer::Background => rgb(t::LINE2()),
-                Layer::Foreground => rgb(t::SIGNAL()),
-            };
-            let stroke_w = if g.layer == Layer::Body { 2.1 } else { 1.8 };
-            let pts: Vec<(f32, f32)> = g.points.iter().map(|p| w2s(el.to_world(*p, scale))).collect();
-            out.push(Prim::Stroke { pts, w: stroke_w, color, dashed: false, closed: g.closed });
-            if let Some(txt) = &g.text {
-                let p = w2s(el.to_world(g.text_at, scale));
-                out.push(Prim::Text { x: p.0, y: p.1, size: t::FS_BASE, color: rgb(t::TEXT()), text: txt.clone() });
-            }
-        }
-        // 4. MCU 封装细节：芯片内框线 + 左上角 Pin-1 方向圆点
-        if el.component == "mcu" {
-            let (x0, y0, x1, y1) = el.bbox(&sym, scale);
-            let pad = 6.0;
-            if x1 - x0 > pad * 3.0 && y1 - y0 > pad * 3.0 {
-                let ia = w2s((x0 + pad, y0 + pad));
-                let ib = w2s((x1 - pad, y1 - pad));
-                let mut inner = rgb(t::ACCENT());
-                inner.a = 0.28;
-                out.push(Prim::Stroke {
-                    pts: vec![(ia.0, ia.1), (ib.0, ia.1), (ib.0, ib.1), (ia.0, ib.1)],
-                    w: 1.0,
-                    color: inner,
-                    dashed: false,
-                    closed: true,
-                });
-                let notch = w2s((x0 + 16.0, y0 + 16.0));
-                out.push(Prim::Fill { pts: circle_pts(notch, 3.5 * zoom, 12), color: rgb(t::ACCENT()) });
-            }
-        }
-        // 5. 引脚短线与端头焊盘（已连网 = 实心网色焊点；未连网 = 空心端子圈）
-        for pin in &sym.pins {
-            if pin.hidden {
-                continue;
-            }
-            let len = if pin.length > 0.0 { pin.length } else { 12.0 };
-            let dir = rotate((len, 0.0), pin.rotation);
-            let a = w2s(el.to_world(pin.at, scale));
-            let b = w2s(el.to_world((pin.at.0 + dir.0, pin.at.1 + dir.1), scale));
-            let attached_net = pin_net.get(&(el.id.as_str(), pin.id.as_str())).copied();
-            let pin_col = attached_net.map(net_color).unwrap_or_else(|| rgb(t::PIN_PAD()));
-            out.push(Prim::Stroke { pts: vec![a, b], w: 2.0, color: pin_col, dashed: false, closed: false });
-            if let Some(net) = attached_net {
-                out.push(Prim::Fill { pts: circle_pts(a, 2.8 * zoom, 12), color: net_color(net) });
-            } else {
-                let r = 3.0 * zoom;
-                out.push(Prim::Fill { pts: circle_pts(a, r, 12), color: rgb(t::BG2()) });
-                out.push(Prim::Stroke { pts: circle_pts(a, r, 12), w: 1.4, color: rgb(t::PIN_PAD()), dashed: false, closed: true });
-            }
-            if el.component == "mcu" {
-                out.push(Prim::Text { x: a.0 + 4.0, y: a.1 - 4.0, size: t::FS_XS, color: rgb(t::TEXT2()), text: pin.id.clone() });
-            }
-        }
-        let _ = i;
+        crate::render::components::emit_component_prims(
+            &mut out,
+            el,
+            &sym,
+            lib,
+            scale,
+            zoom,
+            &w2s,
+            reading,
+            pins,
+            &pin_net,
+        );
     }
     // 子图（层级图纸）：矩形 + 标题条 + 端口
     for sh in &scene.subsheets {
@@ -670,5 +607,16 @@ mod component_render_tests {
         assert_eq!(format_si(10_000.0, "Ω"), "10 kΩ");
         assert_eq!(format_si(100e-9, "F"), "100 nF");
         assert_eq!(format_si(3.3, "V"), "3.3 V");
+    }
+
+    #[test]
+    fn resistor_color_bands_match_iec_code() {
+        use crate::render::components::resistor_color_bands;
+        // 330 Ω = 橙(3) 橙(3) 棕(×10^1) 金
+        assert_eq!(resistor_color_bands(330.0), [0xf97316, 0xf97316, 0x92400e, 0xeab308]);
+        // 10 kΩ = 棕(1) 黑(0) 橙(×10^3) 金
+        assert_eq!(resistor_color_bands(10_000.0), [0x92400e, 0x1f2937, 0xf97316, 0xeab308]);
+        // 4.7 kΩ = 黄(4) 紫(7) 红(×10^2) 金
+        assert_eq!(resistor_color_bands(4_700.0), [0xeab308, 0xa855f7, 0xef4444, 0xeab308]);
     }
 }

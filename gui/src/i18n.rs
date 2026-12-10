@@ -41,7 +41,7 @@ static EN: &[(&str, &str)] = &[
     // 帮助/右键
     ("快捷键", "Shortcuts"), ("快捷键帮助", "Keyboard shortcuts"),
     ("重命名连线", "Rename net"), ("自动布线（A*）", "Auto-route (A*)"), ("复制", "Duplicate"), ("全选", "Select all"),
-    ("删除元件", "Delete element"), ("删除连线", "Delete wire"), ("取消", "Cancel"),
+    ("删除元件", "Delete element"), ("删除连线", "Delete wire"), ("删除此段连线", "Delete segment"), ("删除整条连线", "Delete entire net"), ("取消", "Cancel"),
     ("确定", "OK"), ("重命名", "Rename"), ("当前", "current"),
     // 快捷键面板分组/动作
     ("工具", "Tools"), ("视图", "View"), ("编辑", "Edit"),

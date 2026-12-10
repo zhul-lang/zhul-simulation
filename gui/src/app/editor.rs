@@ -40,6 +40,8 @@ pub struct Editor {
     pub(crate) playing: bool,
     /// 当前选中的网（连线，可多选）
     pub(crate) selected_nets: Vec<String>,
+    /// 当前点中的具体单段连线：(网名, 起点, 终点)，用于单段高亮与单段删除
+    pub(crate) selected_seg: Option<(String, (f32, f32), (f32, f32))>,
     /// 光标悬停的网（预高亮）
     pub(crate) hover_net: Option<String>,
     /// 光标悬停的引脚世界坐标（吸附环）
@@ -186,6 +188,7 @@ impl Editor {
             wire_from: None,
             wire_route_cache: Default::default(),
             selected_nets: Vec::new(),
+            selected_seg: None,
             prim_cache: crate::app::render_cache::PrimsCache::new(),
             seg_cache: Default::default(),
             seg_index_cache: Default::default(),

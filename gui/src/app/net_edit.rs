@@ -107,8 +107,61 @@ impl Editor {
         cx.notify();
     }
 
+    /// 仅删除当前点中的单段连线（多端网只断开该分支引脚，保留其余连接；两端网则移除该连线；一步可撤销）。
+    pub(crate) fn delete_selected_segment(&mut self, cx: &mut Context<Self>) {
+        let Some((net, sa, sb)) = self.selected_seg.take() else {
+            self.delete_selected_nets(cx);
+            return;
+        };
+        let Some(refs) = self.scene.nets.get(&net).cloned() else {
+            self.selected_nets.retain(|n| n != &net);
+            cx.notify();
+            return;
+        };
+        if refs.len() <= 2 {
+            self.selected_nets = vec![net];
+            self.delete_selected_nets(cx);
+            return;
+        }
+        // 多端网：优先找直接落在该线段端点（sa / sb）的引脚；否则取距该段中点最近的引脚
+        let mid = ((sa.0 + sb.0) * 0.5, (sa.1 + sb.1) * 0.5);
+        let dist2 = |a: (f32, f32), b: (f32, f32)| (a.0 - b.0).powi(2) + (a.1 - b.1).powi(2);
+        let target_ref = refs
+            .iter()
+            .filter_map(|r| {
+                let p = self.pin_world_ref(r)?;
+                let end_d = dist2(p, sa).min(dist2(p, sb));
+                let mid_d = dist2(p, mid);
+                let score = if end_d < 9.0 { end_d } else { 1e6 + mid_d };
+                Some((score, r.clone()))
+            })
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+            .map(|(_, r)| r);
+        let Some(r) = target_ref else {
+            self.selected_nets = vec![net];
+            self.delete_selected_nets(cx);
+            return;
+        };
+        let before = self.wiring();
+        if !crate::app::ops::detach_ref(&mut self.scene.nets, &net, &r) {
+            return;
+        }
+        self.scene.net_routes.remove(&net);
+        self.scene.net_trunks.remove(&net);
+        if self.scene.nets.get(&net).map(|v| v.len()).unwrap_or(0) >= 3
+            && self.wire_style != crate::app::types::WireStyle::FortyFive
+        {
+            self.ensure_trunk(&net);
+        }
+        self.selected_nets.retain(|n| n != &net);
+        self.commit_wiring(before, cx);
+        self.status = format!("已脱线：{r} 从网 {net} 断开");
+        cx.notify();
+    }
+
     /// 删除选中的连线（支持多选，一次撤销）。
     pub(crate) fn delete_selected_nets(&mut self, cx: &mut Context<Self>) {
+        self.selected_seg = None;
         let nets = std::mem::take(&mut self.selected_nets);
         if nets.is_empty() {
             return;

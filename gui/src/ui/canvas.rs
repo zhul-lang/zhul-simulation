@@ -56,20 +56,27 @@ impl Editor {
                 out.push((pc.0 - v_half, pc.1 - 7.0, val_txt, t::TEXT2(), t::FS_XS, false, None));
             }
             if let Some(v) = values.get(&el.id) {
+                let active = v.1.abs() > 1e-5 || v.2.unwrap_or(0.0) > 0.01;
+                let dot = if active { "● " } else { "○ " };
                 let txt = match v.2 {
-                    Some(b) => format!("{:.2} V · {:.2} mA · {:.0}%", v.0, v.1 * 1000.0, b * 100.0),
-                    None => format!("{:.2} V · {:.2} mA", v.0, v.1 * 1000.0),
+                    Some(b) => format!("{dot}{:.2} V · {:.2} mA · {:.0}%", v.0, v.1 * 1000.0, b * 100.0),
+                    None => format!("{dot}{:.2} V · {:.2} mA", v.0, v.1 * 1000.0),
+                };
+                let color = if active {
+                    if v.2.is_some() { t::LED() } else { t::OK() }
+                } else {
+                    t::TEXT3()
                 };
                 let pb = rel(self.w2s((el.x, y1)));
-                let v_half = txt.chars().count() as f32 * 3.2;
-                out.push((pb.0 - v_half, pb.1 + 10.0, txt, t::LED(), t::FS_SM, true, None));
+                let v_half = txt.chars().count() as f32 * 3.1;
+                out.push((pb.0 - v_half, pb.1 + 12.0, txt, color, t::FS_XS, true, None));
             }
-            // MCU 引脚：电压/电平（有快照时显示求解值）
+            // MCU 引脚：电压/电平（放在引脚内侧下方，与 Pin-1 圆点零重叠）
             if el.component == "mcu" {
                 for pin in &sym.pins {
                     let p = rel(self.w2s(el.to_world(pin.at, scale)));
                     let label = match self.sample().and_then(|s| s.pins.get(&pin.id)) {
-                        Some((v, level)) => format!("{} {:.3} V {level}", pin.id, v),
+                        Some((v, level)) => format!("{} · {:.2}V {level}", pin.id, v),
                         None => pin.id.clone(),
                     };
                     let color = match self.sample().and_then(|s| s.pins.get(&pin.id)) {
@@ -77,7 +84,7 @@ impl Editor {
                         Some((_, l)) if l == "low" => t::POWER(),
                         _ => t::TEXT2(),
                     };
-                    out.push((p.0 - 26.0, p.1 - 12.0, label, color, t::FS_XS, false, None));
+                    out.push((p.0 + 10.0, p.1 + 8.0, label, color, t::FS_XS, true, None));
                 }
             }
         }
@@ -247,7 +254,13 @@ impl Editor {
                 .text_color(rgb(color))
                 .child(txt);
             if chip {
-                el = el.px_1().rounded(px(3.0)).bg(rgb(t::BG2()));
+                el = el
+                    .px(px(5.0))
+                    .py(px(1.0))
+                    .rounded(px(4.0))
+                    .bg(rgb(t::BG1()))
+                    .border_1()
+                    .border_color(rgb(t::LINE()));
             }
             if let Some(net) = net {
                 let net2 = net.clone();
@@ -267,10 +280,12 @@ impl Editor {
                                 this.renaming_net = Some(net2.clone());
                                 this.rename_buffer = net2.clone();
                                 this.selected_nets = vec![net2.clone()];
+                                this.rename_anchor = this.overlay_label_position(&net2);
                                 this.status = this.t("重命名连线：输入新网名，回车确认");
                             } else {
                                 this.start_net_drag(net2.clone(), s, world, ev.modifiers.shift, cx);
                             }
+                            cx.stop_propagation();
                             cx.notify();
                         }),
                     );
@@ -331,7 +346,15 @@ impl Editor {
             v.extend(crate::render::ruler::ruler_prims(cam, zoom));
             v
         });
-        let overlay = crate::render::prim::build_overlay_prims(&inp);
+        let mut overlay = crate::render::prim::build_overlay_prims(&inp);
+        if let Some((_net, sa, sb)) = &self.selected_seg {
+            let a = self.w2s(*sa);
+            let b = self.w2s(*sb);
+            let mut halo = rgb(t::LED());
+            halo.a = 0.28;
+            overlay.push(crate::render::Prim::Stroke { pts: vec![a, b], w: 8.0, color: halo, dashed: false, closed: false });
+            overlay.push(crate::render::Prim::Stroke { pts: vec![a, b], w: 3.4, color: rgb(t::LED()), dashed: false, closed: false });
+        }
         if std::env::var("ZS_GUI_PERF_CACHE").is_ok() {
             eprintln!(
                 "cache: base {} prims · hits {} · misses {}",

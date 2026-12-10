@@ -61,6 +61,23 @@ impl Editor {
         best.map(|(_, n, r)| (n, r))
     }
 
+    /// 世界坐标处命中的具体线段（用于单段选中与单段删除）。
+    pub(crate) fn seg_at_world(&self, w: (f32, f32), tol: f32) -> Option<crate::model::routing::Seg> {
+        let segs = self.segs_shared();
+        let mut best: Option<(f32, crate::model::routing::Seg)> = None;
+        for s in segs.iter() {
+            let (vx, vy) = (s.b.0 - s.a.0, s.b.1 - s.a.1);
+            let l2 = vx * vx + vy * vy;
+            let t = if l2 > 1e-6 { (((w.0 - s.a.0) * vx + (w.1 - s.a.1) * vy) / l2).clamp(0.0, 1.0) } else { 0.0 };
+            let (px, py) = (s.a.0 + t * vx, s.a.1 + t * vy);
+            let d = ((w.0 - px).powi(2) + (w.1 - py).powi(2)).sqrt();
+            if d <= tol && best.as_ref().map(|b| d < b.0).unwrap_or(true) {
+                best = Some((d, s.clone()));
+            }
+        }
+        best.map(|(_, s)| s)
+    }
+
     /// 引脚引用的世界坐标（`ID.pin`）。
     pub(crate) fn pin_world_ref(&self, r: &str) -> Option<(f32, f32)> {
         let (id, pin) = r.split_once('.')?;

@@ -884,3 +884,35 @@ fn element_params_are_editable_resettable_and_undoable(cx: &mut TestAppContext) 
     // 撤销恢复场景原本的 330Ω 覆盖
     assert_eq!(editor2.read_with(&vcx2, |e, _| e.effective_param(idx2, "resistance")), Some(330.0));
 }
+
+#[gpui_kit::test]
+fn delete_single_segment_on_multi_pin_net_detaches_only_branch_and_is_undoable(cx: &mut TestAppContext) {
+    let (editor, mut vcx) = open(cx);
+    // 构造 3 引脚网 V33：V1.pos、R1.a、U1.P3.4（U1.P3.4 位于下方独立分支）
+    let branch_seg = editor.update(&mut vcx, |e, cx| {
+        e.scene.nets.entry("V33".into()).or_default().push("U1.P3.4".into());
+        e.ensure_trunk("V33");
+        cx.notify();
+        let u1_pos = e.pin_world_ref("U1.P3.4").expect("U1.P3.4 存在");
+        e.segs()
+            .into_iter()
+            .find(|s| {
+                s.net == "V33"
+                    && (((s.a.0 - u1_pos.0).hypot(s.a.1 - u1_pos.1) < 2.0)
+                        || ((s.b.0 - u1_pos.0).hypot(s.b.1 - u1_pos.1) < 2.0))
+            })
+            .expect("应存在连接到 U1.P3.4 的分支线段")
+    });
+    editor.update(&mut vcx, |e, cx| {
+        e.selected_nets = vec!["V33".into()];
+        e.selected_seg = Some((branch_seg.net.clone(), branch_seg.a, branch_seg.b));
+        e.delete_selected_segment(cx);
+    });
+    let remaining = editor.read_with(&vcx, |e, _| e.scene.nets.get("V33").cloned().unwrap_or_default());
+    assert_eq!(remaining.len(), 2, "删单段应只断开 1 个分支引脚，保留其余 2 个：{remaining:?}");
+    assert!(!remaining.contains(&"U1.P3.4".to_string()), "应断开 U1.P3.4");
+
+    vcx.simulate_keystrokes("cmd-z");
+    let restored = editor.read_with(&vcx, |e, _| e.scene.nets.get("V33").cloned().unwrap_or_default());
+    assert_eq!(restored.len(), 3, "一次 Cmd+Z 应完整恢复 3 引脚网");
+}

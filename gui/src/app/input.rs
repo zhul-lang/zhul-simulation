@@ -134,6 +134,7 @@ impl Editor {
             crate::app::interaction::Intent::Bus(i) => {
                 self.selected.clear();
                 self.selected_nets.clear();
+            self.selected_seg = None;
                 self.selected_bus = Some(i);
                 self.status = format!(
                     "选中总线 {}（Delete 删除）",
@@ -154,6 +155,7 @@ impl Editor {
                 if !shift {
                     self.selected.clear();
                     self.selected_nets.clear();
+            self.selected_seg = None;
                 }
                 self.drag_session = Some(DragSession::Element(Drag::new(DragKind::Rubber, s, w)));
                 cx.notify();
@@ -217,6 +219,10 @@ impl Editor {
     /// 开始拖线：记录按下点/原始折线/抓取方式（点击有死区，不会一按就飞）。
     pub(crate) fn start_net_drag(&mut self, net: String, s: (f32, f32), w: (f32, f32), shift: bool, cx: &mut Context<Self>) {
         self.selected.clear();
+        self.selected_seg = self
+            .seg_at_world(w, 8.0 / self.zoom)
+            .filter(|seg| seg.net == net)
+            .map(|seg| (seg.net, seg.a, seg.b));
         self.selected_nets = if shift {
             if let Some(pos) = self.selected_nets.iter().position(|n| n == &net) {
                 self.selected_nets.remove(pos);
@@ -300,9 +306,13 @@ impl Editor {
             Some(i) => {
                 self.selected = vec![i];
                 self.selected_nets.clear();
+            self.selected_seg = None;
             }
             None => {
                 self.selected_nets = self.net_at_world(w, 7.0).map(|n| vec![n]).unwrap_or_default();
+                self.selected_seg = self
+                    .seg_at_world(w, 8.0 / self.zoom)
+                    .map(|seg| (seg.net, seg.a, seg.b));
                 self.selected.clear();
             }
         }
@@ -431,7 +441,11 @@ impl Editor {
             if self.selected_bus.is_some() {
                 self.delete_selected_bus(cx);
             } else if !self.selected_nets.is_empty() {
-                self.delete_selected_nets(cx);
+                if self.selected_nets.len() == 1 && !m.shift && self.selected_seg.is_some() {
+                    self.delete_selected_segment(cx);
+                } else {
+                    self.delete_selected_nets(cx);
+                }
             } else {
                 self.delete_selected(cx);
             }
@@ -496,6 +510,7 @@ impl Editor {
         } else if k == "escape" {
             self.selected.clear();
             self.selected_nets.clear();
+            self.selected_seg = None;
             self.selected_bus = None;
             self.settings_open = false;
             self.tool = Tool::Select;
