@@ -59,7 +59,7 @@ pub fn export_znet_json(scene: &Scene, lib: &Library, io_v: f64) -> Result<Strin
     let mut elements = Vec::new();
     let mut pins = Vec::new();
     for el in &scene.elements {
-        if el.component == "mcu" {
+        if crate::model::mcu_catalog::is_mcu_component(&el.component) {
             for (pin, net) in &el.pins {
                 let drive = el.pin_drives.get(pin).cloned().unwrap_or_else(|| "highz".into());
                 pins.push(serde_json::json!({ "id": pin, "node": net, "drive": drive }));

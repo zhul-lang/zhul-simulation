@@ -15,7 +15,7 @@ pub fn prefix_for(component: &str) -> &'static str {
         "SW"
     } else if c.contains("ssd1306") || c.contains("display") || c.contains("oled") {
         "DS"
-    } else if c == "mcu" {
+    } else if c == "mcu" || c.starts_with("mcu.") {
         "U"
     } else {
         "X"

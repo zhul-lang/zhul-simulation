@@ -102,6 +102,7 @@ mod tests {
             pins: Default::default(),
             params: Default::default(),
             pin_drives: Default::default(),
+            firmware: None,
         };
         let mut scene = Scene {
             format: "zsch/1".into(),

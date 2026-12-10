@@ -1,0 +1,146 @@
+{
+  "format": "zsch/1",
+  "sheet": {
+    "w": 1120,
+    "h": 760,
+    "grid": 20,
+    "symbol_scale": 4.0
+  },
+  "elements": [
+    {
+      "id": "V1",
+      "component": "dc-source",
+      "symbol": "dc_source.iec",
+      "x": 140,
+      "y": 160,
+      "rotation": 0,
+      "pins": {
+        "pos": "VCC",
+        "neg": "GND"
+      },
+      "params": {
+        "voltage": 5.0
+      }
+    },
+    {
+      "id": "R1",
+      "component": "resistor",
+      "symbol": "resistor.iec",
+      "x": 400,
+      "y": 160,
+      "rotation": 0,
+      "pins": {
+        "a": "VCC",
+        "b": "ADC_IN"
+      },
+      "params": {
+        "resistance": 10000
+      }
+    },
+    {
+      "id": "R2",
+      "component": "resistor",
+      "symbol": "resistor.iec",
+      "x": 400,
+      "y": 360,
+      "rotation": 0,
+      "pins": {
+        "a": "ADC_IN",
+        "b": "GND"
+      },
+      "params": {
+        "resistance": 30000
+      }
+    },
+    {
+      "id": "C1",
+      "component": "capacitor",
+      "symbol": "capacitor.iec",
+      "x": 140,
+      "y": 360,
+      "rotation": 0,
+      "pins": {
+        "pos": "ADC_IN",
+        "neg": "GND"
+      },
+      "params": {
+        "capacitance": 1e-7
+      }
+    },
+    {
+      "id": "R3",
+      "component": "resistor",
+      "symbol": "resistor.iec",
+      "x": 700,
+      "y": 160,
+      "rotation": 0,
+      "pins": {
+        "a": "LED_DRV",
+        "b": "LED_A"
+      },
+      "params": {
+        "resistance": 330
+      }
+    },
+    {
+      "id": "D1",
+      "component": "led",
+      "symbol": "led.iec",
+      "x": 700,
+      "y": 360,
+      "rotation": 0,
+      "pins": {
+        "anode": "LED_A",
+        "cathode": "GND"
+      },
+      "params": {
+        "forward_voltage_v": 2.0
+      }
+    },
+    {
+      "id": "U1",
+      "component": "mcu.atmega328p",
+      "symbol": "mcu.box",
+      "x": 540,
+      "y": 580,
+      "rotation": 0,
+      "pins": {
+        "PC0": "ADC_IN",
+        "PB3": "LED_DRV"
+      },
+      "pin_drives": {
+        "PC0": "analog",
+        "PB3": "pushpull_high"
+      },
+      "firmware": "../../tests/e2e/t1-avr-adc/image/adc.hex"
+    }
+  ],
+  "nets": {
+    "VCC": [
+      "V1.pos",
+      "R1.a"
+    ],
+    "ADC_IN": [
+      "R1.b",
+      "R2.a",
+      "C1.pos",
+      "U1.PC0"
+    ],
+    "LED_DRV": [
+      "U1.PB3",
+      "R3.a"
+    ],
+    "LED_A": [
+      "R3.b",
+      "D1.anode"
+    ],
+    "GND": [
+      "V1.neg",
+      "R2.b",
+      "C1.neg",
+      "D1.cathode"
+    ]
+  },
+  "values": {},
+  "io_v": 5.0
+}

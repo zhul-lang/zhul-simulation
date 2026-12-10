@@ -25,7 +25,7 @@ pub fn net_pin_points(scene: &Scene, lib: &Library, nets: &[String]) -> Vec<(Str
             let Some(el) = by_id.get(id).map(|&i| &scene.elements[i]) else { continue };
             let sym: std::borrow::Cow<'_, crate::model::Symbol> = match lib.symbol_ref(el) {
                 Some(s) => std::borrow::Cow::Borrowed(s),
-                None => std::borrow::Cow::Owned(crate::model::library::builtin_mcu_symbol(&el.id)),
+                None => std::borrow::Cow::Owned(crate::model::library::builtin_mcu_symbol(el)),
             };
             if let Some(p) = el.pin_world(&sym, pin, scale) {
                 out.push((net.clone(), r.clone(), p));

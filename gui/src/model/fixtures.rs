@@ -39,6 +39,7 @@ pub fn perf_scene(roots: &std::path::Path, n: usize) -> (Library, Scene) {
             ]),
             params: Default::default(),
             pin_drives: Default::default(),
+            firmware: None,
         });
     }
     (lib, scene)

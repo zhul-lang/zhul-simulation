@@ -166,6 +166,7 @@ mod tests {
                 pins: Default::default(),
                 params: Default::default(),
                 pin_drives: Default::default(),
+                firmware: None,
             }],
             nets: Default::default(),
             values: Default::default(),

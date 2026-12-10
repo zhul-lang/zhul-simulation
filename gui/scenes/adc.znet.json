@@ -1,0 +1,73 @@
+{
+  "format": "znet/1",
+  "ground": "GND",
+  "io_v": 5.0,
+  "elements": [
+    {
+      "id": "V1",
+      "kind": "vsource",
+      "pins": [
+        "VCC",
+        "GND"
+      ],
+      "voltage_v": 5.0
+    },
+    {
+      "id": "R1",
+      "kind": "resistor",
+      "pins": [
+        "VCC",
+        "ADC_IN"
+      ],
+      "resistance_ohm": 10000.0
+    },
+    {
+      "id": "R2",
+      "kind": "resistor",
+      "pins": [
+        "ADC_IN",
+        "GND"
+      ],
+      "resistance_ohm": 30000.0
+    },
+    {
+      "id": "C1",
+      "kind": "capacitor",
+      "pins": [
+        "ADC_IN",
+        "GND"
+      ],
+      "capacitance_f": 1e-7
+    },
+    {
+      "id": "R3",
+      "kind": "resistor",
+      "pins": [
+        "LED_DRV",
+        "LED_A"
+      ],
+      "resistance_ohm": 330.0
+    },
+    {
+      "id": "D1",
+      "kind": "led",
+      "pins": [
+        "LED_A",
+        "GND"
+      ],
+      "forward_voltage_v": 2.0
+    }
+  ],
+  "pins": [
+    {
+      "id": "PB3",
+      "node": "LED_DRV",
+      "drive": "pushpull_high"
+    },
+    {
+      "id": "PC0",
+      "node": "ADC_IN",
+      "drive": "analog"
+    }
+  ]
+}

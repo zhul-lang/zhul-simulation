@@ -36,7 +36,7 @@ pub fn erc(scene: &Scene, lib: &Library) -> Vec<Issue> {
                 });
             }
         }
-        if !el.component.is_empty() && el.component != "mcu" && elem_mapping(&el.component).is_none() {
+        if !el.component.is_empty() && !crate::model::mcu_catalog::is_mcu_component(&el.component) && elem_mapping(&el.component).is_none() {
             out.push(Issue {
                 severity: "error",
                 msg: format!("{}：组件包 {} 不能导出网表", el.id, el.component),
@@ -130,6 +130,7 @@ mod tests {
             pins: Default::default(),
             params: Default::default(),
             pin_drives,
+            firmware: None,
         }
     }
 

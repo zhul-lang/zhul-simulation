@@ -16,6 +16,7 @@ pub mod obstacle_index;
 pub mod sheet;
 pub mod shortcuts;
 pub mod library;
+pub mod mcu_catalog;
 pub mod scene;
 pub mod trace;
 pub mod znet;
@@ -67,6 +68,7 @@ mod tests {
             pins: Default::default(),
             params: Default::default(),
             pin_drives: Default::default(),
+            firmware: None,
         };
         let sym = lib.symbol_for(&el);
         let (x0, y0, x1, y1) = el.bbox(&sym, 4.0);
@@ -191,6 +193,7 @@ mod export_tests {
             pins: Default::default(),
             params: Default::default(),
             pin_drives: Default::default(),
+            firmware: None,
         });
         let err = export_znet_json(&scene, &lib, 3.3).unwrap_err();
         assert!(err.contains("SW1"), "错误信息要指名元件：{err}");

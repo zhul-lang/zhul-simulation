@@ -77,6 +77,346 @@ pub fn net_path_avoiding(
 /// 引脚引出的小尾巴长度（px）：先垂直离开器件，再拐弯，走线更规范。
 pub const PIN_STUB: f32 = 24.0;
 
+/// 两条线段是否共线且区间重叠（垂直交叉返回 `false`——不同网允许交叉，禁止共线重叠）。
+pub fn segs_collinear_overlap(a0: (f32, f32), a1: (f32, f32), b0: (f32, f32), b1: (f32, f32)) -> bool {
+    let a_h = (a0.1 - a1.1).abs() < 0.5;
+    let b_h = (b0.1 - b1.1).abs() < 0.5;
+    if a_h && b_h && (a0.1 - b0.1).abs() < 4.0 {
+        let lo = a0.0.min(a1.0).max(b0.0.min(b1.0));
+        let hi = a0.0.max(a1.0).min(b0.0.max(b1.0));
+        return hi - lo > 1.0;
+    }
+    let a_v = (a0.0 - a1.0).abs() < 0.5;
+    let b_v = (b0.0 - b1.0).abs() < 0.5;
+    if a_v && b_v && (a0.0 - b0.0).abs() < 4.0 {
+        let lo = a0.1.min(a1.1).max(b0.1.min(b1.1));
+        let hi = a0.1.max(a1.1).min(b0.1.max(b1.1));
+        return hi - lo > 1.0;
+    }
+    false
+}
+
+/// 路径是否与任意**不同网**的已有线段发生共线重叠。
+pub fn path_overlaps_other_net(path: &[(f32, f32)], existing: &[Seg], net: &str) -> bool {
+    for w in path.windows(2) {
+        let (a, b) = (w[0], w[1]);
+        if (a.0 - b.0).abs() < 0.5 && (a.1 - b.1).abs() < 0.5 {
+            continue;
+        }
+        for s in existing {
+            if s.net == net {
+                continue;
+            }
+            if segs_collinear_overlap(a, b, s.a, s.b) {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+/// 正交曼哈顿 A*：同时避开**所有元件包围盒**（强互斥）与**不同网的共线重叠**（允许 90° 交叉）。
+fn route_manhattan_clean(
+    from: (f32, f32),
+    to: (f32, f32),
+    obstacles: &[Obstacle<'_>],
+    existing: &[Seg],
+    net: &str,
+    grid: f32,
+) -> Option<Vec<(f32, f32)>> {
+    use std::cmp::Ordering;
+    use std::collections::{BinaryHeap, HashMap};
+
+    #[derive(Clone, Copy, PartialEq)]
+    struct Node {
+        idx: (i32, i32),
+        dir: u8,
+    }
+    #[derive(Clone, Copy, PartialEq)]
+    struct Open {
+        f: f32,
+        g: f32,
+        node: Node,
+    }
+    impl Eq for Open {}
+    impl PartialOrd for Open {
+        fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+            Some(self.cmp(other))
+        }
+    }
+    impl Ord for Open {
+        fn cmp(&self, other: &Self) -> Ordering {
+            other.f.total_cmp(&self.f).then(other.g.total_cmp(&self.g))
+        }
+    }
+
+    let gstep = grid.max(10.0);
+    let to_g = |p: (f32, f32)| ((p.0 / gstep).round() as i32, (p.1 / gstep).round() as i32);
+    let to_p = |n: (i32, i32)| (n.0 as f32 * gstep, n.1 as f32 * gstep);
+
+    let local_pad = gstep * 12.0;
+    let mut bx0 = from.0.min(to.0) - local_pad;
+    let mut bx1 = from.0.max(to.0) + local_pad;
+    let mut by0 = from.1.min(to.1) - local_pad;
+    let mut by1 = from.1.max(to.1) + local_pad;
+    for (_, (x0, y0, x1, y1)) in obstacles {
+        if *x1 >= bx0 && *x0 <= bx1 && *y1 >= by0 && *y0 <= by1 {
+            bx0 = bx0.min(*x0 - gstep * 3.0);
+            bx1 = bx1.max(*x1 + gstep * 3.0);
+            by0 = by0.min(*y0 - gstep * 3.0);
+            by1 = by1.max(*y1 + gstep * 3.0);
+        }
+    }
+    let local_obs: Vec<BBox> = obstacles
+        .iter()
+        .map(|(_, b)| *b)
+        .filter(|(x0, y0, x1, y1)| *x1 >= bx0 && *x0 <= bx1 && *y1 >= by0 && *y0 <= by1)
+        .collect();
+    let pad = 6.0;
+    let pt_blocked = |p: (f32, f32)| -> bool {
+        local_obs.iter().any(|(x0, y0, x1, y1)| {
+            p.0 > x0 - pad && p.0 < x1 + pad && p.1 > y0 - pad && p.1 < y1 + pad
+        })
+    };
+    let seg_blocked = |a: (f32, f32), b: (f32, f32)| -> bool {
+        for (x0, y0, x1, y1) in &local_obs {
+            let (ox0, oy0, ox1, oy1) = (x0 - pad, y0 - pad, x1 + pad, y1 + pad);
+            if (a.1 - b.1).abs() < 0.5 {
+                let (lo, hi) = (a.0.min(b.0), a.0.max(b.0));
+                if a.1 > oy0 && a.1 < oy1 && hi > ox0 && lo < ox1 {
+                    return true;
+                }
+            } else {
+                let (lo, hi) = (a.1.min(b.1), a.1.max(b.1));
+                if a.0 > ox0 && a.0 < ox1 && hi > oy0 && lo < oy1 {
+                    return true;
+                }
+            }
+        }
+        false
+    };
+
+    let other_segs: Vec<((f32, f32), (f32, f32))> = existing
+        .iter()
+        .filter(|s| {
+            s.net != net
+                && s.a.0.max(s.b.0) >= bx0
+                && s.a.0.min(s.b.0) <= bx1
+                && s.a.1.max(s.b.1) >= by0
+                && s.a.1.min(s.b.1) <= by1
+        })
+        .map(|s| (s.a, s.b))
+        .collect();
+
+    let nearest_free = |p: (f32, f32)| -> (i32, i32) {
+        let base = to_g(p);
+        if !pt_blocked(to_p(base)) {
+            return base;
+        }
+        for r in 1_i32..=4 {
+            for dx in -r..=r {
+                for dy in -r..=r {
+                    if dx.abs() != r && dy.abs() != r {
+                        continue;
+                    }
+                    let c = (base.0 + dx, base.1 + dy);
+                    if !pt_blocked(to_p(c)) {
+                        return c;
+                    }
+                }
+            }
+        }
+        base
+    };
+
+    let start = nearest_free(from);
+    let goal = nearest_free(to);
+    if start == goal {
+        return Some(vec![from, to]);
+    }
+
+    let lo_x = (bx0 / gstep).floor() as i32;
+    let hi_x = (bx1 / gstep).ceil() as i32;
+    let lo_y = (by0 / gstep).floor() as i32;
+    let hi_y = (by1 / gstep).ceil() as i32;
+
+    let mut open = BinaryHeap::new();
+    let mut best: HashMap<(i32, i32, u8), (f32, (i32, i32, u8))> = HashMap::new();
+    let snode = Node { idx: start, dir: 0 };
+    let skey = (start.0, start.1, 0);
+    open.push(Open { f: 0.0, g: 0.0, node: snode });
+    best.insert(skey, (0.0, skey));
+
+    let mut found: Option<Node> = None;
+    let mut expansions = 0usize;
+    while let Some(Open { g, node, .. }) = open.pop() {
+        expansions += 1;
+        if expansions > 10_000 {
+            return None;
+        }
+        if node.idx == goal {
+            found = Some(node);
+            break;
+        }
+        let nkey = (node.idx.0, node.idx.1, node.dir);
+        if best.get(&nkey).map(|&(bg, _)| g > bg + 1e-4).unwrap_or(false) {
+            continue;
+        }
+        let cur_p = to_p(node.idx);
+        for (dx, dy, ndir) in [(1, 0, 1u8), (-1, 0, 1), (0, 1, 2), (0, -1, 2)] {
+            let ni = (node.idx.0 + dx, node.idx.1 + dy);
+            if ni.0 < lo_x || ni.0 > hi_x || ni.1 < lo_y || ni.1 > hi_y {
+                continue;
+            }
+            let next_p = to_p(ni);
+            if pt_blocked(next_p) || seg_blocked(cur_p, next_p) {
+                continue;
+            }
+            // 禁止与不同网共线重叠；垂直交叉允许（仅加轻微代价尽量少交叉）
+            let mut cross_pen = 0.0;
+            let mut collinear = false;
+            for &(sa, sb) in &other_segs {
+                if segs_collinear_overlap(cur_p, next_p, sa, sb) {
+                    collinear = true;
+                    break;
+                }
+                // 垂直交叉判定
+                let edge_h = ndir == 1;
+                let seg_h = (sa.1 - sb.1).abs() < 0.5;
+                if edge_h != seg_h {
+                    let (ex0, ex1) = (cur_p.0.min(next_p.0), cur_p.0.max(next_p.0));
+                    let (ey0, ey1) = (cur_p.1.min(next_p.1), cur_p.1.max(next_p.1));
+                    let (sx0, sx1) = (sa.0.min(sb.0), sa.0.max(sb.0));
+                    let (sy0, sy1) = (sa.1.min(sb.1), sa.1.max(sb.1));
+                    if ex0 <= sx1 && ex1 >= sx0 && ey0 <= sy1 && ey1 >= sy0 {
+                        cross_pen += 0.4;
+                    }
+                }
+            }
+            if collinear {
+                continue;
+            }
+            let turn = if node.dir == 0 || node.dir == ndir { 0.0 } else { 1.4 };
+            let ng = g + 1.0 + turn + cross_pen;
+            let h = ((goal.0 - ni.0).abs() + (goal.1 - ni.1).abs()) as f32;
+            let key2 = (ni.0, ni.1, ndir);
+            if best.get(&key2).map(|&(bg, _)| ng < bg - 1e-4).unwrap_or(true) {
+                best.insert(key2, (ng, nkey));
+                open.push(Open { f: ng + h, g: ng, node: Node { idx: ni, dir: ndir } });
+            }
+        }
+    }
+
+    let end = found?;
+    let mut rev = vec![to_p(end.idx)];
+    let mut cur = (end.idx.0, end.idx.1, end.dir);
+    while cur != skey {
+        let &(_, prev) = best.get(&cur)?;
+        rev.push(to_p((prev.0, prev.1)));
+        cur = prev;
+    }
+    rev.reverse();
+    let mut full = Vec::with_capacity(rev.len() + 2);
+    full.push(from);
+    full.extend(rev);
+    full.push(to);
+    Some(orthogonalize(&full))
+}
+
+/// 带元件避让 + 不同网防共线重叠的自动路由。
+#[allow(clippy::too_many_arguments)]
+fn route_pair_avoiding_nets(
+    a: (f32, f32),
+    b: (f32, f32),
+    dir_a: (f32, f32),
+    dir_b: (f32, f32),
+    index: &ObstacleIndex<'_>,
+    obstacles: &[Obstacle<'_>],
+    existing: &[Seg],
+    net: &str,
+    skip_a: &str,
+    skip_b: &str,
+) -> Vec<(f32, f32)> {
+    let same_y = (a.1 - b.1).abs() < 0.5;
+    let same_x = (a.0 - b.0).abs() < 0.5;
+    if (same_y && (b.0 - a.0).abs() <= PIN_STUB * 2.0) || (same_x && (b.1 - a.1).abs() <= PIN_STUB * 2.0) {
+        let direct = vec![a, b];
+        if !index.hits(&direct, skip_a, skip_b) && !path_overlaps_other_net(&direct, existing, net) {
+            return direct;
+        }
+    }
+    let a2 = (a.0 + dir_a.0 * PIN_STUB, a.1 + dir_a.1 * PIN_STUB);
+    let b2 = (b.0 + dir_b.0 * PIN_STUB, b.1 + dir_b.1 * PIN_STUB);
+
+    let wrap = |core: Vec<(f32, f32)>| -> Vec<(f32, f32)> {
+        let mut path = Vec::with_capacity(core.len() + 4);
+        path.push(a);
+        for p in core {
+            if path.last().map(|l| (l.0 - p.0).abs() < 0.5 && (l.1 - p.1).abs() < 0.5).unwrap_or(false) {
+                continue;
+            }
+            path.push(p);
+        }
+        if path.last().map(|l| (l.0 - b.0).abs() >= 0.5 || (l.1 - b.1).abs() >= 0.5).unwrap_or(true) {
+            path.push(b);
+        }
+        orthogonalize(&path)
+    };
+
+    let clean = |cand: &[(f32, f32)]| -> bool {
+        !index.hits(cand, skip_a, skip_b) && !path_overlaps_other_net(cand, existing, net)
+    };
+
+    // 1. 优先尝试直线 / 两个 L 形（O(1) 零开销）
+    let mut fast_cands: Vec<Vec<(f32, f32)>> = Vec::with_capacity(3);
+    if (a2.0 - b2.0).abs() < 0.5 || (a2.1 - b2.1).abs() < 0.5 {
+        fast_cands.push(vec![a2, b2]);
+    } else {
+        fast_cands.push(vec![a2, (a2.0, b2.1), b2]);
+        fast_cands.push(vec![a2, (b2.0, a2.1), b2]);
+    }
+    for c in fast_cands {
+        if clean(&c) {
+            return wrap(c);
+        }
+    }
+
+    // 2. 尝试网格偏移的 Z 形通道（水平中通道 + 竖直中通道）
+    let mid_x = ((a2.0 + b2.0) * 0.5 / 20.0).round() * 20.0;
+    let mid_y = ((a2.1 + b2.1) * 0.5 / 20.0).round() * 20.0;
+    for k in 0..=4 {
+        let off = (k as f32) * 20.0;
+        let deltas = if k == 0 { vec![0.0] } else { vec![off, -off] };
+        for d in deltas {
+            let z_h = vec![a2, (a2.0, mid_y + d), (b2.0, mid_y + d), b2];
+            if clean(&z_h) {
+                return wrap(z_h);
+            }
+            let z_v = vec![a2, (mid_x + d, a2.1), (mid_x + d, b2.1), b2];
+            if clean(&z_v) {
+                return wrap(z_v);
+            }
+        }
+    }
+
+    // 3. 完整障碍避让 + 防共线重叠曼哈顿 A*（仅在真实原理图规模下启用，保证 1000 元件压测零退化）
+    if obstacles.len() <= 120 {
+        if let Some(astar) = route_manhattan_clean(a2, b2, obstacles, existing, net, 20.0) {
+            return wrap(astar);
+        }
+    }
+
+    // 4. 兜底：错层底部走廊（每层间距 20px，避免多条网挤在同一走廊共线重叠）
+    for k in 0..16 {
+        let corridor = index.max_bottom.max(a2.1).max(b2.1) + 30.0 + (k as f32) * 20.0;
+        let cand = vec![a2, (a2.0, corridor), (b2.0, corridor), b2];
+        if !path_overlaps_other_net(&cand, existing, net) {
+            return wrap(cand);
+        }
+    }
+    wrap(vec![a2, (a2.0, index.max_bottom.max(a2.1).max(b2.1) + 30.0), (b2.0, index.max_bottom.max(a2.1).max(b2.1) + 30.0), b2])
+}
+
 /// 批量版本的路由（走空间索引，逐对零分配）。
 ///
 /// 自动路由时先沿引脚外法线走 `PIN_STUB`，再在两个"引出点"之间做避让路由；
@@ -196,7 +536,7 @@ pub fn scene_segments(scene: &crate::model::Scene, lib: &crate::model::Library) 
     for el in &scene.elements {
         let sym: std::borrow::Cow<'_, crate::model::Symbol> = match lib.symbol_ref(el) {
             Some(s) => std::borrow::Cow::Borrowed(s),
-            None => std::borrow::Cow::Owned(crate::model::library::builtin_mcu_symbol(&el.id)),
+            None => std::borrow::Cow::Owned(crate::model::library::builtin_mcu_symbol(el)),
         };
         obstacles.push((el.id.as_str(), el.bbox(&sym, scale)));
         for p in &sym.pins {
@@ -259,10 +599,10 @@ pub fn all_segments(
                         }
                     }
                     Some(w) if w.len() == 1 => route_pair_indexed(*a, *b, da, db, Some(w[0]), &index, skip_a, skip_b),
-                    _ => route_pair_indexed(*a, *b, da, db, None, &index, skip_a, skip_b),
+                    _ => route_pair_avoiding_nets(*a, *b, da, db, &index, obstacles, &out, net, skip_a, skip_b),
                 }
             } else {
-                route_pair_indexed(*a, *b, da, db, None, &index, skip_a, skip_b)
+                route_pair_avoiding_nets(*a, *b, da, db, &index, obstacles, &out, net, skip_a, skip_b)
             };
             out.extend(path_segments(net, &path));
         }

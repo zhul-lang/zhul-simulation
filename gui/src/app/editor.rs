@@ -14,6 +14,7 @@ pub(crate) type PinCache = (u64, std::rc::Rc<Vec<crate::model::pin_query::PinPos
 
 pub struct Editor {
     pub(crate) lib: Library,
+    pub(crate) roots: PathBuf,
     pub(crate) scene: Scene,
     pub(crate) scene_path: PathBuf,
     pub(crate) cam: (f32, f32),
@@ -64,6 +65,8 @@ pub struct Editor {
     pub(crate) probes: Vec<String>,
     /// 波形面板开关
     pub(crate) wave_panel: bool,
+    /// 最近一次 MCU 固件仿真的执行摘要
+    pub(crate) firmware_summary: Option<String>,
     /// 层级图纸返回栈：(父场景路径, 父场景)
     pub(crate) sheet_stack: Vec<(std::path::PathBuf, Scene)>,
     /// 选中的总线
@@ -141,6 +144,7 @@ impl Editor {
         });
         let mut ed = Self {
             lib,
+            roots,
             scene,
             scene_path,
             cam: (0.0, 0.0),
@@ -195,6 +199,7 @@ impl Editor {
             pin_cache: Default::default(),
             probes: Vec::new(),
             wave_panel: std::env::var("ZS_GUI_WAVES").map(|v| v != "0").unwrap_or(true),
+            firmware_summary: None,
             sheet_stack: Vec::new(),
             selected_bus: None,
             last_autosave: None,

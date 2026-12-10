@@ -84,7 +84,7 @@ pub fn emit_component_prims(
         "dc-source" => emit_dc_source(out, el, sym, scale, zoom, w2s, is_active),
         "push-button" => emit_push_button(out, el, sym, scale, zoom, w2s),
         "capacitor" => emit_capacitor(out, el, sym, scale, zoom, w2s),
-        "mcu" => emit_mcu(out, el, sym, scale, zoom, w2s),
+        c if crate::model::mcu_catalog::is_mcu_component(c) => emit_mcu(out, el, sym, scale, zoom, w2s),
         _ => emit_generic(out, el, sym, scale, w2s),
     }
 
@@ -107,7 +107,7 @@ pub fn emit_component_prims(
             out.push(Prim::Fill { pts: circle_pts(a, r, 12), color: rgb(t::BG2()) });
             out.push(Prim::Stroke { pts: circle_pts(a, r, 12), w: 1.5, color: rgb(t::PIN_PAD()), dashed: false, closed: true });
         }
-        if el.component == "mcu" {
+        if crate::model::mcu_catalog::is_mcu_component(&el.component) {
             // MCU 引脚电平微灯（高=翠绿 / 低=珊瑚红 / 悬空=灰蓝）
             let state_col = match pins_state.get(&pin.id).map(|(_, l)| l.as_str()) {
                 Some("high") => rgb(t::OK()),

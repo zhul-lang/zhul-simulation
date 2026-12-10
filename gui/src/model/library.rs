@@ -189,6 +189,13 @@ impl Library {
             by_dir.insert(pkg.dir.clone(), packages.len());
             packages.push(pkg);
         }
+        // 内置特定型号 MCU（与 zs 仿真运行时支持的真实芯片型号对应）
+        for mcu in crate::model::mcu_catalog::builtin_mcu_packages() {
+            if !by_dir.contains_key(&mcu.dir) {
+                by_dir.insert(mcu.dir.clone(), packages.len());
+                packages.push(mcu);
+            }
+        }
         Self { packages, by_dir }
     }
 
@@ -369,33 +376,24 @@ impl SymbolBody {
 
 
 impl Library {
-    /// 组件包符号的借用版（热路径用，避免每帧 clone）。
+    /// 组件包符号的借用版（热路径用，避免每帧 clone）。MCU 按场景引脚动态生成，返回 `None` 走 `builtin_mcu_symbol`。
     pub fn symbol_ref(&self, element: &Element) -> Option<&Symbol> {
+        if crate::model::mcu_catalog::is_mcu_component(&element.component) {
+            return None;
+        }
         self.get(&element.component).map(|pkg| &pkg.symbol)
     }
 
     pub fn symbol_for(&self, element: &Element) -> Symbol {
         self.symbol_ref(element)
             .cloned()
-            .unwrap_or_else(|| builtin_mcu_symbol(&element.id))
+            .unwrap_or_else(|| builtin_mcu_symbol(element))
     }
 }
 
-/// 场景里的 MCU 不是组件包（引脚来自固件），给一个内置方块符号。
-pub(crate) fn builtin_mcu_symbol(_id: &str) -> Symbol {
-    Symbol {
-        name: "mcu.box".into(),
-        graphic: vec![Graphic {
-            layer: Layer::Body,
-            points: vec![(-26.0, -26.0), (26.0, -26.0), (26.0, 26.0), (-26.0, 26.0)],
-            closed: true,
-            text: None,
-            text_at: (0.0, 0.0),
-        }],
-        pins: vec![
-            SymPin { id: "P3.4".into(), at: (-12.0, -26.0), rotation: 90, length: 10.0, hidden: false },
-        ],
-    }
+/// 场景里的 MCU 符号：按 `el.pins`（或该型号默认引脚）动态生成方块符号。
+pub(crate) fn builtin_mcu_symbol(el: &Element) -> Symbol {
+    crate::model::mcu_catalog::symbol_for_mcu_element(el)
 }
 
 

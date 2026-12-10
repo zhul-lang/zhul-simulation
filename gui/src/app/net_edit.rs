@@ -221,7 +221,7 @@ impl Editor {
                     let el = self.scene.elements.iter().find(|e| e.id == id)?;
                     let sym = match self.lib.symbol_ref(el) {
                         Some(s) => std::borrow::Cow::Borrowed(s),
-                        None => std::borrow::Cow::Owned(crate::model::library::builtin_mcu_symbol(&el.id)),
+                        None => std::borrow::Cow::Owned(crate::model::library::builtin_mcu_symbol(el)),
                     };
                     el.pin_world(&sym, pin, scale)
                 })

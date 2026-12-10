@@ -60,7 +60,7 @@ pub fn build_base_prims(inp: &PrimsInput<'_>) -> Vec<Prim> {
     let sym_of = |el: &crate::model::Element| -> std::borrow::Cow<'_, Symbol> {
         match lib.symbol_ref(el) {
             Some(s) => std::borrow::Cow::Borrowed(s),
-            None => std::borrow::Cow::Owned(builtin_mcu_symbol(&el.id)),
+            None => std::borrow::Cow::Owned(builtin_mcu_symbol(el)),
         }
     };
     let mut out = Vec::new();
@@ -375,7 +375,7 @@ pub fn build_overlay_prims(inp: &PrimsInput<'_>) -> Vec<Prim> {
     let sym_of = |el: &crate::model::Element| -> std::borrow::Cow<'_, Symbol> {
         match lib.symbol_ref(el) {
             Some(s) => std::borrow::Cow::Borrowed(s),
-            None => std::borrow::Cow::Owned(builtin_mcu_symbol(&el.id)),
+            None => std::borrow::Cow::Owned(builtin_mcu_symbol(el)),
         }
     };
     let scale = scene.sheet.scale();

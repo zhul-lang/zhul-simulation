@@ -79,6 +79,7 @@ impl Editor {
             pins: Default::default(),
             params: Default::default(),
             pin_drives: Default::default(),
+            firmware: None,
         };
         let disp = pkg.display_name(self.settings.lang());
         self.scene.elements.push(el.clone());

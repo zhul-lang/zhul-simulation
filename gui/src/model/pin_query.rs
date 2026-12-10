@@ -21,7 +21,7 @@ pub fn scene_pins(scene: &Scene, lib: &Library) -> Vec<PinPos> {
         let sym = match lib.symbol_ref(el) {
             Some(s) => s,
             None => {
-                owned = crate::model::library::builtin_mcu_symbol(&el.id);
+                owned = crate::model::library::builtin_mcu_symbol(el);
                 &owned
             }
         };

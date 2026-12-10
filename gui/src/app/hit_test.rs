@@ -49,7 +49,7 @@ impl Editor {
                 let Some(el) = self.scene.elements.iter().find(|e| e.id == id) else { continue };
                 let sym = match self.lib.symbol_ref(el) {
                     Some(s) => std::borrow::Cow::Borrowed(s),
-                    None => std::borrow::Cow::Owned(crate::model::library::builtin_mcu_symbol(&el.id)),
+                    None => std::borrow::Cow::Owned(crate::model::library::builtin_mcu_symbol(el)),
                 };
                 let Some(pos) = el.pin_world(&sym, pin, scale) else { continue };
                 let d = ((pos.0 - w.0).powi(2) + (pos.1 - w.1).powi(2)).sqrt();
@@ -85,7 +85,7 @@ impl Editor {
         let scale = self.scene.sheet.scale();
         let sym = match self.lib.symbol_ref(el) {
             Some(s) => std::borrow::Cow::Borrowed(s),
-            None => std::borrow::Cow::Owned(crate::model::library::builtin_mcu_symbol(&el.id)),
+            None => std::borrow::Cow::Owned(crate::model::library::builtin_mcu_symbol(el)),
         };
         el.pin_world(&sym, pin, scale)
     }

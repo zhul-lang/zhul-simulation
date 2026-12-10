@@ -91,6 +91,12 @@ static EN: &[(&str, &str)] = &[
     ("悬空", "unconnected"),
     ("交叉选择（右→左）", "Crossing selection (right→left)"), ("窗选（左→右）", "Window selection (left→right)"),
     ("还没有探针：右键网络 → 添加仿真探针", "No probes yet: right-click a net → add a simulation probe"),
+    // MCU 型号与固件上传/运行
+    ("芯片型号与固件", "MCU Model & Firmware"),
+    ("固件", "Firmware"),
+    ("未加载固件", "No firmware loaded"),
+    ("上传 .hex/.bin", "Upload .hex/.bin"),
+    ("运行仿真", "Run Sim"),
 ];
 
 pub fn t(lang: Lang, zh: &str) -> String {
@@ -278,6 +284,18 @@ pub const MESSAGE_PHRASES: &[(&str, &str)] = &[
     ("已放置网络标签 ", "Placed net label "),
     ("{} 项", "{} item(s)"),
     ("已放置 ", "Placed "),
+    ("已切换芯片型号：", "Switched MCU model: "),
+    ("已加载固件 ", "Loaded firmware "),
+    ("请先上传固件文件（.hex / .bin / .elf）", "Upload a firmware file (.hex / .bin / .elf) first"),
+    ("找不到固件文件：", "Firmware file not found: "),
+    ("写出仿真网表失败：", "Failed to write simulation netlist: "),
+    ("固件仿真完成：", "Firmware simulation done: "),
+    ("电路已求解（该架构离线联合仿真待接）", "circuit solved (offline cosim pending for this arch)"),
+    ("运行固件失败：请确认 ", "Firmware run failed: check "),
+    (" 格式正确（.hex/.bin/.elf）", " format (.hex/.bin/.elf)"),
+    (" 条指令 · ", " instructions · "),
+    (" · 求解 ", " · solved "),
+    (" 次", " time(s)"),
     ("已放置", "Placed "),
     ("全局网络标签 ", "global net label "),
     ("本地网络标签 ", "local net label "),

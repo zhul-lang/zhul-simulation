@@ -17,6 +17,7 @@ pub mod settings;
 pub mod wave_export;
 pub mod events;
 pub mod find;
+pub mod firmware;
 pub mod input;
 pub mod interaction;
 pub mod pin_wire;

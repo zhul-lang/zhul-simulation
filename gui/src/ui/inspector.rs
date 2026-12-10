@@ -58,7 +58,121 @@ impl Editor {
                             el.rotation = (el.rotation + 90) % 360;
                             this.dirty = true;
                         }
-                    }))
+                    }));
+                // 若选中元件是 MCU：提供特定芯片型号切换 + 固件上传（.hex/.bin/.elf）+ 一键运行指令仿真
+                if crate::model::mcu_catalog::is_mcu_component(&el.component) {
+                    let cur_spec = crate::model::mcu_catalog::mcu_spec_for(&el.component);
+                    let arch_txt = cur_spec.map(|s| s.arch).unwrap_or("MCU");
+                    let fw_display = el
+                        .firmware
+                        .as_deref()
+                        .filter(|s| !s.is_empty())
+                        .map(|p| {
+                            std::path::Path::new(p)
+                                .file_name()
+                                .and_then(|s| s.to_str())
+                                .unwrap_or(p)
+                                .to_string()
+                        })
+                        .unwrap_or_else(|| self.t("未加载固件"));
+                    let fw_summary = self.firmware_summary.clone();
+                    let cur_dir = cur_spec.map(|s| s.dir).unwrap_or("");
+                    let mut model_row = div().flex().flex_wrap().gap_1();
+                    for spec in crate::model::mcu_catalog::MCU_SPECS {
+                        let active = spec.dir == cur_dir;
+                        let target_dir = spec.dir;
+                        model_row = model_row.child(
+                            div()
+                                .px_1()
+                                .py(px(2.0))
+                                .rounded(px(t::R_SM))
+                                .bg(rgb(if active { t::ACCENT_SOFT() } else { t::BG0() }))
+                                .border_1()
+                                .border_color(rgb(if active { t::ACCENT() } else { t::LINE() }))
+                                .text_size(px(t::fs(t::FS_XS)))
+                                .text_color(rgb(if active { t::TEXT() } else { t::TEXT2() }))
+                                .cursor(gpui_kit::CursorStyle::PointingHand)
+                                .hover(|s| s.bg(rgb(t::BG3())))
+                                .on_mouse_down(
+                                    MouseButton::Left,
+                                    cx.listener(move |this, _ev: &MouseDownEvent, _w, cx| {
+                                        this.set_mcu_model(idx, target_dir, cx);
+                                    }),
+                                )
+                                .child(spec.name),
+                        );
+                    }
+                    let mut fw_box = div()
+                        .flex()
+                        .flex_col()
+                        .gap_1()
+                        .child(div().h(px(1.0)).bg(rgb(t::LINE())).my_1())
+                        .child(div().text_size(px(t::fs(t::FS_SM))).text_color(rgb(t::TEXT2())).child(self.t("芯片型号与固件")))
+                        .child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT3())).child(arch_txt))
+                        .child(model_row)
+                        .child(self.kv(&self.t("固件"), &fw_display))
+                        .child(
+                            div()
+                                .flex()
+                                .items_center()
+                                .gap_1()
+                                .child(
+                                    div()
+                                        .flex_1()
+                                        .px_2()
+                                        .py_1()
+                                        .rounded(px(t::R_SM))
+                                        .bg(rgb(t::BG0()))
+                                        .border_1()
+                                        .border_color(rgb(t::LINE2()))
+                                        .text_size(px(t::fs(t::FS_XS)))
+                                        .text_color(rgb(t::TEXT()))
+                                        .cursor(gpui_kit::CursorStyle::PointingHand)
+                                        .hover(|s| s.bg(rgb(t::BG3())))
+                                        .on_mouse_down(
+                                            MouseButton::Left,
+                                            cx.listener(move |this, _ev: &MouseDownEvent, _w, cx| {
+                                                this.pick_firmware_for_mcu(idx, cx);
+                                            }),
+                                        )
+                                        .child(self.t("上传 .hex/.bin")),
+                                )
+                                .child(
+                                    div()
+                                        .px_2()
+                                        .py_1()
+                                        .rounded(px(t::R_SM))
+                                        .bg(rgb(t::ACCENT_SOFT()))
+                                        .border_1()
+                                        .border_color(rgb(t::ACCENT()))
+                                        .text_size(px(t::fs(t::FS_XS)))
+                                        .text_color(rgb(t::TEXT()))
+                                        .cursor(gpui_kit::CursorStyle::PointingHand)
+                                        .hover(|s| s.bg(rgb(t::BG3())))
+                                        .on_mouse_down(
+                                            MouseButton::Left,
+                                            cx.listener(move |this, _ev: &MouseDownEvent, _w, cx| {
+                                                this.run_mcu_firmware(idx, cx);
+                                            }),
+                                        )
+                                        .child(self.t("运行仿真")),
+                                ),
+                        );
+                    if let Some(summary) = fw_summary {
+                        fw_box = fw_box.child(
+                            div()
+                                .px_2()
+                                .py_1()
+                                .rounded(px(t::R_SM))
+                                .bg(rgb(t::BG0()))
+                                .text_size(px(t::fs(t::FS_XS)))
+                                .text_color(rgb(t::OK()))
+                                .child(summary),
+                        );
+                    }
+                    body = body.child(fw_box);
+                }
+                body = body
                     .child(div().h(px(1.0)).bg(rgb(t::LINE())).my_1())
                     .child(div().text_size(px(t::fs(t::FS_SM))).text_color(rgb(t::TEXT2())).child(self.t("参数")))
                     .child(div().flex().flex_col().gap_1().children(param_rows.into_iter().map(|(key, label, value, overridden)| {

@@ -71,10 +71,10 @@ impl Editor {
                 let v_half = txt.chars().count() as f32 * 3.1;
                 out.push((pb.0 - v_half, pb.1 + 12.0, txt, color, t::FS_XS, true, None));
             }
-            // MCU 引脚：电压/电平（放在引脚内侧下方，与 Pin-1 圆点零重叠）
-            if el.component == "mcu" {
+            // MCU 引脚：电压/电平（多引脚按行错开放在 MCU 盒内侧，与 Pin-1 圆点零重叠）
+            if crate::model::mcu_catalog::is_mcu_component(&el.component) {
                 let lang = self.settings.lang();
-                for pin in &sym.pins {
+                for (pi, pin) in sym.pins.iter().enumerate() {
                     let p = rel(self.w2s(el.to_world(pin.at, scale)));
                     let label = match self.sample().and_then(|s| s.pins.get(&pin.id)) {
                         Some((v, level)) => {
@@ -88,7 +88,13 @@ impl Editor {
                         Some((_, l)) if l == "low" => t::POWER(),
                         _ => t::TEXT2(),
                     };
-                    out.push((p.0 + 10.0, p.1 + 8.0, label, color, t::FS_XS, true, None));
+                    let ox = if sym.pins.len() > 1 {
+                        rel(self.w2s((x0, y0))).0 + 12.0
+                    } else {
+                        p.0 + 10.0
+                    };
+                    let oy = p.1 + 8.0 + (pi as f32) * 20.0;
+                    out.push((ox, oy, label, color, t::FS_XS, true, None));
                 }
             }
         }
@@ -417,8 +423,20 @@ pub(crate) type OverlayLabel = (f32, f32, String, u32, f32, bool, Option<String>
 
 /// 返回元器件主参数标注文本（用于居中显示在器件体内部，如 `330 Ω`、`100 nF`、`MCU`）。
 pub(crate) fn format_elem_value(el: &crate::model::Element, lib: &crate::model::Library) -> Option<String> {
-    if el.component == "mcu" {
-        return Some("MCU".to_string());
+    if crate::model::mcu_catalog::is_mcu_component(&el.component) {
+        let model_name = crate::model::mcu_catalog::mcu_spec_for(&el.component)
+            .map(|s| s.name)
+            .unwrap_or("MCU");
+        return Some(match el.firmware.as_deref() {
+            Some(fw) if !fw.is_empty() => {
+                let base = std::path::Path::new(fw)
+                    .file_name()
+                    .and_then(|s| s.to_str())
+                    .unwrap_or(fw);
+                format!("{model_name} · {base}")
+            }
+            _ => model_name.to_string(),
+        });
     }
     let pkg = lib.get(&el.component);
     let get_val = |keys: &[&str]| -> Option<f64> {

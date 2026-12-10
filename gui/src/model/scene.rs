@@ -76,6 +76,9 @@ pub struct Element {
     /// MCU 引脚的初始驱动（`pushpull_low` 等），cosim 运行时会由固件覆盖。
     #[serde(default)]
     pub pin_drives: BTreeMap<String, String>,
+    /// MCU 绑定的固件可执行文件路径（`.hex` / `.bin` / `.elf`）。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub firmware: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]

@@ -79,7 +79,7 @@ impl Editor {
                 let el = self.scene.elements.get(*i)?;
                 let sym = match self.lib.symbol_ref(el) {
                     Some(s) => std::borrow::Cow::Borrowed(s),
-                    None => std::borrow::Cow::Owned(crate::model::library::builtin_mcu_symbol(&el.id)),
+                    None => std::borrow::Cow::Owned(crate::model::library::builtin_mcu_symbol(el)),
                 };
                 let (x0, y0, x1, y1) = el.bbox(&sym, scale);
                 Some(((el.x, el.y), (x1 - x0, y1 - y0)))
