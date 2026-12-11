@@ -264,7 +264,13 @@ impl Editor {
                         let bar_w = 224.0 * ratio;
                         let done_s = done_us as f64 / 1_000_000.0;
                         let total_s = total_us as f64 / 1_000_000.0;
-                        let insn_m = insns as f64 / 1_000_000.0;
+                        let insn_lbl = if insns >= 100_000_000 {
+                            format!("{:.2}亿指令", insns as f64 / 100_000_000.0)
+                        } else if insns >= 10_000 {
+                            format!("{:.1}万指令", insns as f64 / 10_000.0)
+                        } else {
+                            format!("{insns} 指令")
+                        };
                         fw_box = fw_box.child(
                             div()
                                 .flex()
@@ -292,7 +298,7 @@ impl Editor {
                                         .text_size(px(t::fs(t::FS_XS)))
                                         .text_color(rgb(t::TEXT2()))
                                         .child(format!("{pct}% · {done_s:.2}s / {total_s:.2}s"))
-                                        .child(format!("{insn_m:.1}M")),
+                                        .child(insn_lbl),
                                 ),
                         );
                     } else if let Some(summary) = fw_summary {

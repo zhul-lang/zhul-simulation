@@ -1723,32 +1723,38 @@ impl Cpu {
                 self.write_reg(rd, r);
                 return Ok(());
             }
-            let n = self.regs[rm as usize] & 0xFF;
-            let v = self.regs[rn as usize];
-            // `CLZ Rd, Rm`（真机 `0xFAB0 0xF080`）：op = 0xB，**第二个操作数是 h1 的低 4 位**，
-            // `h2` 的位 3-0 不用（编码为 0）。CLZ(0) = 32。
-            let r = match op {
-                0 => self.shift_lsl(v, n),
-                1 => self.shift_lsr(v, n),
-                2 => self.shift_asr(v, n),
-                3 => self.shift_ror(v, n),
-                0xB => {
-                    let rm = (h1 & 0xF) as u32;
-                    self.regs[rm as usize].leading_zeros()
+            // `LSL/LSR/ASR/ROR (register)`：`1111 1010 0 op2(2) S(1) Rn | 1111 Rd 0000 Rm`
+            // （注意 `h1[4]` 是 `S` 标志位：`0x0/0x1 = LSL(S).W`、`0x2/0x3 = LSR(S).W`、`0x4/0x5 = ASR(S).W`、`0x6/0x7 = ROR(S).W`）。
+            if (h2 & 0x00F0) == 0x0000 && op <= 7 {
+                let n = self.regs[rm as usize] & 0xFF;
+                let v = self.regs[rn as usize];
+                let set_flags = (op & 1) != 0;
+                let r = match op >> 1 {
+                    0 => self.shift_lsl(v, n),
+                    1 => self.shift_lsr(v, n),
+                    2 => self.shift_asr(v, n),
+                    3 => self.shift_ror(v, n),
+                    _ => unreachable!(),
+                };
+                if set_flags {
+                    self.set_nz(r);
                 }
-                _ => {
-                    return Err(Stop::Fault(
-                        Fault::new(
-                            FaultKind::UnimplementedInstruction,
-                            format!("数据处理（寄存器）：op=0x{op:X} 尚未实现"),
-                        )
-                        .field("编码", format!("0x{h1:04X} 0x{h2:04X}")),
-                    ))
-                }
-            };
-            self.set_nz(r);
-            self.write_reg(rd, r);
-            return Ok(());
+                self.write_reg(rd, r);
+                return Ok(());
+            }
+            // `CLZ Rd, Rm`（真机 `0xFAB0 0xF080`）：op = 0xB，第二个操作数是 h1 低 4 位，CLZ(0) = 32。
+            if op == 0xB && (h2 & 0x00F0) == 0x0080 {
+                let r = self.regs[rn as usize].leading_zeros();
+                self.write_reg(rd, r);
+                return Ok(());
+            }
+            return Err(Stop::Fault(
+                Fault::new(
+                    FaultKind::UnimplementedInstruction,
+                    format!("数据处理（寄存器）：op=0x{op:X} 尚未实现"),
+                )
+                .field("编码", format!("0x{h1:04X} 0x{h2:04X}")),
+            ));
         }
 
         // ── 数据处理（移位寄存器）：`1110 101 op4 S Rn | 0 imm3 Rd imm2 type Rm` ──

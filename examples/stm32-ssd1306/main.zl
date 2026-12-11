@@ -14,10 +14,11 @@ state Display = {
 fn hello() -> u8 {
   let rc: u8 = oled.init(bus, oled.ADDR_3C)
   if rc == oled.OK { rc = oled.clear(bus, oled.ADDR_3C, state.buf) } else { }
-  for i in 0u8..5u8 {
-    let c: u8 = oled.putc(bus, oled.ADDR_3C, state.msg[i])
-    if c != oled.OK and rc == oled.OK { rc = c } else { }
-  }
+  if rc == oled.OK { rc = oled.putc(bus, oled.ADDR_3C, 0x48u8) } else { }
+  if rc == oled.OK { rc = oled.putc(bus, oled.ADDR_3C, 0x45u8) } else { }
+  if rc == oled.OK { rc = oled.putc(bus, oled.ADDR_3C, 0x4Cu8) } else { }
+  if rc == oled.OK { rc = oled.putc(bus, oled.ADDR_3C, 0x4Cu8) } else { }
+  if rc == oled.OK { rc = oled.putc(bus, oled.ADDR_3C, 0x4Fu8) } else { }
   rc
 }
 
