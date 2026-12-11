@@ -458,13 +458,12 @@ impl Editor {
             .unwrap_or(60.0)
             .round() as u8;
 
-        // 初始帧 t=0（上电复位态：全部引脚默认高阻，OLED 关屏）
-        samples.push(self.solve_snapshot(zs_bin, 0, &pin_drives, &oled, oled_id.as_deref(), io_v, znet_ok));
-
-        let mut last_i2c_t: u64 = 0;
-        let mut data_since_snap: usize = 0;
-        let mut prev_on = false;
-
+        // 收集真实事件流（按时间戳升序）
+        enum TraceEv {
+            Gpio { pin: String, drv: String },
+            I2c { addr: u8, byte: u8 },
+        }
+        let mut events: Vec<(u64, TraceEv)> = Vec::new();
         for line in text.lines() {
             let Ok(v) = serde_json::from_str::<serde_json::Value>(line) else { continue };
             let kind = v.get("kind").and_then(|x| x.as_str()).unwrap_or("");
@@ -480,8 +479,7 @@ impl Editor {
                     let level = v.get("level").and_then(|x| x.as_str()).unwrap_or("low");
                     if !pin_name.is_empty() {
                         let drv = if level == "high" { "pushpull_high" } else { "pushpull_low" };
-                        pin_drives.insert(pin_name, drv.to_string());
-                        samples.push(self.solve_snapshot(zs_bin, t_us, &pin_drives, &oled, oled_id.as_deref(), io_v, znet_ok));
+                        events.push((t_us, TraceEv::Gpio { pin: pin_name, drv: drv.to_string() }));
                     }
                 }
                 "i2c" => {
@@ -493,40 +491,75 @@ impl Editor {
                     let byte_s = v.get("byte").and_then(|x| x.as_str()).unwrap_or("0x00");
                     let addr = parse_hex_u8(addr_s).unwrap_or(oled_addr);
                     let byte = parse_hex_u8(byte_s).unwrap_or(0);
-                    if addr == oled_addr {
-                        let is_addr_byte = byte == (oled_addr << 1);
-                        let wrote_pixel = oled.feed(byte, is_addr_byte);
-                        last_i2c_t = t_us;
-                        if wrote_pixel {
-                            data_since_snap += 1;
-                        }
-                        // 在开屏瞬间或累计写入足够像素后采样一帧，避免 1200+ 字节逐字节调 `zs net` 拖慢回放
-                        if (oled.display_on != prev_on) || data_since_snap >= 128 {
-                            prev_on = oled.display_on;
-                            data_since_snap = 0;
-                            samples.push(self.solve_snapshot(zs_bin, t_us, &pin_drives, &oled, oled_id.as_deref(), io_v, znet_ok));
-                        }
-                    }
+                    events.push((t_us, TraceEv::I2c { addr, byte }));
                 }
                 _ => {}
             }
         }
 
-        if data_since_snap > 0 && last_i2c_t > samples.last().map(|s| s.t_us).unwrap_or(0) {
-            samples.push(self.solve_snapshot(zs_bin, last_i2c_t, &pin_drives, &oled, oled_id.as_deref(), io_v, znet_ok));
+        // 按用户配置的仿真时长与仿真步长生成等间隔采样时间轴（例如 5s / 500ms -> 0s, 0.5s, 1.0s, ..., 5.0s）
+        let cfg_dur_ms = self.scene.sim_duration_ms.unwrap_or(self.settings.sim_duration_ms).max(1);
+        let dur_us = virtual_us_end.max(cfg_dur_ms.saturating_mul(1000)).max(1);
+        let user_step = self.scene.sim_step_us.unwrap_or(self.settings.sim_step_us).max(1);
+        let max_steps = 200u64;
+        let step_us = user_step.max(dur_us.div_ceil(max_steps)).max(1);
+        let mut grid: Vec<u64> = Vec::new();
+        let mut t = 0u64;
+        while t < dur_us {
+            grid.push(t);
+            t = t.saturating_add(step_us);
         }
+        grid.push(dur_us);
 
-        // 始终在末态时刻 virtual_us_end 补一帧稳态快照，确保时间轴完整覆盖实际仿真结束时刻
-        if virtual_us_end > samples.last().map(|s| s.t_us).unwrap_or(0) {
-            samples.push(self.solve_snapshot(
-                zs_bin,
-                virtual_us_end,
-                &pin_drives,
-                &oled,
-                oled_id.as_deref(),
-                io_v,
-                znet_ok,
-            ));
+        // 缓存最近一次 `zs net` 电气求解结果，引脚驱动未变时直接复用，避免重复起进程
+        let mut cached_drives: Option<BTreeMap<String, String>> = None;
+        let mut cached_net: Option<Sample> = None;
+
+        let mut ev_idx = 0usize;
+        for (gi, &gt) in grid.iter().enumerate() {
+            // t=0（第 0 帧）保留上电复位初态；后续步进点应用 `t_us <= gt` 的全部真实事件
+            if gi > 0 {
+                while ev_idx < events.len() && events[ev_idx].0 <= gt {
+                    match &events[ev_idx].1 {
+                        TraceEv::Gpio { pin, drv } => {
+                            pin_drives.insert(pin.clone(), drv.clone());
+                        }
+                        TraceEv::I2c { addr, byte } => {
+                            if *addr == oled_addr {
+                                let is_addr_byte = *byte == (oled_addr << 1);
+                                oled.feed(*byte, is_addr_byte);
+                            }
+                        }
+                    }
+                    ev_idx += 1;
+                }
+            }
+
+            let mut snap = if cached_drives.as_ref() == Some(&pin_drives) {
+                let mut base = cached_net.clone().unwrap_or_default();
+                base.t_us = gt;
+                base.surfaces.clear();
+                base
+            } else {
+                let solved = self.solve_snapshot(zs_bin, gt, &pin_drives, &oled, None, io_v, znet_ok);
+                cached_drives = Some(pin_drives.clone());
+                cached_net = Some(solved.clone());
+                solved
+            };
+
+            if let Some(oid) = oled_id.as_deref() {
+                snap.surfaces.insert(
+                    oid.to_string(),
+                    SurfaceState::Framebuffer {
+                        width: 128,
+                        height: 64,
+                        power_on: oled.display_on,
+                        text: None,
+                        rows: if oled.display_on { oled.to_rows() } else { Vec::new() },
+                    },
+                );
+            }
+            samples.push(snap);
         }
         samples
     }

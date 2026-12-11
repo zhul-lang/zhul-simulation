@@ -76,22 +76,34 @@ pub fn emit_surface(out: &mut Vec<Prim>, rect: (f32, f32, f32, f32), surface: &S
             if !rows.is_empty() {
                 let rh = rows.len().max(1) as f32;
                 let rw = rows.iter().map(|r| r.chars().count()).max().unwrap_or(1).max(1) as f32;
-                let cell = ((w - 8.0) / rw).min((h - 8.0) / rh).max(1.2);
+                let pad = (w.min(h) * 0.05).clamp(2.0, 5.0);
+                let inner_w = (w - pad * 2.0).max(1.0);
+                let inner_h = (h - pad * 2.0).max(1.0);
+                let cell = (inner_w / rw).min(inner_h / rh);
                 let ox = x0 + (w - cell * rw) * 0.5;
                 let oy = y0 + (h - cell * rh) * 0.5;
+                let gap = if cell >= 2.0 { (cell * 0.14).min(0.8) } else { 0.0 };
+                let px_size = (cell - gap).max(0.75);
+                let min_x = x0 + 1.0;
+                let min_y = y0 + 1.0;
+                let max_x = (x1 - 1.0).max(min_x);
+                let max_y = (y1 - 1.0).max(min_y);
                 for (ry, line) in rows.iter().enumerate() {
                     for (rx, ch) in line.chars().enumerate() {
                         if ch == '#' || ch == '1' {
-                            let px0 = ox + rx as f32 * cell;
-                            let py0 = oy + ry as f32 * cell;
-                            let gap = (cell * 0.16).min(1.0);
-                            out.push(Prim::Rect {
-                                x: px0,
-                                y: py0,
-                                w: (cell - gap).max(1.0),
-                                h: (cell - gap).max(1.0),
-                                color: px_on,
-                            });
+                            let px0 = (ox + rx as f32 * cell).clamp(min_x, max_x);
+                            let py0 = (oy + ry as f32 * cell).clamp(min_y, max_y);
+                            let pw = px_size.min((max_x - px0).max(0.0));
+                            let ph = px_size.min((max_y - py0).max(0.0));
+                            if pw > 0.0 && ph > 0.0 {
+                                out.push(Prim::Rect {
+                                    x: px0,
+                                    y: py0,
+                                    w: pw,
+                                    h: ph,
+                                    color: px_on,
+                                });
+                            }
                         }
                     }
                 }
@@ -100,7 +112,8 @@ pub fn emit_surface(out: &mut Vec<Prim>, rect: (f32, f32, f32, f32), surface: &S
                 let max_chars = lines.iter().map(|l| l.chars().count()).max().unwrap_or(1).max(1);
                 let cols = (max_chars * 6).saturating_sub(1).max(5) as f32;
                 let total_rows = (lines.len() * 9).saturating_sub(2).max(7) as f32;
-                let cell = ((w - 14.0) / cols).min((h - 14.0) / total_rows).max(1.4);
+                let pad = (w.min(h) * 0.08).clamp(2.0, 7.0);
+                let cell = (((w - pad * 2.0).max(1.0)) / cols).min(((h - pad * 2.0).max(1.0)) / total_rows);
                 let ox = x0 + (w - cols * cell) * 0.5;
                 let oy = y0 + (h - total_rows * cell) * 0.5;
                 for (li, line) in lines.iter().enumerate() {
@@ -192,5 +205,36 @@ pub fn emit_surface(out: &mut Vec<Prim>, rect: (f32, f32, f32, f32), surface: &S
                 out.push(Prim::Rect { x: bx, y: by, w: (bw - 2.0).max(2.0), h: bh.max(2.0), color: col });
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn framebuffer_pixels_never_escape_screen_rect_at_low_zoom() {
+        let mut rows = vec![".".repeat(128); 64];
+        rows[0] = "#".repeat(128);
+        rows[63] = "#".repeat(128);
+        let surf = SurfaceState::Framebuffer {
+            width: 128,
+            height: 64,
+            power_on: true,
+            text: None,
+            rows,
+        };
+        let rect = (100.0_f32, 200.0_f32, 210.0_f32, 255.0_f32);
+        let mut prims = Vec::new();
+        emit_surface(&mut prims, rect, &surf);
+        let mut pixel_count = 0usize;
+        for p in &prims {
+            if let Prim::Rect { x, y, w, h, .. } = p {
+                pixel_count += 1;
+                assert!(*x >= rect.0 && *x + *w <= rect.2, "x out of bounds: ({x}, {w}) vs {:?}", rect);
+                assert!(*y >= rect.1 && *y + *h <= rect.3, "y out of bounds: ({y}, {h}) vs {:?}", rect);
+            }
+        }
+        assert_eq!(pixel_count, 256);
     }
 }
