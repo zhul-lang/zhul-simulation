@@ -6,34 +6,34 @@ symbol:
   graphics:
     - shape: "rect"
       layer: "body"
-      at: [-40, -30]
-      size: [80, 60]
+      at: [-35, -20]
+      size: [70, 40]
     - shape: "rect"
       layer: "background"
-      at: [-32, -22]
-      size: [64, 32]
+      at: [-14, -14]
+      size: [44, 28]
     - shape: "text"
       layer: "foreground"
-      text: "OLED 128x64"
-      at: [-30, 28]
+      text: "SSD1306 I2C"
+      at: [-12, 18]
   pins:
-    - id: "scl"
-      at: [-60, -15]
-      rotation: 0
-      length: 20
-      style: "clock"
-    - id: "sda"
-      at: [-60, -5]
-      rotation: 0
-      length: 20
-      style: "line"
     - id: "vcc"
-      at: [0, -50]
-      rotation: 270
-      length: 20
+      at: [-40, -15]
+      rotation: 0
+      length: 5
       style: "line"
     - id: "gnd"
-      at: [0, 50]
-      rotation: 90
-      length: 20
+      at: [-40, -5]
+      rotation: 0
+      length: 5
+      style: "line"
+    - id: "scl"
+      at: [-40, 5]
+      rotation: 0
+      length: 5
+      style: "clock"
+    - id: "sda"
+      at: [-40, 15]
+      rotation: 0
+      length: 5
       style: "line"

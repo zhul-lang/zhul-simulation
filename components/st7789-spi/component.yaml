@@ -1,0 +1,80 @@
+schema_version: "1.0"
+
+component:
+  id: "display.st7789_spi"
+  name: "ST7789 TFT 240x240 (8P SPI)"
+  name_zh: "ST7789 TFT 240×240 (8针 SPI)"
+  category: "display"
+  model_type: "code"
+  version: "0.1.0"
+  model_version: "0.1.0"
+  license: "MIT"
+  summary: "8 针 SPI 彩色 TFT LCD 显示模块（GND/VCC/SCL/SDA/RES/DC/CS/BLK）"
+
+parameters:
+  interface:
+    type: "enum"
+    values: ["spi"]
+    default: "spi"
+    required: true
+  width:
+    type: "int"
+    default: 240
+  height:
+    type: "int"
+    default: 240
+
+pins:
+  - id: "gnd"
+    number: "1"
+    name: "GND"
+    electrical_type: "ground"
+  - id: "vcc"
+    number: "2"
+    name: "VCC"
+    electrical_type: "power_in"
+    voltage_domain: { nominal: 3.3, min: 2.4, max: 3.6 }
+  - id: "scl"
+    number: "3"
+    name: "SCL"
+    electrical_type: "input"
+    capabilities: ["spi_sck"]
+  - id: "sda"
+    number: "4"
+    name: "SDA"
+    electrical_type: "input"
+    capabilities: ["spi_mosi"]
+  - id: "res"
+    number: "5"
+    name: "RES"
+    electrical_type: "input"
+  - id: "dc"
+    number: "6"
+    name: "DC"
+    electrical_type: "input"
+  - id: "cs"
+    number: "7"
+    name: "CS"
+    electrical_type: "input"
+    capabilities: ["spi_cs"]
+  - id: "blk"
+    number: "8"
+    name: "BLK"
+    electrical_type: "input"
+
+model:
+  kind: "code"
+  file: "model/"
+  entry: "st7789_spi_create"
+  interfaces: ["electrical", "logic_protocol", "runtime_event"]
+  capabilities_used: ["display.pixel", "trace.output"]
+
+symbols:
+  - file: "symbols/st7789-spi.yaml"
+    name: "st7789.spi8"
+
+runtime_api:
+  electrical: "1.0"
+  logic_protocol: "1.0"
+  runtime_event: "1.0"
+  device_capability: "1.0"

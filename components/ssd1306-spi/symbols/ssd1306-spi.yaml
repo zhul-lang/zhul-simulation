@@ -1,0 +1,54 @@
+schema_version: "1.0"
+
+symbol:
+  name: "ssd1306.spi7"
+  unit_count: 1
+  graphics:
+    - shape: "rect"
+      layer: "body"
+      at: [-35, -20]
+      size: [70, 40]
+    - shape: "rect"
+      layer: "background"
+      at: [-10, -14]
+      size: [40, 28]
+    - shape: "text"
+      layer: "foreground"
+      text: "SSD1306 SPI"
+      at: [-10, 18]
+  pins:
+    - id: "gnd"
+      at: [-40, -15]
+      rotation: 0
+      length: 5
+      style: "line"
+    - id: "vcc"
+      at: [-40, -10]
+      rotation: 0
+      length: 5
+      style: "line"
+    - id: "d0"
+      at: [-40, -5]
+      rotation: 0
+      length: 5
+      style: "clock"
+    - id: "d1"
+      at: [-40, 0]
+      rotation: 0
+      length: 5
+      style: "line"
+    - id: "res"
+      at: [-40, 5]
+      rotation: 0
+      length: 5
+      style: "line"
+    - id: "dc"
+      at: [-40, 10]
+      rotation: 0
+      length: 5
+      style: "line"
+    - id: "cs"
+      at: [-40, 15]
+      rotation: 0
+      length: 5
+      style: "line"

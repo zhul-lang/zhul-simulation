@@ -5,8 +5,8 @@ schema_version: "1.0"
 # 不提供实现 —— 实现属于 P2.4，见 ../docs/17-路线图与成熟度模型.md。
 component:
   id: "display.ssd1306"
-  name: "SSD1306 OLED 128x64"
-  name_zh: "OLED 128×64 显示屏"
+  name: "SSD1306 OLED 128x64 (4P I2C)"
+  name_zh: "SSD1306 OLED 128×64 (4针 I²C)"
   category: "display"
   model_type: "code"
   version: "0.1.0"

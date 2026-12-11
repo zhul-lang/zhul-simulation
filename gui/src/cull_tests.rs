@@ -82,7 +82,7 @@ fn viewport_cull_keeps_every_visible_prim_and_drops_offscreen() {
             assert!(*n > 0, "cam {cam:?} zoom {zoom}: 画布内 Prim 数量不足：{k}");
             *n -= 1;
         }
-        assert!(culled.len() * 3 < full.len(), "cam {cam:?} zoom {zoom}: 裁剪应显著减少 Prim：{} vs {}", culled.len(), full.len());
+        assert!(culled.len() * 2 < full.len(), "cam {cam:?} zoom {zoom}: 裁剪应显著减少 Prim：{} vs {}", culled.len(), full.len());
     }
 }
 

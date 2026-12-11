@@ -32,45 +32,45 @@ pub struct Palette {
 }
 
 pub const DARK: Palette = Palette {
-    bg0: 0x070a10,
-    bg1: 0x0c111b,
-    bg2: 0x111827,
-    bg3: 0x182236,
-    line: 0x1d283a,
-    line2: 0x2b3a55,
-    text: 0xe6edf7,
-    text2: 0xa7b5cc,
-    text3: 0x6b7a94,
-    accent: 0x4c8dff,
-    accent_soft: 0x1b2f52,
-    signal: 0x22d3ee,
-    power: 0xf87171,
+    bg0: 0x0b0f16,
+    bg1: 0x101622,
+    bg2: 0x0e131c,
+    bg3: 0x172030,
+    line: 0x1f2937,
+    line2: 0x334155,
+    text: 0xe5ecf6,
+    text2: 0xa6b4c8,
+    text3: 0x6b7c93,
+    accent: 0x3b82f6,
+    accent_soft: 0x1a2c4a,
+    signal: 0x22c55e,
+    power: 0xef4444,
     ground: 0x94a3b8,
-    led: 0xfacc15,
-    ok: 0x34d399,
-    warn: 0xfbbf24,
-    body: 0xc7d2e2,
+    led: 0xf59e0b,
+    ok: 0x22c55e,
+    warn: 0xeab308,
+    body: 0xdbe4f0,
 };
 
 pub const LIGHT: Palette = Palette {
-    bg0: 0xf6f8fb,
-    bg1: 0xeef2f8,
-    bg2: 0xe7edf6,
-    bg3: 0xdbe4f0,
-    line: 0xcfd9e6,
-    line2: 0xb6c4d6,
-    text: 0x1b2432,
-    text2: 0x44536b,
-    text3: 0x70809a,
-    accent: 0x2563eb,
-    accent_soft: 0xdbe8ff,
-    signal: 0x0e7490,
-    power: 0xdc2626,
-    ground: 0x5b6b82,
-    led: 0xb45309,
+    bg0: 0xf4f5f7,
+    bg1: 0xeceff3,
+    bg2: 0xfdfdfb,
+    bg3: 0xe3e8ef,
+    line: 0xd5dce6,
+    line2: 0x94a3b8,
+    text: 0x18202c,
+    text2: 0x3f4e63,
+    text3: 0x64748b,
+    accent: 0x1d4ed8,
+    accent_soft: 0xdbeafe,
+    signal: 0x008400,
+    power: 0xc81e1e,
+    ground: 0x475569,
+    led: 0xd97706,
     ok: 0x15803d,
-    warn: 0xa16207,
-    body: 0x334155,
+    warn: 0xb45309,
+    body: 0x840000,
 };
 
 pub const HIGH_CONTRAST: Palette = Palette {
@@ -188,15 +188,21 @@ pub fn GRID_MINOR() -> u32 {
     let p = palette();
     blend(p.line, p.bg2, 0.35)
 }
-/// 元器件封闭体内部浅填充色（随深色/浅色/高对比主题自适应）。
+/// 元器件封闭体内部浅填充色（KiCad 学术风格：浅色主题经典淡米黄 `#FEFCE8`，深色主题克制深灰蓝）。
 pub fn COMP_FILL() -> u32 {
-    let p = palette();
-    blend(p.bg3, p.bg2, 0.75)
+    if is_dark() {
+        0x151d2b
+    } else {
+        0xfefce8
+    }
 }
-/// MCU / IC 芯片主体深色硅片填充。
+/// MCU / IC 芯片主体填充（与元器件本体视觉统一，高可读性）。
 pub fn MCU_FILL() -> u32 {
-    let p = palette();
-    blend(p.accent_soft, p.bg1, 0.55)
+    if is_dark() {
+        0x162030
+    } else {
+        0xfef9c3
+    }
 }
 /// 引脚焊盘/未连端点描边色。
 pub fn PIN_PAD() -> u32 {

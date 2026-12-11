@@ -322,12 +322,12 @@ impl Editor {
         let mut i2c_bytes: Vec<String> = Vec::new();
         let mut samples: Vec<Sample> = Vec::new();
 
-        // 找场景中声明的 SSD1306 元件 id（若有）
+        // 找场景中声明的显示屏元件 id（支持 SSD1306 I²C / SPI 与 ST7789 SPI）
         let oled_id = self
             .scene
             .elements
             .iter()
-            .find(|e| e.component == "ssd1306")
+            .find(|e| e.component.starts_with("ssd1306") || e.component.starts_with("st7789"))
             .map(|e| e.id.clone());
 
         // 初始帧 t=0（上电复位态：全部引脚默认高阻，OLED 关屏）

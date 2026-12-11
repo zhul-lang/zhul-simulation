@@ -169,19 +169,12 @@ pub fn build_base_prims(inp: &PrimsInput<'_>) -> Vec<Prim> {
         let a = w2s(seg.a);
         let b = w2s(seg.b);
         let mut color = net_color(&seg.net);
-        let mut energized = false;
         if let Some(&v) = nodes.get(&seg.net) {
             let io = scene.io_v.unwrap_or(3.3).max(0.1);
             let ratio = (v / io).clamp(0.0, 1.0) as f32;
-            color.a = 0.36 + 0.64 * ratio;
-            energized = v > 0.5;
+            color.a = 0.58 + 0.42 * ratio;
         }
-        if energized {
-            let mut glow = color;
-            glow.a = 0.16;
-            out.push(Prim::Stroke { pts: vec![a, b], w: 6.0, color: glow, dashed: false, closed: false });
-        }
-        out.push(Prim::Stroke { pts: vec![a, b], w: 2.2, color, dashed: false, closed: false });
+        out.push(Prim::Stroke { pts: vec![a, b], w: 1.9, color, dashed: false, closed: false });
     }
     // 交叉跳线：不同网正交相交处，用背景色"打断"水平线再画半圆
     let t_hop = std::time::Instant::now();

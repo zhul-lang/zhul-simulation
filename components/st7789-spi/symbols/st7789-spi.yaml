@@ -1,0 +1,59 @@
+schema_version: "1.0"
+
+symbol:
+  name: "st7789.spi8"
+  unit_count: 1
+  graphics:
+    - shape: "rect"
+      layer: "body"
+      at: [-35, -25]
+      size: [70, 45]
+    - shape: "rect"
+      layer: "background"
+      at: [-10, -18]
+      size: [40, 32]
+    - shape: "text"
+      layer: "foreground"
+      text: "ST7789 SPI"
+      at: [-10, 18]
+  pins:
+    - id: "gnd"
+      at: [-40, -20]
+      rotation: 0
+      length: 5
+      style: "line"
+    - id: "vcc"
+      at: [-40, -15]
+      rotation: 0
+      length: 5
+      style: "line"
+    - id: "scl"
+      at: [-40, -10]
+      rotation: 0
+      length: 5
+      style: "clock"
+    - id: "sda"
+      at: [-40, -5]
+      rotation: 0
+      length: 5
+      style: "line"
+    - id: "res"
+      at: [-40, 0]
+      rotation: 0
+      length: 5
+      style: "line"
+    - id: "dc"
+      at: [-40, 5]
+      rotation: 0
+      length: 5
+      style: "line"
+    - id: "cs"
+      at: [-40, 10]
+      rotation: 0
+      length: 5
+      style: "line"
+    - id: "blk"
+      at: [-40, 15]
+      rotation: 0
+      length: 5
+      style: "line"

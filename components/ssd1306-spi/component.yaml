@@ -1,0 +1,76 @@
+schema_version: "1.0"
+
+component:
+  id: "display.ssd1306_spi"
+  name: "SSD1306 OLED 128x64 (7P SPI)"
+  name_zh: "SSD1306 OLED 128×64 (7针 SPI)"
+  category: "display"
+  model_type: "code"
+  version: "0.1.0"
+  model_version: "0.1.0"
+  license: "MIT"
+  summary: "7 针 SPI 单色 OLED 128×64 显示模块（GND/VCC/D0/D1/RES/DC/CS）"
+
+parameters:
+  interface:
+    type: "enum"
+    values: ["spi"]
+    default: "spi"
+    required: true
+  width:
+    type: "int"
+    default: 128
+  height:
+    type: "int"
+    default: 64
+
+pins:
+  - id: "gnd"
+    number: "1"
+    name: "GND"
+    electrical_type: "ground"
+  - id: "vcc"
+    number: "2"
+    name: "VCC"
+    electrical_type: "power_in"
+    voltage_domain: { nominal: 3.3, min: 1.65, max: 3.6 }
+  - id: "d0"
+    number: "3"
+    name: "D0/SCK"
+    electrical_type: "input"
+    capabilities: ["spi_sck"]
+  - id: "d1"
+    number: "4"
+    name: "D1/MOSI"
+    electrical_type: "input"
+    capabilities: ["spi_mosi"]
+  - id: "res"
+    number: "5"
+    name: "RES"
+    electrical_type: "input"
+  - id: "dc"
+    number: "6"
+    name: "DC"
+    electrical_type: "input"
+  - id: "cs"
+    number: "7"
+    name: "CS"
+    electrical_type: "input"
+    capabilities: ["spi_cs"]
+
+model:
+  kind: "code"
+  file: "model/"
+  entry: "ssd1306_spi_create"
+  interfaces: ["electrical", "logic_protocol", "runtime_event"]
+  capabilities_used: ["display.pixel", "trace.output"]
+
+symbols:
+  - file: "symbols/ssd1306-spi.yaml"
+    name: "ssd1306.spi7"
+
+runtime_api:
+  electrical: "1.0"
+  logic_protocol: "1.0"
+  runtime_event: "1.0"
+  device_capability: "1.0"

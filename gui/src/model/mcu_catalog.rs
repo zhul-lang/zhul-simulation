@@ -105,7 +105,7 @@ pub fn mcu_symbol_for_pins(pin_ids: &[String]) -> Symbol {
     let body_half_h = ((half as f32) * pitch * 0.5).max(20.0);
     // 确保 body_half_h 是 5 的倍数
     let body_half_h = (body_half_h / 5.0).ceil() * 5.0;
-    let body_half_w: f32 = 25.0;
+    let body_half_w: f32 = 30.0;
     let pin_x: f32 = 35.0;
     let y0 = -((half as f32 - 1.0) * pitch * 0.5);
     let y0 = (y0 / 5.0).round() * 5.0;
@@ -114,11 +114,11 @@ pub fn mcu_symbol_for_pins(pin_ids: &[String]) -> Symbol {
     for (i, id) in ids.iter().enumerate() {
         if i < half {
             let y = y0 + (i as f32) * pitch;
-            pins.push(SymPin { id: id.clone(), at: (-pin_x, y), rotation: 0, length: 10.0, hidden: false });
+            pins.push(SymPin { id: id.clone(), at: (-pin_x, y), rotation: 0, length: 5.0, hidden: false });
         } else {
             let ri = i - half;
             let y = y0 + (ri as f32) * pitch;
-            pins.push(SymPin { id: id.clone(), at: (pin_x, y), rotation: 180, length: 10.0, hidden: false });
+            pins.push(SymPin { id: id.clone(), at: (pin_x, y), rotation: 180, length: 5.0, hidden: false });
         }
     }
     Symbol {

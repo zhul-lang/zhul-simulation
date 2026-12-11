@@ -78,8 +78,8 @@ impl Editor {
             // MCU 引脚名称与实时电平（缩放 ≥ 55% 时按左右两侧精准对齐在芯片内侧，缩放过小时自动隐藏防堆叠）
             if crate::model::mcu_catalog::is_mcu_component(&el.component) && z >= 0.55 {
                 let lang = self.settings.lang();
-                let body_l = rel(self.w2s(el.to_world((-25.0, 0.0), scale))).0;
-                let body_r = rel(self.w2s(el.to_world((25.0, 0.0), scale))).0;
+                let body_l = rel(self.w2s(el.to_world((-30.0, 0.0), scale))).0;
+                let body_r = rel(self.w2s(el.to_world((30.0, 0.0), scale))).0;
                 for pin in &sym.pins {
                     let p = rel(self.w2s(el.to_world(pin.at, scale)));
                     let reading = self.sample().and_then(|s| s.pins.get(&pin.id));
@@ -107,6 +107,15 @@ impl Editor {
                     };
                     let oy = p.1 - font_sz * 0.65;
                     out.push((ox, oy, label, color, font_sz, reading.is_some(), None));
+                }
+            } else if (el.component.starts_with("ssd1306") || el.component.starts_with("st7789")) && z >= 0.55 {
+                // 显示屏模块引脚名贴左侧本体内边对齐
+                let body_l = rel(self.w2s(el.to_world((-35.0, 0.0), scale))).0;
+                let font_sz = (t::FS_XS - 1.0).max(8.5) * fz;
+                for pin in &sym.pins {
+                    let p = rel(self.w2s(el.to_world(pin.at, scale)));
+                    let label = pin.id.to_ascii_uppercase();
+                    out.push((body_l + 6.0 * fz, p.1 - font_sz * 0.65, label, t::TEXT2(), font_sz, false, None));
                 }
             }
         }
@@ -376,12 +385,15 @@ impl Editor {
             let scale = self.scene.sheet.scale();
             for el in &self.scene.elements {
                 if let Some(surface) = sample.surfaces.get(&el.id) {
-                    let (p0, p1) = if el.component == "ssd1306" {
-                        (self.w2s(el.to_world((-32.0, -22.0), scale)), self.w2s(el.to_world((32.0, 10.0), scale)))
-                    } else {
-                        let sym = self.lib.symbol_for(el);
-                        let (x0, y0, x1, y1) = el.bbox(&sym, scale);
-                        (self.w2s((x0 + 8.0, y0 + 8.0)), self.w2s((x1 - 8.0, y1 - 8.0)))
+                    let (p0, p1) = match el.component.as_str() {
+                        "ssd1306" => (self.w2s(el.to_world((-14.0, -14.0), scale)), self.w2s(el.to_world((30.0, 14.0), scale))),
+                        "ssd1306-spi" => (self.w2s(el.to_world((-10.0, -14.0), scale)), self.w2s(el.to_world((30.0, 14.0), scale))),
+                        "st7789-spi" => (self.w2s(el.to_world((-10.0, -18.0), scale)), self.w2s(el.to_world((30.0, 14.0), scale))),
+                        _ => {
+                            let sym = self.lib.symbol_for(el);
+                            let (x0, y0, x1, y1) = el.bbox(&sym, scale);
+                            (self.w2s((x0 + 8.0, y0 + 8.0)), self.w2s((x1 - 8.0, y1 - 8.0)))
+                        }
                     };
                     let rect = (p0.0.min(p1.0), p0.1.min(p1.1), p0.0.max(p1.0), p0.1.max(p1.1));
                     crate::render::surface::emit_surface(&mut overlay, rect, surface);
