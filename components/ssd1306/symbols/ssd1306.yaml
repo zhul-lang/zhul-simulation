@@ -4,37 +4,33 @@ symbol:
   name: "ssd1306.module"
   unit_count: 1
   graphics:
-    # 本体严格 10U × 8U（[-25..25, -20..20]），左侧 4 针各 1U
+    # 真实 0.96" OLED 比例：宽体模块 12U × 8U（[-30..30, -20..20]），上方 2:1 显存屏（52×26 = 128×64），底部 4 针排针
     - shape: "rect"
       layer: "body"
-      at: [-25, -20]
-      size: [50, 40]
+      at: [-30, -20]
+      size: [60, 40]
     - shape: "rect"
       layer: "background"
-      at: [-6, -14]
-      size: [28, 28]
-    - shape: "text"
-      layer: "foreground"
-      text: "SSD1306 I2C"
-      at: [-6, 18]
+      at: [-26, -16]
+      size: [52, 26]
   pins:
     - id: "vcc"
-      at: [-30, -15]
-      rotation: 0
+      at: [-15, 25]
+      rotation: 270
       length: 5
       style: "line"
     - id: "gnd"
-      at: [-30, -5]
-      rotation: 0
+      at: [-5, 25]
+      rotation: 270
       length: 5
       style: "line"
     - id: "scl"
-      at: [-30, 5]
-      rotation: 0
+      at: [5, 25]
+      rotation: 270
       length: 5
       style: "clock"
     - id: "sda"
-      at: [-30, 15]
-      rotation: 0
+      at: [15, 25]
+      rotation: 270
       length: 5
       style: "line"

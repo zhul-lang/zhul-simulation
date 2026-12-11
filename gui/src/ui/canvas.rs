@@ -109,13 +109,15 @@ impl Editor {
                     out.push((ox, oy, label, color, font_sz, reading.is_some(), None));
                 }
             } else if (el.component.starts_with("ssd1306") || el.component.starts_with("st7789")) && z >= 0.55 {
-                // 显示屏模块引脚名贴左侧本体内边对齐（本体左沿 x = -25）
-                let body_l = rel(self.w2s(el.to_world((-25.0, 0.0), scale))).0;
-                let font_sz = (t::FS_XS - 1.0).max(8.5) * fz;
+                // 显示屏模块引脚名贴底部边框内侧居中对齐（与现实底排排针丝印一致）
+                let body_b = el.body_bbox(&sym, scale).3;
+                let font_sz = (t::FS_XS - 1.5).max(8.0) * fz;
                 for pin in &sym.pins {
                     let p = rel(self.w2s(el.to_world(pin.at, scale)));
+                    let by = rel(self.w2s((0.0, body_b))).1;
                     let label = pin.id.to_ascii_uppercase();
-                    out.push((body_l + 6.0 * fz, p.1 - font_sz * 0.65, label, t::TEXT2(), font_sz, false, None));
+                    let half = label.chars().count() as f32 * font_sz * 0.28;
+                    out.push((p.0 - half, by - font_sz * 1.45, label, t::TEXT2(), font_sz, false, None));
                 }
             }
         }
@@ -386,9 +388,12 @@ impl Editor {
             for el in &self.scene.elements {
                 if let Some(surface) = sample.surfaces.get(&el.id) {
                     let (p0, p1) = match el.component.as_str() {
-                        "ssd1306" => (self.w2s(el.to_world((-6.0, -14.0), scale)), self.w2s(el.to_world((22.0, 14.0), scale))),
-                        "ssd1306-spi" => (self.w2s(el.to_world((-4.0, -14.0), scale)), self.w2s(el.to_world((22.0, 14.0), scale))),
-                        "st7789-spi" => (self.w2s(el.to_world((-4.0, -18.0), scale)), self.w2s(el.to_world((22.0, 14.0), scale))),
+                        "ssd1306" | "ssd1306-spi" => {
+                            (self.w2s(el.to_world((-26.0, -16.0), scale)), self.w2s(el.to_world((26.0, 10.0), scale)))
+                        }
+                        "st7789-spi" => {
+                            (self.w2s(el.to_world((-21.0, -26.0), scale)), self.w2s(el.to_world((21.0, 16.0), scale)))
+                        }
                         _ => {
                             let sym = self.lib.symbol_for(el);
                             let (x0, y0, x1, y1) = el.bbox(&sym, scale);
