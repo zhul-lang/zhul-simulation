@@ -106,6 +106,7 @@ impl Editor {
             let thumb = div()
                 .w(px(36.0))
                 .h(px(26.0))
+                .flex_shrink_0()
                 .rounded(px(t::R_SM))
                 .bg(rgb(t::BG0()))
                 .border_1()
@@ -163,22 +164,48 @@ impl Editor {
                     .child(
                         div()
                             .flex()
+                            .flex_1()
+                            .min_w_0()
+                            .overflow_hidden()
                             .items_center()
                             .gap_2()
                             .child(thumb)
                             .child(
                                 div()
                                     .flex()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .overflow_hidden()
                                     .flex_col()
-                                    .child(div().text_size(px(t::fs(t::FS_BASE))).text_color(rgb(t::TEXT())).child(name.clone()))
+                                    .child(
+                                        div()
+                                            .overflow_hidden()
+                                            .whitespace_nowrap()
+                                            .text_ellipsis()
+                                            .text_size(px(t::fs(t::FS_BASE)))
+                                            .text_color(rgb(t::TEXT()))
+                                            .child(name.clone()),
+                                    )
                                     .child(
                                         div()
                                             .flex()
                                             .items_center()
+                                            .min_w_0()
+                                            .overflow_hidden()
                                             .gap_1()
-                                            .child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT3())).child(id))
                                             .child(
                                                 div()
+                                                    .min_w_0()
+                                                    .overflow_hidden()
+                                                    .whitespace_nowrap()
+                                                    .text_ellipsis()
+                                                    .text_size(px(t::fs(t::FS_XS)))
+                                                    .text_color(rgb(t::TEXT3()))
+                                                    .child(id),
+                                            )
+                                            .child(
+                                                div()
+                                                    .flex_shrink_0()
                                                     .px_1()
                                                     .rounded(px(3.0))
                                                     .bg(rgb(t::BG0()))
@@ -194,6 +221,8 @@ impl Editor {
                             .id(ElementId::Name(SharedString::from(format!("place-{dir}"))))
                             .role(Role::Button)
                             .aria_label(format!("{} {}", self.t("放置"), name))
+                            .flex_shrink_0()
+                            .ml_1()
                             .px_1()
                             .rounded(px(t::R_SM))
                             .text_color(rgb(t::TEXT3()))
@@ -202,6 +231,9 @@ impl Editor {
                             .on_mouse_down(
                                 MouseButton::Left,
                                 cx.listener(move |this, _ev: &MouseDownEvent, _w, cx| {
+                                    // 阻止冒泡到父行（避免同时触发 lib_drag 导致下一次点画布又多放一个元件）
+                                    cx.stop_propagation();
+                                    this.lib_drag = None;
                                     // 优先放在光标处（画布内），否则放在可视画布中心
                                     let at = this.hover.unwrap_or_else(|| {
                                         this.s2w((
@@ -274,7 +306,7 @@ impl Editor {
                         .child(div().flex_1().child(gpui_kit::base::input::Input::new(&self.ui.search))),
                 ),
             )
-            .child(div().flex_1().px_2().overflow_hidden().child(list))
+            .child(div().id("library-scroll").flex_1().min_h_0().px_2().overflow_y_scroll().child(list))
             .child(
                 div()
                     .px_3()

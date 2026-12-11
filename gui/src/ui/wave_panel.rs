@@ -307,7 +307,7 @@ impl Editor {
             .id("wave-panel")
             .w_full()
             .h(px(panel_h))
-            .overflow_hidden()
+            .overflow_y_scroll()
             .bg(rgb(t::BG1()))
             .border_t_1()
             .border_color(rgb(t::LINE()))

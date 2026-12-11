@@ -627,8 +627,16 @@ impl Render for Editor {
             .on_mouse_up(
                 MouseButton::Left,
                 cx.listener(|this, _ev: &MouseUpEvent, _w, cx| {
+                    let mut changed = false;
                     if this.panel_resize.take().is_some() {
                         this.save_layout_settings();
+                        changed = true;
+                    }
+                    // 在器件库内单击松手（未拖进画布）时立刻清除 lib_drag，避免后续在画布操作误放元件
+                    if this.lib_drag.take().is_some() {
+                        changed = true;
+                    }
+                    if changed {
                         cx.notify();
                     }
                 }),

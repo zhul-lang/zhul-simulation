@@ -551,7 +551,7 @@ impl Editor {
                             ),
                     ),
             )
-            .child(div().flex_1().p_3().flex().flex_col().gap_2().child(body))
+            .child(div().id("inspector-scroll").flex_1().min_h_0().overflow_y_scroll().p_3().flex().flex_col().gap_2().child(body))
             .child(
                 div()
                     .px_3()
