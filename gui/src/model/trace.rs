@@ -41,6 +41,9 @@ pub struct CircuitTrace {
     /// 数字网的真实电平跳变（网名 → [(t_ns, 高?)]，按时间升序）：来自固件仿真的
     /// `i2c_line`（SCL/SDA 位级时序）与 `gpio` 事件，波形面板据此画逻辑波形，不受采样步长限制。
     pub digital: BTreeMap<String, Vec<(u64, bool)>>,
+    /// 模拟网的事件级电压时间线（网名 → [(t_ns, 电压)]，阶梯保持）：每次引脚驱动变化即重新求解，
+    /// 不受仿真步长混叠（例如 200 ms 流水灯用 1 s 步长采样会假装成 4 s 周期的三角波）。
+    pub analog: BTreeMap<String, Vec<(u64, f64)>>,
     /// 仿真窗口结束时刻（ns）。
     pub end_ns: u64,
 }
@@ -57,7 +60,7 @@ pub fn digital_edges_from_run_trace(
 ) -> BTreeMap<String, Vec<(u64, bool)>> {
     let mut out: BTreeMap<String, Vec<(u64, bool)>> = BTreeMap::new();
     for line in text.lines() {
-        if !line.contains("\"i2c_line\"") && !line.contains("\"gpio\"") {
+        if !line.contains("\"i2c_line\"") && !line.contains("\"gpio\"") && !line.contains("\"gpio_mode\"") {
             continue;
         }
         let Ok(v) = serde_json::from_str::<serde_json::Value>(line) else { continue };
@@ -79,6 +82,13 @@ pub fn digital_edges_from_run_trace(
                 (pin.to_string(), t_ns, true)
             }
             Some("gpio") => {
+                let port = v.get("port").and_then(|x| x.as_str()).unwrap_or("");
+                let Some(n) = v.get("pin").and_then(|x| x.as_u64()) else { continue };
+                let t_ns = v.get("t_us").and_then(|x| x.as_u64()).unwrap_or(0) * 1000;
+                (format!("P{port}{n}"), t_ns, false)
+            }
+            // 配置成输出的瞬间开始驱动 ODR 电平（切回输入不再是确定的数字电平，忽略）
+            Some("gpio_mode") if v.get("mode").and_then(|x| x.as_str()) != Some("input") => {
                 let port = v.get("port").and_then(|x| x.as_str()).unwrap_or("");
                 let Some(n) = v.get("pin").and_then(|x| x.as_u64()) else { continue };
                 let t_ns = v.get("t_us").and_then(|x| x.as_u64()).unwrap_or(0) * 1000;

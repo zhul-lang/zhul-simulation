@@ -1,5 +1,6 @@
 {"t_us":0,"kind":"image_loaded","format":"elf","bytes":5368,"entry":"0x08000599"}
 {"t_us":0,"kind":"mcu_reset","sp":"0x20005000","reset":"0x08000599","clock_hz":72000000}
+{"t_us":45,"kind":"gpio_mode","port":"C","pin":1,"mode":"pushpull","level":"low"}
 {"t_us":59,"kind":"adc_sample","channel":6,"value":120}
 {"t_us":62,"kind":"gpio","port":"C","pin":13,"level":"high"}
 {"t_us":64,"kind":"pwm_duty","timer":"TIM2","channel":2,"compare":0,"period":999}

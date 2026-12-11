@@ -240,6 +240,15 @@ pub enum TraceEvent {
         scl: bool,
         high: bool,
     },
+    /// GPIO 引脚模式变化（输入 ↔ 输出）：配置成输出的瞬间引脚就开始驱动 ODR 电平。
+    PinMode {
+        t_us: u64,
+        port: u8,
+        pin: u8,
+        output: bool,
+        open_drain: bool,
+        high: bool,
+    },
     Injection {
         t_us: u64,
         /// 人可读的注入描述，例如 `irq EXTI0 (IRQ 6)`。
@@ -275,6 +284,7 @@ impl TraceEvent {
             | TraceEvent::SpiXfer { t_us, .. }
             | TraceEvent::I2cXfer { t_us, .. }
             | TraceEvent::I2cLine { t_us, .. }
+            | TraceEvent::PinMode { t_us, .. }
             | TraceEvent::Injection { t_us, .. }
             | TraceEvent::RunStop { t_us, .. }
             | TraceEvent::Summary { t_us, .. } => *t_us,
@@ -368,6 +378,16 @@ impl TraceEvent {
             TraceEvent::I2cLine { t_us, t_ns, port, scl, high } => format!(
                 "{{\"t_us\":{t_us},\"t_ns\":{t_ns},\"kind\":\"i2c_line\",\"port\":{port},\"line\":\"{}\",\"level\":\"{}\"}}",
                 if *scl { "scl" } else { "sda" },
+                if *high { "high" } else { "low" }
+            ),
+            TraceEvent::PinMode { t_us, port, pin, output, open_drain, high } => format!(
+                "{{\"t_us\":{t_us},\"kind\":\"gpio_mode\",\"port\":\"{}\",\"pin\":{pin},\"mode\":\"{}\",\"level\":\"{}\"}}",
+                (b'A' + port) as char,
+                match (output, open_drain) {
+                    (false, _) => "input",
+                    (true, true) => "opendrain",
+                    (true, false) => "pushpull",
+                },
                 if *high { "high" } else { "low" }
             ),
             TraceEvent::RunStop {
@@ -730,6 +750,7 @@ pub fn run_image_snap(
         let spi_before = mem.peripherals().map(|p| p.spi_xfers().len()).unwrap_or(0);
         let i2c_before = mem.peripherals().map(|p| p.i2c_xfers().len()).unwrap_or(0);
         let i2c_edge_before = mem.peripherals().map(|p| p.i2c_edges().len()).unwrap_or(0);
+        let mode_before = mem.peripherals().map(|p| p.pin_modes().len()).unwrap_or(0);
         // 诊断用的"当前指令地址"必须在执行**之前**写入：故障发生在 step 内部，
         // 事后写就成了"下一条指令的地址"，排查时会被带偏。
         mem.set_pc(cpu.pc());
@@ -838,6 +859,7 @@ pub fn run_image_snap(
                 record_uart(&mut trace, &mem, uart_before, vt.now_us());
                 record_bus(&mut trace, &mem, spi_before, i2c_before, vt.now_us());
                 record_i2c_lines(&mut trace, &mem, i2c_edge_before, clock_hz);
+                record_pin_modes(&mut trace, &mem, mode_before, vt.now_us());
                 sync_env(&mut env, &mut mem, gpio_before, vt.now_us());
                 break;
             }
@@ -848,6 +870,7 @@ pub fn run_image_snap(
         record_uart(&mut trace, &mem, uart_before, vt.now_us());
         record_bus(&mut trace, &mem, spi_before, i2c_before, vt.now_us());
         record_i2c_lines(&mut trace, &mem, i2c_edge_before, clock_hz);
+        record_pin_modes(&mut trace, &mem, mode_before, vt.now_us());
         sync_env(&mut env, &mut mem, gpio_before, vt.now_us());
     }
 
@@ -1033,6 +1056,22 @@ fn record_i2c_lines(trace: &mut Vec<TraceEvent>, mem: &Memory, from: usize, cloc
                 port: e.port,
                 scl: e.scl,
                 high: e.high,
+            });
+        }
+    }
+}
+
+/// 把本次指令产生的 GPIO 模式变化落进 trace。
+fn record_pin_modes(trace: &mut Vec<TraceEvent>, mem: &Memory, from: usize, t_us: u64) {
+    if let Some(p) = mem.peripherals() {
+        for m in &p.pin_modes()[from.min(p.pin_modes().len())..] {
+            trace.push(TraceEvent::PinMode {
+                t_us,
+                port: m.port as u8,
+                pin: m.pin,
+                output: m.output,
+                open_drain: m.open_drain,
+                high: m.high,
             });
         }
     }

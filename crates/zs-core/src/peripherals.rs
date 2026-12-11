@@ -105,6 +105,19 @@ pub struct GpioTransition {
     pub high: bool,
 }
 
+/// 一次 GPIO 引脚模式变化（CRL/CRH 把引脚在输入 ↔ 输出之间切换）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PinModeChange {
+    pub port: Port,
+    pub pin: u8,
+    /// 变化后是否为输出。
+    pub output: bool,
+    /// 输出是否为开漏。
+    pub open_drain: bool,
+    /// 变化时刻的 ODR 电平。
+    pub high: bool,
+}
+
 /// 一次 PWM 占空比写入。
 ///
 /// **这是一条"固件要求了什么"的记录，不是引脚波形**：计数器不跑（见模块头的诚实边界），
@@ -448,6 +461,8 @@ pub struct PeripheralSet {
     i2c_xfers: Vec<I2cXfer>,
     /// I2C 总线位级电平跳变（SCL / SDA）。
     i2c_edges: Vec<I2cEdge>,
+    /// GPIO 引脚模式变化（输入 ↔ 输出）。
+    pin_modes: Vec<PinModeChange>,
     /// 内核时钟（Hz）：I2C 按 `CR2.FREQ` / `CCR` 换算 SCL 周期时用；0 = 按 72 MHz。
     cpu_hz: u64,
     /// `CYCCNT` 上次被写时的周期基准与写入值。
@@ -629,6 +644,11 @@ impl PeripheralSet {
     /// 设置内核时钟（运行循环在第一条指令前调用）。
     pub fn set_cpu_hz(&mut self, hz: u64) {
         self.cpu_hz = hz;
+    }
+
+    /// GPIO 引脚模式变化（按发生顺序）。
+    pub fn pin_modes(&self) -> &[PinModeChange] {
+        &self.pin_modes
     }
 
     /// 按 RM0008 §26.6.8 换算 SCL 低/高电平持续时间（CPU 周期）。
@@ -1396,6 +1416,31 @@ impl PeripheralSet {
                     let new = value & 0xFFFF;
                     self.regs.insert(base + 0x0C, new);
                     self.record_odr_change(base, odr, new);
+                }
+                // CRL / CRH：引脚在输入↔输出之间切换时记录一次模式变化（输出时带上当前 ODR 电平），
+                // 否则"配置成输出、ODR 保持复位值 0"的引脚在 trace 里永远看不到——电路侧会把它当成高阻。
+                0x00 | 0x04 => {
+                    let old = self.get(base + off);
+                    self.regs.insert(base + off, value);
+                    let odr = self.get(base + 0x0C);
+                    let port = port_of_base(base);
+                    for k in 0..8u32 {
+                        let pin = if off == 0x00 { k } else { k + 8 } as u8;
+                        let o = (old >> (k * 4)) & 0xF;
+                        let n = (value >> (k * 4)) & 0xF;
+                        let was_out = o & 0x3 != 0;
+                        let is_out = n & 0x3 != 0;
+                        let od_changed = is_out && was_out && ((o >> 2) & 1) != ((n >> 2) & 1);
+                        if was_out != is_out || od_changed {
+                            self.pin_modes.push(PinModeChange {
+                                port,
+                                pin,
+                                output: is_out,
+                                open_drain: is_out && (n >> 2) & 1 == 1,
+                                high: odr & (1 << pin) != 0,
+                            });
+                        }
+                    }
                 }
                 _ => {
                     self.regs.insert(base + off, value);

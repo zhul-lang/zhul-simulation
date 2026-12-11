@@ -1,4 +1,6 @@
 // STM32F103C8T6 四路流水灯：每 200ms 依次点亮 PC13 → PB12 → PB13 → PB0。
+// 注意：bluepill 的 led1（PC13）是板载 LED 接法——低电平点亮（active_low），
+// 所以原理图里 D1 是 V33 → R1 → D1 → PC13；其余三路高电平点亮（PBx → R → LED → GND）。
 // 编译：zl build --target thumbv7m-none-eabi --backend zl examples/stm32-chaser/main.zl
 import "zhul/bluepill" as board
 

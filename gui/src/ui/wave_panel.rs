@@ -134,6 +134,7 @@ impl Editor {
         let bounds_cell = self.wave_bounds.clone();
         for (net, values) in &series {
             let digital = self.trace.digital.get(net).cloned();
+            let analog = if digital.is_none() { self.trace.analog.get(net).cloned().filter(|a| !a.is_empty()) } else { None };
             let values = values.clone();
             let sample_ts = sample_ts.clone();
             let net_label = net.clone();
@@ -142,6 +143,11 @@ impl Editor {
                     let hi = crate::model::trace::level_at(e, t as u64);
                     let lv = crate::i18n::level_label(lang, if hi { "high" } else { "low" });
                     format!("{:.3} V {lv}", if hi { io_v } else { 0.0 })
+                }
+                (None, Some(t)) if analog.is_some() => {
+                    let a = analog.as_ref().unwrap();
+                    let i = a.partition_point(|p| (p.0 as f64) <= t);
+                    format!("{:.3} V", if i == 0 { a[0].1 } else { a[i - 1].1 })
                 }
                 _ => format!("{:.3} V", values.get(idx).copied().unwrap_or(0.0)),
             };
@@ -232,24 +238,33 @@ impl Editor {
                                         }
                                         pb.line_to(point(px(xf(t_end).min(ox + w)), px(y(level))));
                                     } else {
-                                        if values.len() < 2 {
+                                        // 模拟网：事件级时间线优先，否则用采样快照；一律按阶梯（采样保持）画，
+                                        // 线性连点会把两次采样之间的跳变伪装成斜坡
+                                        let pts: Vec<(f64, f64)> = match &analog {
+                                            Some(a) => a.iter().map(|p| (p.0 as f64, p.1)).collect(),
+                                            None => sample_ts.iter().copied().zip(values.iter().copied()).collect(),
+                                        };
+                                        if pts.is_empty() {
                                             return;
                                         }
-                                        let max = values.iter().cloned().fold(f64::MIN, f64::max).max(0.001);
-                                        let min = values.iter().cloned().fold(f64::MAX, f64::min).min(0.0);
+                                        let max = pts.iter().map(|p| p.1).fold(f64::MIN, f64::max).max(io_v.max(0.001));
+                                        let min = pts.iter().map(|p| p.1).fold(f64::MAX, f64::min).min(0.0);
                                         let vspan = (max - min).max(0.001) as f32;
                                         let yv = |v: f64| oy + h - (((v - min) as f32) / vspan) * (h - 10.0) - 5.0;
-                                        let mut first = true;
-                                        for (k, v) in values.iter().enumerate() {
-                                            let t = sample_ts.get(k).copied().unwrap_or(0.0);
-                                            let x = xf(t).clamp(ox, ox + w);
-                                            if first {
-                                                pb.move_to(point(px(x), px(yv(*v))));
-                                                first = false;
-                                            } else {
-                                                pb.line_to(point(px(x), px(yv(*v))));
+                                        let t_end = (v0 + span).min(end);
+                                        let start = pts.partition_point(|p| p.0 <= v0).saturating_sub(1);
+                                        let mut cur = pts[start].1;
+                                        pb.move_to(point(px(ox), px(yv(cur))));
+                                        for &(t, v) in &pts[start + 1..] {
+                                            if t > t_end {
+                                                break;
                                             }
+                                            let x = xf(t).clamp(ox, ox + w);
+                                            pb.line_to(point(px(x), px(yv(cur))));
+                                            pb.line_to(point(px(x), px(yv(v))));
+                                            cur = v;
                                         }
+                                        pb.line_to(point(px(xf(t_end).min(ox + w)), px(yv(cur))));
                                     }
                                     if let Ok(path) = pb.build() {
                                         window.paint_path(path, rgb(t::SIGNAL()));

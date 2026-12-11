@@ -16,7 +16,7 @@
       "id": "R1",
       "kind": "resistor",
       "pins": [
-        "CH0",
+        "V33",
         "LED0_A"
       ],
       "resistance_ohm": 330.0
@@ -26,7 +26,7 @@
       "kind": "led",
       "pins": [
         "LED0_A",
-        "GND"
+        "CH0"
       ],
       "forward_voltage_v": 2.0
     },
@@ -87,9 +87,14 @@
   ],
   "pins": [
     {
-      "id": "PC13",
-      "node": "CH0",
-      "drive": "pushpull_high"
+      "id": "GND",
+      "node": "GND",
+      "drive": "highz"
+    },
+    {
+      "id": "PB0",
+      "node": "CH3",
+      "drive": "pushpull_low"
     },
     {
       "id": "PB12",
@@ -102,9 +107,14 @@
       "drive": "pushpull_low"
     },
     {
-      "id": "PB0",
-      "node": "CH3",
+      "id": "PC13",
+      "node": "CH0",
       "drive": "pushpull_low"
+    },
+    {
+      "id": "VDD",
+      "node": "V33",
+      "drive": "highz"
     }
   ]
 }

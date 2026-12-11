@@ -932,7 +932,7 @@ impl RunFacts {
                     f.events.push(("injection", *t_us, what.clone()))
                 }
                 // 位级 SCL/SDA 跳变只供波形查看；用例断言以字节级 `i2c` 事件为准
-                TraceEvent::I2cLine { .. } => {}
+                TraceEvent::I2cLine { .. } | TraceEvent::PinMode { .. } => {}
                 TraceEvent::Summary { t_us, .. } => {
                     f.events.push(("summary", *t_us, String::new()))
                 }

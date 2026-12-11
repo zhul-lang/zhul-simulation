@@ -401,7 +401,7 @@ impl Editor {
                     ed.sim_cancel = None;
                     let zs_bin = ed.find_zs_binary();
                     // 从真实执行产出的 `run.trace.jsonl` 重建画布轨迹（绝不复用旧场景的假帧）
-                    let real_samples = ed.build_samples_from_real_trace(&zs_bin, &trace_file, io_v, virtual_us_end, znet_ok);
+                    let (real_samples, analog) = ed.build_samples_from_real_trace(&zs_bin, &trace_file, io_v, virtual_us_end, znet_ok);
                     // 数字网的真实电平跳变（I²C SCL/SDA 位级时序 + GPIO），供波形面板画逻辑分析仪式波形
                     let pin_net: BTreeMap<String, String> = ed
                         .scene
@@ -417,6 +417,7 @@ impl Editor {
                         samples: real_samples,
                         path: trace_file.to_string_lossy().to_string(),
                         digital,
+                        analog,
                         end_ns,
                     };
                     ed.wave_view = None;
@@ -454,7 +455,7 @@ impl Editor {
         io_v: f64,
         virtual_us_end: u64,
         znet_ok: bool,
-    ) -> Vec<Sample> {
+    ) -> (Vec<Sample>, BTreeMap<String, Vec<(u64, f64)>>) {
         let text = std::fs::read_to_string(trace_file).unwrap_or_default();
         let mut pin_drives: BTreeMap<String, String> = BTreeMap::new();
         let mut oled = Ssd1306Decoder::default();
@@ -477,24 +478,56 @@ impl Editor {
             Gpio { pin: String, drv: String },
             I2c { addr: u8, byte: u8 },
         }
+        // 引脚是否配置成开漏（来自 `gpio_mode`），影响 `gpio` 高电平的驱动语义
+        let mut open_drain: BTreeMap<String, bool> = BTreeMap::new();
         let mut events: Vec<(u64, TraceEv)> = Vec::new();
         for line in text.lines() {
             let Ok(v) = serde_json::from_str::<serde_json::Value>(line) else { continue };
             let kind = v.get("kind").and_then(|x| x.as_str()).unwrap_or("");
             let t_us = v.get("t_us").and_then(|x| x.as_u64()).unwrap_or(0);
+            let pin_name = || {
+                let port = v.get("port").and_then(|x| x.as_str()).unwrap_or("");
+                match (port, v.get("pin").and_then(|x| x.as_u64())) {
+                    (p, Some(n)) if !p.is_empty() => format!("P{p}{n}"),
+                    _ => v.get("pin").and_then(|x| x.as_str()).unwrap_or("").to_string(),
+                }
+            };
+            let high = v.get("level").and_then(|x| x.as_str()) == Some("high");
+            let drive_of = |od: bool, high: bool| -> String {
+                match (od, high) {
+                    (false, true) => "pushpull_high",
+                    (false, false) => "pushpull_low",
+                    (true, true) => "opendrain_high",
+                    (true, false) => "opendrain_low",
+                }
+                .to_string()
+            };
             match kind {
                 "gpio" => {
-                    let port = v.get("port").and_then(|x| x.as_str()).unwrap_or("");
-                    let pin_num = v.get("pin").and_then(|x| x.as_u64());
-                    let pin_name = match (port, pin_num) {
-                        (p, Some(n)) if !p.is_empty() => format!("P{p}{n}"),
-                        _ => v.get("pin").and_then(|x| x.as_str()).unwrap_or("").to_string(),
-                    };
-                    let level = v.get("level").and_then(|x| x.as_str()).unwrap_or("low");
-                    if !pin_name.is_empty() {
-                        let drv = if level == "high" { "pushpull_high" } else { "pushpull_low" };
-                        events.push((t_us, TraceEv::Gpio { pin: pin_name, drv: drv.to_string() }));
+                    let pin = pin_name();
+                    if !pin.is_empty() {
+                        let od = open_drain.get(&pin).copied().unwrap_or(false);
+                        events.push((t_us, TraceEv::Gpio { drv: drive_of(od, high), pin }));
                     }
+                }
+                // 引脚刚被配置成输出：立刻按 ODR 当前电平驱动；切回输入：高阻
+                "gpio_mode" => {
+                    let pin = pin_name();
+                    if pin.is_empty() {
+                        continue;
+                    }
+                    let drv = match v.get("mode").and_then(|x| x.as_str()) {
+                        Some("pushpull") => {
+                            open_drain.insert(pin.clone(), false);
+                            drive_of(false, high)
+                        }
+                        Some("opendrain") => {
+                            open_drain.insert(pin.clone(), true);
+                            drive_of(true, high)
+                        }
+                        _ => "highz".to_string(),
+                    };
+                    events.push((t_us, TraceEv::Gpio { pin, drv }));
                 }
                 "i2c" => {
                     let ack = v.get("ack").and_then(|x| x.as_bool()).unwrap_or(false);
@@ -511,7 +544,59 @@ impl Editor {
             }
         }
 
-        // 按用户配置的仿真时长与仿真步长生成等间隔采样时间轴（例如 5s / 500ms -> 0s, 0.5s, 1.0s, ..., 5.0s）
+        // 按引脚驱动状态缓存 `zs net` 电气求解结果：同一状态只求解一次（流水灯只有几种状态）
+        let mut net_cache: std::collections::HashMap<BTreeMap<String, String>, Sample> = std::collections::HashMap::new();
+        const MAX_SOLVES: usize = 512;
+        let empty_oled = Ssd1306Decoder::default();
+        let mut solve = |drives: &BTreeMap<String, String>, t: u64| -> Option<Sample> {
+            if let Some(s) = net_cache.get(drives) {
+                let mut s = s.clone();
+                s.t_us = t;
+                return Some(s);
+            }
+            if net_cache.len() >= MAX_SOLVES {
+                return None;
+            }
+            let s = self.solve_snapshot(zs_bin, t, drives, &empty_oled, None, io_v, znet_ok);
+            net_cache.insert(drives.clone(), s.clone());
+            Some(s)
+        };
+
+        // ① 事件级模拟时间线：每次引脚驱动变化都重新求解，波形面板画阶梯波形，不受仿真步长混叠
+        let mut analog: BTreeMap<String, Vec<(u64, f64)>> = BTreeMap::new();
+        {
+            let mut drives: BTreeMap<String, String> = BTreeMap::new();
+            let push_nodes = |s: &Sample, t_ns: u64, analog: &mut BTreeMap<String, Vec<(u64, f64)>>| {
+                for (net, v) in &s.nodes {
+                    let e = analog.entry(net.clone()).or_default();
+                    if e.last().map(|l| (l.1 - v).abs() > 1e-6).unwrap_or(true) {
+                        e.push((t_ns, *v));
+                    }
+                }
+            };
+            if let Some(s0) = solve(&drives, 0) {
+                push_nodes(&s0, 0, &mut analog);
+            }
+            let mut i = 0usize;
+            while i < events.len() {
+                let t = events[i].0;
+                let before = drives.clone();
+                while i < events.len() && events[i].0 == t {
+                    if let TraceEv::Gpio { pin, drv } = &events[i].1 {
+                        drives.insert(pin.clone(), drv.clone());
+                    }
+                    i += 1;
+                }
+                if drives != before {
+                    match solve(&drives, t) {
+                        Some(s) => push_nodes(&s, t * 1000, &mut analog),
+                        None => break,
+                    }
+                }
+            }
+        }
+
+        // ② 按用户配置的仿真时长与仿真步长生成等间隔采样时间轴（例如 5s / 500ms -> 0s, 0.5s, 1.0s, ..., 5.0s）
         let cfg_dur_ms = self.scene.sim_duration_ms.unwrap_or(self.settings.sim_duration_ms).max(1);
         let dur_us = virtual_us_end.max(cfg_dur_ms.saturating_mul(1000)).max(1);
         let user_step = self.scene.sim_step_us.unwrap_or(self.settings.sim_step_us).max(1);
@@ -524,10 +609,6 @@ impl Editor {
             t = t.saturating_add(step_us);
         }
         grid.push(dur_us);
-
-        // 缓存最近一次 `zs net` 电气求解结果，引脚驱动未变时直接复用，避免重复起进程
-        let mut cached_drives: Option<BTreeMap<String, String>> = None;
-        let mut cached_net: Option<Sample> = None;
 
         let mut ev_idx = 0usize;
         for (gi, &gt) in grid.iter().enumerate() {
@@ -549,17 +630,10 @@ impl Editor {
                 }
             }
 
-            let mut snap = if cached_drives.as_ref() == Some(&pin_drives) {
-                let mut base = cached_net.clone().unwrap_or_default();
-                base.t_us = gt;
-                base.surfaces.clear();
-                base
-            } else {
-                let solved = self.solve_snapshot(zs_bin, gt, &pin_drives, &oled, None, io_v, znet_ok);
-                cached_drives = Some(pin_drives.clone());
-                cached_net = Some(solved.clone());
-                solved
-            };
+            let mut snap = solve(&pin_drives, gt).unwrap_or_else(|| {
+                self.solve_snapshot(zs_bin, gt, &pin_drives, &empty_oled, None, io_v, znet_ok)
+            });
+            snap.surfaces.clear();
 
             if let Some(oid) = oled_id.as_deref() {
                 snap.surfaces.insert(
@@ -575,7 +649,7 @@ impl Editor {
             }
             samples.push(snap);
         }
-        samples
+        (samples, analog)
     }
 
     fn solve_snapshot(
