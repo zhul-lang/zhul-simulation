@@ -257,6 +257,27 @@ pub struct I2cState {
     pub script: Vec<u8>,
     /// 本次事务从机还要返回的字节队列。
     pub rd: Vec<u8>,
+    /// 总线时间线末尾（CPU 周期）：当前起始/字节/停止在线上真正移完的时刻。
+    ///
+    /// SB / ADDR / TXE / BTF 只在 `cycles >= bus_t` 后才置位——真硬件上 400 kHz 一个字节要 9 个 SCL 周期（22.5 µs），
+    /// 不建模这个等待，固件就会在几百纳秒内"发完"一整屏数据，时序与波形都是假的。
+    pub bus_t: u64,
+    /// SCL / SDA 当前是否被拉低（默认 false = 上拉空闲高电平）。
+    pub scl_low: bool,
+    pub sda_low: bool,
+}
+
+/// I2C 总线上一次**真实电平跳变**（按位时序生成：START / 8 位数据 / ACK / STOP）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct I2cEdge {
+    /// I2C 端口号（1 起）。
+    pub port: u8,
+    /// 跳变时刻（累计 CPU 周期）。
+    pub t_cycles: u64,
+    /// `true` = SCL，`false` = SDA。
+    pub scl: bool,
+    /// 跳变后的电平（`true` = 高）。
+    pub high: bool,
 }
 
 /// SPI 主控器 + **合成从机**的状态（一组）。
@@ -425,6 +446,10 @@ pub struct PeripheralSet {
     spi_xfers: Vec<SpiXfer>,
     /// I2C 事务动作记录。
     i2c_xfers: Vec<I2cXfer>,
+    /// I2C 总线位级电平跳变（SCL / SDA）。
+    i2c_edges: Vec<I2cEdge>,
+    /// 内核时钟（Hz）：I2C 按 `CR2.FREQ` / `CCR` 换算 SCL 周期时用；0 = 按 72 MHz。
+    cpu_hz: u64,
     /// `CYCCNT` 上次被写时的周期基准与写入值。
     ///
     /// 真硬件上 `CYCCNT` 每来一个内核时钟 +1，写它就从写的值重新开始数。
@@ -594,6 +619,104 @@ impl PeripheralSet {
     /// I2C 事务动作记录（按发生顺序）。
     pub fn i2c_xfers(&self) -> &[I2cXfer] {
         &self.i2c_xfers
+    }
+
+    /// I2C 总线位级电平跳变（按产生顺序；同一端口内时间单调不减）。
+    pub fn i2c_edges(&self) -> &[I2cEdge] {
+        &self.i2c_edges
+    }
+
+    /// 设置内核时钟（运行循环在第一条指令前调用）。
+    pub fn set_cpu_hz(&mut self, hz: u64) {
+        self.cpu_hz = hz;
+    }
+
+    /// 按 RM0008 §26.6.8 换算 SCL 低/高电平持续时间（CPU 周期）。
+    ///
+    /// * 标准模式：T_low = T_high = CCR × T_pclk；
+    /// * 快速模式 DUTY=0：T_low = 2·CCR，T_high = CCR；DUTY=1：T_low = 16·CCR，T_high = 9·CCR；
+    /// * CCR 或 FREQ 未配置时按 100 kHz 标准模式。
+    fn i2c_scl_timing(&self, idx: usize) -> (u64, u64) {
+        let base = I2C[idx].0;
+        let cpu = if self.cpu_hz == 0 { 72_000_000 } else { self.cpu_hz };
+        let ccr_reg = self.get(base + 0x1C);
+        let ccr = (ccr_reg & 0xFFF) as u64;
+        let freq_mhz = (self.get(base + 0x04) & 0x3F) as u64;
+        let (lo_pclk, hi_pclk) = if ccr_reg & (1 << 15) == 0 {
+            (ccr, ccr)
+        } else if ccr_reg & (1 << 14) == 0 {
+            (2 * ccr, ccr)
+        } else {
+            (16 * ccr, 9 * ccr)
+        };
+        if ccr == 0 || freq_mhz == 0 {
+            let half = (cpu / 200_000).max(1);
+            return (half, half);
+        }
+        let pclk = freq_mhz * 1_000_000;
+        let conv = |p: u64| ((p as u128 * cpu as u128) / pclk as u128).max(1) as u64;
+        (conv(lo_pclk), conv(hi_pclk))
+    }
+
+    fn i2c_line(&mut self, idx: usize, t: u64, scl: bool, high: bool) {
+        let st = &mut self.i2c[idx];
+        let cur_low = if scl { st.scl_low } else { st.sda_low };
+        if cur_low == !high {
+            return;
+        }
+        if scl {
+            st.scl_low = !high;
+        } else {
+            st.sda_low = !high;
+        }
+        self.i2c_edges.push(I2cEdge { port: idx as u8 + 1, t_cycles: t, scl, high });
+    }
+
+    /// 在总线时间线上调度 START（含重复起始）。
+    fn i2c_bus_start(&mut self, idx: usize) {
+        let (lo, hi) = self.i2c_scl_timing(idx);
+        let mut t = self.cycles.max(self.i2c[idx].bus_t);
+        if self.i2c[idx].scl_low {
+            // 重复起始：SCL 低时先释放 SDA，再拉高 SCL
+            self.i2c_line(idx, t, false, true);
+            t += lo;
+            self.i2c_line(idx, t, true, true);
+            t += hi / 2;
+        }
+        // START：SCL 高时 SDA 下降，然后 SCL 下降
+        self.i2c_line(idx, t, false, false);
+        t += hi;
+        self.i2c_line(idx, t, true, false);
+        self.i2c[idx].bus_t = t;
+    }
+
+    /// 在总线时间线上调度一个字节（8 位 MSB 先 + 第 9 位 ACK；`ack` = 接收方拉低 SDA）。
+    fn i2c_bus_byte(&mut self, idx: usize, byte: u8, ack: bool) {
+        let (lo, hi) = self.i2c_scl_timing(idx);
+        let mut t = self.cycles.max(self.i2c[idx].bus_t);
+        for k in (0..8).rev() {
+            self.i2c_line(idx, t + lo / 4, false, (byte >> k) & 1 != 0);
+            self.i2c_line(idx, t + lo, true, true);
+            self.i2c_line(idx, t + lo + hi, true, false);
+            t += lo + hi;
+        }
+        self.i2c_line(idx, t + lo / 4, false, !ack);
+        self.i2c_line(idx, t + lo, true, true);
+        self.i2c_line(idx, t + lo + hi, true, false);
+        t += lo + hi;
+        self.i2c[idx].bus_t = t;
+    }
+
+    /// 在总线时间线上调度 STOP：SCL 低时 SDA 拉低 → SCL 拉高 → SDA 上升。
+    fn i2c_bus_stop(&mut self, idx: usize) {
+        let (lo, hi) = self.i2c_scl_timing(idx);
+        let mut t = self.cycles.max(self.i2c[idx].bus_t);
+        self.i2c_line(idx, t + lo / 4, false, false);
+        t += lo;
+        self.i2c_line(idx, t, true, true);
+        t += hi;
+        self.i2c_line(idx, t, false, true);
+        self.i2c[idx].bus_t = t;
     }
 
     /// 给某个 USART 装接收脚本（RX 侧按序吐出这些字节）。
@@ -945,26 +1068,29 @@ impl PeripheralSet {
             // I2C：SR1/SR2 反映合成从机的应答；DR 读返回从机字节。
             Device::I2c => {
                 let idx = I2C.iter().position(|(b, _)| *b == base).unwrap_or(0);
+                let now = self.cycles;
                 let st = &self.i2c[idx];
+                // 总线上当前动作（起始/字节/停止）是否已经按 SCL 时序真正移完
+                let idle = now >= st.bus_t;
                 match off {
                     // SR1：SB(0) ADDR(1) BTF(2) RXNE(6) TXE(7) AF(10)
                     0x14 => {
                         let mut v = 0u32;
-                        if st.sb {
+                        if st.sb && idle {
                             v |= 1 << 0;
                         }
-                        if st.addr_done {
+                        if st.addr_done && idle {
                             v |= 1 << 1;
                         }
-                        // 已寻址：TX 方向恒可写（TXE），BTF 表示"最后一个字节也发完了"
-                        if st.addressed && !st.reading {
+                        // 已寻址：移位寄存器把上一字节发完后 TXE / BTF 才置位
+                        if st.addressed && !st.reading && idle {
                             v |= (1 << 7) | (1 << 2);
                         }
                         // 读方向：队列还有字节 → RXNE
-                        if st.addressed && st.reading && !st.rd.is_empty() {
+                        if st.addressed && st.reading && !st.rd.is_empty() && idle {
                             v |= 1 << 6;
                         }
-                        if st.nack {
+                        if st.nack && idle {
                             v |= 1 << 10;
                         }
                         v
@@ -975,8 +1101,12 @@ impl PeripheralSet {
                         if st.addressed {
                             v |= 1 << 0; // MSL
                         }
-                        if st.busy {
+                        // STOP 之后直到停止条件真正在线上完成，BUSY 才落 0
+                        if st.busy || !idle {
                             v |= 1 << 1;
+                        }
+                        if !idle {
+                            return v;
                         }
                         // 读 SR2 时清 ADDR（前提是刚读过 SR1；驱动正是这个顺序）
                         self.i2c[idx].addr_done = false;
@@ -987,6 +1117,9 @@ impl PeripheralSet {
                         let b = self.i2c[idx].rd.first().copied().unwrap_or(0);
                         if !self.i2c[idx].rd.is_empty() {
                             self.i2c[idx].rd.remove(0);
+                            // 主机读：从机驱动 8 位数据，主机按 CR1.ACK 应答
+                            let master_ack = self.get(base) & (1 << 10) != 0;
+                            self.i2c_bus_byte(idx, b, master_ack);
                         }
                         // 主机读方向：每读走一个字节也是一次事务动作
                         let (addr, port) = (self.i2c[idx].addr, idx as u8 + 1);
@@ -1117,6 +1250,7 @@ impl PeripheralSet {
                         let start = value & (1 << 8) != 0;
                         let stop = value & (1 << 9) != 0;
                         if start {
+                            self.i2c_bus_start(idx);
                             // 起始完成：SB=1、总线忙、清上一轮
                             self.i2c[idx].sb = true;
                             self.i2c[idx].busy = true;
@@ -1128,6 +1262,7 @@ impl PeripheralSet {
                             self.i2c[idx].rd.clear(); // 本次事务的待发字节；**脚本不动**
                         }
                         if stop {
+                            self.i2c_bus_stop(idx);
                             self.i2c[idx].busy = false;
                             self.i2c[idx].addressed = false;
                             self.i2c[idx].sb = false;
@@ -1161,6 +1296,7 @@ impl PeripheralSet {
                             }
                             let ack = has_slave;
                             let (addr, reading) = (st.addr, st.reading);
+                            self.i2c_bus_byte(idx, byte, ack);
                             self.i2c_xfers.push(I2cXfer {
                                 port: idx as u8 + 1,
                                 addr,
@@ -1170,13 +1306,14 @@ impl PeripheralSet {
                             });
                         } else {
                             st.wr.push(byte);
-                            let (addr, reading) = (st.addr, st.reading);
+                            let (addr, reading, ack) = (st.addr, st.reading, !st.nack);
+                            self.i2c_bus_byte(idx, byte, ack);
                             self.i2c_xfers.push(I2cXfer {
                                 port: idx as u8 + 1,
                                 addr,
                                 reading,
                                 byte,
-                                ack: !st.nack,
+                                ack,
                             });
                         }
                     }
@@ -1862,11 +1999,20 @@ mod gpio_mode_tests {
         let base = 0x4000_5400u32;
         // 从机"准备返回"两个字节（注入脚本的等价物）
         per.set_i2c_slave(1, 0x68, &[0xAB, 0xCD]);
+        // 总线按真实 SCL 时序推进：每个动作之后把时间推过总线完成时刻
+        let mut now = 0u64;
+        let mut settle = |per: &mut PeripheralSet| {
+            now += 1_000_000;
+            per.set_cycles(now);
+        };
         // 发起始
         per.write(base, 1 << 8); // CR1.START
+        assert_eq!(per.read(base + 0x14).unwrap() & 1, 0, "START 条件还没在线上完成时 SB 不应置位");
+        settle(&mut per);
         assert_eq!(per.read(base + 0x14).unwrap() & 1, 1, "SB 应置位");
         // 写地址（读方向）
         per.write(base + 0x10, (0x68u32 << 1) | 1);
+        settle(&mut per);
         let sr1 = per.read(base + 0x14).unwrap();
         assert_eq!(sr1 & (1 << 1), 1 << 1, "ADDR 应置位（从机应答）");
         assert_eq!(sr1 & (1 << 6), 1 << 6, "读方向应 RXNE");
@@ -1876,10 +2022,14 @@ mod gpio_mode_tests {
         assert_eq!(per.read(base + 0x14).unwrap() & (1 << 1), 0, "ADDR 应被清");
         // 读两个字节
         assert_eq!(per.read(base + 0x10), Some(0xAB));
+        settle(&mut per);
         assert_eq!(per.read(base + 0x10), Some(0xCD));
+        settle(&mut per);
         // 地址不匹配 → NACK（真机语义：器件不在）
         per.write(base, 1 << 8); // 重新起始
+        settle(&mut per);
         per.write(base + 0x10, (0x69u32 << 1) | 1); // 换个地址
+        settle(&mut per);
         assert_eq!(
             per.read(base + 0x14).unwrap() & (1 << 10),
             1 << 10,
@@ -1887,11 +2037,33 @@ mod gpio_mode_tests {
         );
         // 停止 → 总线不忙
         per.write(base, 1 << 9);
+        settle(&mut per);
         assert_eq!(
             per.read(base + 0x18).unwrap() & (1 << 1),
             0,
             "STOP 后 BUSY 应落"
         );
+        // 位级波形：4 个字节（地址+2 读+错地址）× 9 个 SCL 上升沿，SCL/SDA 最终回到空闲高
+        let edges = per.i2c_edges();
+        let scl_rises = edges.iter().filter(|e| e.scl && e.high).count();
+        assert!(scl_rises >= 4 * 9, "每个字节应有 9 个 SCL 时钟：{scl_rises}");
+        assert!(edges.windows(2).all(|w| w[0].t_cycles <= w[1].t_cycles), "跳变时间必须单调");
+        let last_scl = edges.iter().rev().find(|e| e.scl).unwrap();
+        let last_sda = edges.iter().rev().find(|e| !e.scl).unwrap();
+        assert!(last_scl.high && last_sda.high, "STOP 后总线回到空闲高电平");
+    }
+
+    /// I2C 时序换算：72 MHz 内核、APB1 = 36 MHz、快速模式 CCR=30（DUTY=0）→ 400 kHz。
+    #[test]
+    fn i2c_scl_timing_follows_ccr() {
+        let mut per = PeripheralSet::stm32f103c8t6();
+        per.set_cpu_hz(72_000_000);
+        let base = 0x4000_5400u32;
+        per.write(base + 0x04, 36);
+        per.write(base + 0x1C, (1 << 15) | 30);
+        let (lo, hi) = per.i2c_scl_timing(0);
+        assert_eq!(lo + hi, 180, "400 kHz = 2.5 µs = 180 个 72 MHz 周期");
+        assert_eq!((lo, hi), (120, 60), "DUTY=0：T_low = 2 × T_high");
     }
 
     /// **SPI：写 DR 交换一个字节**（合成从机按脚本回），SR 的 TXE 常置。

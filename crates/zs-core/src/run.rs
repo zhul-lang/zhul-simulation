@@ -232,6 +232,14 @@ pub enum TraceEvent {
         byte: u8,
         ack: bool,
     },
+    /// I2C 总线位级电平跳变（SCL / SDA，纳秒精度）。
+    I2cLine {
+        t_us: u64,
+        t_ns: u64,
+        port: u8,
+        scl: bool,
+        high: bool,
+    },
     Injection {
         t_us: u64,
         /// 人可读的注入描述，例如 `irq EXTI0 (IRQ 6)`。
@@ -266,6 +274,7 @@ impl TraceEvent {
             | TraceEvent::AdcSample { t_us, .. }
             | TraceEvent::SpiXfer { t_us, .. }
             | TraceEvent::I2cXfer { t_us, .. }
+            | TraceEvent::I2cLine { t_us, .. }
             | TraceEvent::Injection { t_us, .. }
             | TraceEvent::RunStop { t_us, .. }
             | TraceEvent::Summary { t_us, .. } => *t_us,
@@ -355,6 +364,11 @@ impl TraceEvent {
             } => format!(
                 "{{\"t_us\":{t_us},\"kind\":\"i2c\",\"port\":{port},\"addr\":\"0x{addr:02X}\",\"dir\":\"{}\",\"byte\":\"0x{byte:02X}\",\"ack\":{ack}}}",
                 if *reading { "read" } else { "write" }
+            ),
+            TraceEvent::I2cLine { t_us, t_ns, port, scl, high } => format!(
+                "{{\"t_us\":{t_us},\"t_ns\":{t_ns},\"kind\":\"i2c_line\",\"port\":{port},\"line\":\"{}\",\"level\":\"{}\"}}",
+                if *scl { "scl" } else { "sda" },
+                if *high { "high" } else { "low" }
             ),
             TraceEvent::RunStop {
                 t_us,
@@ -489,6 +503,9 @@ pub fn run_image_snap(
     // 挂上最小外设模型（RCC / FLASH / GPIO / SysTick）。
     // 未建模的外设地址仍会如实停在 `peripheral_access`，不会被假装成功。
     mem.attach_peripherals(PeripheralSet::stm32f103c8t6());
+    if let Some(p) = mem.peripherals_mut() {
+        p.set_cpu_hz(clock_hz as u64);
+    }
 
     // ── 环境注入：在第一条指令之前布好 ──
     // 模拟量序列交给外设模型；IRQ 计划留在本地，按虚拟时间推进。
@@ -712,6 +729,7 @@ pub fn run_image_snap(
         let uart_before = mem.peripherals().map(|p| p.uart_lines().len()).unwrap_or(0);
         let spi_before = mem.peripherals().map(|p| p.spi_xfers().len()).unwrap_or(0);
         let i2c_before = mem.peripherals().map(|p| p.i2c_xfers().len()).unwrap_or(0);
+        let i2c_edge_before = mem.peripherals().map(|p| p.i2c_edges().len()).unwrap_or(0);
         // 诊断用的"当前指令地址"必须在执行**之前**写入：故障发生在 step 内部，
         // 事后写就成了"下一条指令的地址"，排查时会被带偏。
         mem.set_pc(cpu.pc());
@@ -819,6 +837,7 @@ pub fn run_image_snap(
                 record_adc(&mut trace, &mem, adc_before, vt.now_us());
                 record_uart(&mut trace, &mem, uart_before, vt.now_us());
                 record_bus(&mut trace, &mem, spi_before, i2c_before, vt.now_us());
+                record_i2c_lines(&mut trace, &mem, i2c_edge_before, clock_hz);
                 sync_env(&mut env, &mut mem, gpio_before, vt.now_us());
                 break;
             }
@@ -828,6 +847,7 @@ pub fn run_image_snap(
         record_adc(&mut trace, &mem, adc_before, vt.now_us());
         record_uart(&mut trace, &mem, uart_before, vt.now_us());
         record_bus(&mut trace, &mem, spi_before, i2c_before, vt.now_us());
+        record_i2c_lines(&mut trace, &mem, i2c_edge_before, clock_hz);
         sync_env(&mut env, &mut mem, gpio_before, vt.now_us());
     }
 
@@ -994,6 +1014,25 @@ fn record_bus(
                 reading: x.reading,
                 byte: x.byte,
                 ack: x.ack,
+            });
+        }
+    }
+}
+/// 把本次指令调度出的 I2C 位级电平跳变（SCL / SDA）落进 trace。
+///
+/// 跳变时刻由外设按 `CCR` / `CR2.FREQ` 的真实 SCL 时序排在总线时间线上（可能略晚于当前指令），
+/// 所以这里用跳变自己的周期戳换算时间，而不是当前虚拟时间。
+fn record_i2c_lines(trace: &mut Vec<TraceEvent>, mem: &Memory, from: usize, clock_hz: u32) {
+    if let Some(p) = mem.peripherals() {
+        let hz = clock_hz.max(1) as u128;
+        for e in &p.i2c_edges()[from.min(p.i2c_edges().len())..] {
+            let t_ns = (e.t_cycles as u128 * 1_000_000_000 / hz) as u64;
+            trace.push(TraceEvent::I2cLine {
+                t_us: t_ns / 1000,
+                t_ns,
+                port: e.port,
+                scl: e.scl,
+                high: e.high,
             });
         }
     }

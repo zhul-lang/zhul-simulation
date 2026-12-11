@@ -38,6 +38,69 @@ pub struct Sample {
 pub struct CircuitTrace {
     pub samples: Vec<Sample>,
     pub path: String,
+    /// 数字网的真实电平跳变（网名 → [(t_ns, 高?)]，按时间升序）：来自固件仿真的
+    /// `i2c_line`（SCL/SDA 位级时序）与 `gpio` 事件，波形面板据此画逻辑波形，不受采样步长限制。
+    pub digital: BTreeMap<String, Vec<(u64, bool)>>,
+    /// 仿真窗口结束时刻（ns）。
+    pub end_ns: u64,
+}
+
+/// 从 `zs` 的运行事件流（run.trace.jsonl）提取数字网的电平跳变。
+///
+/// * `pin_net`：MCU 引脚名（如 `PB6`）→ 所接网名；
+/// * `i2c_line`：I2C1 = PB6(SCL)/PB7(SDA)，I2C2 = PB10(SCL)/PB11(SDA)（STM32F103 默认映射），
+///   空闲由上拉维持高电平，故 t=0 补一个高电平起点；
+/// * `gpio`：推挽输出跳变（µs 精度）。
+pub fn digital_edges_from_run_trace(
+    text: &str,
+    pin_net: &BTreeMap<String, String>,
+) -> BTreeMap<String, Vec<(u64, bool)>> {
+    let mut out: BTreeMap<String, Vec<(u64, bool)>> = BTreeMap::new();
+    for line in text.lines() {
+        if !line.contains("\"i2c_line\"") && !line.contains("\"gpio\"") {
+            continue;
+        }
+        let Ok(v) = serde_json::from_str::<serde_json::Value>(line) else { continue };
+        let high = v.get("level").and_then(|x| x.as_str()) == Some("high");
+        let (pin, t_ns, idle_high) = match v.get("kind").and_then(|x| x.as_str()) {
+            Some("i2c_line") => {
+                let port = v.get("port").and_then(|x| x.as_u64()).unwrap_or(1);
+                let scl = v.get("line").and_then(|x| x.as_str()) == Some("scl");
+                let pin = match (port, scl) {
+                    (2, true) => "PB10",
+                    (2, false) => "PB11",
+                    (_, true) => "PB6",
+                    (_, false) => "PB7",
+                };
+                let t_ns = v
+                    .get("t_ns")
+                    .and_then(|x| x.as_u64())
+                    .unwrap_or_else(|| v.get("t_us").and_then(|x| x.as_u64()).unwrap_or(0) * 1000);
+                (pin.to_string(), t_ns, true)
+            }
+            Some("gpio") => {
+                let port = v.get("port").and_then(|x| x.as_str()).unwrap_or("");
+                let Some(n) = v.get("pin").and_then(|x| x.as_u64()) else { continue };
+                let t_ns = v.get("t_us").and_then(|x| x.as_u64()).unwrap_or(0) * 1000;
+                (format!("P{port}{n}"), t_ns, false)
+            }
+            _ => continue,
+        };
+        let Some(net) = pin_net.get(&pin) else { continue };
+        let edges = out.entry(net.clone()).or_insert_with(|| if idle_high { vec![(0, true)] } else { Vec::new() });
+        edges.push((t_ns, high));
+    }
+    for edges in out.values_mut() {
+        edges.sort_by_key(|e| e.0);
+        edges.dedup_by(|b, a| a.1 == b.1);
+    }
+    out
+}
+
+/// 数字波形在 `t_ns` 时刻的电平（第一个跳变之前按低电平）。
+pub fn level_at(edges: &[(u64, bool)], t_ns: u64) -> bool {
+    let i = edges.partition_point(|e| e.0 <= t_ns);
+    if i == 0 { false } else { edges[i - 1].1 }
 }
 
 /// 解析 `zs test --circuit-trace` 的 JSONL（每行一次求解快照）。
@@ -127,7 +190,7 @@ pub fn parse_circuit_trace(text: &str) -> CircuitTrace {
         }
         samples.push(s);
     }
-    CircuitTrace { samples, path: String::new() }
+    CircuitTrace { samples, path: String::new(), ..Default::default() }
 }
 
 impl CircuitTrace {
@@ -149,6 +212,31 @@ impl CircuitTrace {
             }
         }
         idx
+    }
+}
+
+#[cfg(test)]
+mod digital_tests {
+    use super::*;
+
+    #[test]
+    fn i2c_lines_map_to_nets_and_start_idle_high() {
+        let text = r#"{"t_us":0,"kind":"mcu_reset"}
+{"t_us":163,"t_ns":163100,"kind":"i2c_line","port":1,"line":"sda","level":"low"}
+{"t_us":164,"t_ns":163900,"kind":"i2c_line","port":1,"line":"scl","level":"low"}
+{"t_us":165,"t_ns":165200,"kind":"i2c_line","port":1,"line":"scl","level":"high"}
+{"t_us":200,"kind":"gpio","port":"C","pin":13,"level":"high"}"#;
+        let mut pin_net = BTreeMap::new();
+        pin_net.insert("PB6".to_string(), "I2C_SCL".to_string());
+        pin_net.insert("PB7".to_string(), "I2C_SDA".to_string());
+        pin_net.insert("PC13".to_string(), "LED".to_string());
+        let d = digital_edges_from_run_trace(text, &pin_net);
+        assert_eq!(d["I2C_SDA"], vec![(0, true), (163_100, false)]);
+        assert_eq!(d["I2C_SCL"], vec![(0, true), (163_900, false), (165_200, true)]);
+        assert_eq!(d["LED"], vec![(200_000, true)]);
+        assert!(level_at(&d["I2C_SCL"], 100));
+        assert!(!level_at(&d["I2C_SCL"], 164_000));
+        assert!(level_at(&d["I2C_SCL"], 1_000_000));
     }
 }
 

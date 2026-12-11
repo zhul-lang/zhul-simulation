@@ -86,6 +86,7 @@ static EN: &[(&str, &str)] = &[
     ("放置网络标签（本地）", "Place net label (local)"), ("放置网络标签（全局）", "Place net label (global)"),
     ("双击", "double-click"), ("放置总线", "Place bus"), ("删除总线", "Delete bus"),
     ("原理图画布", "Schematic canvas"), ("查找位号 / 网名", "Find refdes / net"), ("探针", "Probe"),
+    ("时间轴", "Timeline"), ("滚轮缩放 · Shift+滚轮平移", "Wheel to zoom · Shift+wheel to pan"),
     // 事件日志 / 命中提示
     ("场景已修改", "Scene modified"), ("已导出", "Exported"), ("右键菜单", "Context menu"),
     ("悬空", "unconnected"),

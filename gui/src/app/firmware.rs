@@ -402,10 +402,24 @@ impl Editor {
                     let zs_bin = ed.find_zs_binary();
                     // 从真实执行产出的 `run.trace.jsonl` 重建画布轨迹（绝不复用旧场景的假帧）
                     let real_samples = ed.build_samples_from_real_trace(&zs_bin, &trace_file, io_v, virtual_us_end, znet_ok);
+                    // 数字网的真实电平跳变（I²C SCL/SDA 位级时序 + GPIO），供波形面板画逻辑分析仪式波形
+                    let pin_net: BTreeMap<String, String> = ed
+                        .scene
+                        .elements
+                        .iter()
+                        .filter(|e| is_mcu_component(&e.component))
+                        .flat_map(|e| e.pins.iter().map(|(p, n)| (p.clone(), n.clone())))
+                        .collect();
+                    let run_text = std::fs::read_to_string(&trace_file).unwrap_or_default();
+                    let digital = crate::model::trace::digital_edges_from_run_trace(&run_text, &pin_net);
+                    let end_ns = real_samples.last().map(|s| s.t_us).unwrap_or(virtual_us_end).max(virtual_us_end) * 1000;
                     ed.trace = CircuitTrace {
                         samples: real_samples,
                         path: trace_file.to_string_lossy().to_string(),
+                        digital,
+                        end_ns,
                     };
+                    ed.wave_view = None;
                     ed.sample_idx = ed.trace.samples.len().saturating_sub(1);
                     ed.playing = false;
 

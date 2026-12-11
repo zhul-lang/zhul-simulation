@@ -67,6 +67,10 @@ pub struct Editor {
     pub(crate) probes: Vec<String>,
     /// 波形面板开关
     pub(crate) wave_panel: bool,
+    /// 波形面板当前时间视窗 (起点 ns, 跨度 ns)；None = 适应整个仿真窗口
+    pub(crate) wave_view: Option<(f64, f64)>,
+    /// 波形画布的屏幕水平范围 (左边 x, 宽度)，绘制时写入，滚轮缩放时按鼠标位置定位
+    pub(crate) wave_bounds: std::rc::Rc<std::cell::Cell<(f32, f32)>>,
     /// 每个 MCU 元件独立的固件仿真执行摘要（按元件 id 索引，切换选中不丢失）
     pub(crate) firmware_summaries: std::collections::BTreeMap<String, String>,
     /// 后台仿真进程是否正在运行
@@ -234,6 +238,8 @@ impl Editor {
             pin_cache: Default::default(),
             probes: Vec::new(),
             wave_panel: std::env::var("ZS_GUI_WAVES").map(|v| v != "0").unwrap_or(true),
+            wave_view: None,
+            wave_bounds: std::rc::Rc::new(std::cell::Cell::new((0.0, 1.0))),
             firmware_summaries: std::collections::BTreeMap::new(),
             sim_running: false,
             sim_progress: None,

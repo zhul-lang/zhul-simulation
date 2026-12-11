@@ -1,19 +1,153 @@
-//! 仿真波形面板（探针联动）：每个探针一条电压折线，随样本索引高亮当前点。
+//! 仿真波形面板（探针联动）。
+//!
+//! * 数字网（固件仿真产出了真实电平跳变：I²C SCL/SDA 位级时序、GPIO）→ 逻辑分析仪式波形，
+//!   横轴是**真实时间**，不受仿真步长限制；同一像素列内有多次跳变时画满高竖条（总线忙）。
+//! * 其余网 → 按采样快照画电压折线。
+//! * 滚轮：以鼠标位置为中心缩放时间轴；Shift+滚轮 / 横向滚动：平移。
 
 use crate::prelude::*;
 
+/// 把纳秒格式化成人类可读时间（ns / µs / ms / s）。
+pub(crate) fn fmt_time_ns(ns: f64) -> String {
+    let a = ns.abs();
+    if a < 1_000.0 {
+        format!("{ns:.0} ns")
+    } else if a < 1_000_000.0 {
+        format!("{:.2} µs", ns / 1_000.0)
+    } else if a < 1_000_000_000.0 {
+        format!("{:.3} ms", ns / 1_000_000.0)
+    } else {
+        format!("{:.3} s", ns / 1_000_000_000.0)
+    }
+}
+
+/// 按鼠标锚点缩放 / 平移时间视窗（纯函数，便于单测）。
+///
+/// * `view`：(起点 ns, 跨度 ns)；`end`：仿真窗口总长 ns；
+/// * `anchor_frac`：鼠标在画布内的水平比例 [0, 1]；`zoom`：>1 放大、<1 缩小；`pan_frac`：按跨度比例平移。
+pub(crate) fn zoom_view(view: (f64, f64), end: f64, anchor_frac: f64, zoom: f64, pan_frac: f64) -> (f64, f64) {
+    let end = end.max(1.0);
+    let (v0, span) = view;
+    let f = anchor_frac.clamp(0.0, 1.0);
+    let anchor = v0 + f * span;
+    let new_span = (span / zoom.max(1e-6)).clamp(50.0_f64.min(end), end);
+    let mut new_v0 = anchor - f * new_span + pan_frac * new_span;
+    new_v0 = new_v0.clamp(0.0, (end - new_span).max(0.0));
+    (new_v0, new_span)
+}
+
 impl Editor {
+    /// 波形时间轴总长（ns）。
+    pub(crate) fn wave_end_ns(&self) -> f64 {
+        let last = self.trace.samples.last().map(|s| s.t_us * 1000).unwrap_or(0);
+        self.trace.end_ns.max(last).max(1) as f64
+    }
+
+    /// 当前时间视窗 (起点 ns, 跨度 ns)。
+    pub(crate) fn wave_view_now(&self) -> (f64, f64) {
+        let end = self.wave_end_ns();
+        self.wave_view.unwrap_or((0.0, end))
+    }
+
+    fn on_wave_scroll(&mut self, ev: &ScrollEvent, _w: &mut Window, cx: &mut Context<Self>) {
+        let (dx, dy) = match ev.delta {
+            ScrollDelta::Pixels(p) => (f32::from(p.x), f32::from(p.y)),
+            ScrollDelta::Lines(p) => (p.x * 24.0, p.y * 24.0),
+        };
+        let (ox, w) = self.wave_bounds.get();
+        let end = self.wave_end_ns();
+        let view = self.wave_view_now();
+        let frac = ((f32::from(ev.position.x) - ox) / w.max(1.0)) as f64;
+        let next = if ev.modifiers.shift || dx.abs() > dy.abs() {
+            let d = if dx.abs() > dy.abs() { dx } else { dy };
+            zoom_view(view, end, 0.5, 1.0, -(d as f64) / w.max(1.0) as f64)
+        } else {
+            zoom_view(view, end, frac, ((dy as f64) * 0.004).exp(), 0.0)
+        };
+        self.wave_view = if (next.1 - end).abs() < 1.0 && next.0 <= 0.5 { None } else { Some(next) };
+        cx.notify();
+    }
+
+    fn wave_btn(&self, id: &str, label: String, cx: &mut Context<Self>, act: impl Fn(&mut Self) + 'static) -> impl IntoElement {
+        div()
+            .id(ElementId::Name(SharedString::from(format!("wave-btn-{id}"))))
+            .role(Role::Button)
+            .aria_label(label.clone())
+            .px_2()
+            .h(px(20.0))
+            .rounded(px(t::R_SM))
+            .flex()
+            .items_center()
+            .text_size(px(t::fs(t::FS_XS)))
+            .text_color(rgb(t::TEXT2()))
+            .bg(rgb(t::BG2()))
+            .border_1()
+            .border_color(rgb(t::LINE()))
+            .cursor_pointer()
+            .hover(|s| s.bg(rgb(t::BG3())).text_color(rgb(t::TEXT())))
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |this, _ev: &MouseDownEvent, _w, cx| {
+                    act(this);
+                    cx.notify();
+                }),
+            )
+            .child(label)
+    }
+
     pub(crate) fn wave_panel(&mut self, cx: &mut Context<Self>) -> impl IntoElement {
         let series = self.probe_series();
         let idx = self.sample_idx;
-        let mut col = div().flex().flex_col().gap_1().px_3().py_2();
+        let end = self.wave_end_ns();
+        let (v0, span) = self.wave_view_now();
+        let cursor_ns = self.trace.samples.get(idx).map(|s| (s.t_us * 1000) as f64);
+        let sample_ts: Vec<f64> = self.trace.samples.iter().map(|s| (s.t_us * 1000) as f64).collect();
+        let io_v = self.scene.io_v.unwrap_or(3.3);
+        let lang = self.settings.lang();
+        let mut col = div().flex().flex_col().gap_1().px_3().py_1();
+
+        if !series.is_empty() {
+            let range = format!("{} ~ {}", fmt_time_ns(v0), fmt_time_ns(v0 + span));
+            let hint = self.t("滚轮缩放 · Shift+滚轮平移");
+            col = col.child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .h(px(22.0))
+                    .child(div().w(px(96.0)).text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT2())).child(self.t("时间轴")))
+                    .child(div().flex_1().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT2())).child(range))
+                    .child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT3())).child(hint))
+                    .child(self.wave_btn("in", self.t("放大"), cx, move |ed| {
+                        let v = ed.wave_view_now();
+                        ed.wave_view = Some(zoom_view(v, end, 0.5, 4.0, 0.0));
+                    }))
+                    .child(self.wave_btn("out", self.t("缩小"), cx, move |ed| {
+                        let v = ed.wave_view_now();
+                        let n = zoom_view(v, end, 0.5, 0.25, 0.0);
+                        ed.wave_view = if (n.1 - end).abs() < 1.0 { None } else { Some(n) };
+                    }))
+                    .child(self.wave_btn("fit", self.t("适合"), cx, |ed| ed.wave_view = None)),
+            );
+        }
+
+        let bounds_cell = self.wave_bounds.clone();
         for (net, values) in &series {
+            let digital = self.trace.digital.get(net).cloned();
             let values = values.clone();
+            let sample_ts = sample_ts.clone();
             let net_label = net.clone();
-            let cur = values.get(idx).copied().unwrap_or(0.0);
+            let cur_txt = match (&digital, cursor_ns) {
+                (Some(e), Some(t)) => {
+                    let hi = crate::model::trace::level_at(e, t as u64);
+                    let lv = crate::i18n::level_label(lang, if hi { "high" } else { "low" });
+                    format!("{:.3} V {lv}", if hi { io_v } else { 0.0 })
+                }
+                _ => format!("{:.3} V", values.get(idx).copied().unwrap_or(0.0)),
+            };
             let net_click = net.clone();
-            // 联动高亮：该探针网被选中 → 行背景高亮（与标签共用 net_highlighted 判定）
             let hl = self.net_highlighted(net);
+            let bounds_cell = bounds_cell.clone();
             col = col.child(
                 div()
                     .when(hl, |d| d.bg(rgb(t::BG3())).rounded(px(t::R_SM)))
@@ -40,70 +174,104 @@ impl Editor {
                             .child(format!("● {net_label}")),
                     )
                     .child(
-                        div()
-                            .flex_1()
-                            .h(px(38.0))
-                            .rounded(px(t::R_SM))
-                            .bg(rgb(t::BG0()))
-                            .child(
-                                canvas(
-                                    |_, _, _| {},
-                                    move |bounds, _, window, _| {
-                                        let w = f32::from(bounds.size.width);
-                                        let h = f32::from(bounds.size.height);
-                                        let ox = f32::from(bounds.origin.x);
-                                        let oy = f32::from(bounds.origin.y);
-                                        if values.len() < 2 || w < 4.0 {
+                        div().flex_1().h(px(38.0)).rounded(px(t::R_SM)).bg(rgb(t::BG0())).child(
+                            canvas(
+                                |_, _, _| {},
+                                move |bounds, _, window, _| {
+                                    let w = f32::from(bounds.size.width);
+                                    let h = f32::from(bounds.size.height);
+                                    let ox = f32::from(bounds.origin.x);
+                                    let oy = f32::from(bounds.origin.y);
+                                    bounds_cell.set((ox, w));
+                                    if w < 4.0 || span <= 0.0 {
+                                        return;
+                                    }
+                                    let xf = |t: f64| ox + (((t - v0) / span) as f32) * w;
+                                    let (yh, yl) = (oy + 5.0, oy + h - 5.0);
+                                    let mut pb = gpui_kit::PathBuilder::stroke(px(1.5));
+                                    if let Some(edges) = &digital {
+                                        let y = |hi: bool| if hi { yh } else { yl };
+                                        let t_end = (v0 + span).min(end);
+                                        let mut level = crate::model::trace::level_at(edges, v0.max(0.0) as u64);
+                                        pb.move_to(point(px(ox), px(y(level))));
+                                        let start = edges.partition_point(|e| (e.0 as f64) <= v0);
+                                        let mut last_col = i32::MIN;
+                                        let mut col_full = false;
+                                        let mut col_x = ox;
+                                        for &(te, hi) in &edges[start..] {
+                                            let tf = te as f64;
+                                            if tf > t_end {
+                                                break;
+                                            }
+                                            if hi == level {
+                                                continue;
+                                            }
+                                            let xe = xf(tf);
+                                            let c = xe.floor() as i32;
+                                            if c == last_col {
+                                                if !col_full {
+                                                    pb.line_to(point(px(col_x), px(yh)));
+                                                    pb.line_to(point(px(col_x), px(yl)));
+                                                    col_full = true;
+                                                }
+                                                level = hi;
+                                                continue;
+                                            }
+                                            if col_full {
+                                                pb.line_to(point(px(col_x), px(y(level))));
+                                            }
+                                            pb.line_to(point(px(xe), px(y(level))));
+                                            pb.line_to(point(px(xe), px(y(hi))));
+                                            level = hi;
+                                            last_col = c;
+                                            col_x = xe;
+                                            col_full = false;
+                                        }
+                                        if col_full {
+                                            pb.line_to(point(px(col_x), px(y(level))));
+                                        }
+                                        pb.line_to(point(px(xf(t_end).min(ox + w)), px(y(level))));
+                                    } else {
+                                        if values.len() < 2 {
                                             return;
                                         }
                                         let max = values.iter().cloned().fold(f64::MIN, f64::max).max(0.001);
                                         let min = values.iter().cloned().fold(f64::MAX, f64::min).min(0.0);
-                                        let span = (max - min).max(0.001) as f32;
-                                        let pts: Vec<(f32, f32)> = values
-                                            .iter()
-                                            .enumerate()
-                                            .map(|(k, v)| {
-                                                let x = ox + k as f32 / (values.len() - 1) as f32 * w;
-                                                let y = oy + h - (((*v - min) as f32) / span) * (h - 8.0) - 4.0;
-                                                (x, y)
-                                            })
-                                            .collect();
-                                        let mut pb = gpui_kit::PathBuilder::stroke(px(1.5));
-                                        pb.move_to(point(px(pts[0].0), px(pts[0].1)));
-                                        for p in pts.iter().skip(1) {
-                                            pb.line_to(point(px(p.0), px(p.1)));
-                                        }
-                                        if let Ok(path) = pb.build() {
-                                            window.paint_path(path, rgb(t::SIGNAL()));
-                                        }
-                                        if let Some(p) = pts.get(idx.min(pts.len() - 1)) {
-                                            let dot: Vec<(f32, f32)> = (0..=10)
-                                                .map(|k| {
-                                                    let a = std::f32::consts::TAU * k as f32 / 10.0;
-                                                    (p.0 + 3.0 * a.cos(), p.1 + 3.0 * a.sin())
-                                                })
-                                                .collect();
-                                            let mut pb = gpui_kit::PathBuilder::fill();
-                                            pb.move_to(point(px(dot[0].0), px(dot[0].1)));
-                                            for q in dot.iter().skip(1) {
-                                                pb.line_to(point(px(q.0), px(q.1)));
+                                        let vspan = (max - min).max(0.001) as f32;
+                                        let yv = |v: f64| oy + h - (((v - min) as f32) / vspan) * (h - 10.0) - 5.0;
+                                        let mut first = true;
+                                        for (k, v) in values.iter().enumerate() {
+                                            let t = sample_ts.get(k).copied().unwrap_or(0.0);
+                                            let x = xf(t).clamp(ox, ox + w);
+                                            if first {
+                                                pb.move_to(point(px(x), px(yv(*v))));
+                                                first = false;
+                                            } else {
+                                                pb.line_to(point(px(x), px(yv(*v))));
                                             }
+                                        }
+                                    }
+                                    if let Ok(path) = pb.build() {
+                                        window.paint_path(path, rgb(t::SIGNAL()));
+                                    }
+                                    // 当前回放时刻游标
+                                    if let Some(tc) = cursor_ns {
+                                        let x = xf(tc);
+                                        if x >= ox && x <= ox + w {
+                                            let mut pb = gpui_kit::PathBuilder::stroke(px(1.0));
+                                            pb.move_to(point(px(x), px(oy + 1.0)));
+                                            pb.line_to(point(px(x), px(oy + h - 1.0)));
                                             if let Ok(path) = pb.build() {
                                                 window.paint_path(path, rgb(t::ACCENT()));
                                             }
                                         }
-                                    },
-                                )
-                                .size_full(),
-                            ),
+                                    }
+                                },
+                            )
+                            .size_full(),
+                        ),
                     )
-                    .child(
-                        div()
-                            .w(px(72.0))
-                            .text_size(px(t::fs(t::FS_XS)))
-                            .text_color(rgb(t::TEXT2()))
-                            .child(format!("{cur:.3} V")),
-                    ),
+                    .child(div().w(px(84.0)).text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT2())).child(cur_txt)),
             );
         }
         if series.is_empty() {
@@ -115,12 +283,41 @@ impl Editor {
             );
         }
         div()
+            .id("wave-panel")
             .w_full()
-            .h(px(if series.is_empty() { 34.0 } else { 30.0 + series.len() as f32 * 48.0 }))
+            .h(px(if series.is_empty() { 34.0 } else { 34.0 + series.len() as f32 * 48.0 }))
             .bg(rgb(t::BG1()))
             .border_t_1()
             .border_color(rgb(t::LINE()))
             .when(!self.wave_panel, |d| d.hidden())
+            .on_scroll(cx.listener(Self::on_wave_scroll))
             .child(col)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn zoom_keeps_anchor_and_stays_in_bounds() {
+        let end = 50_000_000.0; // 50 ms
+        let v = zoom_view((0.0, end), end, 0.5, 10.0, 0.0);
+        assert!((v.1 - 5_000_000.0).abs() < 1.0);
+        assert!((v.0 + v.1 * 0.5 - 25_000_000.0).abs() < 1.0, "以鼠标点为锚：{v:?}");
+        let v = zoom_view((0.0, end), end, 0.0, 1e9, 0.0);
+        assert!((v.1 - 50.0).abs() < 1e-6 && v.0 == 0.0, "最小跨度 50 ns：{v:?}");
+        let v = zoom_view((49_000_000.0, 1_000_000.0), end, 0.5, 1.0, 5.0);
+        assert!((v.0 + v.1 - end).abs() < 1.0, "平移不越过末尾：{v:?}");
+        let v = zoom_view((10.0, 100.0), end, 0.5, 1e-9, 0.0);
+        assert_eq!(v, (0.0, end), "缩小不超过整窗");
+    }
+
+    #[test]
+    fn time_format_units() {
+        assert_eq!(fmt_time_ns(833.0), "833 ns");
+        assert_eq!(fmt_time_ns(2_500.0), "2.50 µs");
+        assert_eq!(fmt_time_ns(32_968_000.0), "32.968 ms");
+        assert_eq!(fmt_time_ns(5e9), "5.000 s");
     }
 }
