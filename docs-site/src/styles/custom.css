@@ -1,0 +1,78 @@
+/* zhul-simulation Astro Starlight 品牌主题：电光紫 × PCB 翡翠绿 × 琥珀金 */
+
+:root {
+  --sl-color-accent-low: #064e3b;
+  --sl-color-accent: #10b981;
+  --sl-color-accent-high: #a7f3d0;
+  --sl-color-bg: #0a0b12;
+  --sl-color-bg-nav: rgba(10, 11, 18, 0.84);
+  --sl-color-bg-sidebar: #0d0f18;
+  --sl-color-hairline-light: rgba(16, 185, 129, 0.18);
+  --sl-color-hairline: rgba(139, 92, 246, 0.16);
+  --sl-font: 'Inter', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+}
+
+:root[data-theme='light'] {
+  --sl-color-accent-low: #d1fae5;
+  --sl-color-accent: #059669;
+  --sl-color-accent-high: #065f46;
+  --sl-color-bg: #fbfcff;
+  --sl-color-bg-nav: rgba(251, 252, 255, 0.88);
+  --sl-color-bg-sidebar: #f3f7f6;
+  --sl-color-hairline-light: rgba(5, 150, 105, 0.14);
+}
+
+header.header {
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+[data-has-hero] .page {
+  background:
+    radial-gradient(60rem 30rem at 72% 8%, rgba(16, 185, 129, 0.18), transparent 65%),
+    radial-gradient(44rem 26rem at 24% 14%, rgba(139, 92, 246, 0.18), transparent 65%),
+    var(--sl-color-bg);
+}
+
+[data-has-hero] .hero h1 {
+  background: linear-gradient(120deg, #a78bfa 10%, #10b981 55%, #fbbf24 95%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  letter-spacing: -0.02em;
+}
+
+:root[data-theme='light'] [data-has-hero] .hero h1 {
+  background: linear-gradient(120deg, #6d28d9 10%, #059669 55%, #d97706 95%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+[data-has-hero] .hero img {
+  filter: drop-shadow(0 18px 42px rgba(16, 185, 129, 0.34));
+  transition: transform 0.35s ease;
+}
+
+[data-has-hero] .hero img:hover {
+  transform: translateY(-4px) scale(1.03);
+}
+
+.card {
+  border-radius: 1rem !important;
+  border-color: rgba(16, 185, 129, 0.22) !important;
+  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(16, 185, 129, 0.52) !important;
+  box-shadow: 0 12px 30px -12px rgba(16, 185, 129, 0.26);
+}
+
+.sl-markdown-content table {
+  display: table;
+  width: 100%;
+  border-radius: 0.6rem;
+  overflow: hidden;
+}

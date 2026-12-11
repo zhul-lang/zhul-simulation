@@ -1,79 +1,133 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none" role="img" aria-label="zhul">
-  <title>zhul</title>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none" role="img" aria-label="zhul-simulation">
+  <title>zhul-simulation</title>
   <defs>
-    <!-- 主棱镜：电光紫 → 皇家靛蓝 → 深紫夜 -->
-    <linearGradient id="zhul-hex-bg" x1="18" y1="10" x2="110" y2="118" gradientUnits="userSpaceOnUse">
+    <!-- 主棱镜：沿用 zhul 电光紫 → 靛蓝 → 深紫夜，保持生态家族统一 -->
+    <linearGradient id="zs-hex-bg" x1="18" y1="10" x2="110" y2="118" gradientUnits="userSpaceOnUse">
       <stop offset="0%" stop-color="#8B5CF6"/>
       <stop offset="48%" stop-color="#6D28D9"/>
       <stop offset="100%" stop-color="#2E1065"/>
     </linearGradient>
 
     <!-- 上半棱镜玻璃反光 -->
-    <linearGradient id="zhul-facet-l" x1="20" y1="14" x2="72" y2="96" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#DDD6FE" stop-opacity="0.34"/>
+    <linearGradient id="zs-facet-l" x1="20" y1="14" x2="72" y2="96" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#DDD6FE" stop-opacity="0.30"/>
       <stop offset="100%" stop-color="#7C3AED" stop-opacity="0.0"/>
     </linearGradient>
 
-    <!-- 外边框渐变高光 -->
-    <linearGradient id="zhul-stroke" x1="20" y1="10" x2="108" y2="118" gradientUnits="userSpaceOnUse">
+    <!-- 外边框渐变高光（电光紫 → 翡翠青） -->
+    <linearGradient id="zs-stroke" x1="20" y1="10" x2="108" y2="118" gradientUnits="userSpaceOnUse">
       <stop offset="0%" stop-color="#EDE9FE" stop-opacity="0.72"/>
-      <stop offset="50%" stop-color="#A78BFA" stop-opacity="0.22"/>
-      <stop offset="100%" stop-color="#F59E0B" stop-opacity="0.48"/>
+      <stop offset="50%" stop-color="#A78BFA" stop-opacity="0.25"/>
+      <stop offset="100%" stop-color="#34D399" stop-opacity="0.65"/>
     </linearGradient>
 
     <!-- 闪电 Z 主体：暖金 → 琥珀金 -->
-    <linearGradient id="zhul-z-main" x1="34" y1="26" x2="94" y2="102" gradientUnits="userSpaceOnUse">
+    <linearGradient id="zs-z-main" x1="32" y1="24" x2="90" y2="96" gradientUnits="userSpaceOnUse">
       <stop offset="0%" stop-color="#FEF08A"/>
       <stop offset="46%" stop-color="#FBBF24"/>
       <stop offset="100%" stop-color="#F59E0B"/>
     </linearGradient>
 
-    <!-- 闪电 Z 下折面阴影（立体折叠） -->
-    <linearGradient id="zhul-z-fold" x1="48" y1="78" x2="94" y2="96" gradientUnits="userSpaceOnUse">
+    <!-- 闪电 Z 下折面阴影 -->
+    <linearGradient id="zs-z-fold" x1="46" y1="74" x2="90" y2="92" gradientUnits="userSpaceOnUse">
       <stop offset="0%" stop-color="#EA580C"/>
       <stop offset="100%" stop-color="#F59E0B"/>
     </linearGradient>
 
     <!-- 顶部折面高光 -->
-    <linearGradient id="zhul-z-top" x1="36" y1="34" x2="92" y2="50" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.36"/>
+    <linearGradient id="zs-z-top" x1="34" y1="32" x2="88" y2="48" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.38"/>
       <stop offset="100%" stop-color="#FEF08A" stop-opacity="0.06"/>
     </linearGradient>
 
-    <filter id="zhul-glow" x="-16%" y="-16%" width="132%" height="132%">
-      <feDropShadow dx="0" dy="5" stdDeviation="4.5" flood-color="#1E0638" flood-opacity="0.48"/>
+    <!-- 右下角 PCB 徽章底板：经典阻焊翡翠绿 -->
+    <linearGradient id="zs-pcb-bg" x1="74" y1="74" x2="122" y2="122" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#10B981"/>
+      <stop offset="55%" stop-color="#059669"/>
+      <stop offset="100%" stop-color="#064E3B"/>
+    </linearGradient>
+
+    <clipPath id="zs-hex-clip">
+      <path d="M58.2 9.4 C61.8 7.3 66.2 7.3 69.8 9.4 L108.8 31.9 C112.4 34.0 114.6 37.8 114.6 42.0 V86.0 C114.6 90.2 112.4 94.0 108.8 96.1 L69.8 118.6 C66.2 120.7 61.8 120.7 58.2 118.6 L19.2 96.1 C15.6 94.0 13.4 90.2 13.4 86.0 V42.0 C13.4 37.8 15.6 34.0 19.2 31.9 Z"/>
+    </clipPath>
+
+    <filter id="zs-glow" x="-16%" y="-16%" width="132%" height="132%">
+      <feDropShadow dx="0" dy="4.5" stdDeviation="4" flood-color="#1E0638" flood-opacity="0.5"/>
+    </filter>
+
+    <filter id="zs-badge-shadow" x="-22%" y="-22%" width="144%" height="144%">
+      <feDropShadow dx="0" dy="3" stdDeviation="3.5" flood-color="#0A0418" flood-opacity="0.62"/>
     </filter>
   </defs>
 
   <!-- 主体：极简几何六边形硅片棱镜 -->
   <path
     d="M58.2 9.4 C61.8 7.3 66.2 7.3 69.8 9.4 L108.8 31.9 C112.4 34.0 114.6 37.8 114.6 42.0 V86.0 C114.6 90.2 112.4 94.0 108.8 96.1 L69.8 118.6 C66.2 120.7 61.8 120.7 58.2 118.6 L19.2 96.1 C15.6 94.0 13.4 90.2 13.4 86.0 V42.0 C13.4 37.8 15.6 34.0 19.2 31.9 Z"
-    fill="url(#zhul-hex-bg)"
-    stroke="url(#zhul-stroke)"
+    fill="url(#zs-hex-bg)"
+    stroke="url(#zs-stroke)"
     stroke-width="2.2"
   />
+
+  <!-- 棱镜内部 PCB 铜箔走线与过孔纹路（45° 倒角电路底纹） -->
+  <g clip-path="url(#zs-hex-clip)" opacity="0.34" stroke="#6EE7B7" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M12 44 H28 L36 52 H46"/>
+    <path d="M12 68 H24 L32 60"/>
+    <path d="M24 102 V84 L34 74"/>
+    <path d="M64 8 V22 L72 30"/>
+    <path d="M116 48 H98 L90 56"/>
+    <path d="M116 66 H102 L94 74"/>
+    <circle cx="28" cy="44" r="2.2" fill="#2E1065" stroke="#A7F3D0" stroke-width="1.5"/>
+    <circle cx="32" cy="60" r="2.2" fill="#2E1065" stroke="#A7F3D0" stroke-width="1.5"/>
+    <circle cx="34" cy="74" r="2.2" fill="#2E1065" stroke="#A7F3D0" stroke-width="1.5"/>
+    <circle cx="72" cy="30" r="2.2" fill="#2E1065" stroke="#A7F3D0" stroke-width="1.5"/>
+    <circle cx="90" cy="56" r="2.2" fill="#2E1065" stroke="#A7F3D0" stroke-width="1.5"/>
+  </g>
 
   <!-- 棱镜斜切高光面 -->
   <path
     d="M58.2 9.4 C61.8 7.3 66.2 7.3 69.8 9.4 L108.8 31.9 C110.8 33.1 112.3 34.8 113.3 36.8 L14.7 91.2 C13.9 89.6 13.4 87.8 13.4 86.0 V42.0 C13.4 37.8 15.6 34.0 19.2 31.9 Z"
-    fill="url(#zhul-facet-l)"
+    fill="url(#zs-facet-l)"
   />
 
-  <!-- 核心标志：立体折叠感闪电 Z -->
-  <g filter="url(#zhul-glow)">
+  <!-- 核心标志：立体折叠感闪电 Z（略向左上微调为右下 PCB 徽章留呼吸感） -->
+  <g filter="url(#zs-glow)" transform="translate(-3, -3) scale(0.95) translate(3.2, 3.2)">
     <path
       d="M40 34 H89 C91.8 34 93.4 37.2 91.6 39.4 L60.2 78 H88 C90.2 78 92 79.8 92 82 V90 C92 92.2 90.2 94 88 94 H39 C36.2 94 34.6 90.8 36.4 88.6 L67.8 50 H40 C37.8 50 36 48.2 36 46 V38 C36 35.8 37.8 34 40 34 Z"
-      fill="url(#zhul-z-main)"
+      fill="url(#zs-z-main)"
     />
-    <!-- 上横折面轻高光（折痕与斜杠共线） -->
     <path
       d="M40 34 H80.8 L67.8 50 H40 C37.8 50 36 48.2 36 46 V38 C36 35.8 37.8 34 40 34 Z"
-      fill="url(#zhul-z-top)"
+      fill="url(#zs-z-top)"
     />
-    <!-- 下横折面加深（折痕与斜杠共线） -->
     <path
       d="M60.2 78 H88 C90.2 78 92 79.8 92 82 V90 C92 92.2 90.2 94 88 94 H47.2 L60.2 78 Z"
-      fill="url(#zhul-z-fold)"
+      fill="url(#zs-z-fold)"
     />
+  </g>
+
+  <!-- 右下角独立标识：原理图 / PCB 阻焊绿圆角徽章 -->
+  <g filter="url(#zs-badge-shadow)">
+    <rect x="74" y="74" width="46" height="46" rx="12" fill="url(#zs-pcb-bg)" stroke="#A7F3D0" stroke-width="2.2"/>
+    <!-- PCB 内部芯片 + 45° 走线与焊盘 -->
+    <g stroke="#ECFDF5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <!-- 引脚与 45° 铜箔走线 -->
+      <path d="M89 87 H83 L80 84"/>
+      <path d="M89 97 H81"/>
+      <path d="M89 107 H84 L81 110"/>
+      <path d="M105 92 H112"/>
+      <path d="M105 102 H110 L114 106"/>
+      <path d="M97 89 V82"/>
+      <path d="M97 105 V112"/>
+    </g>
+    <!-- 中心微型 IC 封装 -->
+    <rect x="89" y="89" width="16" height="16" rx="3" fill="#064E3B" stroke="#FDE68A" stroke-width="2"/>
+    <!-- IC 内部一脚圆点 + 简笔波形 -->
+    <circle cx="93.5" cy="93.5" r="1.4" fill="#FDE68A"/>
+    <path d="M92.5 100.5 H95 L96.5 96.5 L98.5 101.5 L100 98.5 H102" stroke="#6EE7B7" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <!-- 金色过孔焊盘 -->
+    <circle cx="80" cy="84" r="2" fill="#FBBF24"/>
+    <circle cx="112" cy="92" r="2" fill="#FBBF24"/>
+    <circle cx="114" cy="106" r="2" fill="#FBBF24"/>
+    <circle cx="97" cy="82" r="2" fill="#FBBF24"/>
   </g>
 </svg>

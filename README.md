@@ -11,6 +11,7 @@
 </p>
 
 <p align="center">
+  <a href="https://zhul-lang.github.io/zhul-simulation/"><img src="https://img.shields.io/badge/docs-zhul--simulation-10b981?style=flat-square" alt="zhul-simulation docs" /></a>
   <a href="https://zhul-lang.github.io/zhul/"><img src="https://img.shields.io/badge/ecosystem-zhul-7c3aed?style=flat-square" alt="zhul ecosystem" /></a>
   <a href="https://github.com/zhul-lang/zhul-simulation/blob/main/LICENSE-MIT"><img src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue?style=flat-square" alt="License" /></a>
 </p>

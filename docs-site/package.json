@@ -1,0 +1,17 @@
+{
+  "name": "zhul-simulation-docs",
+  "private": true,
+  "type": "module",
+  "description": "zhul-simulation 官方文档手册 —— Astro Starlight 站点",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview"
+  },
+  "dependencies": {
+    "@astrojs/starlight": "^0.32.5",
+    "astro": "^5.5.4",
+    "sharp": "^0.33.5"
+  },
+  "packageManager": "bun@1.4.0"
+}

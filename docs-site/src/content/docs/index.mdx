@@ -1,0 +1,99 @@
+---
+title: zhul-simulation
+description: 面向嵌入式固件的多架构指令级与电路级仿真平台（zs）
+template: splash
+hero:
+  title: zhul-simulation
+  tagline: 面向嵌入式固件的多架构指令级与电路级仿真平台 —— 直接加载真实 HEX / BIN / ELF，零硬件实时运行原理图、逻辑分析仪波形与确定性 CI 回归
+  image:
+    file: ../../assets/logo.svg
+    alt: zhul-simulation logo
+  actions:
+    - text: 快速开始
+      link: /zhul-simulation/guide/getting-started/
+      icon: right-arrow
+      variant: primary
+    - text: 桌面端实时仿真
+      link: /zhul-simulation/gui/live-simulation/
+      icon: laptop
+      variant: secondary
+    - text: GitHub 仓库
+      link: https://github.com/zhul-lang/zhul-simulation
+      icon: external
+      variant: minimal
+---
+
+import { Card, CardGrid, LinkCard, Tabs, TabItem, Badge } from '@astrojs/starlight/components';
+
+## 一分钟体验 zhul-simulation <Badge text="零硬件闭环仿真" variant="tip" />
+
+`zhul-simulation`（命令行 `zs` + 桌面端 `zs-gui`）直接执行编译好的真实固件镜像（Intel HEX / BIN / ELF），不依赖源码与外部模拟器，兼容 [zhul](https://zhul-lang.github.io/zhul/) 及任意 C / Rust 嵌入式工具链产物。
+
+<Tabs>
+  <TabItem label="实时桌面端 GUI" icon="laptop">
+```console
+# 打开内置 STM32 + SSD1306 OLED 示例（支持零前摇实时流式仿真）
+$ zs-gui examples/stm32-ssd1306/circuit.zsch.json .
+
+# 打开 STM32 四路流水灯示例
+$ zs-gui examples/stm32-chaser/circuit.zsch.json .
+
+# 打开 AVR ATmega328P ADC 分压闭环采样示例
+$ zs-gui examples/avr-adc/circuit.zsch.json .
+```
+  </TabItem>
+  <TabItem label="CLI 指令级运行" icon="rocket">
+```console
+# 直接运行 STM32 固件 50ms，注册 0x3C I²C 从机并导出事件流
+$ zs run examples/stm32-ssd1306/firmware/app.hex \
+    --ticks-us 50000 \
+    --inject-i2c-slave 60:0 \
+    --trace out.trace.jsonl \
+    --json
+```
+  </TabItem>
+  <TabItem label="电气网络求解" icon="setting">
+```console
+# 对 znet/1 网表求解节点电压、支路电流与 LED 亮度
+$ zs net examples/stm32-chaser/circuit.znet.json --json
+```
+  </TabItem>
+  <TabItem label="CI 自动化回归" icon="approve-check">
+```console
+# 执行端到端仿真断言 + 固化 trace 逐字节比对
+$ zs test tests/e2e/t1-boot-zhul-firmware --json
+```
+  </TabItem>
+</Tabs>
+
+## 核心能力
+
+<CardGrid stagger>
+  <Card title="多架构真实指令执行核" icon="rocket">
+    纯 Rust 零外部依赖内核，内置 ARM Cortex-M3（STM32F103）、AVR（ATmega328P）、8051（STC8H）与 Xtensa（ESP32-S3）执行器，真执行机器码而非假脚本回放。
+  </Card>
+  <Card title="零前摇实时流式桌面 GUI" icon="laptop">
+    基于 GPUI 原生渲染：点击「运行仿真」瞬间以 `t = 0` 开跑，LED 亮灭、OLED GDDRAM 点阵与波形实时生长；支持 KiCad 学术风亮/暗主题与可拖拽窗口布局。
+  </Card>
+  <Card title="真实总线时序与逻辑分析仪" icon="magnifier">
+    I²C 按固件配置的 `CCR` / `CR2.FREQ` 生成位级 START / 8-bit / ACK / STOP 跳变；波形面板支持滚轮缩放至纳秒级与 Shift+滚轮平移。
+  </Card>
+  <Card title="电路求解 × 固件闭环联动" icon="puzzle">
+    `zs-net` 求解推挽/开漏、上拉/下拉、电阻分压与 LED 导通特性；原理图改电阻值后，AVR ADC 读到的 10-bit 码真实随之变化。
+  </Card>
+  <Card title="解耦元器件包与动态表面协议" icon="open-book">
+    严格遵循 1U 网格与边缘引脚规范；第三方元器件只需按 `display.framebuffer` / `display.segments` / `instrument.scope` / `audio.*` 协议输出状态即可接入画布。
+  </Card>
+  <Card title="确定性虚拟时间与 CI 回归" icon="approve-check">
+    同一输入双跑 trace 逐字节一致，支持 `case.yaml` + `assert.zs.yaml` + 环境注入（ADC / IRQ / UART / I²C / SPI），把硬件验证搬进 GitHub Actions。
+  </Card>
+</CardGrid>
+
+## 快速入口
+
+<CardGrid>
+  <LinkCard title="安装与 5 分钟上手" description="从源码构建 zs 与 zs-gui，跑通你的第一个电路仿真" href="/zhul-simulation/guide/getting-started/" />
+  <LinkCard title="实时仿真与逻辑分析仪" description="了解零前摇实时流式仿真、步长记录与波形缩放" href="/zhul-simulation/gui/live-simulation/" />
+  <LinkCard title="多架构执行核矩阵" description="查看 ARM / AVR / 8051 / Xtensa 支持状态与能力边界" href="/zhul-simulation/cores/" />
+  <LinkCard title="开发元器件包" description="用 component.yaml 与动态表面协议贡献新器件" href="/zhul-simulation/components/authoring/" />
+</CardGrid>

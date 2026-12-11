@@ -1,0 +1,129 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "zl",
+  "scopeName": "source.zl",
+  "fileTypes": ["zl"],
+  "comment": "zhul（Zhulong）语法高亮。单一来源：editors/syntaxes/zl.tmLanguage.json —— VSCode / JetBrains / 文档站三处由 tools/sync-editor-grammars.py 同步，勿手改副本。",
+  "patterns": [
+    { "include": "#comments" },
+    { "include": "#durations" },
+    { "include": "#strings" },
+    { "include": "#numbers" },
+    { "include": "#keywords" },
+    { "include": "#builtins" },
+    { "include": "#builtin-variants" },
+    { "include": "#peripheral-types" },
+    { "include": "#types" },
+    { "include": "#declarations" },
+    { "include": "#operators" },
+    { "include": "#punctuation" }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        { "name": "comment.line.double-slash.zl", "match": "//.*$" },
+        { "name": "comment.block.zl", "begin": "/\\*", "end": "\\*/" }
+      ]
+    },
+    "durations": {
+      "patterns": [
+        {
+          "name": "constant.numeric.duration.zl",
+          "match": "\\b[0-9][0-9_]*(ns|us|ms|s)\\b"
+        }
+      ]
+    },
+    "strings": {
+      "patterns": [
+        { "name": "string.quoted.double.zl", "begin": "\"", "end": "\"", "patterns": [{ "name": "constant.character.escape.zl", "match": "\\\\." }] }
+      ]
+    },
+    "numbers": {
+      "patterns": [
+        { "name": "constant.numeric.hex.zl", "match": "\\b0[xX][0-9a-fA-F_]+(u8|u16|u32|u64|i8|i16|i32|i64)?\\b" },
+        { "name": "constant.numeric.binary.zl", "match": "\\b0[bB][01_]+(u8|u16|u32|u64|i8|i16|i32|i64)?\\b" },
+        { "name": "constant.numeric.float.zl", "match": "\\b[0-9][0-9_]*\\.[0-9][0-9_]*([eE][-+]?[0-9]+)?\\b" },
+        { "name": "constant.numeric.integer.zl", "match": "\\b[0-9][0-9_]*(u8|u16|u32|u64|i8|i16|i32|i64)?\\b" }
+      ]
+    },
+    "keywords": {
+      "patterns": [
+        {
+          "name": "keyword.control.zl",
+          "match": "\\b(if|else|match|every|after|interrupt|priority|critical|loop|while|assert|panic|on)\\b"
+        },
+        {
+          "name": "keyword.other.zl",
+          "match": "\\b(type|state|const|let|fn|periph|pin|import|pub|test|as)\\b"
+        },
+        { "name": "constant.language.boolean.zl", "match": "\\b(true|false)\\b" },
+        { "name": "keyword.operator.word.zl", "match": "\\b(and|or|not|xor)\\b" }
+      ]
+    },
+    "builtins": {
+      "patterns": [
+        {
+          "name": "support.function.builtin.zl",
+          "match": "\\b(min|max|clamp|abs|now|us_now|us_since|busy_wait_us|step|barrier)\\b(?=\\s*\\()"
+        }
+      ]
+    },
+    "builtin-variants": {
+      "patterns": [
+        {
+          "name": "support.class.builtin-variant.zl",
+          "match": "\\b(Ok|Timeout|Empty)\\b"
+        }
+      ]
+    },
+    "peripheral-types": {
+      "patterns": [
+        {
+          "name": "support.class.peripheral.zl",
+          "match": "\\b(Gpio|Pwm|AnalogIn|Adc|Uart|Timer|Spi|I2c|Rs485|Can|OneWire|FakeGpio|FakeAnalog|FakeUart|FakeI2c|FakeSpi|FakeCan)\\b"
+        },
+        {
+          "name": "support.constant.peripheral-member.zl",
+          "match": "(?<=\\.)(Output|Input|InputPullUp|OpenDrain|Exti|Tx|Rx|Sda|Scl|Sck|Miso|Mosi|Cs)\\b"
+        },
+        {
+          "name": "support.constant.config.zl",
+          "match": "\\b(active_low|open_drain|speed_mhz|hz|invert|complementary|dead_time_ns|resolution_bits|continuous|baud|data_bits|parity|stop|flow|None|Even|Odd|One|Two|RtsCts)\\b"
+        }
+      ]
+    },
+    "types": {
+      "patterns": [
+        {
+          "name": "storage.type.zl",
+          "match": "\\b(u8|u16|u32|u64|i8|i16|i32|i64|f32|bool|Duration|void)\\b"
+        }
+      ]
+    },
+    "declarations": {
+      "patterns": [
+        { "name": "entity.name.type.zl", "match": "\\b[A-Z][A-Za-z0-9_]*\\b" },
+        { "name": "entity.name.function.zl", "match": "(?<=\\bfn\\s)[a-z_][A-Za-z0-9_]*(?=\\s*\\()" },
+        { "name": "variable.other.state-field.zl", "match": "(?<=\\bstate\\.)[a-z_][A-Za-z0-9_]*" }
+      ]
+    },
+    "operators": {
+      "patterns": [
+        { "name": "keyword.operator.overflow.zl", "match": "(\\+%|\\+\\||\\+\\?|-%|-\\||-\\?|\\*%|\\*\\||\\*\\?)" },
+        { "name": "keyword.operator.arrow.zl", "match": "(->|=>)" },
+        { "name": "keyword.operator.comparison.zl", "match": "(==|!=|<=|>=|<|>)" },
+        { "name": "keyword.operator.assignment.zl", "match": "(\\+=|-=|\\*=|/=|%=|=)" },
+        { "name": "keyword.operator.arithmetic.zl", "match": "(\\+|-|\\*|/|%|<<|>>)" }
+      ]
+    },
+    "punctuation": {
+      "patterns": [
+        { "name": "punctuation.separator.zl", "match": "[,;:]" },
+        { "name": "punctuation.definition.block.zl", "match": "[{}]" },
+        { "name": "punctuation.definition.bracket.zl", "match": "[\\[\\]()]" },
+        { "name": "punctuation.accessor.zl", "match": "\\." },
+        { "name": "punctuation.separator.union.zl", "match": "\\|" }
+      ]
+    }
+  }
+}
