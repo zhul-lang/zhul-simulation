@@ -1,0 +1,15 @@
+schema_version: "1.0"
+symbol:
+  name: "audio.speaker"
+  unit_count: 1
+  graphics:
+    - shape: "rect"
+      layer: "body"
+      at: [-10, -5]
+      size: [10, 10]
+    - shape: "polyline"
+      layer: "body"
+      points: [[0, -5], [10, -10], [10, 10], [0, 5], [0, -5]]
+  pins:
+    - { id: "p", at: [-15, -5], rotation: 0, length: 5 }
+    - { id: "n", at: [-15, 5], rotation: 0, length: 5 }

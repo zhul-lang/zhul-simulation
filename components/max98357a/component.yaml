@@ -1,0 +1,23 @@
+schema_version: "1.0"
+component:
+  id: "audio.max98357a"
+  name: "MAX98357A I²S Amp (9P)"
+  name_zh: "MAX98357A I²S D类功放 (9针)"
+  category: "audio"
+  model_type: "code"
+  version: "0.1.0"
+  license: "MIT"
+  summary: "3.2W I²S D 类数字功放模块（5V 供电，差分输出）"
+pins:
+  - { id: "vin", number: "1", name: "VIN", electrical_type: "power_in" }
+  - { id: "gnd", number: "2", name: "GND", electrical_type: "ground" }
+  - { id: "sd", number: "3", name: "SD", electrical_type: "input" }
+  - { id: "gain", number: "4", name: "GAIN", electrical_type: "input" }
+  - { id: "bclk", number: "5", name: "BCLK", electrical_type: "input" }
+  - { id: "lrc", number: "6", name: "LRC", electrical_type: "input" }
+  - { id: "din", number: "7", name: "DIN", electrical_type: "input" }
+  - { id: "outp", number: "8", name: "OUT+", electrical_type: "output" }
+  - { id: "outn", number: "9", name: "OUT-", electrical_type: "output" }
+symbols:
+  - file: "symbols/max98357a.yaml"
+    name: "audio.max98357a"

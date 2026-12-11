@@ -1,0 +1,16 @@
+schema_version: "1.0"
+component:
+  id: "actuator.solenoid_lock"
+  name: "12V Solenoid Lock"
+  name_zh: "12V 电磁锁"
+  category: "actuator"
+  model_type: "code"
+  version: "0.1.0"
+  license: "MIT"
+  summary: "12V 门禁电磁锁 / 电插锁（0.35–0.5A，需并联续流二极管）"
+pins:
+  - { id: "p", number: "1", name: "+12V", electrical_type: "power_in" }
+  - { id: "n", number: "2", name: "GND", electrical_type: "power_in" }
+symbols:
+  - file: "symbols/solenoid-lock.yaml"
+    name: "actuator.solenoid_lock"

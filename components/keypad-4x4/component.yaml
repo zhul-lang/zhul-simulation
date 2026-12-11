@@ -1,0 +1,22 @@
+schema_version: "1.0"
+component:
+  id: "input.keypad_4x4"
+  name: "4×4 Matrix Keypad (8P)"
+  name_zh: "4×4 矩阵键盘 (8针)"
+  category: "input"
+  model_type: "code"
+  version: "0.1.0"
+  license: "MIT"
+  summary: "4×4 薄膜矩阵密码键盘（R1–R4 行 / C1–C4 列）"
+pins:
+  - { id: "r1", number: "1", name: "R1", electrical_type: "passive" }
+  - { id: "r2", number: "2", name: "R2", electrical_type: "passive" }
+  - { id: "r3", number: "3", name: "R3", electrical_type: "passive" }
+  - { id: "r4", number: "4", name: "R4", electrical_type: "passive" }
+  - { id: "c1", number: "5", name: "C1", electrical_type: "passive" }
+  - { id: "c2", number: "6", name: "C2", electrical_type: "passive" }
+  - { id: "c3", number: "7", name: "C3", electrical_type: "passive" }
+  - { id: "c4", number: "8", name: "C4", electrical_type: "passive" }
+symbols:
+  - file: "symbols/keypad-4x4.yaml"
+    name: "input.keypad_4x4"

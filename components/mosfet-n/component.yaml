@@ -1,0 +1,33 @@
+schema_version: "1.0"
+component:
+  id: "semiconductor.mosfet_n"
+  name: "N-MOSFET (2N7002/AO3400)"
+  name_zh: "N沟道 MOSFET"
+  category: "semiconductor"
+  model_type: "code"
+  version: "0.1.0"
+  license: "MIT"
+  summary: "N 沟道增强型 MOSFET 低边开关（2N7002 / AO3400A）"
+parameters:
+  vth_v:
+    type: "quantity"
+    unit: "V"
+    default: 1.5
+    min: 0.5
+    max: 5.0
+pins:
+  - id: "g"
+    number: "1"
+    name: "G"
+    electrical_type: "input"
+  - id: "d"
+    number: "2"
+    name: "D"
+    electrical_type: "passive"
+  - id: "s"
+    number: "3"
+    name: "S"
+    electrical_type: "passive"
+symbols:
+  - file: "symbols/mosfet-n.yaml"
+    name: "semiconductor.mosfet_n"

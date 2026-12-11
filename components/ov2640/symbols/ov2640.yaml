@@ -1,0 +1,36 @@
+schema_version: "1.0"
+symbol:
+  name: "sensor.ov2640"
+  unit_count: 1
+  graphics:
+    - shape: "rect"
+      layer: "body"
+      at: [-30, -50]
+      size: [60, 100]
+    - shape: "circle"
+      layer: "background"
+      at: [0, 0]
+      size: [11]
+    - shape: "circle"
+      layer: "foreground"
+      at: [0, 0]
+      size: [5]
+  pins:
+    - { id: "vdd3v3", at: [-35, -40], rotation: 0, length: 5 }
+    - { id: "gnd", at: [-35, -30], rotation: 0, length: 5 }
+    - { id: "xclk", at: [-35, -20], rotation: 0, length: 5 }
+    - { id: "pclk", at: [-35, -10], rotation: 0, length: 5 }
+    - { id: "vsync", at: [-35, 0], rotation: 0, length: 5 }
+    - { id: "href", at: [-35, 10], rotation: 0, length: 5 }
+    - { id: "siod", at: [-35, 20], rotation: 0, length: 5 }
+    - { id: "sioc", at: [-35, 30], rotation: 0, length: 5 }
+    - { id: "reset", at: [-35, 40], rotation: 0, length: 5 }
+    - { id: "d0", at: [35, -40], rotation: 180, length: 5 }
+    - { id: "d1", at: [35, -30], rotation: 180, length: 5 }
+    - { id: "d2", at: [35, -20], rotation: 180, length: 5 }
+    - { id: "d3", at: [35, -10], rotation: 180, length: 5 }
+    - { id: "d4", at: [35, 0], rotation: 180, length: 5 }
+    - { id: "d5", at: [35, 10], rotation: 180, length: 5 }
+    - { id: "d6", at: [35, 20], rotation: 180, length: 5 }
+    - { id: "d7", at: [35, 30], rotation: 180, length: 5 }
+    - { id: "pwdn", at: [35, 40], rotation: 180, length: 5 }

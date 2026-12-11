@@ -116,16 +116,34 @@ impl Editor {
                     let oy = p.1 - font_sz * 0.65;
                     push_lbl((ox, oy, label, color, font_sz, reading.is_some(), None), true);
                 }
-            } else if (el.component.starts_with("ssd1306") || el.component.starts_with("st7789")) && z >= 0.55 {
-                // 显示屏模块引脚名贴底部边框内侧居中对齐（与现实底排排针丝印一致）
-                let body_b = el.body_bbox(&sym, scale).3;
+            } else if (el.component.starts_with("ssd1306")
+                || el.component.starts_with("st7789")
+                || el.component.starts_with("ili9341")
+                || sym.pins.len() >= 4)
+                && z >= 0.55
+            {
+                // 通用多引脚模块/芯片/显示屏引脚丝印：按引脚朝向贴本体内侧精准对齐，优先显示 PinDecl::name
+                let (bx0, by0, bx1, by1) = el.body_bbox(&sym, scale);
+                let bl_s = rel(self.w2s((bx0, by0)));
+                let br_s = rel(self.w2s((bx1, by1)));
+                let pkg = self.lib.get(&el.component);
                 let font_sz = (t::FS_XS - 1.5).max(8.0) * fz;
                 for pin in &sym.pins {
                     let p = rel(self.w2s(el.to_world(pin.at, scale)));
-                    let by = rel(self.w2s((0.0, body_b))).1;
-                    let label = pin.id.to_ascii_uppercase();
-                    let half = label.chars().count() as f32 * font_sz * 0.28;
-                    push_lbl((p.0 - half, by - font_sz * 1.45, label, t::TEXT2(), font_sz, false, None), true);
+                    let label = pkg
+                        .and_then(|pk| pk.pins.iter().find(|d| d.id == pin.id))
+                        .map(|d| d.name.clone())
+                        .unwrap_or_else(|| pin.id.to_ascii_uppercase());
+                    let eff_rot = (pin.rotation + el.rotation).rem_euclid(360);
+                    let est_w = label.chars().count() as f32 * font_sz * 0.54;
+                    let (ox, oy) = match eff_rot {
+                        0 => (bl_s.0 + 4.0 * fz, p.1 - font_sz * 0.65),
+                        180 => ((br_s.0 - est_w - 4.0 * fz).max(bl_s.0 + 4.0 * fz), p.1 - font_sz * 0.65),
+                        90 => (p.0 - est_w * 0.5, bl_s.1 + 3.0 * fz),
+                        _ => (p.0 - est_w * 0.5, br_s.1 - font_sz * 1.45),
+                    };
+                    let color = if el.pins.contains_key(&pin.id) { t::TEXT2() } else { t::TEXT3() };
+                    push_lbl((ox, oy, label, color, font_sz, false, None), true);
                 }
             }
         }
@@ -443,6 +461,9 @@ impl Editor {
                         }
                         "st7789-spi" => {
                             (self.w2s(el.to_world((-21.0, -26.0), scale)), self.w2s(el.to_world((21.0, 16.0), scale)))
+                        }
+                        "ili9341-spi" => {
+                            (self.w2s(el.to_world((-30.0, -21.0), scale)), self.w2s(el.to_world((30.0, 19.0), scale)))
                         }
                         _ => {
                             let sym = self.lib.symbol_for(el);

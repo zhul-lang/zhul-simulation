@@ -1,0 +1,839 @@
+{
+  "format": "zsch/1",
+  "sheet": {
+    "w": 2440,
+    "h": 1760,
+    "grid": 20,
+    "symbol_scale": 4.0
+  },
+  "elements": [
+    {
+      "id": "PS1",
+      "component": "dc-source",
+      "symbol": "dc_source.iec",
+      "x": 160,
+      "y": 200,
+      "rotation": 0,
+      "pins": {
+        "pos": "V5_RAW",
+        "neg": "GND"
+      },
+      "params": {
+        "voltage": 5.0
+      }
+    },
+    {
+      "id": "F1",
+      "component": "fuse",
+      "symbol": "protection.fuse",
+      "x": 360,
+      "y": 140,
+      "rotation": 0,
+      "pins": {
+        "a": "V5_RAW",
+        "b": "V5"
+      },
+      "params": {
+        "rating_a": 2.0
+      }
+    },
+    {
+      "id": "D1",
+      "component": "diode",
+      "symbol": "semiconductor.diode",
+      "x": 520,
+      "y": 220,
+      "rotation": 270,
+      "pins": {
+        "a": "GND",
+        "k": "V5"
+      },
+      "params": {
+        "forward_voltage_v": 5.0
+      }
+    },
+    {
+      "id": "C1",
+      "component": "capacitor",
+      "symbol": "capacitor.iec",
+      "x": 640,
+      "y": 220,
+      "rotation": 90,
+      "pins": {
+        "a": "V5",
+        "b": "GND"
+      },
+      "params": {
+        "capacitance": 0.00047
+      }
+    },
+    {
+      "id": "U2",
+      "component": "tps563201",
+      "symbol": "power.tps563201",
+      "x": 840,
+      "y": 200,
+      "rotation": 0,
+      "pins": {
+        "vin": "V5",
+        "gnd_in": "GND",
+        "vout": "V33",
+        "gnd_out": "GND"
+      },
+      "params": {
+        "vout_v": 3.3
+      }
+    },
+    {
+      "id": "C2",
+      "component": "capacitor",
+      "symbol": "capacitor.iec",
+      "x": 1060,
+      "y": 220,
+      "rotation": 90,
+      "pins": {
+        "a": "V33",
+        "b": "GND"
+      },
+      "params": {
+        "capacitance": 2.2e-05
+      }
+    },
+    {
+      "id": "SW1",
+      "component": "push-button",
+      "symbol": "push_button.iec",
+      "x": 180,
+      "y": 500,
+      "rotation": 0,
+      "pins": {
+        "a": "BELL",
+        "b": "GND"
+      }
+    },
+    {
+      "id": "R_BELL",
+      "component": "resistor",
+      "symbol": "resistor.iec",
+      "x": 360,
+      "y": 440,
+      "rotation": 0,
+      "pins": {
+        "a": "V33",
+        "b": "BELL"
+      },
+      "params": {
+        "resistance": 10000
+      }
+    },
+    {
+      "id": "C_BELL",
+      "component": "capacitor",
+      "symbol": "capacitor.iec",
+      "x": 360,
+      "y": 560,
+      "rotation": 0,
+      "pins": {
+        "a": "BELL",
+        "b": "GND"
+      },
+      "params": {
+        "capacitance": 1e-07
+      }
+    },
+    {
+      "id": "LED1",
+      "component": "ws2812b",
+      "symbol": "indicator.ws2812b",
+      "x": 620,
+      "y": 500,
+      "rotation": 0,
+      "pins": {
+        "vdd": "V5",
+        "din": "LED_DIN",
+        "gnd": "GND"
+      }
+    },
+    {
+      "id": "MIC1",
+      "component": "inmp441",
+      "symbol": "audio.inmp441",
+      "x": 260,
+      "y": 820,
+      "rotation": 0,
+      "pins": {
+        "vdd": "V33",
+        "gnd": "GND",
+        "lr": "GND",
+        "sck": "I2S0_SCK",
+        "ws": "I2S0_WS",
+        "sd": "I2S0_SD"
+      }
+    },
+    {
+      "id": "U6",
+      "component": "max98357a",
+      "symbol": "audio.max98357a",
+      "x": 280,
+      "y": 1240,
+      "rotation": 0,
+      "pins": {
+        "vin": "V5",
+        "gnd": "GND",
+        "sd": "V33",
+        "bclk": "I2S1_BCLK",
+        "lrc": "I2S1_LRC",
+        "din": "I2S1_DIN",
+        "outp": "SPK_P",
+        "outn": "SPK_N"
+      }
+    },
+    {
+      "id": "SPK1",
+      "component": "speaker",
+      "symbol": "audio.speaker",
+      "x": 580,
+      "y": 1240,
+      "rotation": 0,
+      "pins": {
+        "p": "SPK_P",
+        "n": "SPK_N"
+      },
+      "params": {
+        "impedance_ohm": 8.0
+      }
+    },
+    {
+      "id": "U1",
+      "component": "mcu.esp32s3",
+      "symbol": "mcu.box",
+      "x": 1060,
+      "y": 900,
+      "rotation": 0,
+      "pins": {
+        "3V3": "V33",
+        "GND": "GND",
+        "GPIO2": "I2S1_DIN",
+        "GPIO4": "I2C_SDA",
+        "GPIO5": "I2C_SCL",
+        "GPIO6": "CAM_VSYNC",
+        "GPIO7": "CAM_HREF",
+        "GPIO8": "CAM_D4",
+        "GPIO9": "CAM_D2",
+        "GPIO10": "CAM_D3",
+        "GPIO11": "CAM_D0",
+        "GPIO12": "CAM_D1",
+        "GPIO13": "CAM_PCLK",
+        "GPIO14": "SPI_MOSI",
+        "GPIO15": "CAM_XCLK",
+        "GPIO16": "CAM_D7",
+        "GPIO17": "CAM_D6",
+        "GPIO18": "CAM_D5",
+        "GPIO19": "RFID_CS",
+        "GPIO20": "RFID_RST",
+        "GPIO21": "SPI_SCK",
+        "GPIO38": "I2S1_BCLK",
+        "GPIO39": "I2S1_LRC",
+        "GPIO40": "I2S0_SD",
+        "GPIO41": "I2S0_SCK",
+        "GPIO42": "I2S0_WS",
+        "GPIO45": "RELAY_CTRL",
+        "GPIO46": "BELL",
+        "GPIO47": "SPI_MISO",
+        "GPIO48": "LED_DIN"
+      }
+    },
+    {
+      "id": "R_SDA",
+      "component": "resistor",
+      "symbol": "resistor.iec",
+      "x": 1340,
+      "y": 140,
+      "rotation": 0,
+      "pins": {
+        "a": "V33",
+        "b": "I2C_SDA"
+      },
+      "params": {
+        "resistance": 4700
+      }
+    },
+    {
+      "id": "R_SCL",
+      "component": "resistor",
+      "symbol": "resistor.iec",
+      "x": 1340,
+      "y": 240,
+      "rotation": 0,
+      "pins": {
+        "a": "V33",
+        "b": "I2C_SCL"
+      },
+      "params": {
+        "resistance": 4700
+      }
+    },
+    {
+      "id": "R_PD45",
+      "component": "resistor",
+      "symbol": "resistor.iec",
+      "x": 1340,
+      "y": 1420,
+      "rotation": 0,
+      "pins": {
+        "a": "RELAY_CTRL",
+        "b": "GND"
+      },
+      "params": {
+        "resistance": 10000
+      }
+    },
+    {
+      "id": "CAM1",
+      "component": "ov2640",
+      "symbol": "sensor.ov2640",
+      "x": 1700,
+      "y": 320,
+      "rotation": 0,
+      "pins": {
+        "vdd3v3": "V33",
+        "gnd": "GND",
+        "xclk": "CAM_XCLK",
+        "pclk": "CAM_PCLK",
+        "vsync": "CAM_VSYNC",
+        "href": "CAM_HREF",
+        "siod": "I2C_SDA",
+        "sioc": "I2C_SCL",
+        "reset": "V33",
+        "d0": "CAM_D0",
+        "d1": "CAM_D1",
+        "d2": "CAM_D2",
+        "d3": "CAM_D3",
+        "d4": "CAM_D4",
+        "d5": "CAM_D5",
+        "d6": "CAM_D6",
+        "d7": "CAM_D7",
+        "pwdn": "GND"
+      }
+    },
+    {
+      "id": "U5",
+      "component": "pcf8574",
+      "symbol": "io.pcf8574",
+      "x": 1680,
+      "y": 820,
+      "rotation": 0,
+      "pins": {
+        "vcc": "V33",
+        "gnd": "GND",
+        "sda": "I2C_SDA",
+        "scl": "I2C_SCL",
+        "a0": "GND",
+        "a1": "GND",
+        "a2": "GND",
+        "p0": "KP_R1",
+        "p1": "KP_R2",
+        "p2": "KP_R3",
+        "p3": "KP_R4",
+        "p4": "KP_C1",
+        "p5": "KP_C2",
+        "p6": "KP_C3",
+        "p7": "KP_C4"
+      }
+    },
+    {
+      "id": "KEY1",
+      "component": "keypad-4x4",
+      "symbol": "input.keypad_4x4",
+      "x": 2120,
+      "y": 820,
+      "rotation": 0,
+      "pins": {
+        "r1": "KP_R1",
+        "r2": "KP_R2",
+        "r3": "KP_R3",
+        "r4": "KP_R4",
+        "c1": "KP_C1",
+        "c2": "KP_C2",
+        "c3": "KP_C3",
+        "c4": "KP_C4"
+      }
+    },
+    {
+      "id": "RFID1",
+      "component": "rc522",
+      "symbol": "rf.rc522",
+      "x": 1680,
+      "y": 1240,
+      "rotation": 0,
+      "pins": {
+        "sck": "SPI_SCK",
+        "mosi": "SPI_MOSI",
+        "miso": "SPI_MISO",
+        "cs": "RFID_CS",
+        "rst": "RFID_RST",
+        "vdd3v3": "V33",
+        "gnd": "GND"
+      }
+    },
+    {
+      "id": "R1",
+      "component": "resistor",
+      "symbol": "resistor.iec",
+      "x": 1460,
+      "y": 1540,
+      "rotation": 0,
+      "pins": {
+        "a": "RELAY_CTRL",
+        "b": "OPTO_A"
+      },
+      "params": {
+        "resistance": 330
+      }
+    },
+    {
+      "id": "U3",
+      "component": "pc817",
+      "symbol": "isolation.pc817",
+      "x": 1660,
+      "y": 1540,
+      "rotation": 0,
+      "pins": {
+        "a": "OPTO_A",
+        "k": "GND",
+        "c": "V5",
+        "e": "COIL_DRV"
+      }
+    },
+    {
+      "id": "D6",
+      "component": "diode",
+      "symbol": "semiconductor.diode",
+      "x": 1840,
+      "y": 1420,
+      "rotation": 0,
+      "pins": {
+        "a": "GND",
+        "k": "COIL_DRV"
+      },
+      "params": {
+        "forward_voltage_v": 0.7
+      }
+    },
+    {
+      "id": "K1",
+      "component": "relay-5v",
+      "symbol": "actuator.relay_5v",
+      "x": 1900,
+      "y": 1540,
+      "rotation": 0,
+      "pins": {
+        "coil_p": "COIL_DRV",
+        "coil_n": "GND",
+        "com": "V12",
+        "no": "LOCK_SW"
+      }
+    },
+    {
+      "id": "PS3",
+      "component": "dc-source",
+      "symbol": "dc_source.iec",
+      "x": 2160,
+      "y": 1320,
+      "rotation": 0,
+      "pins": {
+        "pos": "V12",
+        "neg": "GND"
+      },
+      "params": {
+        "voltage": 12.0
+      }
+    },
+    {
+      "id": "LOCK1",
+      "component": "solenoid-lock",
+      "symbol": "actuator.solenoid_lock",
+      "x": 2200,
+      "y": 1540,
+      "rotation": 0,
+      "pins": {
+        "p": "LOCK_SW",
+        "n": "GND"
+      }
+    },
+    {
+      "id": "D7",
+      "component": "diode",
+      "symbol": "semiconductor.diode",
+      "x": 2200,
+      "y": 1660,
+      "rotation": 0,
+      "pins": {
+        "a": "GND",
+        "k": "LOCK_SW"
+      },
+      "params": {
+        "forward_voltage_v": 0.7
+      }
+    }
+  ],
+  "nets": {
+    "V5_RAW": [
+      "PS1.pos",
+      "F1.a"
+    ],
+    "GND": [
+      "PS1.neg",
+      "D1.a",
+      "C1.b",
+      "U2.gnd_in",
+      "U2.gnd_out",
+      "C2.b",
+      "SW1.b",
+      "C_BELL.b",
+      "LED1.gnd",
+      "MIC1.gnd",
+      "MIC1.lr",
+      "U6.gnd",
+      "U1.GND",
+      "R_PD45.b",
+      "CAM1.gnd",
+      "CAM1.pwdn",
+      "U5.gnd",
+      "U5.a0",
+      "U5.a1",
+      "U5.a2",
+      "RFID1.gnd",
+      "U3.k",
+      "D6.a",
+      "K1.coil_n",
+      "PS3.neg",
+      "LOCK1.n",
+      "D7.a"
+    ],
+    "V5": [
+      "F1.b",
+      "D1.k",
+      "C1.a",
+      "U2.vin",
+      "LED1.vdd",
+      "U6.vin",
+      "U3.c"
+    ],
+    "V33": [
+      "U2.vout",
+      "C2.a",
+      "R_BELL.a",
+      "MIC1.vdd",
+      "U6.sd",
+      "U1.3V3",
+      "R_SDA.a",
+      "R_SCL.a",
+      "CAM1.vdd3v3",
+      "CAM1.reset",
+      "U5.vcc",
+      "RFID1.vdd3v3"
+    ],
+    "BELL": [
+      "SW1.a",
+      "R_BELL.b",
+      "C_BELL.a",
+      "U1.GPIO46"
+    ],
+    "LED_DIN": [
+      "LED1.din",
+      "U1.GPIO48"
+    ],
+    "I2S0_SCK": [
+      "MIC1.sck",
+      "U1.GPIO41"
+    ],
+    "I2S0_WS": [
+      "MIC1.ws",
+      "U1.GPIO42"
+    ],
+    "I2S0_SD": [
+      "MIC1.sd",
+      "U1.GPIO40"
+    ],
+    "I2S1_BCLK": [
+      "U6.bclk",
+      "U1.GPIO38"
+    ],
+    "I2S1_LRC": [
+      "U6.lrc",
+      "U1.GPIO39"
+    ],
+    "I2S1_DIN": [
+      "U6.din",
+      "U1.GPIO2"
+    ],
+    "SPK_P": [
+      "U6.outp",
+      "SPK1.p"
+    ],
+    "SPK_N": [
+      "U6.outn",
+      "SPK1.n"
+    ],
+    "I2C_SDA": [
+      "U1.GPIO4",
+      "R_SDA.b",
+      "CAM1.siod",
+      "U5.sda"
+    ],
+    "I2C_SCL": [
+      "U1.GPIO5",
+      "R_SCL.b",
+      "CAM1.sioc",
+      "U5.scl"
+    ],
+    "CAM_VSYNC": [
+      "U1.GPIO6",
+      "CAM1.vsync"
+    ],
+    "CAM_HREF": [
+      "U1.GPIO7",
+      "CAM1.href"
+    ],
+    "CAM_D4": [
+      "U1.GPIO8",
+      "CAM1.d4"
+    ],
+    "CAM_D2": [
+      "U1.GPIO9",
+      "CAM1.d2"
+    ],
+    "CAM_D3": [
+      "U1.GPIO10",
+      "CAM1.d3"
+    ],
+    "CAM_D0": [
+      "U1.GPIO11",
+      "CAM1.d0"
+    ],
+    "CAM_D1": [
+      "U1.GPIO12",
+      "CAM1.d1"
+    ],
+    "CAM_PCLK": [
+      "U1.GPIO13",
+      "CAM1.pclk"
+    ],
+    "SPI_MOSI": [
+      "U1.GPIO14",
+      "RFID1.mosi"
+    ],
+    "CAM_XCLK": [
+      "U1.GPIO15",
+      "CAM1.xclk"
+    ],
+    "CAM_D7": [
+      "U1.GPIO16",
+      "CAM1.d7"
+    ],
+    "CAM_D6": [
+      "U1.GPIO17",
+      "CAM1.d6"
+    ],
+    "CAM_D5": [
+      "U1.GPIO18",
+      "CAM1.d5"
+    ],
+    "RFID_CS": [
+      "U1.GPIO19",
+      "RFID1.cs"
+    ],
+    "RFID_RST": [
+      "U1.GPIO20",
+      "RFID1.rst"
+    ],
+    "SPI_SCK": [
+      "U1.GPIO21",
+      "RFID1.sck"
+    ],
+    "RELAY_CTRL": [
+      "U1.GPIO45",
+      "R_PD45.a",
+      "R1.a"
+    ],
+    "SPI_MISO": [
+      "U1.GPIO47",
+      "RFID1.miso"
+    ],
+    "KP_R1": [
+      "U5.p0",
+      "KEY1.r1"
+    ],
+    "KP_R2": [
+      "U5.p1",
+      "KEY1.r2"
+    ],
+    "KP_R3": [
+      "U5.p2",
+      "KEY1.r3"
+    ],
+    "KP_R4": [
+      "U5.p3",
+      "KEY1.r4"
+    ],
+    "KP_C1": [
+      "U5.p4",
+      "KEY1.c1"
+    ],
+    "KP_C2": [
+      "U5.p5",
+      "KEY1.c2"
+    ],
+    "KP_C3": [
+      "U5.p6",
+      "KEY1.c3"
+    ],
+    "KP_C4": [
+      "U5.p7",
+      "KEY1.c4"
+    ],
+    "OPTO_A": [
+      "R1.b",
+      "U3.a"
+    ],
+    "COIL_DRV": [
+      "U3.e",
+      "D6.k",
+      "K1.coil_p"
+    ],
+    "V12": [
+      "K1.com",
+      "PS3.pos"
+    ],
+    "LOCK_SW": [
+      "K1.no",
+      "LOCK1.p",
+      "D7.k"
+    ]
+  },
+  "values": {},
+  "texts": [
+    {
+      "id": "T_TITLE",
+      "x": 60,
+      "y": 30,
+      "text": "WiFi 双向音视频对讲门铃 · 门口终端 DOOR-01 原理图 (ESP32-S3-N16R8)",
+      "style": {
+        "font_size": 20.0,
+        "bold": true,
+        "boxed": true,
+        "color": 1981066
+      }
+    },
+    {
+      "id": "T_PWR",
+      "x": 80,
+      "y": 90,
+      "text": "① 电源树：5V/2A → F1 2A + SMBJ5.0A TVS → TPS563201 3.3V/3A Buck",
+      "style": {
+        "font_size": 13.0,
+        "bold": true,
+        "boxed": false,
+        "color": 11817737
+      }
+    },
+    {
+      "id": "T_BELL",
+      "x": 80,
+      "y": 370,
+      "text": "② 门铃输入 (GPIO46 10k上拉+100nF去抖) & WS2812B 状态灯 (GPIO48)",
+      "style": {
+        "font_size": 13.0,
+        "bold": true,
+        "boxed": false,
+        "color": 1013358
+      }
+    },
+    {
+      "id": "T_MIC",
+      "x": 80,
+      "y": 680,
+      "text": "③ I²S0 数字麦克风 INMP441 (16kHz 单声道 · L/R→GND)",
+      "style": {
+        "font_size": 13.0,
+        "bold": true,
+        "boxed": false,
+        "color": 1013358
+      }
+    },
+    {
+      "id": "T_AMP",
+      "x": 80,
+      "y": 1020,
+      "text": "④ I²S1 D类功放 MAX98357A (5V · 9dB) + 8Ω/3W 扬声器",
+      "style": {
+        "font_size": 13.0,
+        "bold": true,
+        "boxed": false,
+        "color": 1013358
+      }
+    },
+    {
+      "id": "T_MCU",
+      "x": 900,
+      "y": 310,
+      "text": "⑤ 门口主控 ESP32-S3-WROOM-1 (N16R8 · 16MB Flash + 8MB PSRAM)",
+      "style": {
+        "font_size": 13.0,
+        "bold": true,
+        "boxed": false,
+        "color": 1920728
+      }
+    },
+    {
+      "id": "T_CAM",
+      "x": 1560,
+      "y": 80,
+      "text": "⑥ OV2640 200万像素摄像头 (DVP 8位 + SCCB 共用 I²C 0x30)",
+      "style": {
+        "font_size": 13.0,
+        "bold": true,
+        "boxed": false,
+        "color": 1920728
+      }
+    },
+    {
+      "id": "T_KP",
+      "x": 1560,
+      "y": 600,
+      "text": "⑦ 4×4 矩阵密码键盘 + PCF8574 (I²C 0x20 · P0-P3行 / P4-P7列)",
+      "style": {
+        "font_size": 13.0,
+        "bold": true,
+        "boxed": false,
+        "color": 7153881
+      }
+    },
+    {
+      "id": "T_RFID",
+      "x": 1560,
+      "y": 1060,
+      "text": "⑧ RC522 13.56MHz RFID 读卡器 (SPI2 · 仅3.3V)",
+      "style": {
+        "font_size": 13.0,
+        "bold": true,
+        "boxed": false,
+        "color": 1013358
+      }
+    },
+    {
+      "id": "T_LOCK",
+      "x": 1420,
+      "y": 1360,
+      "text": "⑨ 光耦隔离继电器驱动 + 12V 电磁锁独立回路 (GPIO45 10k下拉防误开锁)",
+      "style": {
+        "font_size": 13.0,
+        "bold": true,
+        "boxed": false,
+        "color": 12131356
+      }
+    }
+  ],
+  "io_v": 3.3
+}

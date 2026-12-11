@@ -1,0 +1,29 @@
+schema_version: "1.0"
+symbol:
+  name: "isolation.pc817"
+  unit_count: 1
+  graphics:
+    - shape: "rect"
+      layer: "body"
+      at: [-15, -15]
+      size: [30, 30]
+    - shape: "polyline"
+      layer: "foreground"
+      points: [[-8, -5], [-4, -5], [-6, 2], [-8, -5]]
+    - shape: "polyline"
+      layer: "foreground"
+      points: [[-8, 2], [-4, 2]]
+    - shape: "polyline"
+      layer: "foreground"
+      points: [[4, -6], [4, 6]]
+    - shape: "polyline"
+      layer: "foreground"
+      points: [[4, -3], [9, -8]]
+    - shape: "polyline"
+      layer: "foreground"
+      points: [[4, 3], [9, 8]]
+  pins:
+    - { id: "a", at: [-20, -10], rotation: 0, length: 5 }
+    - { id: "k", at: [-20, 10], rotation: 0, length: 5 }
+    - { id: "c", at: [20, -10], rotation: 180, length: 5 }
+    - { id: "e", at: [20, 10], rotation: 180, length: 5 }

@@ -1,0 +1,37 @@
+schema_version: "1.0"
+symbol:
+  name: "semiconductor.npn_bjt"
+  unit_count: 1
+  graphics:
+    - shape: "circle"
+      layer: "body"
+      at: [0, 0]
+      size: [10]
+    - shape: "polyline"
+      layer: "foreground"
+      points: [[-10, 0], [-4, 0]]
+    - shape: "polyline"
+      layer: "foreground"
+      points: [[-4, -6], [-4, 6]]
+    - shape: "polyline"
+      layer: "foreground"
+      points: [[-4, -3], [0, -6], [0, -10]]
+    - shape: "polyline"
+      layer: "foreground"
+      points: [[-4, 3], [0, 6], [0, 10]]
+    - shape: "polyline"
+      layer: "foreground"
+      points: [[-1, 3], [0, 6], [-3, 6]]
+  pins:
+    - id: "b"
+      at: [-15, 0]
+      rotation: 0
+      length: 5
+    - id: "c"
+      at: [0, -15]
+      rotation: 90
+      length: 5
+    - id: "e"
+      at: [0, 15]
+      rotation: 270
+      length: 5

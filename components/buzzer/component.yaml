@@ -1,0 +1,16 @@
+schema_version: "1.0"
+component:
+  id: "audio.buzzer"
+  name: "Active Buzzer (5V)"
+  name_zh: "有源蜂鸣器 (5V)"
+  category: "audio"
+  model_type: "code"
+  version: "0.1.0"
+  license: "MIT"
+  summary: "5V 有源压电蜂鸣器（85 dB 呼叫提示音）"
+pins:
+  - { id: "p", number: "1", name: "+", electrical_type: "passive" }
+  - { id: "n", number: "2", name: "-", electrical_type: "passive" }
+symbols:
+  - file: "symbols/buzzer.yaml"
+    name: "audio.buzzer"

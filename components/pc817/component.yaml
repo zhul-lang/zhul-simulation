@@ -1,0 +1,18 @@
+schema_version: "1.0"
+component:
+  id: "isolation.pc817"
+  name: "PC817 Optocoupler (4P)"
+  name_zh: "PC817 光耦隔离器 (4针)"
+  category: "isolation"
+  model_type: "code"
+  version: "0.1.0"
+  license: "MIT"
+  summary: "PC817C 光电耦合隔离器（3.75kV 隔离，继电器控制级）"
+pins:
+  - { id: "a", number: "1", name: "A", electrical_type: "input" }
+  - { id: "k", number: "2", name: "K", electrical_type: "input" }
+  - { id: "c", number: "4", name: "C", electrical_type: "output" }
+  - { id: "e", number: "3", name: "E", electrical_type: "output" }
+symbols:
+  - file: "symbols/pc817.yaml"
+    name: "isolation.pc817"

@@ -1,0 +1,18 @@
+schema_version: "1.0"
+component:
+  id: "indicator.ws2812b"
+  name: "WS2812B RGB LED (4P)"
+  name_zh: "WS2812B RGB 状态灯 (4针)"
+  category: "indicator"
+  model_type: "code"
+  version: "0.1.0"
+  license: "MIT"
+  summary: "5050 单线级联智能 RGB LED（800kHz，5V 供电）"
+pins:
+  - { id: "vdd", number: "1", name: "VDD", electrical_type: "power_in" }
+  - { id: "din", number: "4", name: "DIN", electrical_type: "input" }
+  - { id: "dout", number: "2", name: "DOUT", electrical_type: "output" }
+  - { id: "gnd", number: "3", name: "GND", electrical_type: "ground" }
+symbols:
+  - file: "symbols/ws2812b.yaml"
+    name: "indicator.ws2812b"

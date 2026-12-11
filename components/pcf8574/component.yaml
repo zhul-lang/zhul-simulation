@@ -1,0 +1,30 @@
+schema_version: "1.0"
+component:
+  id: "io.pcf8574"
+  name: "PCF8574 I²C Expander (16P)"
+  name_zh: "PCF8574 I²C 扩展芯片 (16针)"
+  category: "io"
+  model_type: "code"
+  version: "0.1.0"
+  license: "MIT"
+  summary: "PCF8574 8位 I²C IO 端口扩展芯片（地址 0x20，接 4×4 键盘）"
+pins:
+  - { id: "vcc", number: "16", name: "VCC", electrical_type: "power_in" }
+  - { id: "gnd", number: "8", name: "GND", electrical_type: "ground" }
+  - { id: "sda", number: "15", name: "SDA", electrical_type: "bidirectional" }
+  - { id: "scl", number: "14", name: "SCL", electrical_type: "input" }
+  - { id: "a0", number: "1", name: "A0", electrical_type: "input" }
+  - { id: "a1", number: "2", name: "A1", electrical_type: "input" }
+  - { id: "a2", number: "3", name: "A2", electrical_type: "input" }
+  - { id: "int", number: "13", name: "INT", electrical_type: "output" }
+  - { id: "p0", number: "4", name: "P0", electrical_type: "bidirectional" }
+  - { id: "p1", number: "5", name: "P1", electrical_type: "bidirectional" }
+  - { id: "p2", number: "6", name: "P2", electrical_type: "bidirectional" }
+  - { id: "p3", number: "7", name: "P3", electrical_type: "bidirectional" }
+  - { id: "p4", number: "9", name: "P4", electrical_type: "bidirectional" }
+  - { id: "p5", number: "10", name: "P5", electrical_type: "bidirectional" }
+  - { id: "p6", number: "11", name: "P6", electrical_type: "bidirectional" }
+  - { id: "p7", number: "12", name: "P7", electrical_type: "bidirectional" }
+symbols:
+  - file: "symbols/pcf8574.yaml"
+    name: "io.pcf8574"

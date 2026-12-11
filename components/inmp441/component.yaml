@@ -1,0 +1,20 @@
+schema_version: "1.0"
+component:
+  id: "audio.inmp441"
+  name: "INMP441 I²S Microphone (6P)"
+  name_zh: "INMP441 I²S 数字麦克风 (6针)"
+  category: "audio"
+  model_type: "code"
+  version: "0.1.0"
+  license: "MIT"
+  summary: "全向 MEMS I²S 24-bit 数字麦克风模块（3.3V，16kHz 单声道）"
+pins:
+  - { id: "vdd", number: "1", name: "VDD", electrical_type: "power_in" }
+  - { id: "gnd", number: "2", name: "GND", electrical_type: "ground" }
+  - { id: "lr", number: "3", name: "L/R", electrical_type: "input" }
+  - { id: "sck", number: "4", name: "SCK", electrical_type: "input" }
+  - { id: "ws", number: "5", name: "WS", electrical_type: "input" }
+  - { id: "sd", number: "6", name: "SD", electrical_type: "output" }
+symbols:
+  - file: "symbols/inmp441.yaml"
+    name: "audio.inmp441"

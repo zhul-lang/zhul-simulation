@@ -1,0 +1,26 @@
+schema_version: "1.0"
+symbol:
+  name: "io.pcf8574"
+  unit_count: 1
+  graphics:
+    - shape: "rect"
+      layer: "body"
+      at: [-25, -45]
+      size: [50, 90]
+  pins:
+    - { id: "vcc", at: [-30, -35], rotation: 0, length: 5 }
+    - { id: "gnd", at: [-30, -25], rotation: 0, length: 5 }
+    - { id: "sda", at: [-30, -15], rotation: 0, length: 5 }
+    - { id: "scl", at: [-30, -5], rotation: 0, length: 5 }
+    - { id: "a0", at: [-30, 5], rotation: 0, length: 5 }
+    - { id: "a1", at: [-30, 15], rotation: 0, length: 5 }
+    - { id: "a2", at: [-30, 25], rotation: 0, length: 5 }
+    - { id: "int", at: [-30, 35], rotation: 0, length: 5 }
+    - { id: "p0", at: [30, -35], rotation: 180, length: 5 }
+    - { id: "p1", at: [30, -25], rotation: 180, length: 5 }
+    - { id: "p2", at: [30, -15], rotation: 180, length: 5 }
+    - { id: "p3", at: [30, -5], rotation: 180, length: 5 }
+    - { id: "p4", at: [30, 5], rotation: 180, length: 5 }
+    - { id: "p5", at: [30, 15], rotation: 180, length: 5 }
+    - { id: "p6", at: [30, 25], rotation: 180, length: 5 }
+    - { id: "p7", at: [30, 35], rotation: 180, length: 5 }

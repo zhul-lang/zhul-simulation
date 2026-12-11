@@ -1,0 +1,25 @@
+schema_version: "1.0"
+symbol:
+  name: "display.ili9341_spi"
+  unit_count: 1
+  graphics:
+    # 真实 2.8" ILI9341 320×240 横屏比例（14U × 11U），上方 4:3 显示区，底部 10 针排针
+    - shape: "rect"
+      layer: "body"
+      at: [-35, -25]
+      size: [70, 55]
+    - shape: "rect"
+      layer: "background"
+      at: [-30, -21]
+      size: [60, 40]
+  pins:
+    - { id: "vcc", at: [-25, 35], rotation: 270, length: 5 }
+    - { id: "gnd", at: [-20, 35], rotation: 270, length: 5 }
+    - { id: "cs", at: [-15, 35], rotation: 270, length: 5 }
+    - { id: "rst", at: [-10, 35], rotation: 270, length: 5 }
+    - { id: "dc", at: [-5, 35], rotation: 270, length: 5 }
+    - { id: "mosi", at: [0, 35], rotation: 270, length: 5 }
+    - { id: "sck", at: [5, 35], rotation: 270, length: 5 }
+    - { id: "miso", at: [10, 35], rotation: 270, length: 5 }
+    - { id: "led_p", at: [15, 35], rotation: 270, length: 5 }
+    - { id: "led_n", at: [20, 35], rotation: 270, length: 5 }

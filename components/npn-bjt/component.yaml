@@ -1,0 +1,33 @@
+schema_version: "1.0"
+component:
+  id: "semiconductor.npn_bjt"
+  name: "NPN BJT (S8050)"
+  name_zh: "NPN 三极管 (S8050)"
+  category: "semiconductor"
+  model_type: "code"
+  version: "0.1.0"
+  license: "MIT"
+  summary: "NPN 通用开关三极管（S8050 / 2N2222）"
+parameters:
+  hfe:
+    type: "quantity"
+    unit: ""
+    default: 200.0
+    min: 20.0
+    max: 600.0
+pins:
+  - id: "b"
+    number: "1"
+    name: "B"
+    electrical_type: "input"
+  - id: "c"
+    number: "2"
+    name: "C"
+    electrical_type: "passive"
+  - id: "e"
+    number: "3"
+    name: "E"
+    electrical_type: "passive"
+symbols:
+  - file: "symbols/npn-bjt.yaml"
+    name: "semiconductor.npn_bjt"

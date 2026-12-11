@@ -898,6 +898,8 @@ mod tests {
             "examples/stm32-ssd1306/circuit.zsch.json",
             "examples/stm32-chaser/circuit.zsch.json",
             "examples/avr-adc/circuit.zsch.json",
+            "examples/wifi-video-doorbell/door.zsch.json",
+            "examples/wifi-video-doorbell/indoor.zsch.json",
         ] {
             let scene = crate::model::Scene::load(&root.join(rel)).expect(rel);
             let scale = scene.sheet.scale();

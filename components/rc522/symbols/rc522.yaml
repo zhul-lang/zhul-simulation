@@ -1,0 +1,22 @@
+schema_version: "1.0"
+symbol:
+  name: "rf.rc522"
+  unit_count: 1
+  graphics:
+    - shape: "rect"
+      layer: "body"
+      at: [-25, -35]
+      size: [50, 70]
+    - shape: "rect"
+      layer: "background"
+      at: [-6, -25]
+      size: [24, 50]
+  pins:
+    - { id: "sck", at: [-30, -25], rotation: 0, length: 5 }
+    - { id: "mosi", at: [-30, -15], rotation: 0, length: 5 }
+    - { id: "miso", at: [-30, -5], rotation: 0, length: 5 }
+    - { id: "cs", at: [-30, 5], rotation: 0, length: 5 }
+    - { id: "rst", at: [-30, 15], rotation: 0, length: 5 }
+    - { id: "irq", at: [-30, 25], rotation: 0, length: 5 }
+    - { id: "vdd3v3", at: [30, -15], rotation: 180, length: 5 }
+    - { id: "gnd", at: [30, 15], rotation: 180, length: 5 }

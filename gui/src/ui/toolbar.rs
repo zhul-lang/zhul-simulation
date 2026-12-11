@@ -118,6 +118,8 @@ impl Editor {
 
     pub(crate) fn examples_dropdown(&mut self, cx: &mut Context<Self>) -> impl IntoElement {
         const EXAMPLES: &[(&str, &str, &str)] = &[
+            ("WiFi 门铃 · 门口终端 DOOR-01", "examples/wifi-video-doorbell/door.zsch.json", "ESP32-S3 · OV2640 · I²S · RC522 · PCF8574 · 12V 锁"),
+            ("WiFi 门铃 · 室内终端 IN-01", "examples/wifi-video-doorbell/indoor.zsch.json", "ESP32-S3 · ILI9341 2.8\" · I²S · 3键 · 蜂鸣器"),
             ("STM32 流水灯", "examples/stm32-chaser/circuit.zsch.json", "STM32F103C8T6 · 4×LED · main.zl + app.hex"),
             ("STM32 + SSD1306 OLED", "examples/stm32-ssd1306/circuit.zsch.json", "STM32F103C8T6 · I²C · main.zl + app.hex"),
             ("ESP32-S3 GPIO45 闪烁", "examples/esp32s3-blink/circuit.zsch.json", "ESP32-S3 · Xtensa · main.zl + app.hex"),

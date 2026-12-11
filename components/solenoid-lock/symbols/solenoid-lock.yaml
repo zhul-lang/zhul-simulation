@@ -1,0 +1,16 @@
+schema_version: "1.0"
+symbol:
+  name: "actuator.solenoid_lock"
+  unit_count: 1
+  graphics:
+    - shape: "rect"
+      layer: "body"
+      at: [-15, -10]
+      size: [30, 20]
+    - shape: "rect"
+      layer: "foreground"
+      at: [-4, -5]
+      size: [14, 10]
+  pins:
+    - { id: "p", at: [-20, -5], rotation: 0, length: 5 }
+    - { id: "n", at: [-20, 5], rotation: 0, length: 5 }

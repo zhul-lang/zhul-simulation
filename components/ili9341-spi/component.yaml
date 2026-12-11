@@ -1,0 +1,31 @@
+schema_version: "1.0"
+component:
+  id: "display.ili9341_spi"
+  name: "ILI9341 2.8\" TFT 320×240 (10P SPI)"
+  name_zh: "ILI9341 2.8寸 TFT 320×240 (10针 SPI)"
+  category: "display"
+  model_type: "code"
+  version: "0.1.0"
+  license: "MIT"
+  summary: "2.8 英寸 ILI9341 320×240 SPI 彩色 TFT 显示模组（3.3V 逻辑 + 5V 独立背光 LED+/LED-）"
+parameters:
+  width:
+    type: "int"
+    default: 320
+  height:
+    type: "int"
+    default: 240
+pins:
+  - { id: "vcc", number: "1", name: "VCC", electrical_type: "power_in" }
+  - { id: "gnd", number: "2", name: "GND", electrical_type: "ground" }
+  - { id: "cs", number: "3", name: "CS", electrical_type: "input" }
+  - { id: "rst", number: "4", name: "RST", electrical_type: "input" }
+  - { id: "dc", number: "5", name: "DC", electrical_type: "input" }
+  - { id: "mosi", number: "6", name: "MOSI", electrical_type: "input" }
+  - { id: "sck", number: "7", name: "SCK", electrical_type: "input" }
+  - { id: "miso", number: "8", name: "MISO", electrical_type: "output" }
+  - { id: "led_p", number: "9", name: "LED+", electrical_type: "power_in" }
+  - { id: "led_n", number: "10", name: "LED-", electrical_type: "power_in" }
+symbols:
+  - file: "symbols/ili9341-spi.yaml"
+    name: "display.ili9341_spi"

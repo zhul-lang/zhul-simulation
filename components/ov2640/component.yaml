@@ -1,0 +1,32 @@
+schema_version: "1.0"
+component:
+  id: "sensor.ov2640"
+  name: "OV2640 DVP Camera (18P)"
+  name_zh: "OV2640 摄像头模组 (DVP 8位)"
+  category: "sensor"
+  model_type: "code"
+  version: "0.1.0"
+  license: "MIT"
+  summary: "200 万像素 OV2640 DVP 8位并口摄像头模组（SCCB I²C + D0..D7）"
+pins:
+  - { id: "vdd3v3", number: "1", name: "3V3", electrical_type: "power_in" }
+  - { id: "gnd", number: "2", name: "GND", electrical_type: "ground" }
+  - { id: "xclk", number: "3", name: "XCLK", electrical_type: "input" }
+  - { id: "pclk", number: "4", name: "PCLK", electrical_type: "output" }
+  - { id: "vsync", number: "5", name: "VSYNC", electrical_type: "output" }
+  - { id: "href", number: "6", name: "HREF", electrical_type: "output" }
+  - { id: "siod", number: "7", name: "SIOD", electrical_type: "bidirectional" }
+  - { id: "sioc", number: "8", name: "SIOC", electrical_type: "input" }
+  - { id: "reset", number: "9", name: "RESET", electrical_type: "input" }
+  - { id: "d0", number: "10", name: "D0", electrical_type: "output" }
+  - { id: "d1", number: "11", name: "D1", electrical_type: "output" }
+  - { id: "d2", number: "12", name: "D2", electrical_type: "output" }
+  - { id: "d3", number: "13", name: "D3", electrical_type: "output" }
+  - { id: "d4", number: "14", name: "D4", electrical_type: "output" }
+  - { id: "d5", number: "15", name: "D5", electrical_type: "output" }
+  - { id: "d6", number: "16", name: "D6", electrical_type: "output" }
+  - { id: "d7", number: "17", name: "D7", electrical_type: "output" }
+  - { id: "pwdn", number: "18", name: "PWDN", electrical_type: "input" }
+symbols:
+  - file: "symbols/ov2640.yaml"
+    name: "sensor.ov2640"

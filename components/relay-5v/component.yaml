@@ -1,0 +1,19 @@
+schema_version: "1.0"
+component:
+  id: "actuator.relay_5v"
+  name: "5V Relay (SPDT 10A)"
+  name_zh: "5V 电磁继电器 (5针 10A)"
+  category: "actuator"
+  model_type: "code"
+  version: "0.1.0"
+  license: "MIT"
+  summary: "SRD-05VDC-SL-C 5V 线圈 / 10A 干接点电磁继电器"
+pins:
+  - { id: "coil_p", number: "1", name: "COIL+", electrical_type: "input" }
+  - { id: "coil_n", number: "2", name: "COIL-", electrical_type: "input" }
+  - { id: "no", number: "3", name: "NO", electrical_type: "passive" }
+  - { id: "com", number: "4", name: "COM", electrical_type: "passive" }
+  - { id: "nc", number: "5", name: "NC", electrical_type: "passive" }
+symbols:
+  - file: "symbols/relay-5v.yaml"
+    name: "actuator.relay_5v"

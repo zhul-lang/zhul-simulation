@@ -1,0 +1,22 @@
+schema_version: "1.0"
+symbol:
+  name: "actuator.relay_5v"
+  unit_count: 1
+  graphics:
+    - shape: "rect"
+      layer: "body"
+      at: [-20, -20]
+      size: [40, 40]
+    - shape: "rect"
+      layer: "foreground"
+      at: [-14, -8]
+      size: [10, 16]
+    - shape: "polyline"
+      layer: "foreground"
+      points: [[4, 0], [14, -8]]
+  pins:
+    - { id: "coil_p", at: [-25, -10], rotation: 0, length: 5 }
+    - { id: "coil_n", at: [-25, 10], rotation: 0, length: 5 }
+    - { id: "no", at: [25, -10], rotation: 180, length: 5 }
+    - { id: "com", at: [25, 0], rotation: 180, length: 5 }
+    - { id: "nc", at: [25, 10], rotation: 180, length: 5 }

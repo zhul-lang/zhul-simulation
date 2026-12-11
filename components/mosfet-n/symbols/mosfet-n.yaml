@@ -1,0 +1,46 @@
+schema_version: "1.0"
+symbol:
+  name: "semiconductor.mosfet_n"
+  unit_count: 1
+  graphics:
+    - shape: "circle"
+      layer: "body"
+      at: [0, 0]
+      size: [10]
+    - shape: "polyline"
+      layer: "foreground"
+      points: [[-10, 0], [-5, 0]]
+    - shape: "polyline"
+      layer: "foreground"
+      points: [[-5, -6], [-5, 6]]
+    - shape: "polyline"
+      layer: "foreground"
+      points: [[-2, -7], [-2, -3]]
+    - shape: "polyline"
+      layer: "foreground"
+      points: [[-2, -2], [-2, 2]]
+    - shape: "polyline"
+      layer: "foreground"
+      points: [[-2, 3], [-2, 7]]
+    - shape: "polyline"
+      layer: "foreground"
+      points: [[-2, -5], [0, -5], [0, -10]]
+    - shape: "polyline"
+      layer: "foreground"
+      points: [[-2, 5], [0, 5], [0, 10]]
+    - shape: "polyline"
+      layer: "foreground"
+      points: [[-2, 0], [4, 0], [4, 5], [0, 5]]
+  pins:
+    - id: "g"
+      at: [-15, 0]
+      rotation: 0
+      length: 5
+    - id: "d"
+      at: [0, -15]
+      rotation: 90
+      length: 5
+    - id: "s"
+      at: [0, 15]
+      rotation: 270
+      length: 5

@@ -66,8 +66,11 @@ pub fn export_znet_json(scene: &Scene, lib: &Library, io_v: f64) -> Result<Strin
             }
             continue;
         }
-        // 数字外设/显示屏模块（SSD1306 / ST7789 等）对信号总线呈高阻输入，不阻塞模拟网表求解
-        if el.component.starts_with("ssd1306") || el.component.starts_with("st7789") {
+        // 数字外设/显示屏模块（SSD1306 / ST7789 / ILI9341 等）对信号总线呈高阻输入，不阻塞模拟网表求解
+        if el.component.starts_with("ssd1306")
+            || el.component.starts_with("st7789")
+            || el.component.starts_with("ili9341")
+        {
             continue;
         }
         let Some((kind, pkg_param, field)) = elem_mapping(&el.component) else {

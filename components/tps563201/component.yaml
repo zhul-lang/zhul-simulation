@@ -1,0 +1,37 @@
+schema_version: "1.0"
+component:
+  id: "power.tps563201"
+  name: "TPS563201 Buck (5V→3.3V)"
+  name_zh: "TPS563201 同步降压 (5V→3.3V)"
+  category: "power"
+  model_type: "code"
+  version: "0.1.0"
+  license: "MIT"
+  summary: "5V 转 3.3V / 3A 同步 Buck 降压稳压模块"
+parameters:
+  vout_v:
+    type: "quantity"
+    unit: "V"
+    default: 3.3
+    min: 0.8
+    max: 5.0
+pins:
+  - id: "vin"
+    number: "1"
+    name: "VIN"
+    electrical_type: "power_in"
+  - id: "gnd_in"
+    number: "2"
+    name: "GND"
+    electrical_type: "ground"
+  - id: "vout"
+    number: "3"
+    name: "3V3"
+    electrical_type: "power_out"
+  - id: "gnd_out"
+    number: "4"
+    name: "GND"
+    electrical_type: "ground"
+symbols:
+  - file: "symbols/tps563201.yaml"
+    name: "power.tps563201"

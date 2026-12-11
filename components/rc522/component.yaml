@@ -1,0 +1,22 @@
+schema_version: "1.0"
+component:
+  id: "rf.rc522"
+  name: "RFID RC522 (8P SPI)"
+  name_zh: "RFID RC522 读卡器 (8针 SPI)"
+  category: "rf"
+  model_type: "code"
+  version: "0.1.0"
+  license: "MIT"
+  summary: "13.56MHz MIFARE RC522 SPI 读卡模块（仅 3.3V）"
+pins:
+  - { id: "sck", number: "1", name: "SCK", electrical_type: "input" }
+  - { id: "mosi", number: "2", name: "MOSI", electrical_type: "input" }
+  - { id: "miso", number: "3", name: "MISO", electrical_type: "output" }
+  - { id: "cs", number: "4", name: "CS", electrical_type: "input" }
+  - { id: "rst", number: "5", name: "RST", electrical_type: "input" }
+  - { id: "irq", number: "6", name: "IRQ", electrical_type: "output" }
+  - { id: "vdd3v3", number: "7", name: "3V3", electrical_type: "power_in" }
+  - { id: "gnd", number: "8", name: "GND", electrical_type: "ground" }
+symbols:
+  - file: "symbols/rc522.yaml"
+    name: "rf.rc522"

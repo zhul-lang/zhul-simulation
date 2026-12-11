@@ -1,0 +1,23 @@
+schema_version: "1.0"
+component:
+  id: "audio.speaker"
+  name: "Speaker (8Ω/3W)"
+  name_zh: "扬声器 (8Ω/3W)"
+  category: "audio"
+  model_type: "code"
+  version: "0.1.0"
+  license: "MIT"
+  summary: "8Ω 3W 腔体扬声器（差分驱动）"
+parameters:
+  impedance_ohm:
+    type: "quantity"
+    unit: "Ω"
+    default: 8.0
+    min: 4.0
+    max: 32.0
+pins:
+  - { id: "p", number: "1", name: "+", electrical_type: "passive" }
+  - { id: "n", number: "2", name: "-", electrical_type: "passive" }
+symbols:
+  - file: "symbols/speaker.yaml"
+    name: "audio.speaker"

@@ -1,0 +1,617 @@
+{
+  "format": "zsch/1",
+  "sheet": {
+    "w": 2200,
+    "h": 1380,
+    "grid": 20,
+    "symbol_scale": 4.0
+  },
+  "elements": [
+    {
+      "id": "PS2",
+      "component": "dc-source",
+      "symbol": "dc_source.iec",
+      "x": 160,
+      "y": 200,
+      "rotation": 0,
+      "pins": {
+        "pos": "V5_RAW",
+        "neg": "GND"
+      },
+      "params": {
+        "voltage": 5.0
+      }
+    },
+    {
+      "id": "F2",
+      "component": "fuse",
+      "symbol": "protection.fuse",
+      "x": 360,
+      "y": 140,
+      "rotation": 0,
+      "pins": {
+        "a": "V5_RAW",
+        "b": "V5"
+      },
+      "params": {
+        "rating_a": 2.0
+      }
+    },
+    {
+      "id": "D1",
+      "component": "diode",
+      "symbol": "semiconductor.diode",
+      "x": 520,
+      "y": 220,
+      "rotation": 270,
+      "pins": {
+        "a": "GND",
+        "k": "V5"
+      },
+      "params": {
+        "forward_voltage_v": 5.0
+      }
+    },
+    {
+      "id": "C7",
+      "component": "capacitor",
+      "symbol": "capacitor.iec",
+      "x": 640,
+      "y": 220,
+      "rotation": 90,
+      "pins": {
+        "a": "V5",
+        "b": "GND"
+      },
+      "params": {
+        "capacitance": 0.00047
+      }
+    },
+    {
+      "id": "U12",
+      "component": "tps563201",
+      "symbol": "power.tps563201",
+      "x": 840,
+      "y": 200,
+      "rotation": 0,
+      "pins": {
+        "vin": "V5",
+        "gnd_in": "GND",
+        "vout": "V33",
+        "gnd_out": "GND"
+      },
+      "params": {
+        "vout_v": 3.3
+      }
+    },
+    {
+      "id": "C5",
+      "component": "capacitor",
+      "symbol": "capacitor.iec",
+      "x": 1060,
+      "y": 220,
+      "rotation": 90,
+      "pins": {
+        "a": "V33",
+        "b": "GND"
+      },
+      "params": {
+        "capacitance": 2.2e-05
+      }
+    },
+    {
+      "id": "MIC10",
+      "component": "inmp441",
+      "symbol": "audio.inmp441",
+      "x": 260,
+      "y": 540,
+      "rotation": 0,
+      "pins": {
+        "vdd": "V33",
+        "gnd": "GND",
+        "lr": "GND",
+        "sck": "I2S0_SCK",
+        "ws": "I2S0_WS",
+        "sd": "I2S0_SD"
+      }
+    },
+    {
+      "id": "U11",
+      "component": "max98357a",
+      "symbol": "audio.max98357a",
+      "x": 280,
+      "y": 980,
+      "rotation": 0,
+      "pins": {
+        "vin": "V5",
+        "gnd": "GND",
+        "sd": "V33",
+        "bclk": "I2S1_BCLK",
+        "lrc": "I2S1_LRC",
+        "din": "I2S1_DIN",
+        "outp": "SPK_P",
+        "outn": "SPK_N"
+      }
+    },
+    {
+      "id": "SPK10",
+      "component": "speaker",
+      "symbol": "audio.speaker",
+      "x": 580,
+      "y": 980,
+      "rotation": 0,
+      "pins": {
+        "p": "SPK_P",
+        "n": "SPK_N"
+      },
+      "params": {
+        "impedance_ohm": 8.0
+      }
+    },
+    {
+      "id": "U10",
+      "component": "mcu.esp32s3",
+      "symbol": "mcu.box",
+      "x": 1000,
+      "y": 720,
+      "rotation": 0,
+      "pins": {
+        "3V3": "V33",
+        "GND": "GND",
+        "GPIO2": "BUZZ_PWM",
+        "GPIO4": "KEY_ANSWER",
+        "GPIO5": "KEY_HANGUP",
+        "GPIO6": "KEY_UNLOCK",
+        "GPIO7": "TFT_BL_PWM",
+        "GPIO8": "TFT_RST",
+        "GPIO9": "TFT_DC",
+        "GPIO10": "TFT_CS",
+        "GPIO11": "TFT_MOSI",
+        "GPIO12": "TFT_SCK",
+        "GPIO38": "I2S1_BCLK",
+        "GPIO39": "I2S1_LRC",
+        "GPIO40": "I2S0_SD",
+        "GPIO41": "I2S0_SCK",
+        "GPIO42": "I2S0_WS",
+        "GPIO47": "I2S1_DIN",
+        "GPIO48": "LED_DIN"
+      }
+    },
+    {
+      "id": "LCD1",
+      "component": "ili9341-spi",
+      "symbol": "display.ili9341_spi",
+      "x": 1620,
+      "y": 280,
+      "rotation": 0,
+      "pins": {
+        "vcc": "V33",
+        "gnd": "GND",
+        "cs": "TFT_CS",
+        "rst": "TFT_RST",
+        "dc": "TFT_DC",
+        "mosi": "TFT_MOSI",
+        "sck": "TFT_SCK",
+        "led_p": "TFT_LED_P",
+        "led_n": "TFT_LED_N"
+      }
+    },
+    {
+      "id": "R18",
+      "component": "resistor",
+      "symbol": "resistor.iec",
+      "x": 1940,
+      "y": 460,
+      "rotation": 0,
+      "pins": {
+        "a": "V5",
+        "b": "TFT_LED_P"
+      },
+      "params": {
+        "resistance": 22
+      }
+    },
+    {
+      "id": "R_BL_G",
+      "component": "resistor",
+      "symbol": "resistor.iec",
+      "x": 1460,
+      "y": 600,
+      "rotation": 0,
+      "pins": {
+        "a": "TFT_BL_PWM",
+        "b": "BL_GATE"
+      },
+      "params": {
+        "resistance": 100
+      }
+    },
+    {
+      "id": "R_BL_PD",
+      "component": "resistor",
+      "symbol": "resistor.iec",
+      "x": 1460,
+      "y": 700,
+      "rotation": 0,
+      "pins": {
+        "a": "BL_GATE",
+        "b": "GND"
+      },
+      "params": {
+        "resistance": 10000
+      }
+    },
+    {
+      "id": "Q1",
+      "component": "mosfet-n",
+      "symbol": "semiconductor.mosfet_n",
+      "x": 1720,
+      "y": 600,
+      "rotation": 0,
+      "pins": {
+        "g": "BL_GATE",
+        "d": "TFT_LED_N",
+        "s": "GND"
+      }
+    },
+    {
+      "id": "SW2",
+      "component": "push-button",
+      "symbol": "push_button.iec",
+      "x": 1460,
+      "y": 880,
+      "rotation": 0,
+      "pins": {
+        "a": "KEY_ANSWER",
+        "b": "GND"
+      }
+    },
+    {
+      "id": "SW3",
+      "component": "push-button",
+      "symbol": "push_button.iec",
+      "x": 1460,
+      "y": 980,
+      "rotation": 0,
+      "pins": {
+        "a": "KEY_HANGUP",
+        "b": "GND"
+      }
+    },
+    {
+      "id": "SW4",
+      "component": "push-button",
+      "symbol": "push_button.iec",
+      "x": 1460,
+      "y": 1080,
+      "rotation": 0,
+      "pins": {
+        "a": "KEY_UNLOCK",
+        "b": "GND"
+      }
+    },
+    {
+      "id": "R_BZ_B",
+      "component": "resistor",
+      "symbol": "resistor.iec",
+      "x": 1760,
+      "y": 980,
+      "rotation": 0,
+      "pins": {
+        "a": "BUZZ_PWM",
+        "b": "BZ_BASE"
+      },
+      "params": {
+        "resistance": 1000
+      }
+    },
+    {
+      "id": "R_BZ_PD",
+      "component": "resistor",
+      "symbol": "resistor.iec",
+      "x": 1760,
+      "y": 1080,
+      "rotation": 0,
+      "pins": {
+        "a": "BZ_BASE",
+        "b": "GND"
+      },
+      "params": {
+        "resistance": 10000
+      }
+    },
+    {
+      "id": "Q2",
+      "component": "npn-bjt",
+      "symbol": "semiconductor.npn_bjt",
+      "x": 1980,
+      "y": 980,
+      "rotation": 0,
+      "pins": {
+        "b": "BZ_BASE",
+        "c": "BZ_NEG",
+        "e": "GND"
+      }
+    },
+    {
+      "id": "BZ1",
+      "component": "buzzer",
+      "symbol": "audio.buzzer",
+      "x": 1980,
+      "y": 820,
+      "rotation": 0,
+      "pins": {
+        "p": "V5",
+        "n": "BZ_NEG"
+      }
+    },
+    {
+      "id": "LED10",
+      "component": "ws2812b",
+      "symbol": "indicator.ws2812b",
+      "x": 1760,
+      "y": 1220,
+      "rotation": 0,
+      "pins": {
+        "vdd": "V5",
+        "din": "LED_DIN",
+        "gnd": "GND"
+      }
+    }
+  ],
+  "nets": {
+    "V5_RAW": [
+      "PS2.pos",
+      "F2.a"
+    ],
+    "GND": [
+      "PS2.neg",
+      "D1.a",
+      "C7.b",
+      "U12.gnd_in",
+      "U12.gnd_out",
+      "C5.b",
+      "MIC10.gnd",
+      "MIC10.lr",
+      "U11.gnd",
+      "U10.GND",
+      "LCD1.gnd",
+      "R_BL_PD.b",
+      "Q1.s",
+      "SW2.b",
+      "SW3.b",
+      "SW4.b",
+      "R_BZ_PD.b",
+      "Q2.e",
+      "LED10.gnd"
+    ],
+    "V5": [
+      "F2.b",
+      "D1.k",
+      "C7.a",
+      "U12.vin",
+      "U11.vin",
+      "R18.a",
+      "BZ1.p",
+      "LED10.vdd"
+    ],
+    "V33": [
+      "U12.vout",
+      "C5.a",
+      "MIC10.vdd",
+      "U11.sd",
+      "U10.3V3",
+      "LCD1.vcc"
+    ],
+    "I2S0_SCK": [
+      "MIC10.sck",
+      "U10.GPIO41"
+    ],
+    "I2S0_WS": [
+      "MIC10.ws",
+      "U10.GPIO42"
+    ],
+    "I2S0_SD": [
+      "MIC10.sd",
+      "U10.GPIO40"
+    ],
+    "I2S1_BCLK": [
+      "U11.bclk",
+      "U10.GPIO38"
+    ],
+    "I2S1_LRC": [
+      "U11.lrc",
+      "U10.GPIO39"
+    ],
+    "I2S1_DIN": [
+      "U11.din",
+      "U10.GPIO47"
+    ],
+    "SPK_P": [
+      "U11.outp",
+      "SPK10.p"
+    ],
+    "SPK_N": [
+      "U11.outn",
+      "SPK10.n"
+    ],
+    "BUZZ_PWM": [
+      "U10.GPIO2",
+      "R_BZ_B.a"
+    ],
+    "KEY_ANSWER": [
+      "U10.GPIO4",
+      "SW2.a"
+    ],
+    "KEY_HANGUP": [
+      "U10.GPIO5",
+      "SW3.a"
+    ],
+    "KEY_UNLOCK": [
+      "U10.GPIO6",
+      "SW4.a"
+    ],
+    "TFT_BL_PWM": [
+      "U10.GPIO7",
+      "R_BL_G.a"
+    ],
+    "TFT_RST": [
+      "U10.GPIO8",
+      "LCD1.rst"
+    ],
+    "TFT_DC": [
+      "U10.GPIO9",
+      "LCD1.dc"
+    ],
+    "TFT_CS": [
+      "U10.GPIO10",
+      "LCD1.cs"
+    ],
+    "TFT_MOSI": [
+      "U10.GPIO11",
+      "LCD1.mosi"
+    ],
+    "TFT_SCK": [
+      "U10.GPIO12",
+      "LCD1.sck"
+    ],
+    "LED_DIN": [
+      "U10.GPIO48",
+      "LED10.din"
+    ],
+    "TFT_LED_P": [
+      "LCD1.led_p",
+      "R18.b"
+    ],
+    "TFT_LED_N": [
+      "LCD1.led_n",
+      "Q1.d"
+    ],
+    "BL_GATE": [
+      "R_BL_G.b",
+      "R_BL_PD.a",
+      "Q1.g"
+    ],
+    "BZ_BASE": [
+      "R_BZ_B.b",
+      "R_BZ_PD.a",
+      "Q2.b"
+    ],
+    "BZ_NEG": [
+      "Q2.c",
+      "BZ1.n"
+    ]
+  },
+  "values": {},
+  "texts": [
+    {
+      "id": "T_TITLE",
+      "x": 60,
+      "y": 30,
+      "text": "WiFi 双向音视频对讲门铃 · 室内显示终端 IN-01 原理图 (ESP32-S3-N16R8)",
+      "style": {
+        "font_size": 20.0,
+        "bold": true,
+        "boxed": true,
+        "color": 1981066
+      }
+    },
+    {
+      "id": "T_PWR",
+      "x": 80,
+      "y": 90,
+      "text": "① 电源树：5V/1.5A → F2 2A + SMBJ5.0A TVS → TPS563201 3.3V Buck",
+      "style": {
+        "font_size": 13.0,
+        "bold": true,
+        "boxed": false,
+        "color": 11817737
+      }
+    },
+    {
+      "id": "T_MIC",
+      "x": 80,
+      "y": 410,
+      "text": "② I²S0 数字麦克风 INMP441 (16kHz 单声道)",
+      "style": {
+        "font_size": 13.0,
+        "bold": true,
+        "boxed": false,
+        "color": 1013358
+      }
+    },
+    {
+      "id": "T_AMP",
+      "x": 80,
+      "y": 770,
+      "text": "③ I²S1 D类功放 MAX98357A (DIN=GPIO47) + 8Ω/3W 扬声器",
+      "style": {
+        "font_size": 13.0,
+        "bold": true,
+        "boxed": false,
+        "color": 1013358
+      }
+    },
+    {
+      "id": "T_MCU",
+      "x": 840,
+      "y": 350,
+      "text": "④ 室内主控 ESP32-S3-WROOM-1 (N16R8 · 双 PSRAM 帧缓冲)",
+      "style": {
+        "font_size": 13.0,
+        "bold": true,
+        "boxed": false,
+        "color": 1920728
+      }
+    },
+    {
+      "id": "T_TFT",
+      "x": 1420,
+      "y": 110,
+      "text": "⑤ 2.8\" ILI9341 320×240 SPI TFT (40MHz · 3.3V逻辑) + Q1 20kHz PWM 背光",
+      "style": {
+        "font_size": 13.0,
+        "bold": true,
+        "boxed": false,
+        "color": 1920728
+      }
+    },
+    {
+      "id": "T_KEY",
+      "x": 1380,
+      "y": 810,
+      "text": "⑥ 接听(4) / 挂断(5) / 开锁(6) 独立按键",
+      "style": {
+        "font_size": 13.0,
+        "bold": true,
+        "boxed": false,
+        "color": 7153881
+      }
+    },
+    {
+      "id": "T_BZ",
+      "x": 1720,
+      "y": 730,
+      "text": "⑦ 5V 有源蜂鸣器 (S8050 低边驱动 · GPIO2)",
+      "style": {
+        "font_size": 13.0,
+        "bold": true,
+        "boxed": false,
+        "color": 12131356
+      }
+    },
+    {
+      "id": "T_LED",
+      "x": 1680,
+      "y": 1150,
+      "text": "⑧ WS2812B 状态灯 (GPIO48)",
+      "style": {
+        "font_size": 13.0,
+        "bold": true,
+        "boxed": false,
+        "color": 1013358
+      }
+    }
+  ],
+  "io_v": 3.3
+}
