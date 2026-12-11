@@ -7,18 +7,23 @@ impl Editor {
     pub(crate) fn toolbar(&mut self, cx: &mut Context<Self>) -> impl IntoElement {
         let zoom = self.zoom;
         div()
-            .h(px(t::TOOLBAR_H))
+            .min_h(px(t::TOOLBAR_H))
             .w_full()
             .px_3()
+            .py(px(5.0))
             .flex()
+            .flex_wrap()
             .items_center()
             .justify_between()
+            .gap_x_2()
+            .gap_y_1()
             .bg(rgb(t::BG0()))
             .border_b_1()
             .border_color(rgb(t::LINE()))
             .child(
                 div()
                     .flex()
+                    .flex_wrap()
                     .items_center()
                     .gap_1()
                     .child(self.tool_button(self.t("选择"), gpui_kit::assets::IconName::MousePointer2, Tool::Select, cx))
@@ -48,6 +53,7 @@ impl Editor {
             .child(
                 div()
                     .flex()
+                    .flex_wrap()
                     .items_center()
                     .gap_1()
                     .child(self.panel_toggle_btn("lib", self.t("器件库"), self.show_library, cx, |this, cx| this.toggle_library(cx)))
@@ -60,7 +66,7 @@ impl Editor {
                         this.zoom = (this.zoom / 1.25).max(0.2);
                         cx.notify();
                     }))
-                    .child(div().px_2().text_size(px(t::fs(t::FS_SM))).text_color(rgb(t::TEXT2())).child(format!("{:.0}%", zoom * 100.0)))
+                    .child(div().px_1().flex_shrink_0().whitespace_nowrap().text_size(px(t::fs(t::FS_SM))).text_color(rgb(t::TEXT2())).child(format!("{:.0}%", zoom * 100.0)))
                     .child(self.action_button(self.t("+"), Some(gpui_kit::assets::IconName::ZoomIn), cx, |this, cx| {
                         this.zoom = (this.zoom * 1.25).min(6.0);
                         cx.notify();
@@ -81,8 +87,10 @@ impl Editor {
             .id(ElementId::Name(SharedString::from(format!("panel-toggle-{id}"))))
             .role(Role::Button)
             .aria_label(label.clone())
-            .px_2()
+            .px(px(6.0))
             .h(px(24.0))
+            .flex_shrink_0()
+            .whitespace_nowrap()
             .rounded(px(t::R_SM))
             .flex()
             .items_center()
@@ -191,8 +199,8 @@ impl Editor {
         }
         div()
             .absolute()
-            .left(px(540.0))
-            .top(px(t::CANVAS_Y))
+            .left(px(t::canvas_x().max(12.0)))
+            .top(px(t::canvas_y()))
             .w(px(300.0))
             .rounded(px(t::R_MD))
             .bg(rgb(t::BG2()))
