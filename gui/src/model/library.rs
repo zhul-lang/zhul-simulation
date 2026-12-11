@@ -108,7 +108,11 @@ impl Library {
     pub fn load(root: &Path) -> Self {
         let mut packages = Vec::new();
         let mut by_dir = BTreeMap::new();
-        let dir = root.join("components");
+        let dir = if root.join("components").is_dir() {
+            root.join("components")
+        } else {
+            root.to_path_buf()
+        };
         let mut entries: Vec<PathBuf> = std::fs::read_dir(&dir)
             .map(|rd| rd.flatten().map(|e| e.path()).collect())
             .unwrap_or_default();

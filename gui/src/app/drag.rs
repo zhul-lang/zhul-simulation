@@ -65,10 +65,29 @@ impl Editor {
         };
         // 推挤快照须在 net 移入结构体之前计算
         // 多端网（≥3 引脚）绝不能落入两端网的 RouteDrag（多分支串成单折线会反复插肘点产生“梳子状多根线”）：
-        // 有主干时只改主干坐标，无主干时保持多端路由不被破坏。
+        // 已有主干时拖主干；尚无主干（例如手写/导入的示例场景）时按所抓线段方向自动派生主干，使任意多端网都能直接拖拽！
         let is_multi_pin = self.scene.nets.get(&net).map(|r| r.len() >= 3).unwrap_or(false);
         let multi = !matches!(grab, WireGrab::Endpoint { .. }) && is_multi_pin;
-        let trunk0 = if multi && self.is_trunk_net(&net) { self.trunk_grab(&net, self.s2w(s)) } else { None };
+        let had_trunk = multi && self.is_trunk_net(&net);
+        let trunk0 = if had_trunk {
+            self.trunk_grab(&net, self.s2w(s))
+        } else if multi {
+            let w = self.s2w(s);
+            let derived = match grab {
+                WireGrab::Segment { idx, horizontal } if idx + 1 < points.len() => {
+                    let a = points[idx];
+                    if horizontal {
+                        crate::engine::Trunk { axis: crate::engine::TrunkAxis::Horizontal, coord: a.1 }
+                    } else {
+                        crate::engine::Trunk { axis: crate::engine::TrunkAxis::Vertical, coord: a.0 }
+                    }
+                }
+                _ => crate::engine::Trunk { axis: crate::engine::TrunkAxis::Horizontal, coord: w.1 },
+            };
+            Some(derived)
+        } else {
+            None
+        };
         let shove0 = match (grab, multi) {
             (WireGrab::Endpoint { .. }, _) => Default::default(),
             (_, true) if trunk0.is_none() => Default::default(),
@@ -87,6 +106,7 @@ impl Editor {
             end_ref,
             multi,
             trunk0,
+            had_trunk,
         }
     }
 
@@ -337,7 +357,16 @@ impl Editor {
         }
         if nd.multi {
             // 多端网：主干变化 + 被推开的邻居合成一步撤销；分支拖拽（空快照、无 trunk0）不产生任何记录
-            let mut cmds: Vec<UndoCmd> = nd.trunk0.and_then(|t0| self.trunk_cmd(&nd.net, t0)).into_iter().collect();
+            let mut cmds: Vec<UndoCmd> = if nd.had_trunk {
+                nd.trunk0.and_then(|t0| self.trunk_cmd(&nd.net, t0)).into_iter().collect()
+            } else {
+                let after = self.scene.net_trunks.get(&nd.net).copied();
+                if after.is_some() {
+                    vec![UndoCmd::Trunk { net: nd.net.clone(), before: None, after }]
+                } else {
+                    Vec::new()
+                }
+            };
             cmds.extend(self.shove_cmds(&nd.shove0));
             if !cmds.is_empty() {
                 let cmd = if cmds.len() == 1 { cmds.pop().expect("len 1") } else { UndoCmd::Group(cmds) };
@@ -381,7 +410,11 @@ impl Editor {
             Some(DragSession::Net(nd)) => {
                 if nd.started {
                     if let Some(t0) = nd.trunk0 {
-                        self.restore_trunk(&nd.net, t0);
+                        if nd.had_trunk {
+                            self.restore_trunk(&nd.net, t0);
+                        } else {
+                            self.scene.net_trunks.remove(&nd.net);
+                        }
                     }
                     self.restore_shove(&nd.shove0);
                     self.restore_route(&nd.net, nd.before);

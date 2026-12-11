@@ -653,6 +653,19 @@ pub fn run_image_snap(
     // 上限成了"不早于"，而不是"到达即停"。逐条记账让上限是精确的。
     //
     // 代价是每条指令一次 `advance_cycles` + 一次比较（都是整数算术），可以忽略。
+    // 诊断断点：`YZ_BP=0x…,0x…` 在循环外一次性解析，绝不在每条指令热路径里调 `std::env::var`！
+    let yz_bps: Vec<u32> = std::env::var("YZ_BP")
+        .ok()
+        .map(|list| {
+            list.split(',')
+                .filter_map(|one| {
+                    let a = one.trim().trim_start_matches("0x").trim_start_matches("0X");
+                    u32::from_str_radix(a, 16).ok()
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+
     #[allow(unused_assignments)]
     let mut outcome = RunOutcome::Budget;
     loop {
@@ -666,21 +679,15 @@ pub fn run_image_snap(
                 break;
             }
         }
-        // 诊断断点：`YZ_BP=0x…,0x…` 在这些地址打印寄存器（排查固件控制流用）
-        if let Ok(list) = std::env::var("YZ_BP") {
+        if !yz_bps.is_empty() {
             let pc = cpu.pc() & !1;
-            for one in list.split(',') {
-                let a = one.trim().trim_start_matches("0x");
-                if let Ok(v) = u32::from_str_radix(a, 16) {
-                    if pc == v {
-                        eprintln!(
-                            "[bp] {pc:08X} r0={:08X} r1={:08X} r2={:08X} r3={:08X} r4={:X} r5={:08X} sp={:08X} lr={:08X} nzcv={}{}{}{}",
-                            cpu.regs[0], cpu.regs[1], cpu.regs[2], cpu.regs[3], cpu.regs[4], cpu.regs[5],
-                            cpu.regs[13], cpu.regs[14],
-                            cpu.n as u8, cpu.z as u8, cpu.c as u8, cpu.v as u8
-                        );
-                    }
-                }
+            if yz_bps.contains(&pc) {
+                eprintln!(
+                    "[bp] {pc:08X} r0={:08X} r1={:08X} r2={:08X} r3={:08X} r4={:X} r5={:08X} sp={:08X} lr={:08X} nzcv={}{}{}{}",
+                    cpu.regs[0], cpu.regs[1], cpu.regs[2], cpu.regs[3], cpu.regs[4], cpu.regs[5],
+                    cpu.regs[13], cpu.regs[14],
+                    cpu.n as u8, cpu.z as u8, cpu.c as u8, cpu.v as u8
+                );
             }
         }
         // 记下这条指令执行前的 GPIO 变化计数，执行后把新增的变化按当前虚拟时间落进 trace。

@@ -85,6 +85,8 @@ pub struct NetDrag {
     pub multi: bool,
     /// 按在主干上时的主干快照（拖动基准 / Esc 恢复 / 撤销 before）；按在分支上为 None（拖动不改几何）
     pub trunk0: Option<crate::engine::Trunk>,
+    /// 按下前该网是否已有显式主干记录（false 表示首次拖多端网时临时派生，Esc/撤销应移除）
+    pub had_trunk: bool,
 }
 
 /// 统一拖拽会话：同一时刻 `Editor` 至多持有一个，由类型系统保证
