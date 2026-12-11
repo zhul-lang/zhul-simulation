@@ -404,6 +404,27 @@ impl Editor {
             cx.notify();
             return;
         }
+        // 属性面板数值输入模式：自管输入缓冲（不吃全局快捷键）
+        if self.editing_field.is_some() {
+            match k {
+                "enter" => self.commit_field_edit(cx),
+                "escape" => self.cancel_field_edit(cx),
+                "backspace" => {
+                    self.edit_buffer.pop();
+                    cx.notify();
+                }
+                _ if !cmd && k.chars().count() == 1 => {
+                    if let Some(ch) = k.chars().next() {
+                        if ch.is_ascii_alphanumeric() || matches!(ch, '.' | '-' | '+' | 'µ' | 'μ') {
+                            self.edit_buffer.push(ch);
+                            cx.notify();
+                        }
+                    }
+                }
+                _ => {}
+            }
+            return;
+        }
         // 重命名模式：自管输入缓冲（不吃全局快捷键）
         if self.renaming_net.is_some() {
             match k {

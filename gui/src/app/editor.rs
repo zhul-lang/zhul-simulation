@@ -98,10 +98,22 @@ pub struct Editor {
     pub(crate) rename_buffer: String,
     /// 内联重命名的锚点（画布容器相对坐标；None = 居中面板）
     pub(crate) rename_anchor: Option<(f32, f32)>,
+    /// 右侧属性面板正在直接键盘编辑的字段（X / Y / 元件参数）
+    pub(crate) editing_field: Option<EditField>,
+    /// 属性面板输入框缓冲文本
+    pub(crate) edit_buffer: String,
     /// 用户个性化设置（主题/语言/字号）
     pub(crate) settings: crate::app::settings::Settings,
     /// 共享上下文：焦点/搜索/菜单/事件日志
     pub(crate) ui: EditorContext,
+}
+
+/// 属性面板可内联输入的字段标识。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum EditField {
+    ElemX(usize),
+    ElemY(usize),
+    Param(usize, String),
 }
 
 impl gpui_kit::EventEmitter<EditorEvent> for Editor {}
@@ -231,6 +243,8 @@ impl Editor {
             renaming_net: None,
             rename_buffer: String::new(),
             rename_anchor: None,
+            editing_field: None,
+            edit_buffer: String::new(),
             hover_net: None,
             hover_pin: None,
             space_held: false,

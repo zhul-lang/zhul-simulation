@@ -183,5 +183,73 @@ impl Editor {
             )
     }
 
-
+    /// 支持直接点击键盘输入数值的步进器（保留 `−` / `+` 微调，同时点中间输入框直接键入，Enter 提交、Esc 取消）。
+    pub(crate) fn editable_stepper(
+        &self,
+        label: &str,
+        value: String,
+        field: crate::app::editor::EditField,
+        cx: &mut Context<Self>,
+        on_delta: impl Fn(&mut Self, f32) + 'static,
+    ) -> impl IntoElement {
+        let f = std::rc::Rc::new(on_delta);
+        let f_minus = f.clone();
+        let is_editing = self.editing_field.as_ref() == Some(&field);
+        let display_txt = if is_editing {
+            format!("{}│", self.edit_buffer)
+        } else {
+            value.clone()
+        };
+        let minus = self
+            .action_button("−", None, cx, move |this, cx| {
+                this.commit_field_edit(cx);
+                f_minus(this, -1.0);
+                cx.notify();
+            })
+            .into_any_element();
+        let plus = self
+            .action_button("+", None, cx, move |this, cx| {
+                this.commit_field_edit(cx);
+                f(this, 1.0);
+                cx.notify();
+            })
+            .into_any_element();
+        div()
+            .flex()
+            .items_center()
+            .justify_between()
+            .child(div().text_size(px(t::fs(t::FS_SM))).text_color(rgb(t::TEXT3())).child(label.to_string()))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_1()
+                    .child(minus)
+                    .child(
+                        div()
+                            .w(px(64.0))
+                            .h(px(24.0))
+                            .px_1()
+                            .flex()
+                            .items_center()
+                            .rounded(px(t::R_SM))
+                            .bg(rgb(t::BG0()))
+                            .border_1()
+                            .border_color(rgb(if is_editing { t::ACCENT() } else { t::LINE() }))
+                            .text_size(px(t::fs(t::FS_SM)))
+                            .text_color(rgb(if is_editing { t::ACCENT() } else { t::TEXT() }))
+                            .cursor(gpui_kit::CursorStyle::IBeam)
+                            .hover(|s| s.border_color(rgb(t::ACCENT())))
+                            .on_mouse_down(
+                                MouseButton::Left,
+                                cx.listener(move |this, _ev: &MouseDownEvent, window, cx| {
+                                    cx.stop_propagation();
+                                    this.begin_field_edit(field.clone(), value.clone(), window, cx);
+                                }),
+                            )
+                            .child(display_txt),
+                    )
+                    .child(plus),
+            )
+    }
 }

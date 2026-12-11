@@ -39,20 +39,32 @@ impl Editor {
                             .child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT3())).child(format!("{}×{}", (x1 - x0).round(), (y1 - y0).round()))),
                     )
                     .child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT3())).child(format!("{comp_display} · {}", el.component)))
-                    .child(self.stepper("X", format!("{x:.0}"), cx, move |this, d| {
-                        let step = this.grid();
-                        if let Some(el) = this.scene.elements.get_mut(idx) {
-                            el.x = (el.x + d * step).max(0.0);
-                            this.dirty = true;
-                        }
-                    }))
-                    .child(self.stepper("Y", format!("{y:.0}"), cx, move |this, d| {
-                        let step = this.grid();
-                        if let Some(el) = this.scene.elements.get_mut(idx) {
-                            el.y = (el.y + d * step).max(0.0);
-                            this.dirty = true;
-                        }
-                    }))
+                    .child(self.editable_stepper(
+                        "X",
+                        format!("{x:.0}"),
+                        crate::app::editor::EditField::ElemX(idx),
+                        cx,
+                        move |this, d| {
+                            let step = this.grid();
+                            if let Some(el) = this.scene.elements.get_mut(idx) {
+                                el.x = (el.x + d * step).max(0.0);
+                                this.dirty = true;
+                            }
+                        },
+                    ))
+                    .child(self.editable_stepper(
+                        "Y",
+                        format!("{y:.0}"),
+                        crate::app::editor::EditField::ElemY(idx),
+                        cx,
+                        move |this, d| {
+                            let step = this.grid();
+                            if let Some(el) = this.scene.elements.get_mut(idx) {
+                                el.y = (el.y + d * step).max(0.0);
+                                this.dirty = true;
+                            }
+                        },
+                    ))
                     .child(self.stepper(&self.t("旋转"), format!("{rot}°"), cx, move |this, _d| {
                         if let Some(el) = this.scene.elements.get_mut(idx) {
                             el.rotation = (el.rotation + 90) % 360;
@@ -263,6 +275,24 @@ impl Editor {
                         let key_minus = key.clone();
                         let key_plus = key.clone();
                         let key_reset = key.clone();
+                        let key_edit = key.clone();
+                        let field_id = crate::app::editor::EditField::Param(idx, key.clone());
+                        let is_editing = self.editing_field.as_ref() == Some(&field_id);
+                        let display_txt = if is_editing {
+                            format!("{}│", self.edit_buffer)
+                        } else {
+                            value.clone()
+                        };
+                        let init_raw = self
+                            .effective_param(idx, &key)
+                            .map(|v| {
+                                if (v - v.round()).abs() < 1e-6 && v.abs() < 1e9 {
+                                    format!("{}", v.round() as i64)
+                                } else {
+                                    format!("{v}")
+                                }
+                            })
+                            .unwrap_or_else(|| value.clone());
                         let btn = |txt: &'static str, enabled: bool| {
                             let mut b = div()
                                 .w(px(20.0))
@@ -300,20 +330,46 @@ impl Editor {
                             .child(minus.child(minus_txt).on_mouse_down(
                                 MouseButton::Left,
                                 cx.listener(move |this, _ev: &MouseDownEvent, _w, cx| {
+                                    cx.stop_propagation();
+                                    this.commit_field_edit(cx);
                                     this.nudge_element_param(idx, &key_minus, -1.0);
                                     cx.notify();
                                 }),
                             ))
                             .child(
                                 div()
-                                    .w(px(64.0))
-                                    .text_size(px(t::fs(t::FS_SM)))
-                                    .text_color(rgb(if overridden { t::ACCENT() } else { t::TEXT() }))
-                                    .child(value),
+                                    .w(px(72.0))
+                                    .h(px(22.0))
+                                    .px_1()
+                                    .flex()
+                                    .items_center()
+                                    .rounded(px(t::R_SM))
+                                    .bg(rgb(t::BG0()))
+                                    .border_1()
+                                    .border_color(rgb(if is_editing { t::ACCENT() } else { t::LINE() }))
+                                    .text_size(px(t::fs(t::FS_XS)))
+                                    .text_color(rgb(if is_editing || overridden { t::ACCENT() } else { t::TEXT() }))
+                                    .cursor(gpui_kit::CursorStyle::IBeam)
+                                    .hover(|s| s.border_color(rgb(t::ACCENT())))
+                                    .on_mouse_down(
+                                        MouseButton::Left,
+                                        cx.listener(move |this, _ev: &MouseDownEvent, window, cx| {
+                                            cx.stop_propagation();
+                                            this.begin_field_edit(
+                                                crate::app::editor::EditField::Param(idx, key_edit.clone()),
+                                                init_raw.clone(),
+                                                window,
+                                                cx,
+                                            );
+                                        }),
+                                    )
+                                    .child(display_txt),
                             )
                             .child(plus.child(plus_txt).on_mouse_down(
                                 MouseButton::Left,
                                 cx.listener(move |this, _ev: &MouseDownEvent, _w, cx| {
+                                    cx.stop_propagation();
+                                    this.commit_field_edit(cx);
                                     this.nudge_element_param(idx, &key_plus, 1.0);
                                     cx.notify();
                                 }),

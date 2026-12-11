@@ -151,6 +151,111 @@ pub(crate) fn format_param_value(v: f64, unit: &str) -> String {
     }
 }
 
+/// 解析工程数值输入：支持 `4.7k` / `10kΩ` / `100nF` / `10u` / `1M` / `0x3C` / `3.3V` / 普通浮点数。
+pub fn parse_engineering_value(raw: &str) -> Option<f64> {
+    let s = raw.trim();
+    if s.is_empty() {
+        return None;
+    }
+    if let Some(hex) = s.strip_prefix("0x").or_else(|| s.strip_prefix("0X")) {
+        return u64::from_str_radix(hex.trim(), 16).ok().map(|v| v as f64);
+    }
+    // 剥离常见物理单位后缀（ohm / Ω / Hz / F / V / A / W / H / %）
+    let mut t = s.trim_end();
+    for suf in ["ohm", "OHM", "Ohm", "Ω", "Hz", "hz", "HZ", "F", "f", "V", "v", "A", "a", "W", "w", "H", "h", "%"] {
+        if let Some(stripped) = t.strip_suffix(suf) {
+            t = stripped.trim_end();
+            break;
+        }
+    }
+    let (num_str, mult) = if let Some(n) = t.strip_suffix('G') {
+        (n, 1e9)
+    } else if let Some(n) = t.strip_suffix('M') {
+        (n, 1e6)
+    } else if let Some(n) = t.strip_suffix('k').or_else(|| t.strip_suffix('K')) {
+        (n, 1e3)
+    } else if let Some(n) = t.strip_suffix('m') {
+        (n, 1e-3)
+    } else if let Some(n) = t.strip_suffix('u').or_else(|| t.strip_suffix('µ')).or_else(|| t.strip_suffix('μ')) {
+        (n, 1e-6)
+    } else if let Some(n) = t.strip_suffix('n') {
+        (n, 1e-9)
+    } else if let Some(n) = t.strip_suffix('p') {
+        (n, 1e-12)
+    } else {
+        (t, 1.0)
+    };
+    let base: f64 = num_str.trim().parse().ok()?;
+    let val = base * mult;
+    val.is_finite().then_some(val)
+}
+
+impl Editor {
+    /// 开始内联编辑属性面板字段（X / Y / 参数），同时把窗口焦点拉回编辑画布接收键盘输入。
+    pub(crate) fn begin_field_edit(&mut self, field: crate::app::editor::EditField, initial: String, window: &mut Window, cx: &mut Context<Self>) {
+        if self.editing_field.as_ref() == Some(&field) {
+            return;
+        }
+        if self.editing_field.is_some() {
+            self.commit_field_edit(cx);
+        }
+        self.editing_field = Some(field);
+        self.edit_buffer = initial;
+        window.focus(&self.ui.focus, cx);
+        cx.notify();
+    }
+
+    /// 提交当前属性面板输入框内容（自动解析工程单位并写入撤销栈）。
+    pub(crate) fn commit_field_edit(&mut self, cx: &mut Context<Self>) {
+        let Some(field) = self.editing_field.take() else { return };
+        let raw = std::mem::take(&mut self.edit_buffer);
+        let Some(val) = parse_engineering_value(&raw) else {
+            self.status = format!("无效数值：{raw}");
+            cx.notify();
+            return;
+        };
+        match field {
+            crate::app::editor::EditField::ElemX(idx) => {
+                if let Some(el) = self.scene.elements.get_mut(idx) {
+                    let from = (el.x, el.y);
+                    let nx = (val as f32).max(0.0);
+                    if (nx - el.x).abs() > 1e-3 {
+                        el.x = nx;
+                        let to = (el.x, el.y);
+                        self.push_undo(UndoCmd::Move { idx: vec![idx], from: vec![from], to: vec![to] });
+                        self.dirty = true;
+                        cx.emit(crate::app::events::EditorEvent::SceneEdited);
+                    }
+                }
+            }
+            crate::app::editor::EditField::ElemY(idx) => {
+                if let Some(el) = self.scene.elements.get_mut(idx) {
+                    let from = (el.x, el.y);
+                    let ny = (val as f32).max(0.0);
+                    if (ny - el.y).abs() > 1e-3 {
+                        el.y = ny;
+                        let to = (el.x, el.y);
+                        self.push_undo(UndoCmd::Move { idx: vec![idx], from: vec![from], to: vec![to] });
+                        self.dirty = true;
+                        cx.emit(crate::app::events::EditorEvent::SceneEdited);
+                    }
+                }
+            }
+            crate::app::editor::EditField::Param(idx, key) => {
+                self.set_element_param(idx, &key, val);
+                cx.emit(crate::app::events::EditorEvent::SceneEdited);
+            }
+        }
+        cx.notify();
+    }
+
+    pub(crate) fn cancel_field_edit(&mut self, cx: &mut Context<Self>) {
+        self.editing_field = None;
+        self.edit_buffer.clear();
+        cx.notify();
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -195,5 +300,18 @@ mod tests {
         assert_eq!(s.step(), 1.0);
         s.default = 0.02;
         assert!((s.step() - 0.002).abs() < 1e-9);
+    }
+
+    #[test]
+    fn parse_engineering_values_with_si_units_and_hex() {
+        assert!((parse_engineering_value("4.7k").unwrap() - 4700.0).abs() < 1e-6);
+        assert!((parse_engineering_value("10 kΩ").unwrap() - 10_000.0).abs() < 1e-6);
+        assert!((parse_engineering_value("100nF").unwrap() - 1e-7).abs() < 1e-12);
+        assert!((parse_engineering_value("10u").unwrap() - 1e-5).abs() < 1e-12);
+        assert!((parse_engineering_value("1M").unwrap() - 1_000_000.0).abs() < 1e-6);
+        assert!((parse_engineering_value("3.3V").unwrap() - 3.3).abs() < 1e-9);
+        assert!((parse_engineering_value("0x3C").unwrap() - 60.0).abs() < 1e-9);
+        assert!((parse_engineering_value("540").unwrap() - 540.0).abs() < 1e-9);
+        assert!(parse_engineering_value("abc").is_none());
     }
 }
