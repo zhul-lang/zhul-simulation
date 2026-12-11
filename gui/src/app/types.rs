@@ -96,20 +96,32 @@ pub enum DragSession {
     Element(Drag),
     /// 既有连线的拖拽改形（段/拐点/端点脱线改接）
     Net(NetDrag),
+    /// 网名标签沿所属导线滑动（标签始终吸附在线上）
+    Label(LabelDrag),
+}
+
+/// 网名标签拖拽状态。
+pub struct LabelDrag {
+    pub net: String,
+    /// 按下点（屏幕坐标）：死区判定基准
+    pub press: (f32, f32),
+    /// 按下前的手动位置（None = 自动布局），Esc / 撤销恢复用
+    pub before: Option<(f32, f32)>,
+    pub started: bool,
 }
 
 impl DragSession {
     pub fn as_element(&self) -> Option<&Drag> {
         match self {
             DragSession::Element(d) => Some(d),
-            DragSession::Net(_) => None,
+            DragSession::Net(_) | DragSession::Label(_) => None,
         }
     }
 
     pub fn as_net(&self) -> Option<&NetDrag> {
         match self {
             DragSession::Net(n) => Some(n),
-            DragSession::Element(_) => None,
+            DragSession::Element(_) | DragSession::Label(_) => None,
         }
     }
 }

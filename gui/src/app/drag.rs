@@ -144,6 +144,19 @@ impl Editor {
                 self.drag_session = Some(DragSession::Element(drag));
                 true
             }
+            Some(DragSession::Label(mut ld)) => {
+                if ld.started || past_deadzone(s, ld.press) {
+                    ld.started = true;
+                    let w = self.s2w(s);
+                    let segs: Vec<crate::render::label_layout::WSeg> =
+                        self.segs_shared().iter().filter(|g| g.net == ld.net).map(|g| (g.a, g.b)).collect();
+                    if let Some(p) = crate::render::label_layout::project_onto_segs(w, &segs) {
+                        self.scene.net_label_pos.insert(ld.net.clone(), p);
+                    }
+                }
+                self.drag_session = Some(DragSession::Label(ld));
+                true
+            }
             None => false,
         }
     }
@@ -334,6 +347,18 @@ impl Editor {
                 self.commit_element_drag(drag, s, cx);
                 true
             }
+            Some(DragSession::Label(ld)) => {
+                if ld.started {
+                    let after = self.scene.net_label_pos.get(&ld.net).copied();
+                    if after != ld.before {
+                        self.push_undo(UndoCmd::LabelPos { net: ld.net.clone(), before: ld.before, after });
+                        self.dirty = true;
+                        cx.emit(EditorEvent::SceneEdited);
+                    }
+                }
+                cx.notify();
+                true
+            }
             None => false,
         }
     }
@@ -475,6 +500,17 @@ impl Editor {
                         }
                     }
                     self.restore_routes(&d.routes0);
+                }
+                true
+            }
+            Some(DragSession::Label(ld)) => {
+                match ld.before {
+                    Some(p) => {
+                        self.scene.net_label_pos.insert(ld.net.clone(), p);
+                    }
+                    None => {
+                        self.scene.net_label_pos.remove(&ld.net);
+                    }
                 }
                 true
             }

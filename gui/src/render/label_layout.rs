@@ -44,12 +44,33 @@ pub fn resolve(boxes: &[(f32, f32, f32, f32)], fixed: &[bool]) -> Vec<(f32, f32)
 /// 与 `model/routing.rs` 线段的 `a`/`b` 字段一一对应，调用方按 `(s.a, s.b)` 构造即可。
 pub type WSeg = ((f32, f32), (f32, f32));
 
-/// 网名标签锚点（世界坐标）：尽量不落在元件包围盒内。
+/// 把任意世界坐标点 `p` 投影到 `segs`（所属网的走线线段）上的最近点，保证标签严格长在线上。
+pub fn project_onto_segs(p: (f32, f32), segs: &[WSeg]) -> Option<(f32, f32)> {
+    let mut best: Option<(f32, (f32, f32))> = None;
+    for &(a, b) in segs {
+        let dx = b.0 - a.0;
+        let dy = b.1 - a.1;
+        let len2 = dx * dx + dy * dy;
+        let proj = if len2 < 1e-6 {
+            a
+        } else {
+            let t = (((p.0 - a.0) * dx + (p.1 - a.1) * dy) / len2).clamp(0.0, 1.0);
+            (a.0 + dx * t, a.1 + dy * t)
+        };
+        let d2 = (p.0 - proj.0).powi(2) + (p.1 - proj.1).powi(2);
+        if best.map(|(bd, _)| d2 < bd).unwrap_or(true) {
+            best = Some((d2, proj));
+        }
+    }
+    best.map(|(_, q)| q)
+}
+
+/// 网名标签锚点（世界坐标）：**严格贴在所属网的实际导线上**，且尽量避开元件包围盒。
 ///
-/// * `default`：旧锚点（网首两引脚中点）。它不在任何包围盒内时**原样返回**，保证不冲突的网名位置完全不变；
-/// * 否则沿该网实际走线 `segs`（世界坐标线段）找替代点：按线段长度从长到短，依次取 1/2、1/3、2/3、1/4、3/4 处，
-///   返回第一个不在任何包围盒（外扩 `pad`）内的点——网名贴在线上，读者一眼能对上是哪条线；
-/// * 全部候选都在元件内（线完全被元件覆盖）→ 退回 `default`（宁可重叠，也不把网名放到离线很远的地方）。
+/// * 若 `default` 本身已落在该网某条导线上（距离 ≤ 2px）且不在任何元件盒内，保留 `default`；
+/// * 否则沿该网实际走线 `segs` 找最优位置：优先选较长的水平段，按长度从长到短依次尝试
+///   1/2、1/3、2/3、1/4、3/4 处，返回第一个不在元件包围盒（外扩 `pad`）内的点；
+/// * 若全部候选都在元件内，退回最长段中点（仍然贴在线上）；仅当 `segs` 为空时退回 `default`。
 pub fn net_label_anchor(
     default: (f32, f32),
     segs: &[WSeg],
@@ -58,20 +79,39 @@ pub fn net_label_anchor(
 ) -> (f32, f32) {
     let inside = |p: (f32, f32)| boxes.iter().any(|b| p.0 > b.0 - pad && p.0 < b.2 + pad && p.1 > b.1 - pad && p.1 < b.3 + pad);
     if !inside(default) {
+        if let Some(proj) = project_onto_segs(default, segs) {
+            let d2 = (default.0 - proj.0).powi(2) + (default.1 - proj.1).powi(2);
+            if d2 <= 4.0 {
+                return default;
+            }
+        }
+    }
+    if segs.is_empty() {
         return default;
     }
-    // 长线段优先：标签放在长段上更醒目，也更不容易贴近引脚
+    // 长线段优先，且水平段略微加权（横向标签胶囊长在横线上更清晰）
     let mut order: Vec<&WSeg> = segs.iter().collect();
-    // 曼哈顿长度：正交走线下与欧氏长度一致；45° 斜段略偏大，只用于排序，不影响结果正确性
-    let len = |s: &WSeg| (s.0 .0 - s.1 .0).abs() + (s.0 .1 - s.1 .1).abs();
-    order.sort_by(|a, b| len(b).total_cmp(&len(a)));
-    for (a, b) in order {
+    let score = |s: &WSeg| {
+        let dx = (s.0 .0 - s.1 .0).abs();
+        let dy = (s.0 .1 - s.1 .1).abs();
+        let len = dx + dy;
+        if dy < 0.5 && dx >= 40.0 { len * 1.15 } else { len }
+    };
+    order.sort_by(|a, b| score(b).total_cmp(&score(a)));
+    for (a, b) in &order {
         for f in [0.5_f32, 1.0 / 3.0, 2.0 / 3.0, 0.25, 0.75] {
             let p = (a.0 + (b.0 - a.0) * f, a.1 + (b.1 - a.1) * f);
             if !inside(p) {
                 return p;
             }
         }
+    }
+    // 全在元件内时仍尽量落在该网最长段上，除非 default 本身就是唯一参考
+    if let Some((a, b)) = order.first() {
+        if !inside(default) {
+            return default;
+        }
+        return ((a.0 + b.0) * 0.5, (a.1 + b.1) * 0.5);
     }
     default
 }
@@ -117,9 +157,18 @@ mod tests {
     }
 
     #[test]
-    fn anchor_falls_back_when_wire_fully_covered() {
+    fn anchor_stays_on_wire_when_wire_fully_covered() {
         let boxes = [(0.0, 0.0, 400.0, 400.0)];
         let segs = [((10.0, 10.0), (300.0, 10.0))];
-        assert_eq!(net_label_anchor((50.0, 50.0), &segs, &boxes, 4.0), (50.0, 50.0));
+        // 线完全被元件覆盖时仍然贴在线上（取最长段中点），绝不悬空
+        assert_eq!(net_label_anchor((50.0, 50.0), &segs, &boxes, 4.0), (155.0, 10.0));
+    }
+
+    #[test]
+    fn project_snaps_to_nearest_wire_point() {
+        let segs = [((0.0, 0.0), (100.0, 0.0)), ((100.0, 0.0), (100.0, 80.0))];
+        assert_eq!(project_onto_segs((40.0, 25.0), &segs), Some((40.0, 0.0)));
+        assert_eq!(project_onto_segs((130.0, 60.0), &segs), Some((100.0, 60.0)));
+        assert_eq!(project_onto_segs((500.0, -40.0), &segs), Some((100.0, 0.0)));
     }
 }

@@ -143,15 +143,20 @@ impl Editor {
                 if !vis(span) {
                     continue;
                 }
-                // 锚点：默认两引脚中点；落在元件包围盒内时沿该网实际走线找空白处（render/label_layout.rs）。
-                // 命中测试（net_label_at）复用本函数输出的同一标签列表，所以重命名点击位置自动一致。
+                // 锚点：若用户沿线拖动过该标签，则吸附回所属网最近线段上；否则自动长在该网最长清晰导线上。
+                // 命中测试（net_label_at）复用本函数输出的同一标签列表，所以点击/拖拽/重命名位置完全一致。
                 let default = ((pts[0].0 + pts[1].0) / 2.0, (pts[0].1 + pts[1].1) / 2.0);
                 let net_segs: Vec<crate::render::label_layout::WSeg> =
                     segs_all.iter().filter(|s| &s.net == net).map(|s| (s.a, s.b)).collect();
-                let anchor = crate::render::label_layout::net_label_anchor(default, &net_segs, &elem_boxes, 4.0);
+                let anchor = if let Some(&saved) = self.scene.net_label_pos.get(net) {
+                    crate::render::label_layout::project_onto_segs(saved, &net_segs).unwrap_or(saved)
+                } else {
+                    crate::render::label_layout::net_label_anchor(default, &net_segs, &elem_boxes, 4.0)
+                };
                 let m = rel(self.w2s(anchor));
                 let fz = self.zoom.clamp(0.45, 2.5);
-                out.push((m.0 - 14.0 * fz, m.1 - 10.0 * fz, net.clone(), rgba_u32(net_color(net)), t::FS_XS * fz, true, Some(net.clone())));
+                let half_w = (net.chars().count() as f32 * 3.5 + 4.0) * fz;
+                out.push((m.0 - half_w, m.1 - 8.5 * fz, net.clone(), rgba_u32(net_color(net)), t::FS_XS * fz, true, Some(net.clone())));
             }
         }
         // 子图标签（标题 + 端口名）

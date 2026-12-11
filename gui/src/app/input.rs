@@ -124,6 +124,21 @@ impl Editor {
                 cx.emit(EditorEvent::SelectionChanged(self.selected_nets.len()));
                 cx.notify();
             }
+            crate::app::interaction::Intent::DragLabel(net) => {
+                self.selected.clear();
+                self.selected_seg = None;
+                self.selected_bus = None;
+                self.selected_nets = vec![net.clone()];
+                self.drag_session = Some(DragSession::Label(crate::app::types::LabelDrag {
+                    net: net.clone(),
+                    press: s,
+                    before: self.scene.net_label_pos.get(&net).copied(),
+                    started: false,
+                }));
+                self.status = format!("选中连线 {net}（拖动网名可沿导线滑动）");
+                cx.emit(EditorEvent::SelectionChanged(self.selected_nets.len()));
+                cx.notify();
+            }
             crate::app::interaction::Intent::StartWire { elem, pin, pos } => {
                 self.begin_pin_wire((elem, pin, pos), s, w, cx);
                 cx.notify();

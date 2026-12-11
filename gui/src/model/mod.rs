@@ -198,4 +198,13 @@ mod export_tests {
         let err = export_znet_json(&scene, &lib, 3.3).unwrap_err();
         assert!(err.contains("SW1"), "错误信息要指名元件：{err}");
     }
+
+    #[test]
+    fn ssd1306_scene_exports_znet_so_i2c_probes_get_real_voltages() {
+        let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..");
+        let lib = Library::load(&root);
+        let scene = Scene::load(&root.join("examples/stm32-ssd1306/circuit.zsch.json")).expect("load");
+        let json = export_znet_json(&scene, &lib, 3.3).expect("SSD1306 场景必须能导出 znet/1");
+        assert!(json.contains("I2C_SCL") && json.contains("I2C_SDA"), "{json}");
+    }
 }

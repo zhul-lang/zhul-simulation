@@ -451,19 +451,22 @@ fn route_pair_avoiding_nets(
         }
     }
 
-    // 4. 兜底：错层外围走廊（同时校验不穿元件本体且不与他网共线重叠）
+    // 4. 兜底：错层外围走廊（同时校验不穿元件本体且不与他网共线重叠，必要时微调竖直引出列）
     let min_top = obstacles.iter().map(|(_, b)| b.1).fold(a2.1.min(b2.1), f32::min);
-    for k in 0..16 {
-        let off = 40.0 + (k as f32) * 20.0;
-        let bot = index.max_bottom.max(a2.1).max(b2.1) + off;
-        let cand_bot = vec![a2, (a2.0, bot), (b2.0, bot), b2];
-        if clean(&cand_bot) {
-            return wrap(cand_bot);
-        }
-        let top = min_top - off;
-        let cand_top = vec![a2, (a2.0, top), (b2.0, top), b2];
-        if clean(&cand_top) {
-            return wrap(cand_top);
+    for dx in [0.0_f32, 20.0, -20.0, 40.0, -40.0] {
+        let ax = a2.0 + dx;
+        for k in 0..16 {
+            let off = 40.0 + (k as f32) * 20.0;
+            let bot = index.max_bottom.max(a2.1).max(b2.1) + off;
+            let cand_bot = vec![a2, (ax, a2.1), (ax, bot), (b2.0, bot), b2];
+            if clean(&cand_bot) {
+                return wrap(cand_bot);
+            }
+            let top = min_top - off;
+            let cand_top = vec![a2, (ax, a2.1), (ax, top), (b2.0, top), b2];
+            if clean(&cand_top) {
+                return wrap(cand_top);
+            }
         }
     }
     wrap(vec![a2, (a2.0, index.max_bottom.max(a2.1).max(b2.1) + 40.0), (b2.0, index.max_bottom.max(a2.1).max(b2.1) + 40.0), b2])
@@ -634,8 +637,16 @@ pub fn scene_segments_partial(
         .map(|(k, v)| (k.clone(), v.clone()))
         .collect();
     let mut out = frozen.to_vec();
-    let recomputed = all_segments(&subset, &scene.net_routes, &scene.net_trunks, &obstacles, &pins, &pin_dirs, &scene.wire_45);
-    out.extend(recomputed);
+    all_segments_into(
+        &mut out,
+        &subset,
+        &scene.net_routes,
+        &scene.net_trunks,
+        &obstacles,
+        &pins,
+        &pin_dirs,
+        &scene.wire_45,
+    );
     out
 }
 
@@ -649,6 +660,21 @@ pub fn all_segments(
     diagonal_nets: &std::collections::BTreeSet<String>,
 ) -> Vec<Seg> {
     let mut out = Vec::new();
+    all_segments_into(&mut out, nets, routes, trunks, obstacles, pins, pin_dirs, diagonal_nets);
+    out
+}
+
+#[allow(clippy::too_many_arguments)]
+fn all_segments_into(
+    out: &mut Vec<Seg>,
+    nets: &BTreeMap<String, Vec<String>>,
+    routes: &BTreeMap<String, Vec<(f32, f32)>>,
+    trunks: &BTreeMap<String, crate::engine::Trunk>,
+    obstacles: &[Obstacle<'_>],
+    pins: &BTreeMap<String, (f32, f32)>,
+    pin_dirs: &BTreeMap<String, (f32, f32)>,
+    diagonal_nets: &std::collections::BTreeSet<String>,
+) {
     let index = ObstacleIndex::new(obstacles);
     for (net, refs) in nets {
         // 多端网（≥3 引脚）有主干记录：按"主干 + 垂直分支"渲染（engine::topology），不再逐对串联。
@@ -699,15 +725,14 @@ pub fn all_segments(
                         }
                     }
                     Some(w) if w.len() == 1 => route_pair_indexed(*a, *b, da, db, Some(w[0]), &index, skip_a, skip_b),
-                    _ => route_pair_avoiding_nets(*a, *b, da, db, &index, obstacles, &out, net, skip_a, skip_b),
+                    _ => route_pair_avoiding_nets(*a, *b, da, db, &index, obstacles, out, net, skip_a, skip_b),
                 }
             } else {
-                route_pair_avoiding_nets(*a, *b, da, db, &index, obstacles, &out, net, skip_a, skip_b)
+                route_pair_avoiding_nets(*a, *b, da, db, &index, obstacles, out, net, skip_a, skip_b)
             };
             out.extend(path_segments(net, &path));
         }
     }
-    out
 }
 
 /// 把任意折线正交化：相邻两点不共线时插入一个拐点（默认 (前点.x, 后点.y)），

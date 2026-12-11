@@ -27,6 +27,8 @@ pub enum UndoCmd {
     /// 单个多端网主干变化（拖主干 / 主干被推挤）。只动这一条网的 `net_trunks` 记录，
     /// 可以安全地和 `Route` 合进同一个 `Group`（整体 `Wiring` 快照会覆盖同组的走线变化）。
     Trunk { net: String, before: Option<crate::engine::Trunk>, after: Option<crate::engine::Trunk> },
+    /// 网名标签沿线拖动后的位置（None = 自动布局）。
+    LabelPos { net: String, before: Option<(f32, f32)>, after: Option<(f32, f32)> },
     /// 一次交互产生的多个命令（一步撤销，逆序回滚）。
     Group(Vec<UndoCmd>),
     /// 全部手动路由（自动布线命令）。

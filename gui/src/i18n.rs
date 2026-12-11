@@ -346,6 +346,7 @@ pub const MESSAGE_PHRASES: &[(&str, &str)] = &[
     ("，推开 ", ", pushing "),
     (" 条相邻走线", " adjacent wire(s)"),
     ("选中连线 ", "Selected net "),
+    ("（拖动网名可沿导线滑动）", " (drag the net name to slide it along the wire)"),
     ("选中总线 ", "Selected bus "),
     ("（Delete 删除）", " (Delete to remove)"),
     ("连线起点 ", "Wire start "),

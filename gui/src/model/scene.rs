@@ -32,6 +32,9 @@ pub struct Scene {
     /// 网络标签（local / global）。
     #[serde(default)]
     pub net_labels: Vec<crate::model::labels::NetLabel>,
+    /// 用户沿导线手动拖动后的网名标签位置（世界坐标，渲染时自动吸附到所属网的最近线段上）。
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub net_label_pos: BTreeMap<String, (f32, f32)>,
     /// 总线（粗线 + 成员网）。
     #[serde(default)]
     pub buses: Vec<crate::model::bus::Bus>,

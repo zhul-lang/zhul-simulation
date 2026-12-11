@@ -84,6 +84,14 @@ impl Editor {
             UndoCmd::Sheet { before, after } => self.scene.sheet = pick(forward, before, after).clone(),
             UndoCmd::Buses { before, after } => self.scene.buses = pick(forward, before, after).clone(),
             UndoCmd::Labels { before, after } => self.scene.net_labels = pick(forward, before, after).clone(),
+            UndoCmd::LabelPos { net, before, after } => match pick(forward, before, after) {
+                Some(p) => {
+                    self.scene.net_label_pos.insert(net.clone(), *p);
+                }
+                None => {
+                    self.scene.net_label_pos.remove(net);
+                }
+            },
             UndoCmd::Mirror { idx, from, to } => {
                 let m = pick(forward, from, to);
                 for (k, i) in idx.iter().enumerate() {

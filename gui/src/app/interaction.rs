@@ -88,6 +88,8 @@ pub enum Intent {
     RenameNet(String),
     /// 拖线：有 grab 表示抓了手柄，None 表示抓线本体（按命中点自动判段/拐点）
     DragWire { net: String, grab: Option<WireGrab> },
+    /// 拖动网名标签：沿所属导线滑动（点一下 = 选中该网）
+    DragLabel(String),
     /// 点引脚（连线工具下 = 起点/终点；选择工具下 = 选中元件）
     Pin { net: String, pin_ref: String },
     /// 选择工具按在引脚端点上：拖动拉出新连线（点一下 = 只选中元件）
@@ -111,7 +113,7 @@ pub fn classify(tool: Tool, hit: HitTarget, mods: InputMods) -> Intent {
         Tool::Select => match hit {
             HitTarget::Handle(net, grab) => Intent::DragWire { net, grab: Some(grab) },
             HitTarget::NetLabel(net) if mods.double_click => Intent::RenameNet(net),
-            HitTarget::NetLabel(net) => Intent::DragWire { net, grab: None },
+            HitTarget::NetLabel(net) => Intent::DragLabel(net),
             HitTarget::Pin { net, pin_ref } if mods.alt => Intent::DetachPin { net, pin_ref },
             HitTarget::Pin { .. } => Intent::RubberBand,
             HitTarget::PinStart { elem, pin, pos } => Intent::StartWire { elem, pin, pos },
@@ -203,7 +205,7 @@ mod tests {
             classify(Tool::Select, label.clone(), InputMods { double_click: true, ..mods() }),
             Intent::RenameNet(_)
         ));
-        assert!(matches!(classify(Tool::Select, label, mods()), Intent::DragWire { grab: None, .. }));
+        assert!(matches!(classify(Tool::Select, label, mods()), Intent::DragLabel(_)));
     }
 
     #[test]

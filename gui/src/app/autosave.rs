@@ -78,6 +78,7 @@ mod tests {
             subsheets: Default::default(),
             sim_duration_ms: None,
             sim_step_us: None,
+            net_label_pos: Default::default(),
         }
     }
 
