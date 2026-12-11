@@ -69,8 +69,8 @@ pub const MCU_SPECS: &[McuSpec] = &[
         id: "espressif.esp32s3",
         zs_model: "espressif/esp32s3",
         name: "ESP32-S3",
-        arch: "Xtensa LX7 · 240 MHz",
-        clock_hz: 240_000_000,
+        arch: "Xtensa LX7 · 20 MHz (Sim)",
+        clock_hz: 20_000_000,
         io_v: 3.3,
         default_pins: &[
             "3V3", "EN", "GPIO1", "GPIO2", "GPIO4", "GPIO5", "GPIO6", "GPIO7",

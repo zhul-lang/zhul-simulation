@@ -223,12 +223,23 @@ pub fn run_image_with_env(
         }
     };
 
+    let emit_progress = std::env::var_os("ZS_PROGRESS").is_some();
+    let stream_events = std::env::var_os("ZS_STREAM").is_some();
+    let limit_us = cfg.max_cycles.map(&now_us).unwrap_or(0);
+    let mut stream_buf = std::io::BufWriter::new(std::io::stderr());
+    let mut streamed_count: usize = 0;
+
     while cpu.steps < cfg.max_steps {
         if let Some(limit) = cfg.max_cycles {
             if cpu.cycles >= limit {
                 stop = StopReason::CycleBudget;
                 break;
             }
+        }
+        if emit_progress && (cpu.steps & 0x3FFFF) == 0 {
+            use std::io::Write;
+            let _ = writeln!(stream_buf, "ZS_PROG {} {} {}", now_us(cpu.cycles), limit_us, cpu.steps);
+            let _ = stream_buf.flush();
         }
         match cpu.step(&mut bus)? {
             Step::Halted => {
@@ -248,9 +259,23 @@ pub fn run_image_with_env(
             }
         }
         for change in bus.take_pin_events() {
+            let t_us = now_us(cpu.cycles);
+            if stream_events && streamed_count < 4096 {
+                use std::io::Write;
+                let lv = if change.high { "high" } else { "low" };
+                let _ = writeln!(
+                    stream_buf,
+                    "ZS_EV {{\"t_us\":{t_us},\"kind\":\"gpio\",\"port\":\"\",\"pin\":\"GPIO{}\",\"level\":\"{lv}\"}}",
+                    change.pin
+                );
+                streamed_count += 1;
+                if (streamed_count & 0x1F) == 0 {
+                    let _ = stream_buf.flush();
+                }
+            }
             if events.len() < cfg.trace_limit {
                 events.push(Event::Pin {
-                    t_us: now_us(cpu.cycles),
+                    t_us,
                     pin: change.pin,
                     high: change.high,
                 });

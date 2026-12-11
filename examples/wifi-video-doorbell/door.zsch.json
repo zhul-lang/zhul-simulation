@@ -718,7 +718,7 @@
     {
       "id": "T_TITLE",
       "x": 60,
-      "y": 30,
+      "y": -80,
       "text": "WiFi 双向音视频对讲门铃 · 门口终端 DOOR-01 原理图 (ESP32-S3-N16R8)",
       "style": {
         "font_size": 20.0,
@@ -729,110 +729,38 @@
     },
     {
       "id": "T_PWR",
-      "x": 80,
-      "y": 90,
-      "text": "① 电源树：5V/2A → F1 2A + SMBJ5.0A TVS → TPS563201 3.3V/3A Buck",
+      "x": 60,
+      "y": -20,
+      "text": "① 电源树：5V/2A → F1 2A + SMBJ5.0A TVS → TPS563201 3.3V Buck",
       "style": {
-        "font_size": 13.0,
+        "font_size": 12.0,
         "bold": true,
         "boxed": false,
         "color": 11817737
       }
     },
     {
-      "id": "T_BELL",
-      "x": 80,
-      "y": 370,
-      "text": "② 门铃输入 (GPIO46 10k上拉+100nF去抖) & WS2812B 状态灯 (GPIO48)",
-      "style": {
-        "font_size": 13.0,
-        "bold": true,
-        "boxed": false,
-        "color": 1013358
-      }
-    },
-    {
-      "id": "T_MIC",
-      "x": 80,
-      "y": 680,
-      "text": "③ I²S0 数字麦克风 INMP441 (16kHz 单声道 · L/R→GND)",
-      "style": {
-        "font_size": 13.0,
-        "bold": true,
-        "boxed": false,
-        "color": 1013358
-      }
-    },
-    {
-      "id": "T_AMP",
-      "x": 80,
-      "y": 1020,
-      "text": "④ I²S1 D类功放 MAX98357A (5V · 9dB) + 8Ω/3W 扬声器",
-      "style": {
-        "font_size": 13.0,
-        "bold": true,
-        "boxed": false,
-        "color": 1013358
-      }
-    },
-    {
-      "id": "T_MCU",
-      "x": 900,
-      "y": 310,
-      "text": "⑤ 门口主控 ESP32-S3-WROOM-1 (N16R8 · 16MB Flash + 8MB PSRAM)",
-      "style": {
-        "font_size": 13.0,
-        "bold": true,
-        "boxed": false,
-        "color": 1920728
-      }
-    },
-    {
       "id": "T_CAM",
       "x": 1560,
-      "y": 80,
-      "text": "⑥ OV2640 200万像素摄像头 (DVP 8位 + SCCB 共用 I²C 0x30)",
+      "y": -20,
+      "text": "⑥ OV2640 摄像头 (DVP 8位)  |  ⑦ PCF8574 + 4×4 键盘  |  ⑧ RC522  |  ⑨ 12V 隔离电磁锁",
       "style": {
-        "font_size": 13.0,
+        "font_size": 12.0,
         "bold": true,
         "boxed": false,
         "color": 1920728
       }
     },
     {
-      "id": "T_KP",
-      "x": 1560,
-      "y": 600,
-      "text": "⑦ 4×4 矩阵密码键盘 + PCF8574 (I²C 0x20 · P0-P3行 / P4-P7列)",
+      "id": "T_NOTE",
+      "x": 60,
+      "y": 1740,
+      "text": "注：GPIO45 10kΩ下拉防误开锁 · GPIO46 10kΩ上拉+100nF去抖 · 摄像头 SCCB (0x30) 与 PCF8574 (0x20) 共用 I²C0",
       "style": {
-        "font_size": 13.0,
-        "bold": true,
+        "font_size": 12.0,
+        "bold": false,
         "boxed": false,
-        "color": 7153881
-      }
-    },
-    {
-      "id": "T_RFID",
-      "x": 1560,
-      "y": 1060,
-      "text": "⑧ RC522 13.56MHz RFID 读卡器 (SPI2 · 仅3.3V)",
-      "style": {
-        "font_size": 13.0,
-        "bold": true,
-        "boxed": false,
-        "color": 1013358
-      }
-    },
-    {
-      "id": "T_LOCK",
-      "x": 1420,
-      "y": 1360,
-      "text": "⑨ 光耦隔离继电器驱动 + 12V 电磁锁独立回路 (GPIO45 10k下拉防误开锁)",
-      "style": {
-        "font_size": 13.0,
-        "bold": true,
-        "boxed": false,
-        "color": 12131356
+        "color": 4674921
       }
     }
   ],

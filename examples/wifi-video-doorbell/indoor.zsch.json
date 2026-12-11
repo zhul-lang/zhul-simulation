@@ -508,7 +508,7 @@
     {
       "id": "T_TITLE",
       "x": 60,
-      "y": 30,
+      "y": -80,
       "text": "WiFi 双向音视频对讲门铃 · 室内显示终端 IN-01 原理图 (ESP32-S3-N16R8)",
       "style": {
         "font_size": 20.0,
@@ -519,98 +519,38 @@
     },
     {
       "id": "T_PWR",
-      "x": 80,
-      "y": 90,
-      "text": "① 电源树：5V/1.5A → F2 2A + SMBJ5.0A TVS → TPS563201 3.3V Buck",
+      "x": 60,
+      "y": -20,
+      "text": "① 电源树：5V/1.5A → F2 2A + TVS → TPS563201 3.3V  |  ② INMP441 + MAX98357A 音频",
       "style": {
-        "font_size": 13.0,
+        "font_size": 12.0,
         "bold": true,
         "boxed": false,
         "color": 11817737
       }
     },
     {
-      "id": "T_MIC",
-      "x": 80,
-      "y": 410,
-      "text": "② I²S0 数字麦克风 INMP441 (16kHz 单声道)",
-      "style": {
-        "font_size": 13.0,
-        "bold": true,
-        "boxed": false,
-        "color": 1013358
-      }
-    },
-    {
-      "id": "T_AMP",
-      "x": 80,
-      "y": 770,
-      "text": "③ I²S1 D类功放 MAX98357A (DIN=GPIO47) + 8Ω/3W 扬声器",
-      "style": {
-        "font_size": 13.0,
-        "bold": true,
-        "boxed": false,
-        "color": 1013358
-      }
-    },
-    {
-      "id": "T_MCU",
-      "x": 840,
-      "y": 350,
-      "text": "④ 室内主控 ESP32-S3-WROOM-1 (N16R8 · 双 PSRAM 帧缓冲)",
-      "style": {
-        "font_size": 13.0,
-        "bold": true,
-        "boxed": false,
-        "color": 1920728
-      }
-    },
-    {
       "id": "T_TFT",
       "x": 1420,
-      "y": 110,
-      "text": "⑤ 2.8\" ILI9341 320×240 SPI TFT (40MHz · 3.3V逻辑) + Q1 20kHz PWM 背光",
+      "y": -20,
+      "text": "⑤ 2.8\" ILI9341 320×240 SPI TFT + Q1 20kHz PWM 背光  |  ⑥ 3按键  |  ⑦ 5V 蜂鸣器  |  ⑧ WS2812B",
       "style": {
-        "font_size": 13.0,
+        "font_size": 12.0,
         "bold": true,
         "boxed": false,
         "color": 1920728
       }
     },
     {
-      "id": "T_KEY",
-      "x": 1380,
-      "y": 810,
-      "text": "⑥ 接听(4) / 挂断(5) / 开锁(6) 独立按键",
+      "id": "T_NOTE",
+      "x": 60,
+      "y": 1360,
+      "text": "注：TFT 逻辑 3.3V / 背光 5V (R18 22Ω + Q1 2N7002 低边 PWM) · 蜂鸣器由 Q2 S8050 低边驱动",
       "style": {
-        "font_size": 13.0,
-        "bold": true,
+        "font_size": 12.0,
+        "bold": false,
         "boxed": false,
-        "color": 7153881
-      }
-    },
-    {
-      "id": "T_BZ",
-      "x": 1720,
-      "y": 730,
-      "text": "⑦ 5V 有源蜂鸣器 (S8050 低边驱动 · GPIO2)",
-      "style": {
-        "font_size": 13.0,
-        "bold": true,
-        "boxed": false,
-        "color": 12131356
-      }
-    },
-    {
-      "id": "T_LED",
-      "x": 1680,
-      "y": 1150,
-      "text": "⑧ WS2812B 状态灯 (GPIO48)",
-      "style": {
-        "font_size": 13.0,
-        "bold": true,
-        "boxed": false,
-        "color": 1013358
+        "color": 4674921
       }
     }
   ],
