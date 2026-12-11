@@ -171,46 +171,94 @@ impl Editor {
         Ok(path.display().to_string())
     }
 
+    /// 弹出系统原生「另存为」对话框选择导出路径（测试模式下直接写入默认路径）。
+    fn prompt_export_path(
+        &mut self,
+        default_path: std::path::PathBuf,
+        cx: &mut Context<Self>,
+        on_path: impl FnOnce(&mut Self, std::path::PathBuf, &mut Context<Self>) + 'static,
+    ) {
+        if cfg!(test) {
+            on_path(self, default_path, cx);
+            return;
+        }
+        let dir = default_path
+            .parent()
+            .filter(|p| !p.as_os_str().is_empty())
+            .unwrap_or_else(|| std::path::Path::new("."))
+            .to_path_buf();
+        let suggested = default_path
+            .file_name()
+            .and_then(|s| s.to_str())
+            .map(|s| s.to_string());
+        let rx = cx.prompt_for_new_path(&dir, suggested.as_deref());
+        cx.spawn(async move |this, cx| {
+            let Ok(Ok(Some(chosen))) = rx.await else { return };
+            let _ = this.update(cx, |ed, cx| on_path(ed, chosen, cx));
+        })
+        .detach();
+    }
+
     pub(crate) fn export(&mut self, cx: &mut Context<Self>) {
-        match self.export_znet() {
-            Ok(p) => {
-                self.status = format!("已导出网表 {p}");
-                cx.emit(EditorEvent::Exported(p));
+        let default_out = self.export_path_with_suffix(".znet.json");
+        self.prompt_export_path(default_out, cx, |ed, out, cx| {
+            let merged = crate::model::labels::merge_global(&ed.scene.nets, &ed.scene.net_labels);
+            let mut scene = ed.scene.clone();
+            scene.nets = merged;
+            let io_v = ed.scene.io_v.unwrap_or(3.3);
+            match crate::model::export_znet_json(&scene, &ed.lib, io_v)
+                .and_then(|j| std::fs::write(&out, j).map_err(|e| format!("写 {} 失败：{e}", out.display())))
+            {
+                Ok(()) => {
+                    let p = out.display().to_string();
+                    ed.status = format!("已导出网表 {p}");
+                    cx.emit(EditorEvent::Exported(p));
+                }
+                Err(e) => {
+                    ed.status = e;
+                    cx.emit(EditorEvent::Status(ed.status.clone()));
+                }
             }
-            Err(e) => {
-                self.status = e;
-                cx.emit(EditorEvent::Status(self.status.clone()));
-            }
-        }
-        cx.notify();
+            cx.notify();
+        });
     }
 
-    /// 导出当前场景为 SVG（与画布共用 Prim 管线）。
+    /// 导出当前场景为 SVG（系统「另存为」对话框）。
     pub(crate) fn export_svg(&mut self, cx: &mut Context<Self>) {
-        let out = self.scene_path.with_extension("svg");
-        match crate::render::svg::export_scene_svg(&self.scene, &self.lib, &out) {
-            Ok(()) => {
-                self.status = format!("已导出 SVG {}", out.display());
-                cx.emit(EditorEvent::Exported(out.display().to_string()));
+        let default_out = if cfg!(test) {
+            self.scene_path.with_extension("svg")
+        } else {
+            self.export_path_with_suffix(".svg")
+        };
+        self.prompt_export_path(default_out, cx, |ed, out, cx| {
+            match crate::render::svg::export_scene_svg(&ed.scene, &ed.lib, &out) {
+                Ok(()) => {
+                    ed.status = format!("已导出 SVG {}", out.display());
+                    cx.emit(EditorEvent::Exported(out.display().to_string()));
+                }
+                Err(e) => ed.status = e,
             }
-            Err(e) => self.status = e,
-        }
-        cx.notify();
+            cx.notify();
+        });
     }
 
-    /// 导出当前场景为单页 PDF（与画布/SVG 共用 Prim 管线；可直接打印）。
-    ///
-    /// 只读操作：不写撤销栈、不改场景，也不置 dirty；输出路径规则与 SVG 一致（替换最后一段扩展名）。
+    /// 导出当前场景为单页 PDF（系统「另存为」对话框，可直接打印）。
     pub(crate) fn export_pdf(&mut self, cx: &mut Context<Self>) {
-        let out = self.scene_path.with_extension("pdf");
-        match crate::render::pdf::export_scene_pdf(&self.scene, &self.lib, &out) {
-            Ok(()) => {
-                self.status = format!("已导出 PDF {}", out.display());
-                cx.emit(EditorEvent::Exported(out.display().to_string()));
+        let default_out = if cfg!(test) {
+            self.scene_path.with_extension("pdf")
+        } else {
+            self.export_path_with_suffix(".pdf")
+        };
+        self.prompt_export_path(default_out, cx, |ed, out, cx| {
+            match crate::render::pdf::export_scene_pdf(&ed.scene, &ed.lib, &out) {
+                Ok(()) => {
+                    ed.status = format!("已导出 PDF {}", out.display());
+                    cx.emit(EditorEvent::Exported(out.display().to_string()));
+                }
+                Err(e) => ed.status = e,
             }
-            Err(e) => self.status = e,
-        }
-        cx.notify();
+            cx.notify();
+        });
     }
 
     fn export_path_with_suffix(&self, suffix: &str) -> std::path::PathBuf {
@@ -225,64 +273,72 @@ impl Editor {
         self.scene_path.with_file_name(format!("{stem}{suffix}"))
     }
 
-    /// 导出为 KiCad 7/8/9 原理图（`.kicad_sch`）。
+    /// 导出为 KiCad 7/8/9 原理图（`.kicad_sch`，系统「另存为」对话框）。
     pub(crate) fn export_kicad(&mut self, cx: &mut Context<Self>) {
-        let out = self.export_path_with_suffix(".kicad_sch");
-        let text = crate::model::eda_export::export_kicad_sch(&self.scene, &self.lib);
-        match std::fs::write(&out, text) {
-            Ok(()) => {
-                self.status = format!("已导出 KiCad {}", out.display());
-                cx.emit(EditorEvent::Exported(out.display().to_string()));
+        let default_out = self.export_path_with_suffix(".kicad_sch");
+        self.prompt_export_path(default_out, cx, |ed, out, cx| {
+            let text = crate::model::eda_export::export_kicad_sch(&ed.scene, &ed.lib);
+            match std::fs::write(&out, text) {
+                Ok(()) => {
+                    ed.status = format!("已导出 KiCad {}", out.display());
+                    cx.emit(EditorEvent::Exported(out.display().to_string()));
+                }
+                Err(e) => ed.status = format!("写 {} 失败：{e}", out.display()),
             }
-            Err(e) => self.status = format!("写 {} 失败：{e}", out.display()),
-        }
-        cx.notify();
+            cx.notify();
+        });
     }
 
-    /// 导出为立创EDA / EasyEDA 原理图 JSON（`.easyeda.json`）。
+    /// 导出为立创EDA / EasyEDA 原理图 JSON（`.easyeda.json`，系统「另存为」对话框）。
     pub(crate) fn export_easyeda(&mut self, cx: &mut Context<Self>) {
-        let out = self.export_path_with_suffix(".easyeda.json");
-        match crate::model::eda_export::export_easyeda_json(&self.scene, &self.lib)
-            .and_then(|j| std::fs::write(&out, j).map_err(|e| format!("写 {} 失败：{e}", out.display())))
-        {
-            Ok(()) => {
-                self.status = format!("已导出 EasyEDA {}", out.display());
-                cx.emit(EditorEvent::Exported(out.display().to_string()));
+        let default_out = self.export_path_with_suffix(".easyeda.json");
+        self.prompt_export_path(default_out, cx, |ed, out, cx| {
+            match crate::model::eda_export::export_easyeda_json(&ed.scene, &ed.lib)
+                .and_then(|j| std::fs::write(&out, j).map_err(|e| format!("写 {} 失败：{e}", out.display())))
+            {
+                Ok(()) => {
+                    ed.status = format!("已导出 EasyEDA {}", out.display());
+                    cx.emit(EditorEvent::Exported(out.display().to_string()));
+                }
+                Err(e) => ed.status = e,
             }
-            Err(e) => self.status = e,
-        }
-        cx.notify();
+            cx.notify();
+        });
     }
 
-    /// 导出为 SPICE 网表（`.cir`）。
+    /// 导出为 SPICE 网表（`.cir`，系统「另存为」对话框）。
     pub(crate) fn export_spice(&mut self, cx: &mut Context<Self>) {
-        let out = self.export_path_with_suffix(".cir");
-        let text = crate::model::eda_export::export_spice_netlist(&self.scene, &self.lib);
-        match std::fs::write(&out, text) {
-            Ok(()) => {
-                self.status = format!("已导出 SPICE {}", out.display());
-                cx.emit(EditorEvent::Exported(out.display().to_string()));
+        let default_out = self.export_path_with_suffix(".cir");
+        self.prompt_export_path(default_out, cx, |ed, out, cx| {
+            let text = crate::model::eda_export::export_spice_netlist(&ed.scene, &ed.lib);
+            match std::fs::write(&out, text) {
+                Ok(()) => {
+                    ed.status = format!("已导出 SPICE {}", out.display());
+                    cx.emit(EditorEvent::Exported(out.display().to_string()));
+                }
+                Err(e) => ed.status = format!("写 {} 失败：{e}", out.display()),
             }
-            Err(e) => self.status = format!("写 {} 失败：{e}", out.display()),
-        }
-        cx.notify();
+            cx.notify();
+        });
     }
 
-    /// 导出为 BOM 物料清单（`.bom.csv`）。
+    /// 导出为 BOM 物料清单（`.bom.csv`，系统「另存为」对话框）。
     pub(crate) fn export_bom(&mut self, cx: &mut Context<Self>) {
-        let out = self.export_path_with_suffix(".bom.csv");
-        let text = crate::model::eda_export::export_bom_csv(&self.scene, &self.lib);
-        match std::fs::write(&out, text) {
-            Ok(()) => {
-                self.status = format!("已导出 BOM {}", out.display());
-                cx.emit(EditorEvent::Exported(out.display().to_string()));
+        let default_out = self.export_path_with_suffix(".bom.csv");
+        self.prompt_export_path(default_out, cx, |ed, out, cx| {
+            let text = crate::model::eda_export::export_bom_csv(&ed.scene, &ed.lib);
+            match std::fs::write(&out, text) {
+                Ok(()) => {
+                    ed.status = format!("已导出 BOM {}", out.display());
+                    cx.emit(EditorEvent::Exported(out.display().to_string()));
+                }
+                Err(e) => ed.status = format!("写 {} 失败：{e}", out.display()),
             }
-            Err(e) => self.status = format!("写 {} 失败：{e}", out.display()),
-        }
-        cx.notify();
+            cx.notify();
+        });
     }
 
-    /// 导出探针波形为自包含 HTML（内嵌 ECharts）。
+    /// 导出探针波形为自包含 HTML（内嵌 ECharts，系统「另存为」对话框）。
     pub(crate) fn export_waves_html(&mut self, cx: &mut Context<Self>) {
         let series = self.probe_series();
         if series.is_empty() {
@@ -303,14 +359,20 @@ impl Editor {
             .map(|n| n.to_string_lossy().to_string())
             .unwrap_or_default();
         let html = crate::app::wave_export::render_html(&title, &times, &series, &js);
-        let out = self.scene_path.with_extension("waves.html");
-        match std::fs::write(&out, html) {
-            Ok(()) => {
-                self.status = format!("已导出波形 {}", out.display());
-                cx.emit(EditorEvent::Exported(out.display().to_string()));
+        let default_out = if cfg!(test) {
+            self.scene_path.with_extension("waves.html")
+        } else {
+            self.export_path_with_suffix(".waves.html")
+        };
+        self.prompt_export_path(default_out, cx, move |ed, out, cx| {
+            match std::fs::write(&out, html) {
+                Ok(()) => {
+                    ed.status = format!("已导出波形 {}", out.display());
+                    cx.emit(EditorEvent::Exported(out.display().to_string()));
+                }
+                Err(e) => ed.status = format!("写波形失败：{e}"),
             }
-            Err(e) => self.status = format!("写波形失败：{e}"),
-        }
-        cx.notify();
+            cx.notify();
+        });
     }
 }
