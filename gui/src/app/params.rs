@@ -190,6 +190,49 @@ pub fn parse_engineering_value(raw: &str) -> Option<f64> {
     val.is_finite().then_some(val)
 }
 
+/// 解析时间输入为微秒（µs）：支持 `5s` / `0.5s` / `500ms` / `10ms` / `250us` / `250µs`；
+/// 纯数字默认按 `default_unit_us` 换算（时长默认 ms = 1000，步长默认 ms = 1000）。
+pub fn parse_time_us(raw: &str, default_unit_us: f64) -> Option<u64> {
+    let s = raw.trim();
+    if s.is_empty() {
+        return None;
+    }
+    let (num_s, mult) = if let Some(n) = s.strip_suffix("ms").or_else(|| s.strip_suffix("MS")) {
+        (n, 1_000.0)
+    } else if let Some(n) = s
+        .strip_suffix("us")
+        .or_else(|| s.strip_suffix("US"))
+        .or_else(|| s.strip_suffix("µs"))
+        .or_else(|| s.strip_suffix("μs"))
+    {
+        (n, 1.0)
+    } else if let Some(n) = s.strip_suffix('s').or_else(|| s.strip_suffix('S')) {
+        (n, 1_000_000.0)
+    } else {
+        (s, default_unit_us)
+    };
+    let v: f64 = num_s.trim().parse().ok()?;
+    if !v.is_finite() || v <= 0.0 {
+        return None;
+    }
+    Some((v * mult).round().max(1.0) as u64)
+}
+
+/// 把微秒格式化为紧凑输入/显示字符串（如 `5s`、`500ms`、`250us`）。
+pub fn format_time_compact(us: u64) -> String {
+    if us >= 1_000_000 && us % 1_000_000 == 0 {
+        format!("{}s", us / 1_000_000)
+    } else if us >= 1_000_000 {
+        format!("{:.2}s", us as f64 / 1_000_000.0)
+    } else if us >= 1_000 && us % 1_000 == 0 {
+        format!("{}ms", us / 1_000)
+    } else if us >= 1_000 {
+        format!("{:.1}ms", us as f64 / 1_000.0)
+    } else {
+        format!("{us}us")
+    }
+}
+
 impl Editor {
     /// 开始内联编辑属性面板字段（X / Y / 参数），同时把窗口焦点拉回编辑画布接收键盘输入。
     pub(crate) fn begin_field_edit(&mut self, field: crate::app::editor::EditField, initial: String, window: &mut Window, cx: &mut Context<Self>) {
@@ -205,10 +248,44 @@ impl Editor {
         cx.notify();
     }
 
-    /// 提交当前属性面板输入框内容（自动解析工程单位并写入撤销栈）。
+    /// 提交当前属性面板输入框内容（自动解析工程单位 / 时间单位并写入撤销栈）。
     pub(crate) fn commit_field_edit(&mut self, cx: &mut Context<Self>) {
         let Some(field) = self.editing_field.take() else { return };
         let raw = std::mem::take(&mut self.edit_buffer);
+        match field {
+            crate::app::editor::EditField::SimDuration => {
+                let Some(us) = parse_time_us(&raw, 1_000_000.0) else {
+                    self.status = format!("无效数值：{raw}");
+                    cx.notify();
+                    return;
+                };
+                let ms = (us / 1_000).max(1);
+                self.sim_duration_ms = ms;
+                self.scene.sim_duration_ms = Some(ms);
+                self.settings.sim_duration_ms = ms;
+                crate::app::settings::save(&self.settings);
+                self.dirty = true;
+                cx.emit(crate::app::events::EditorEvent::SceneEdited);
+                cx.notify();
+                return;
+            }
+            crate::app::editor::EditField::SimStep => {
+                let Some(us) = parse_time_us(&raw, 1_000.0) else {
+                    self.status = format!("无效数值：{raw}");
+                    cx.notify();
+                    return;
+                };
+                self.sim_step_us = us;
+                self.scene.sim_step_us = Some(us);
+                self.settings.sim_step_us = us;
+                crate::app::settings::save(&self.settings);
+                self.dirty = true;
+                cx.emit(crate::app::events::EditorEvent::SceneEdited);
+                cx.notify();
+                return;
+            }
+            _ => {}
+        }
         let Some(val) = parse_engineering_value(&raw) else {
             self.status = format!("无效数值：{raw}");
             cx.notify();
@@ -245,6 +322,7 @@ impl Editor {
                 self.set_element_param(idx, &key, val);
                 cx.emit(crate::app::events::EditorEvent::SceneEdited);
             }
+            crate::app::editor::EditField::SimDuration | crate::app::editor::EditField::SimStep => unreachable!(),
         }
         cx.notify();
     }
@@ -313,5 +391,11 @@ mod tests {
         assert!((parse_engineering_value("0x3C").unwrap() - 60.0).abs() < 1e-9);
         assert!((parse_engineering_value("540").unwrap() - 540.0).abs() < 1e-9);
         assert!(parse_engineering_value("abc").is_none());
+        assert_eq!(parse_time_us("5s", 1_000_000.0), Some(5_000_000));
+        assert_eq!(parse_time_us("500ms", 1_000.0), Some(500_000));
+        assert_eq!(parse_time_us("0.5s", 1_000_000.0), Some(500_000));
+        assert_eq!(parse_time_us("250us", 1_000.0), Some(250));
+        assert_eq!(parse_time_us("5", 1_000_000.0), Some(5_000_000));
+        assert_eq!(parse_time_us("500", 1_000.0), Some(500_000));
     }
 }

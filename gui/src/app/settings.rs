@@ -46,10 +46,10 @@ pub struct Settings {
 }
 
 fn default_sim_duration_ms() -> u64 {
-    1000
+    5000
 }
 fn default_sim_step_us() -> u64 {
-    100_000
+    500_000
 }
 
 impl Default for Settings {

@@ -118,6 +118,8 @@ pub(crate) enum EditField {
     ElemX(usize),
     ElemY(usize),
     Param(usize, String),
+    SimDuration,
+    SimStep,
 }
 
 impl gpui_kit::EventEmitter<EditorEvent> for Editor {}

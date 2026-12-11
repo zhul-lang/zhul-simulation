@@ -116,70 +116,58 @@ impl Editor {
                                 .child(spec.name),
                         );
                     }
-                    let cur_dur = self.sim_duration_ms;
-                    let mut dur_row = div().flex().items_center().gap_1();
-                    for (ms, label) in [(10u64, "10ms"), (100, "100ms"), (1000, "1s"), (10_000, "10s")] {
-                        let active = cur_dur == ms;
-                        dur_row = dur_row.child(
-                            div()
-                                .px_1()
-                                .py(px(2.0))
-                                .rounded(px(t::R_SM))
-                                .bg(rgb(if active { t::ACCENT_SOFT() } else { t::BG0() }))
-                                .border_1()
-                                .border_color(rgb(if active { t::ACCENT() } else { t::LINE() }))
-                                .text_size(px(t::fs(t::FS_XS)))
-                                .text_color(rgb(if active { t::TEXT() } else { t::TEXT2() }))
-                                .cursor(gpui_kit::CursorStyle::PointingHand)
-                                .hover(|s| s.bg(rgb(t::BG3())))
-                                .on_mouse_down(
-                                    MouseButton::Left,
-                                    cx.listener(move |this, _ev: &MouseDownEvent, _w, cx| {
-                                        cx.stop_propagation();
-                                        this.sim_duration_ms = ms;
-                                        this.scene.sim_duration_ms = Some(ms);
-                                        this.settings.sim_duration_ms = ms;
-                                        crate::app::settings::save(&this.settings);
-                                        this.dirty = true;
-                                        cx.emit(crate::app::events::EditorEvent::SceneEdited);
-                                        cx.notify();
-                                    }),
-                                )
-                                .child(label),
-                        );
-                    }
-                    let cur_step = self.sim_step_us;
-                    let mut step_row = div().flex().items_center().gap_1();
-                    for (us, label) in [(1_000u64, "1ms"), (10_000, "10ms"), (100_000, "100ms"), (500_000, "500ms")] {
-                        let active = cur_step == us;
-                        step_row = step_row.child(
-                            div()
-                                .px_1()
-                                .py(px(2.0))
-                                .rounded(px(t::R_SM))
-                                .bg(rgb(if active { t::ACCENT_SOFT() } else { t::BG0() }))
-                                .border_1()
-                                .border_color(rgb(if active { t::ACCENT() } else { t::LINE() }))
-                                .text_size(px(t::fs(t::FS_XS)))
-                                .text_color(rgb(if active { t::TEXT() } else { t::TEXT2() }))
-                                .cursor(gpui_kit::CursorStyle::PointingHand)
-                                .hover(|s| s.bg(rgb(t::BG3())))
-                                .on_mouse_down(
-                                    MouseButton::Left,
-                                    cx.listener(move |this, _ev: &MouseDownEvent, _w, cx| {
-                                        cx.stop_propagation();
-                                        this.sim_step_us = us;
-                                        this.scene.sim_step_us = Some(us);
-                                        this.settings.sim_step_us = us;
-                                        crate::app::settings::save(&this.settings);
-                                        this.dirty = true;
-                                        cx.emit(crate::app::events::EditorEvent::SceneEdited);
-                                        cx.notify();
-                                    }),
-                                )
-                                .child(label),
-                        );
-                    }
+                    let dur_init = crate::app::params::format_time_compact(self.sim_duration_ms * 1000);
+                    let dur_editing = self.editing_field.as_ref() == Some(&crate::app::editor::EditField::SimDuration);
+                    let dur_disp = if dur_editing { format!("{}│", self.edit_buffer) } else { dur_init.clone() };
+                    let dur_input = div()
+                        .w(px(110.0))
+                        .h(px(24.0))
+                        .px_2()
+                        .flex()
+                        .items_center()
+                        .rounded(px(t::R_SM))
+                        .bg(rgb(t::BG0()))
+                        .border_1()
+                        .border_color(rgb(if dur_editing { t::ACCENT() } else { t::LINE() }))
+                        .text_size(px(t::fs(t::FS_XS)))
+                        .text_color(rgb(if dur_editing { t::ACCENT() } else { t::TEXT() }))
+                        .cursor(gpui_kit::CursorStyle::IBeam)
+                        .hover(|s| s.border_color(rgb(t::ACCENT())))
+                        .on_mouse_down(
+                            MouseButton::Left,
+                            cx.listener(move |this, _ev: &MouseDownEvent, window, cx| {
+                                cx.stop_propagation();
+                                this.begin_field_edit(crate::app::editor::EditField::SimDuration, dur_init.clone(), window, cx);
+                            }),
+                        )
+                        .child(dur_disp);
+
+                    let step_init = crate::app::params::format_time_compact(self.sim_step_us);
+                    let step_editing = self.editing_field.as_ref() == Some(&crate::app::editor::EditField::SimStep);
+                    let step_disp = if step_editing { format!("{}│", self.edit_buffer) } else { step_init.clone() };
+                    let step_input = div()
+                        .w(px(110.0))
+                        .h(px(24.0))
+                        .px_2()
+                        .flex()
+                        .items_center()
+                        .rounded(px(t::R_SM))
+                        .bg(rgb(t::BG0()))
+                        .border_1()
+                        .border_color(rgb(if step_editing { t::ACCENT() } else { t::LINE() }))
+                        .text_size(px(t::fs(t::FS_XS)))
+                        .text_color(rgb(if step_editing { t::ACCENT() } else { t::TEXT() }))
+                        .cursor(gpui_kit::CursorStyle::IBeam)
+                        .hover(|s| s.border_color(rgb(t::ACCENT())))
+                        .on_mouse_down(
+                            MouseButton::Left,
+                            cx.listener(move |this, _ev: &MouseDownEvent, window, cx| {
+                                cx.stop_propagation();
+                                this.begin_field_edit(crate::app::editor::EditField::SimStep, step_init.clone(), window, cx);
+                            }),
+                        )
+                        .child(step_disp);
+
                     let mut fw_box = div()
                         .flex()
                         .flex_col()
@@ -194,7 +182,7 @@ impl Editor {
                                 .items_center()
                                 .justify_between()
                                 .child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT2())).child(self.t("仿真时长")))
-                                .child(dur_row),
+                                .child(dur_input),
                         )
                         .child(
                             div()
@@ -202,7 +190,7 @@ impl Editor {
                                 .items_center()
                                 .justify_between()
                                 .child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT2())).child(self.t("仿真步长")))
-                                .child(step_row),
+                                .child(step_input),
                         )
                         .child(self.kv(&self.t("固件"), &fw_display))
                         .child(
