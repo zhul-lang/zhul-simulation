@@ -43,10 +43,15 @@ impl Editor {
                     .child(self.action_button(self.t("删除"), Some(gpui_kit::assets::IconName::Trash), cx, |this, cx| this.delete_selected(cx)))
                     .child(div().w(px(1.0)).h(px(18.0)).bg(rgb(t::LINE2())).mx_1())
                     .child(self.action_button(self.t("保存"), Some(gpui_kit::assets::IconName::Save), cx, |this, cx| this.save(cx)))
-                    .child(self.action_button(self.t("导出网表"), Some(gpui_kit::assets::IconName::FileText), cx, |this, cx| this.export(cx)))
+                    .child(self.action_button(self.t("导出"), Some(gpui_kit::assets::IconName::FileText), cx, |this, cx| {
+                        this.export_open = !this.export_open;
+                        this.examples_open = false;
+                        cx.notify();
+                    }))
                     .child(div().w(px(1.0)).h(px(18.0)).bg(rgb(t::LINE2())).mx_1())
                     .child(self.action_button(self.t("项目"), Some(gpui_kit::assets::IconName::FolderOpen), cx, |this, cx| {
                         this.examples_open = !this.examples_open;
+                        this.export_open = false;
                         cx.notify();
                     })),
             )
@@ -202,6 +207,53 @@ impl Editor {
             .left(px(t::canvas_x().max(12.0)))
             .top(px(t::canvas_y()))
             .w(px(300.0))
+            .rounded(px(t::R_MD))
+            .bg(rgb(t::BG2()))
+            .border_1()
+            .border_color(rgb(t::LINE2()))
+            .shadow_lg()
+            .child(col)
+    }
+
+    pub(crate) fn export_dropdown(&mut self, cx: &mut Context<Self>) -> impl IntoElement {
+        type Act = fn(&mut Editor, &mut Context<Editor>);
+        let items: Vec<(String, &'static str, Act)> = vec![
+            (self.t("导出 PDF"), ".pdf · 矢量打印原理图", |ed, cx| ed.export_pdf(cx)),
+            (self.t("导出 KiCad"), ".kicad_sch · KiCad 7/8/9", |ed, cx| ed.export_kicad(cx)),
+            (self.t("导出立创EDA"), ".easyeda.json · EasyEDA", |ed, cx| ed.export_easyeda(cx)),
+            (self.t("导出 SVG"), ".svg · 矢量图形", |ed, cx| ed.export_svg(cx)),
+            (self.t("导出 SPICE"), ".cir · LTspice / ngspice", |ed, cx| ed.export_spice(cx)),
+            (self.t("导出 BOM"), ".bom.csv · 物料清单", |ed, cx| ed.export_bom(cx)),
+            (self.t("导出网表"), ".znet.json · zhul 仿真网表", |ed, cx| ed.export(cx)),
+            (self.t("导出波形 HTML"), ".waves.html · ECharts", |ed, cx| ed.export_waves_html(cx)),
+        ];
+        let mut col = div().flex().flex_col().py_1();
+        for (title, sub, act) in items {
+            let sub = self.t(sub);
+            col = col.child(
+                div()
+                    .px_3()
+                    .py_1()
+                    .flex()
+                    .flex_col()
+                    .cursor(gpui_kit::CursorStyle::PointingHand)
+                    .hover(|s| s.bg(rgb(t::BG3())))
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(move |this, _ev: &MouseDownEvent, _w, cx| {
+                            this.export_open = false;
+                            act(this, cx);
+                        }),
+                    )
+                    .child(div().text_size(px(t::fs(t::FS_SM))).text_color(rgb(t::TEXT())).child(title))
+                    .child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT3())).child(sub)),
+            );
+        }
+        div()
+            .absolute()
+            .left(px(t::canvas_x().max(12.0)))
+            .top(px(t::canvas_y()))
+            .w(px(260.0))
             .rounded(px(t::R_MD))
             .bg(rgb(t::BG2()))
             .border_1()

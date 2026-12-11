@@ -8,6 +8,8 @@ impl Editor {
     pub(crate) fn on_down(&mut self, ev: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         window.focus(&self.ui.focus, cx);
         self.ui.menu = None;
+        self.examples_open = false;
+        self.export_open = false;
         self.context_menu = None;
         let s = (f32::from(ev.position.x), f32::from(ev.position.y));
         if s.0 < t::canvas_x() || s.1 < t::canvas_y() {

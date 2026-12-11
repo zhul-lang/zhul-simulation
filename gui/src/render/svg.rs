@@ -143,7 +143,17 @@ pub(crate) fn sheet_prims(scene: &Scene, lib: &Library) -> Vec<Prim> {
         seg_index: None,
     });
     // cam = (0,0)、zoom = 1 时 w2s(w) = w + 画布原点，逆变换就是整体平移负的画布原点
-    translate_prims(prims, -(t::CANVAS_X + t::RULER), -(t::CANVAS_Y + t::RULER))
+    let mut out = translate_prims(prims, -(t::canvas_x() + t::RULER), -(t::canvas_y() + t::RULER));
+    for item in &scene.texts {
+        out.push(Prim::Text {
+            x: item.x,
+            y: item.y + item.style.font_size,
+            size: item.style.font_size,
+            color: rgb(item.style.color.unwrap_or_else(t::TEXT)),
+            text: item.text.clone(),
+        });
+    }
+    out
 }
 
 /// 把一组图元整体平移 (dx, dy)：只改位置坐标，线宽、字号、颜色等属性保持不变。

@@ -14,6 +14,10 @@ actions!(schematic, [
     ExportNetlist,
     ExportSvg,
     ExportPdf,
+    ExportKiCad,
+    ExportEasyEda,
+    ExportSpice,
+    ExportBom,
     ExportWavesHtml,
     RestoreAutosave,
     UndoSchematic,
@@ -80,6 +84,10 @@ pub fn install(cx: &mut App) {
     cx.on_action(|_: &ExportNetlist, cx: &mut App| with_editor(cx, |ed, cx| ed.export(cx)));
     cx.on_action(|_: &ExportSvg, cx: &mut App| with_editor(cx, |ed, cx| ed.export_svg(cx)));
     cx.on_action(|_: &ExportPdf, cx: &mut App| with_editor(cx, |ed, cx| ed.export_pdf(cx)));
+    cx.on_action(|_: &ExportKiCad, cx: &mut App| with_editor(cx, |ed, cx| ed.export_kicad(cx)));
+    cx.on_action(|_: &ExportEasyEda, cx: &mut App| with_editor(cx, |ed, cx| ed.export_easyeda(cx)));
+    cx.on_action(|_: &ExportSpice, cx: &mut App| with_editor(cx, |ed, cx| ed.export_spice(cx)));
+    cx.on_action(|_: &ExportBom, cx: &mut App| with_editor(cx, |ed, cx| ed.export_bom(cx)));
     cx.on_action(|_: &ExportWavesHtml, cx: &mut App| with_editor(cx, |ed, cx| ed.export_waves_html(cx)));
     cx.on_action(|_: &RestoreAutosave, cx: &mut App| with_editor(cx, |ed, cx| ed.restore_autosave(cx)));
     cx.on_action(|_: &UndoSchematic, cx: &mut App| with_editor(cx, |ed, cx| ed.undo(cx)));
@@ -169,6 +177,10 @@ pub fn install(cx: &mut App) {
             MenuItem::separator(),
             MenuItem::action(t("导出 SVG"), ExportSvg),
             MenuItem::action(t("导出 PDF"), ExportPdf),
+            MenuItem::action(t("导出 KiCad"), ExportKiCad),
+            MenuItem::action(t("导出立创EDA"), ExportEasyEda),
+            MenuItem::action(t("导出 SPICE"), ExportSpice),
+            MenuItem::action(t("导出 BOM"), ExportBom),
             MenuItem::action(t("导出波形 HTML"), ExportWavesHtml),
             MenuItem::separator(),
             MenuItem::action(t("恢复自动保存"), RestoreAutosave),

@@ -213,6 +213,75 @@ impl Editor {
         cx.notify();
     }
 
+    fn export_path_with_suffix(&self, suffix: &str) -> std::path::PathBuf {
+        let stem = self
+            .scene_path
+            .file_name()
+            .map(|s| s.to_string_lossy().to_string())
+            .unwrap_or_else(|| "schematic".into())
+            .trim_end_matches(".zsch.json")
+            .trim_end_matches(".json")
+            .to_string();
+        self.scene_path.with_file_name(format!("{stem}{suffix}"))
+    }
+
+    /// 导出为 KiCad 7/8/9 原理图（`.kicad_sch`）。
+    pub(crate) fn export_kicad(&mut self, cx: &mut Context<Self>) {
+        let out = self.export_path_with_suffix(".kicad_sch");
+        let text = crate::model::eda_export::export_kicad_sch(&self.scene, &self.lib);
+        match std::fs::write(&out, text) {
+            Ok(()) => {
+                self.status = format!("已导出 KiCad {}", out.display());
+                cx.emit(EditorEvent::Exported(out.display().to_string()));
+            }
+            Err(e) => self.status = format!("写 {} 失败：{e}", out.display()),
+        }
+        cx.notify();
+    }
+
+    /// 导出为立创EDA / EasyEDA 原理图 JSON（`.easyeda.json`）。
+    pub(crate) fn export_easyeda(&mut self, cx: &mut Context<Self>) {
+        let out = self.export_path_with_suffix(".easyeda.json");
+        match crate::model::eda_export::export_easyeda_json(&self.scene, &self.lib)
+            .and_then(|j| std::fs::write(&out, j).map_err(|e| format!("写 {} 失败：{e}", out.display())))
+        {
+            Ok(()) => {
+                self.status = format!("已导出 EasyEDA {}", out.display());
+                cx.emit(EditorEvent::Exported(out.display().to_string()));
+            }
+            Err(e) => self.status = e,
+        }
+        cx.notify();
+    }
+
+    /// 导出为 SPICE 网表（`.cir`）。
+    pub(crate) fn export_spice(&mut self, cx: &mut Context<Self>) {
+        let out = self.export_path_with_suffix(".cir");
+        let text = crate::model::eda_export::export_spice_netlist(&self.scene, &self.lib);
+        match std::fs::write(&out, text) {
+            Ok(()) => {
+                self.status = format!("已导出 SPICE {}", out.display());
+                cx.emit(EditorEvent::Exported(out.display().to_string()));
+            }
+            Err(e) => self.status = format!("写 {} 失败：{e}", out.display()),
+        }
+        cx.notify();
+    }
+
+    /// 导出为 BOM 物料清单（`.bom.csv`）。
+    pub(crate) fn export_bom(&mut self, cx: &mut Context<Self>) {
+        let out = self.export_path_with_suffix(".bom.csv");
+        let text = crate::model::eda_export::export_bom_csv(&self.scene, &self.lib);
+        match std::fs::write(&out, text) {
+            Ok(()) => {
+                self.status = format!("已导出 BOM {}", out.display());
+                cx.emit(EditorEvent::Exported(out.display().to_string()));
+            }
+            Err(e) => self.status = format!("写 {} 失败：{e}", out.display()),
+        }
+        cx.notify();
+    }
+
     /// 导出探针波形为自包含 HTML（内嵌 ECharts）。
     pub(crate) fn export_waves_html(&mut self, cx: &mut Context<Self>) {
         let series = self.probe_series();

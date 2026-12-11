@@ -18,6 +18,10 @@ impl Editor {
                     .child(self.menu_item(t("恢复自动保存"), "", cx, |this, cx| this.restore_autosave(cx)))
                     .child(self.menu_item(t("导出 SVG"), "", cx, |this, cx| this.export_svg(cx)))
                     .child(self.menu_item(t("导出 PDF"), "", cx, |this, cx| this.export_pdf(cx)))
+                    .child(self.menu_item(t("导出 KiCad"), "", cx, |this, cx| this.export_kicad(cx)))
+                    .child(self.menu_item(t("导出立创EDA"), "", cx, |this, cx| this.export_easyeda(cx)))
+                    .child(self.menu_item(t("导出 SPICE"), "", cx, |this, cx| this.export_spice(cx)))
+                    .child(self.menu_item(t("导出 BOM"), "", cx, |this, cx| this.export_bom(cx)))
                     .child(self.menu_item(t("导出波形 HTML"), "ECharts", cx, |this, cx| this.export_waves_html(cx)))
                     .when(!self.sheet_stack.is_empty(), |d| {
                         d.child(self.menu_item(t("返回上级图纸"), "Esc×2", cx, |this, cx| this.back_to_parent(cx)))

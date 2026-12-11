@@ -4,6 +4,7 @@
 
 pub mod erc;
 pub mod bus;
+pub mod eda_export;
 pub mod fixtures;
 pub mod junctions;
 pub mod net_highlight;

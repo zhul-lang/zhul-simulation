@@ -100,6 +100,8 @@ pub struct Editor {
     pub(crate) sim_cancel: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
     /// 示例下拉菜单开关
     pub(crate) examples_open: bool,
+    /// 导出格式下拉菜单开关
+    pub(crate) export_open: bool,
     /// 用户指定的仿真运行总时长（毫秒，默认 1000ms = 1s）
     pub(crate) sim_duration_ms: u64,
     /// 用户指定的仿真步长（微秒，默认 100_000 µs = 100ms）
@@ -291,6 +293,7 @@ impl Editor {
             sim_progress: None,
             sim_cancel: None,
             examples_open: false,
+            export_open: false,
             sim_duration_ms: init_dur_ms,
             sim_step_us: init_step_us,
             sheet_stack: Vec::new(),
@@ -585,6 +588,7 @@ impl Render for Editor {
         let find = if self.find_open { Some(self.find_panel(cx)) } else { None };
         let settings = if self.settings_open { Some(self.settings_panel(cx)) } else { None };
         let examples = if self.examples_open { Some(self.examples_dropdown(cx)) } else { None };
+        let export_menu = if self.export_open { Some(self.export_dropdown(cx)) } else { None };
         let left_splitter = if self.show_library {
             let active = matches!(self.panel_resize, Some((PanelResize::Left, _, _)));
             Some(
@@ -748,5 +752,6 @@ impl Render for Editor {
             .children(find)
             .children(settings)
             .children(examples)
+            .children(export_menu)
     }
 }
