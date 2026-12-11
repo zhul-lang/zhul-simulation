@@ -238,12 +238,22 @@ pub fn run_image_with_env(
         }
     };
 
+    let emit_progress = std::env::var_os("ZS_PROGRESS").is_some();
+    let stream_events = std::env::var_os("ZS_STREAM").is_some();
+    let limit_us = cfg.max_cycles.map(&now_us).unwrap_or(0);
+    let mut stream_buf = std::io::BufWriter::new(std::io::stderr());
+
     while cpu.steps < cfg.max_steps {
         if let Some(limit) = cfg.max_cycles {
             if cpu.cycles >= limit {
                 stop = StopReason::CycleBudget;
                 break;
             }
+        }
+        if emit_progress && (cpu.steps & 0x3FFFF) == 0 {
+            use std::io::Write;
+            let _ = writeln!(stream_buf, "ZS_PROG {} {} {}", now_us(cpu.cycles), limit_us, cpu.steps);
+            let _ = stream_buf.flush();
         }
         // **中断派发**：本模型只做 Timer0 溢出（向量 17，字地址 0x0020；ATmega328P
         // 数据手册 Table 11-1，印刷 p.49）。只有一层、不建模优先级/嵌套。
@@ -267,9 +277,20 @@ pub fn run_image_with_env(
         bus.advance_timer2(delta);
         bus.advance_adc(delta);
         for change in bus.take_pin_events() {
+            let t_us = now_us(cpu.cycles);
+            if stream_events {
+                use std::io::Write;
+                let port_ch = (b'A' + change.port) as char;
+                let lv = if change.high { "high" } else { "low" };
+                let _ = writeln!(
+                    stream_buf,
+                    "ZS_EV {{\"t_us\":{t_us},\"kind\":\"gpio\",\"port\":\"{port_ch}\",\"pin\":{},\"level\":\"{lv}\"}}",
+                    change.pin
+                );
+            }
             if events.len() < cfg.trace_limit {
                 events.push(Event::Pin {
-                    t_us: now_us(cpu.cycles),
+                    t_us,
                     port: change.port,
                     pin: change.pin,
                     high: change.high,
@@ -292,6 +313,11 @@ pub fn run_image_with_env(
                 });
             }
         }
+    }
+    if emit_progress || stream_events {
+        use std::io::Write;
+        let _ = writeln!(stream_buf, "ZS_PROG {} {} {}", now_us(cpu.cycles), limit_us, cpu.steps);
+        let _ = stream_buf.flush();
     }
 
     Ok(Report {

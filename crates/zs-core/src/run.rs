@@ -703,8 +703,12 @@ pub fn run_image_snap(
         })
         .unwrap_or_default();
 
-    // 进度上报：`ZS_PROGRESS=1` 时每 524,288 条指令向 stderr 输出一行 `ZS_PROG <now_us> <limit_us> <insns>`，零开销驱动 GUI 实时进度条
+    // 进度上报与实时事件流：`ZS_PROGRESS=1` 每 262,144 条指令上报进度；`ZS_STREAM=1` 把新产生的 trace 事件实时刷出到 stderr，
+    // 让 GUI 零前摇实时演示，命令行批跑时不开启、零开销。
     let emit_progress = std::env::var_os("ZS_PROGRESS").is_some();
+    let stream_events = std::env::var_os("ZS_STREAM").is_some();
+    let mut streamed_idx = trace.len();
+    let mut stream_buf = std::io::BufWriter::new(std::io::stderr());
 
     #[allow(unused_assignments)]
     let mut outcome = RunOutcome::Budget;
@@ -719,8 +723,10 @@ pub fn run_image_snap(
                 outcome = RunOutcome::VirtualTimeLimit;
                 break;
             }
-            if emit_progress && (cpu.instructions & 0x7FFFF) == 0 {
-                eprintln!("ZS_PROG {} {} {}", cur_us, limit, cpu.instructions);
+            if emit_progress && (cpu.instructions & 0x3FFFF) == 0 {
+                use std::io::Write;
+                let _ = writeln!(stream_buf, "ZS_PROG {} {} {}", cur_us, limit, cpu.instructions);
+                let _ = stream_buf.flush();
             }
         }
         if !yz_bps.is_empty() {
@@ -871,7 +877,23 @@ pub fn run_image_snap(
         record_bus(&mut trace, &mem, spi_before, i2c_before, vt.now_us());
         record_i2c_lines(&mut trace, &mem, i2c_edge_before, clock_hz);
         record_pin_modes(&mut trace, &mem, mode_before, vt.now_us());
+        if stream_events && trace.len() > streamed_idx {
+            use std::io::Write;
+            for ev in &trace[streamed_idx..] {
+                let _ = writeln!(stream_buf, "ZS_EV {}", ev.to_json());
+            }
+            streamed_idx = trace.len();
+        }
         sync_env(&mut env, &mut mem, gpio_before, vt.now_us());
+    }
+    if stream_events || emit_progress {
+        use std::io::Write;
+        if stream_events && trace.len() > streamed_idx {
+            for ev in &trace[streamed_idx..] {
+                let _ = writeln!(stream_buf, "ZS_EV {}", ev.to_json());
+            }
+        }
+        let _ = stream_buf.flush();
     }
 
     let detail = match &outcome {

@@ -234,6 +234,64 @@ impl Editor {
         let finished_atom = Arc::new(AtomicBool::new(false));
         let result_slot: Arc<Mutex<Option<(Option<String>, Option<String>, u64)>>> = Arc::new(Mutex::new(None));
 
+        // 实时演示模式（零前摇）：点击运行立即以 t=0 开跑，每经过一个步长把当前帧实时推上画布与波形面板
+        let user_step = self.scene.sim_step_us.unwrap_or(self.settings.sim_step_us).max(1);
+        let step_us = user_step.max(dur_us.div_ceil(200)).max(1);
+        let oled_elem = self
+            .scene
+            .elements
+            .iter()
+            .find(|e| e.component.starts_with("ssd1306") || e.component.starts_with("st7789"));
+        let oled_id = oled_elem.map(|e| e.id.clone());
+        let oled_addr: u8 = oled_elem
+            .and_then(|e| e.params.get("address").copied())
+            .unwrap_or(60.0)
+            .round() as u8;
+        let pin_net: BTreeMap<String, String> = self
+            .scene
+            .elements
+            .iter()
+            .filter(|e| is_mcu_component(&e.component))
+            .flat_map(|e| e.pins.iter().map(|(p, n)| (p.clone(), n.clone())))
+            .collect();
+
+        // 立刻构造 t=0 初始帧（无需等仿真跑完，画布与波形第 0 毫秒就进入实时状态）
+        let init_empty = Ssd1306Decoder::default();
+        let mut init_snap = self.solve_snapshot(&zs_bin, 0, &BTreeMap::new(), &init_empty, oled_id.as_deref(), io_v, znet_ok);
+        if let Some(oid) = oled_id.as_deref() {
+            init_snap.surfaces.insert(
+                oid.to_string(),
+                SurfaceState::Framebuffer { width: 128, height: 64, power_on: false, text: None, rows: Vec::new() },
+            );
+        }
+        let mut init_analog: BTreeMap<String, Vec<(u64, f64)>> = BTreeMap::new();
+        for (net, v) in &init_snap.nodes {
+            init_analog.insert(net.clone(), vec![(0, *v)]);
+        }
+        self.trace = CircuitTrace {
+            samples: vec![init_snap.clone()],
+            path: trace_file.to_string_lossy().to_string(),
+            digital: BTreeMap::new(),
+            analog: init_analog,
+            end_ns: dur_us.saturating_mul(1000),
+        };
+        self.sample_idx = 0;
+        self.wave_view = None;
+
+        #[derive(Default)]
+        struct LiveStream {
+            samples: Vec<Sample>,
+            digital: Vec<(String, u64, bool, bool)>, // (net, t_ns, high, idle_high)
+            analog: Vec<(String, u64, f64)>,
+        }
+        let pin_net_bg = pin_net.clone();
+        let live: Arc<Mutex<LiveStream>> = Arc::new(Mutex::new(LiveStream::default()));
+        let live_bg = live.clone();
+        let scene_bg = self.scene.clone();
+        let lib_bg = self.lib.clone();
+        let zs_bin_solve = zs_bin.clone();
+        let init_snap_bg = init_snap;
+
         self.sim_running = true;
         self.sim_progress = Some((0, dur_us, 0));
         self.sim_cancel = Some(cancel.clone());
@@ -267,6 +325,7 @@ impl Editor {
 
             let mut cmd = Command::new(&zs_bin);
             cmd.env("ZS_PROGRESS", "1")
+                .env("ZS_STREAM", "1")
                 .stdout(Stdio::piped())
                 .stderr(Stdio::piped());
 
@@ -304,18 +363,168 @@ impl Editor {
                     let insns_r = insns_bg.clone();
                     let err_lines: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
                     let err_lines_r = err_lines.clone();
+                    let cancel_r = cancel_bg.clone();
                     let stderr_handle = std::thread::spawn(move || {
+                        let mut pin_drives: BTreeMap<String, String> = BTreeMap::new();
+                        let mut open_drain: BTreeMap<String, bool> = BTreeMap::new();
+                        let mut oled = Ssd1306Decoder::default();
+                        let mut net_cache: std::collections::HashMap<BTreeMap<String, String>, Sample> =
+                            std::collections::HashMap::new();
+                        net_cache.insert(BTreeMap::new(), init_snap_bg);
+                        let mut next_grid_us = step_us;
+                        let mut last_seen_us = 0u64;
+
+                        let mut solve_cached = |drives: &BTreeMap<String, String>, t: u64| -> Sample {
+                            if let Some(s) = net_cache.get(drives) {
+                                let mut c = s.clone();
+                                c.t_us = t;
+                                c.surfaces.clear();
+                                return c;
+                            }
+                            let solved = solve_snapshot_standalone(
+                                &scene_bg,
+                                &lib_bg,
+                                &zs_bin_solve,
+                                t,
+                                drives,
+                                io_v,
+                                znet_ok,
+                            );
+                            if net_cache.len() < 512 {
+                                net_cache.insert(drives.clone(), solved.clone());
+                            }
+                            solved
+                        };
+
+                        let emit_step = |gt: u64,
+                                         drives: &BTreeMap<String, String>,
+                                         oled: &Ssd1306Decoder,
+                                         solve_cached: &mut dyn FnMut(&BTreeMap<String, String>, u64) -> Sample,
+                                         live_bg: &Arc<Mutex<LiveStream>>| {
+                            let mut snap = solve_cached(drives, gt);
+                            if let Some(oid) = oled_id.as_deref() {
+                                snap.surfaces.insert(
+                                    oid.to_string(),
+                                    SurfaceState::Framebuffer {
+                                        width: 128,
+                                        height: 64,
+                                        power_on: oled.display_on,
+                                        text: None,
+                                        rows: if oled.display_on { oled.to_rows() } else { Vec::new() },
+                                    },
+                                );
+                            }
+                            if let Ok(mut g) = live_bg.lock() {
+                                g.samples.push(snap);
+                            }
+                        };
+
                         if let Some(se) = stderr {
                             for line in BufReader::new(se).lines().map_while(Result::ok) {
                                 if let Some(rest) = line.strip_prefix("ZS_PROG ") {
                                     let mut it = rest.split_whitespace();
                                     if let (Some(u), Some(_lim), Some(ins)) = (it.next(), it.next(), it.next()) {
-                                        if let Ok(v) = u.parse::<u64>() {
-                                            done_r.store(v, Ordering::Relaxed);
+                                        if let Ok(cur_us) = u.parse::<u64>() {
+                                            last_seen_us = last_seen_us.max(cur_us);
+                                            done_r.store(cur_us, Ordering::Relaxed);
+                                            while next_grid_us <= cur_us && next_grid_us <= dur_us {
+                                                emit_step(next_grid_us, &pin_drives, &oled, &mut solve_cached, &live_bg);
+                                                next_grid_us = next_grid_us.saturating_add(step_us);
+                                            }
                                         }
                                         if let Ok(v) = ins.parse::<u64>() {
                                             insns_r.store(v, Ordering::Relaxed);
                                         }
+                                    }
+                                } else if let Some(ev_json) = line.strip_prefix("ZS_EV ") {
+                                    let Ok(v) = serde_json::from_str::<serde_json::Value>(ev_json) else { continue };
+                                    let kind = v.get("kind").and_then(|x| x.as_str()).unwrap_or("");
+                                    let t_us = v.get("t_us").and_then(|x| x.as_u64()).unwrap_or(0);
+                                    // 若事件时间已经跨过下一个步长点，先按旧状态补齐此前步长帧，保证波形/画布因果严格一致
+                                    while next_grid_us < t_us && next_grid_us <= dur_us {
+                                        emit_step(next_grid_us, &pin_drives, &oled, &mut solve_cached, &live_bg);
+                                        next_grid_us = next_grid_us.saturating_add(step_us);
+                                    }
+                                    last_seen_us = last_seen_us.max(t_us);
+                                    let high = v.get("level").and_then(|x| x.as_str()) == Some("high");
+                                    let drive_of = |od: bool, h: bool| -> String {
+                                        match (od, h) {
+                                            (false, true) => "pushpull_high",
+                                            (false, false) => "pushpull_low",
+                                            (true, true) => "opendrain_high",
+                                            (true, false) => "opendrain_low",
+                                        }
+                                        .to_string()
+                                    };
+                                    match kind {
+                                        "gpio" | "gpio_mode" => {
+                                            let port = v.get("port").and_then(|x| x.as_str()).unwrap_or("");
+                                            let pin = match (port, v.get("pin").and_then(|x| x.as_u64())) {
+                                                (p, Some(n)) if !p.is_empty() => format!("P{p}{n}"),
+                                                _ => v.get("pin").and_then(|x| x.as_str()).unwrap_or("").to_string(),
+                                            };
+                                            if pin.is_empty() {
+                                                continue;
+                                            }
+                                            let drv = if kind == "gpio" {
+                                                let od = open_drain.get(&pin).copied().unwrap_or(false);
+                                                drive_of(od, high)
+                                            } else {
+                                                match v.get("mode").and_then(|x| x.as_str()) {
+                                                    Some("pushpull") => {
+                                                        open_drain.insert(pin.clone(), false);
+                                                        drive_of(false, high)
+                                                    }
+                                                    Some("opendrain") => {
+                                                        open_drain.insert(pin.clone(), true);
+                                                        drive_of(true, high)
+                                                    }
+                                                    _ => "highz".to_string(),
+                                                }
+                                            };
+                                            if pin_drives.get(&pin) != Some(&drv) {
+                                                pin_drives.insert(pin.clone(), drv.clone());
+                                                let solved = solve_cached(&pin_drives, t_us);
+                                                if let Ok(mut g) = live_bg.lock() {
+                                                    for (net, nv) in &solved.nodes {
+                                                        g.analog.push((net.clone(), t_us * 1000, *nv));
+                                                    }
+                                                    if drv != "highz" {
+                                                        if let Some(net) = pin_net_bg.get(&pin) {
+                                                            g.digital.push((net.clone(), t_us * 1000, high, false));
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        "i2c" => {
+                                            if v.get("ack").and_then(|x| x.as_bool()).unwrap_or(false) {
+                                                let addr = parse_hex_u8(v.get("addr").and_then(|x| x.as_str()).unwrap_or("0x3C"))
+                                                    .unwrap_or(oled_addr);
+                                                let byte = parse_hex_u8(v.get("byte").and_then(|x| x.as_str()).unwrap_or("0x00"))
+                                                    .unwrap_or(0);
+                                                if addr == oled_addr {
+                                                    oled.feed(byte, byte == (oled_addr << 1));
+                                                }
+                                            }
+                                        }
+                                        "i2c_line" => {
+                                            let port = v.get("port").and_then(|x| x.as_u64()).unwrap_or(1);
+                                            let scl = v.get("line").and_then(|x| x.as_str()) == Some("scl");
+                                            let pin = match (port, scl) {
+                                                (2, true) => "PB10",
+                                                (2, false) => "PB11",
+                                                (_, true) => "PB6",
+                                                (_, false) => "PB7",
+                                            };
+                                            if let Some(net) = pin_net_bg.get(pin) {
+                                                let t_ns = v.get("t_ns").and_then(|x| x.as_u64()).unwrap_or(t_us * 1000);
+                                                if let Ok(mut g) = live_bg.lock() {
+                                                    g.digital.push((net.clone(), t_ns, high, true));
+                                                }
+                                            }
+                                        }
+                                        _ => {}
                                     }
                                 } else if !line.trim().is_empty() {
                                     if let Ok(mut g) = err_lines_r.lock() {
@@ -323,6 +532,15 @@ impl Editor {
                                     }
                                 }
                             }
+                        }
+                        // 仿真自然结束时补齐末帧（若被用户手动停止则保留已走到时刻的真实帧）
+                        if !cancel_r.load(Ordering::Relaxed) && last_seen_us > 0 {
+                            let final_t = last_seen_us.max(dur_us);
+                            while next_grid_us < final_t {
+                                emit_step(next_grid_us, &pin_drives, &oled, &mut solve_cached, &live_bg);
+                                next_grid_us = next_grid_us.saturating_add(step_us);
+                            }
+                            emit_step(final_t, &pin_drives, &oled, &mut solve_cached, &live_bg);
                         }
                     });
                     let stdout_handle = std::thread::spawn(move || {
@@ -341,7 +559,7 @@ impl Editor {
                         }
                         match child.try_wait() {
                             Ok(Some(_)) => break,
-                            Ok(None) => std::thread::sleep(std::time::Duration::from_millis(30)),
+                            Ok(None) => std::thread::sleep(std::time::Duration::from_millis(25)),
                             Err(_) => break,
                         }
                     }
@@ -389,9 +607,31 @@ impl Editor {
             finished_bg.store(true, Ordering::Release);
         });
 
+        let drain_live = |ed: &mut Editor, live: &Arc<Mutex<LiveStream>>| {
+            let Ok(mut g) = live.lock() else { return };
+            if !g.samples.is_empty() {
+                ed.trace.samples.extend(g.samples.drain(..));
+                ed.sample_idx = ed.trace.samples.len().saturating_sub(1);
+            }
+            for (net, t_ns, high, idle_high) in g.digital.drain(..) {
+                let edges = ed.trace.digital.entry(net).or_insert_with(|| {
+                    if idle_high { vec![(0, true)] } else { Vec::new() }
+                });
+                if edges.last().map(|l| l.1 != high).unwrap_or(true) {
+                    edges.push((t_ns, high));
+                }
+            }
+            for (net, t_ns, v) in g.analog.drain(..) {
+                let pts = ed.trace.analog.entry(net).or_default();
+                if pts.last().map(|l| (l.1 - v).abs() > 1e-6).unwrap_or(true) {
+                    pts.push((t_ns, v));
+                }
+            }
+        };
+
         cx.spawn(async move |this, cx| {
             loop {
-                cx.background_executor().timer(std::time::Duration::from_millis(80)).await;
+                cx.background_executor().timer(std::time::Duration::from_millis(50)).await;
                 let done = done_us_atom.load(Ordering::Relaxed);
                 let insns = insns_atom.load(Ordering::Relaxed);
                 let is_done = finished_atom.load(Ordering::Acquire);
@@ -403,6 +643,7 @@ impl Editor {
                             if !ed.sim_running {
                                 return false;
                             }
+                            drain_live(ed, &live);
                             ed.sim_progress = Some((done, dur_us, insns));
                             cx.notify();
                             true
@@ -416,9 +657,13 @@ impl Editor {
 
                 if is_canceled {
                     let _ = this.update(cx, |ed, cx| {
+                        drain_live(ed, &live);
                         ed.sim_running = false;
                         ed.sim_progress = None;
                         ed.sim_cancel = None;
+                        if let Some(last) = ed.trace.samples.last() {
+                            ed.trace.end_ns = last.t_us.saturating_mul(1000).max(1);
+                        }
                         cx.notify();
                     });
                     break;
@@ -431,31 +676,28 @@ impl Editor {
                     .unwrap_or((None, None, 0));
 
                 let _ = this.update(cx, |ed, cx| {
+                    drain_live(ed, &live);
                     ed.sim_running = false;
                     ed.sim_progress = None;
                     ed.sim_cancel = None;
-                    let zs_bin = ed.find_zs_binary();
-                    // 从真实执行产出的 `run.trace.jsonl` 重建画布轨迹（绝不复用旧场景的假帧）
-                    let (real_samples, analog) = ed.build_samples_from_real_trace(&zs_bin, &trace_file, io_v, virtual_us_end, znet_ok);
-                    // 数字网的真实电平跳变（I²C SCL/SDA 位级时序 + GPIO），供波形面板画逻辑分析仪式波形
-                    let pin_net: BTreeMap<String, String> = ed
-                        .scene
-                        .elements
-                        .iter()
-                        .filter(|e| is_mcu_component(&e.component))
-                        .flat_map(|e| e.pins.iter().map(|(p, n)| (p.clone(), n.clone())))
-                        .collect();
-                    let run_text = std::fs::read_to_string(&trace_file).unwrap_or_default();
-                    let digital = crate::model::trace::digital_edges_from_run_trace(&run_text, &pin_net);
-                    let end_ns = real_samples.last().map(|s| s.t_us).unwrap_or(virtual_us_end).max(virtual_us_end) * 1000;
-                    ed.trace = CircuitTrace {
-                        samples: real_samples,
-                        path: trace_file.to_string_lossy().to_string(),
-                        digital,
-                        analog,
-                        end_ns,
-                    };
-                    ed.wave_view = None;
+                    // 若该芯片核尚未支持流式事件（例如 STC8/ESP32），则回退读取 trace 文件
+                    if ed.trace.samples.len() <= 1 && trace_file.exists() {
+                        let zs_bin = ed.find_zs_binary();
+                        let (real_samples, analog) = ed.build_samples_from_real_trace(&zs_bin, &trace_file, io_v, virtual_us_end, znet_ok);
+                        let run_text = std::fs::read_to_string(&trace_file).unwrap_or_default();
+                        let digital = crate::model::trace::digital_edges_from_run_trace(&run_text, &pin_net);
+                        let end_ns = real_samples.last().map(|s| s.t_us).unwrap_or(virtual_us_end).max(virtual_us_end) * 1000;
+                        ed.trace = CircuitTrace {
+                            samples: real_samples,
+                            path: trace_file.to_string_lossy().to_string(),
+                            digital,
+                            analog,
+                            end_ns,
+                        };
+                    } else {
+                        let end_us = ed.trace.samples.last().map(|s| s.t_us).unwrap_or(virtual_us_end).max(virtual_us_end);
+                        ed.trace.end_ns = end_us.saturating_mul(1000);
+                    }
                     ed.sample_idx = ed.trace.samples.len().saturating_sub(1);
                     ed.playing = false;
 
@@ -468,11 +710,6 @@ impl Editor {
                         let msg = format!("{fw_name}: {detail}");
                         ed.firmware_summaries.insert(el_id.clone(), msg.clone());
                         ed.status = format!("运行固件失败：{msg}");
-                    }
-                    if ed.trace.samples.len() > 1 {
-                        ed.sample_idx = 0;
-                        ed.toggle_play(cx);
-                        return;
                     }
                     cx.notify();
                 });
@@ -697,65 +934,7 @@ impl Editor {
         io_v: f64,
         znet_ok: bool,
     ) -> Sample {
-        let mut s = Sample { t_us, ..Default::default() };
-        if znet_ok {
-            let mut scene = self.scene.clone();
-            for el in &mut scene.elements {
-                if is_mcu_component(&el.component) {
-                    el.pin_drives.clear();
-                    for (k, v) in pin_drives {
-                        el.pin_drives.insert(k.clone(), v.clone());
-                    }
-                }
-            }
-            let tmp = std::env::temp_dir().join("zs-gui-sim/step.znet.json");
-            if let Ok(json) = crate::model::znet::export_znet_json(&scene, &self.lib, io_v) {
-                if std::fs::write(&tmp, json).is_ok() {
-                    if let Ok(out) = Command::new(zs_bin)
-                        .args(["net", &tmp.to_string_lossy(), "--json"])
-                        .output()
-                    {
-                        if out.status.success() {
-                            if let Ok(v) = serde_json::from_slice::<serde_json::Value>(&out.stdout) {
-                                if let Some(final_obj) = v
-                                    .get("runs")
-                                    .and_then(|r| r.as_array())
-                                    .and_then(|a| a.first())
-                                    .and_then(|r| r.get("final"))
-                                {
-                                    if let Some(nodes) = final_obj.get("nodes").and_then(|n| n.as_object()) {
-                                        for (k, val) in nodes {
-                                            if let Some(f) = val.as_f64() {
-                                                s.nodes.insert(k.clone(), f);
-                                            }
-                                        }
-                                    }
-                                    if let Some(elems) = final_obj.get("elements").and_then(|e| e.as_array()) {
-                                        for e in elems {
-                                            if let Some(id) = e.get("id").and_then(|x| x.as_str()) {
-                                                let volt = e.get("voltage_v").and_then(|x| x.as_f64()).unwrap_or(0.0);
-                                                let curr = e.get("current_a").and_then(|x| x.as_f64()).unwrap_or(0.0);
-                                                let bright = e.get("brightness").and_then(|x| x.as_f64());
-                                                s.elems.insert(id.to_string(), (volt, curr, bright));
-                                            }
-                                        }
-                                    }
-                                    if let Some(pins) = final_obj.get("pins").and_then(|p| p.as_array()) {
-                                        for p in pins {
-                                            if let Some(id) = p.get("id").and_then(|x| x.as_str()) {
-                                                let volt = p.get("voltage_v").and_then(|x| x.as_f64()).unwrap_or(0.0);
-                                                let level = p.get("level").and_then(|x| x.as_str()).unwrap_or("unknown").to_string();
-                                                s.pins.insert(id.to_string(), (volt, level));
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
+        let mut s = solve_snapshot_standalone(&self.scene, &self.lib, zs_bin, t_us, pin_drives, io_v, znet_ok);
         // OLED 表面：严格按真实 SSD1306 GDDRAM 显存位图渲染（固件写什么像素就显示什么，未点亮保持黑屏）
         if let Some(oid) = oled_id {
             s.surfaces.insert(
@@ -771,6 +950,78 @@ impl Editor {
         }
         s
     }
+}
+
+/// 无状态电路快照求解（供后台流式线程与主线程共用）。
+fn solve_snapshot_standalone(
+    base_scene: &Scene,
+    lib: &Library,
+    zs_bin: &Path,
+    t_us: u64,
+    pin_drives: &BTreeMap<String, String>,
+    io_v: f64,
+    znet_ok: bool,
+) -> Sample {
+    let mut s = Sample { t_us, ..Default::default() };
+    if znet_ok {
+        let mut scene = base_scene.clone();
+        for el in &mut scene.elements {
+            if is_mcu_component(&el.component) {
+                el.pin_drives.clear();
+                for (k, v) in pin_drives {
+                    el.pin_drives.insert(k.clone(), v.clone());
+                }
+            }
+        }
+        let tmp = std::env::temp_dir().join("zs-gui-sim/step.znet.json");
+        if let Ok(json) = crate::model::znet::export_znet_json(&scene, lib, io_v) {
+            if std::fs::write(&tmp, json).is_ok() {
+                if let Ok(out) = Command::new(zs_bin)
+                    .args(["net", &tmp.to_string_lossy(), "--json"])
+                    .output()
+                {
+                    if out.status.success() {
+                        if let Ok(v) = serde_json::from_slice::<serde_json::Value>(&out.stdout) {
+                            if let Some(final_obj) = v
+                                .get("runs")
+                                .and_then(|r| r.as_array())
+                                .and_then(|a| a.first())
+                                .and_then(|r| r.get("final"))
+                            {
+                                if let Some(nodes) = final_obj.get("nodes").and_then(|n| n.as_object()) {
+                                    for (k, val) in nodes {
+                                        if let Some(f) = val.as_f64() {
+                                            s.nodes.insert(k.clone(), f);
+                                        }
+                                    }
+                                }
+                                if let Some(elems) = final_obj.get("elements").and_then(|e| e.as_array()) {
+                                    for e in elems {
+                                        if let Some(id) = e.get("id").and_then(|x| x.as_str()) {
+                                            let volt = e.get("voltage_v").and_then(|x| x.as_f64()).unwrap_or(0.0);
+                                            let curr = e.get("current_a").and_then(|x| x.as_f64()).unwrap_or(0.0);
+                                            let bright = e.get("brightness").and_then(|x| x.as_f64());
+                                            s.elems.insert(id.to_string(), (volt, curr, bright));
+                                        }
+                                    }
+                                }
+                                if let Some(pins) = final_obj.get("pins").and_then(|p| p.as_array()) {
+                                    for p in pins {
+                                        if let Some(id) = p.get("id").and_then(|x| x.as_str()) {
+                                            let volt = p.get("voltage_v").and_then(|x| x.as_f64()).unwrap_or(0.0);
+                                            let level = p.get("level").and_then(|x| x.as_str()).unwrap_or("unknown").to_string();
+                                            s.pins.insert(id.to_string(), (volt, level));
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    s
 }
 
 fn parse_hex_u8(s: &str) -> Option<u8> {
