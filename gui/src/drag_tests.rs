@@ -258,7 +258,7 @@ fn dragging_wire_body_near_its_end_keeps_pins_connected(cx: &mut TestAppContext)
             }
         });
         let len = (b.0 - a.0).hypot(b.1 - a.1);
-        assert!(len > 20.0, "端段太短，无法构造用例：{len}");
+        assert!(len >= 20.0, "端段太短，无法构造用例：{len}");
         // 端点内 10px 的线身：在旧 12px 端点容差内，但不在 8px 手柄上
         let at = (a.0 + (b.0 - a.0) / len * 10.0, a.1 + (b.1 - a.1) / len * 10.0);
         let horizontal = (a.1 - b.1).abs() < 0.5;

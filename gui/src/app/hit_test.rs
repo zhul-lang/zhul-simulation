@@ -173,7 +173,12 @@ impl Editor {
                 return v.clone();
             }
         }
-        let v = std::rc::Rc::new(crate::model::routing::scene_segments(&self.scene, &self.lib));
+        let segs = if let Some((affected, frozen)) = &self.drag_frozen_segs {
+            crate::model::routing::scene_segments_partial(&self.scene, &self.lib, affected, frozen)
+        } else {
+            crate::model::routing::scene_segments(&self.scene, &self.lib)
+        };
+        let v = std::rc::Rc::new(segs);
         *self.seg_cache.borrow_mut() = Some((sig, v.clone()));
         v
     }

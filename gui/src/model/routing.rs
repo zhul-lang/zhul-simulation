@@ -74,8 +74,8 @@ pub fn net_path_avoiding(
     vec![a, (a.0, corridor), (b.0, corridor), b]
 }
 
-/// 引脚引出的小尾巴长度（px）：先垂直离开器件再拐弯，走线更规范。
-pub const PIN_STUB: f32 = 24.0;
+/// 引脚引出的小尾巴长度（px）：严格等于 1 个 20px 网格单位，保证引出点落在整网格上不偏格。
+pub const PIN_STUB: f32 = 20.0;
 
 /// 两条线段是否共线且区间重叠（垂直交叉返回 `false`——不同网允许交叉，禁止共线重叠）。
 pub fn segs_collinear_overlap(a0: (f32, f32), a1: (f32, f32), b0: (f32, f32), b1: (f32, f32)) -> bool {
@@ -173,8 +173,8 @@ fn route_manhattan_clean(
         .filter(|(x0, y0, x1, y1)| *x1 >= bx0 && *x0 <= bx1 && *y1 >= by0 && *y0 <= by1)
         .collect();
     let pad_x = 8.0;
-    let pad_top = 10.0;
-    let pad_bot = 26.0;
+    let pad_top = 8.0;
+    let pad_bot = 14.0;
     let pt_blocked = |p: (f32, f32)| -> bool {
         local_obs.iter().any(|(x0, y0, x1, y1)| {
             p.0 > x0 - pad_x && p.0 < x1 + pad_x && p.1 > y0 - pad_top && p.1 < y1 + pad_bot
@@ -371,8 +371,8 @@ fn route_pair_avoiding_nets(
     };
 
     let hits_any_box = |cand: &[(f32, f32)]| -> bool {
-        // 核心路径在引出点 (a2 -> b2) 之间，严禁穿过任何元件本体（包括两端元件本身）及底部读数区
-        let (px, pt, pb) = (8.0, 10.0, 26.0);
+        // 核心路径在引出点 (a2 -> b2) 之间，严禁穿过任何元件本体（pad 留足余量且不封死 20px 外的引脚）
+        let (px, pt, pb) = (8.0, 8.0, 14.0);
         for w in cand.windows(2) {
             let ((x0, y0), (x1, y1)) = (w[0], w[1]);
             for &(_, (ox0, oy0, ox1, oy1)) in obstacles {
@@ -435,8 +435,7 @@ fn route_pair_avoiding_nets(
 
     // 3. 完整障碍避让 + 防共线重叠曼哈顿 A*（仅在真实原理图规模下启用，保证 1000 元件压测零退化）
     if obstacles.len() <= 120 {
-        // 先尝试 20px 网格对齐引出，再尝试正常/紧缩引出点
-        for stub in [20.0, PIN_STUB, 10.0, 0.0] {
+        for stub in [20.0, 40.0, 0.0] {
             let sa = (a.0 + dir_a.0 * stub, a.1 + dir_a.1 * stub);
             let sb = (b.0 + dir_b.0 * stub, b.1 + dir_b.1 * stub);
             if let Some(astar) = route_manhattan_clean(sa, sb, obstacles, existing, net, 20.0) {
@@ -445,22 +444,29 @@ fn route_pair_avoiding_nets(
                 full.extend(astar);
                 full.push(b);
                 let full = orthogonalize(&full);
-                if !path_overlaps_other_net(&full, existing, net) {
+                if !hits_any_box(&full) && !path_overlaps_other_net(&full, existing, net) {
                     return full;
                 }
             }
         }
     }
 
-    // 4. 兜底：错层底部走廊（每层间距 20px，避免多条网挤在同一走廊共线重叠）
+    // 4. 兜底：错层外围走廊（同时校验不穿元件本体且不与他网共线重叠）
+    let min_top = obstacles.iter().map(|(_, b)| b.1).fold(a2.1.min(b2.1), f32::min);
     for k in 0..16 {
-        let corridor = index.max_bottom.max(a2.1).max(b2.1) + 30.0 + (k as f32) * 20.0;
-        let cand = vec![a2, (a2.0, corridor), (b2.0, corridor), b2];
-        if !path_overlaps_other_net(&cand, existing, net) {
-            return wrap(cand);
+        let off = 40.0 + (k as f32) * 20.0;
+        let bot = index.max_bottom.max(a2.1).max(b2.1) + off;
+        let cand_bot = vec![a2, (a2.0, bot), (b2.0, bot), b2];
+        if clean(&cand_bot) {
+            return wrap(cand_bot);
+        }
+        let top = min_top - off;
+        let cand_top = vec![a2, (a2.0, top), (b2.0, top), b2];
+        if clean(&cand_top) {
+            return wrap(cand_top);
         }
     }
-    wrap(vec![a2, (a2.0, index.max_bottom.max(a2.1).max(b2.1) + 30.0), (b2.0, index.max_bottom.max(a2.1).max(b2.1) + 30.0), b2])
+    wrap(vec![a2, (a2.0, index.max_bottom.max(a2.1).max(b2.1) + 40.0), (b2.0, index.max_bottom.max(a2.1).max(b2.1) + 40.0), b2])
 }
 
 /// 批量版本的路由（走空间索引，逐对零分配）。
@@ -584,7 +590,7 @@ pub fn scene_segments(scene: &crate::model::Scene, lib: &crate::model::Library) 
             Some(s) => std::borrow::Cow::Borrowed(s),
             None => std::borrow::Cow::Owned(crate::model::library::builtin_mcu_symbol(el)),
         };
-        obstacles.push((el.id.as_str(), el.bbox(&sym, scale)));
+        obstacles.push((el.id.as_str(), el.body_bbox(&sym, scale)));
         for p in &sym.pins {
             let key = format!("{}.{}", el.id, p.id);
             if let Some(d) = el.pin_dir(&sym, &p.id) {
@@ -594,6 +600,43 @@ pub fn scene_segments(scene: &crate::model::Scene, lib: &crate::model::Library) 
         }
     }
     all_segments(&scene.nets, &scene.net_routes, &scene.net_trunks, &obstacles, &pins, &pin_dirs, &scene.wire_45)
+}
+
+/// 局部重算走线：拖拽期间仅重算 `affected` 里的网，其余无关网直接复用 `frozen` 冻结线段，避免拖拽触发全图自动布线跳动。
+pub fn scene_segments_partial(
+    scene: &crate::model::Scene,
+    lib: &crate::model::Library,
+    affected: &std::collections::HashSet<String>,
+    frozen: &[Seg],
+) -> Vec<Seg> {
+    let scale = scene.sheet.scale();
+    let mut obstacles: Vec<Obstacle<'_>> = Vec::with_capacity(scene.elements.len());
+    let mut pins: BTreeMap<String, (f32, f32)> = BTreeMap::new();
+    let mut pin_dirs: BTreeMap<String, (f32, f32)> = BTreeMap::new();
+    for el in &scene.elements {
+        let sym: std::borrow::Cow<'_, crate::model::Symbol> = match lib.symbol_ref(el) {
+            Some(s) => std::borrow::Cow::Borrowed(s),
+            None => std::borrow::Cow::Owned(crate::model::library::builtin_mcu_symbol(el)),
+        };
+        obstacles.push((el.id.as_str(), el.body_bbox(&sym, scale)));
+        for p in &sym.pins {
+            let key = format!("{}.{}", el.id, p.id);
+            if let Some(d) = el.pin_dir(&sym, &p.id) {
+                pin_dirs.insert(key.clone(), d);
+            }
+            pins.insert(key, el.pin_world(&sym, &p.id, scale).unwrap_or((0.0, 0.0)));
+        }
+    }
+    let subset: BTreeMap<String, Vec<String>> = scene
+        .nets
+        .iter()
+        .filter(|(k, _)| affected.contains(*k))
+        .map(|(k, v)| (k.clone(), v.clone()))
+        .collect();
+    let mut out = frozen.to_vec();
+    let recomputed = all_segments(&subset, &scene.net_routes, &scene.net_trunks, &obstacles, &pins, &pin_dirs, &scene.wire_45);
+    out.extend(recomputed);
+    out
 }
 
 pub fn all_segments(
@@ -820,6 +863,50 @@ mod tests {
             }
         }
         assert!(overlaps.is_empty(), "发现不同网共线重叠：{overlaps:#?}");
+    }
+
+    #[test]
+    fn examples_have_zero_body_hits_and_zero_collinear_overlaps() {
+        let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..");
+        let lib = crate::model::Library::load(&root);
+        for rel in [
+            "examples/stm32-ssd1306/circuit.zsch.json",
+            "examples/stm32-chaser/circuit.zsch.json",
+            "examples/avr-adc/circuit.zsch.json",
+        ] {
+            let scene = crate::model::Scene::load(&root.join(rel)).expect(rel);
+            let scale = scene.sheet.scale();
+            let segs = scene_segments(&scene, &lib);
+            let mut overlaps = Vec::new();
+            for i in 0..segs.len() {
+                for j in (i + 1)..segs.len() {
+                    if segs[i].net != segs[j].net && segs_collinear_overlap(segs[i].a, segs[i].b, segs[j].a, segs[j].b) {
+                        overlaps.push((segs[i].net.clone(), segs[i].a, segs[i].b, segs[j].net.clone(), segs[j].a, segs[j].b));
+                    }
+                }
+            }
+            assert!(overlaps.is_empty(), "{rel}: 发现不同网共线重叠：{overlaps:#?}");
+
+            let mut body_hits = Vec::new();
+            for el in &scene.elements {
+                let sym = lib.symbol_for(el);
+                let (x0, y0, x1, y1) = el.body_bbox(&sym, scale);
+                for s in &segs {
+                    let h = (s.a.1 - s.b.1).abs() < 0.5;
+                    let hit = if h {
+                        let (lo, hi) = (s.a.0.min(s.b.0), s.a.0.max(s.b.0));
+                        s.a.1 > y0 + 1.0 && s.a.1 < y1 - 1.0 && hi > x0 + 1.0 && lo < x1 - 1.0
+                    } else {
+                        let (lo, hi) = (s.a.1.min(s.b.1), s.a.1.max(s.b.1));
+                        s.a.0 > x0 + 1.0 && s.a.0 < x1 - 1.0 && hi > y0 + 1.0 && lo < y1 - 1.0
+                    };
+                    if hit {
+                        body_hits.push((el.id.clone(), (x0, y0, x1, y1), s.net.clone(), s.a, s.b));
+                    }
+                }
+            }
+            assert!(body_hits.is_empty(), "{rel}: 发现导线穿过元件本体：{body_hits:#?}");
+        }
     }
 
     #[test]

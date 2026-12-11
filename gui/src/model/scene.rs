@@ -176,5 +176,25 @@ impl Element {
         }
         (min.0, min.1, max.0, max.1)
     }
+
+    /// 元件本体包围盒（仅含 `sym.graphic`，不含向外伸出的引脚端头）：
+    /// 用于布线障碍互斥，确保走线绝不穿过元件本体，同时引脚端点始终处于自由网格上不被误封死。
+    pub fn body_bbox(&self, sym: &Symbol, scale: f32) -> (f32, f32, f32, f32) {
+        let mut min = (f32::INFINITY, f32::INFINITY);
+        let mut max = (f32::NEG_INFINITY, f32::NEG_INFINITY);
+        for g in &sym.graphic {
+            for &p in &g.points {
+                let w = self.to_world(p, scale);
+                min.0 = min.0.min(w.0);
+                min.1 = min.1.min(w.1);
+                max.0 = max.0.max(w.0);
+                max.1 = max.1.max(w.1);
+            }
+        }
+        if !min.0.is_finite() {
+            return self.bbox(sym, scale);
+        }
+        (min.0, min.1, max.0, max.1)
+    }
 }
 

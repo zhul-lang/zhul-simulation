@@ -152,6 +152,23 @@ impl Editor {
     fn net_drag_update(&mut self, mut nd: NetDrag, s: (f32, f32)) -> NetDrag {
         if !nd.started && past_deadzone(s, nd.press) {
             nd.started = true;
+            if self.drag_frozen_segs.is_none() {
+                let mut affected = std::collections::HashSet::new();
+                affected.insert(nd.net.clone());
+                for (k, ..) in &nd.shove0.routes {
+                    affected.insert(k.clone());
+                }
+                for (k, ..) in &nd.shove0.trunks {
+                    affected.insert(k.clone());
+                }
+                let frozen: Vec<crate::model::routing::Seg> = self
+                    .segs_shared()
+                    .iter()
+                    .filter(|seg| !affected.contains(&seg.net))
+                    .cloned()
+                    .collect();
+                self.drag_frozen_segs = Some((affected, frozen));
+            }
         }
         if nd.started && nd.multi {
             // 多端网：按在主干上 → 只改主干坐标；按在分支上 → 几何不变
@@ -243,6 +260,26 @@ impl Editor {
         let (dx, dy) = (s.0 - drag.last.0, s.1 - drag.last.1);
         if !drag.moved && past_deadzone(s, drag.press) {
             drag.moved = true;
+            if drag.kind == DragKind::Move && self.drag_frozen_segs.is_none() {
+                let moved_ids: std::collections::HashSet<&str> = drag
+                    .origin
+                    .iter()
+                    .filter_map(|(i, _)| self.scene.elements.get(*i).map(|e| e.id.as_str()))
+                    .collect();
+                let mut affected = std::collections::HashSet::new();
+                for (net, refs) in &self.scene.nets {
+                    if refs.iter().any(|r| r.split('.').next().map(|id| moved_ids.contains(id)).unwrap_or(false)) {
+                        affected.insert(net.clone());
+                    }
+                }
+                let frozen: Vec<crate::model::routing::Seg> = self
+                    .segs_shared()
+                    .iter()
+                    .filter(|seg| !affected.contains(&seg.net))
+                    .cloned()
+                    .collect();
+                self.drag_frozen_segs = Some((affected, frozen));
+            }
         }
         let mut follow = false;
         let mut wire_pin = None;
@@ -286,6 +323,8 @@ impl Editor {
 
     /// 释放 → 提交。返回是否有拖拽被处理。
     pub(crate) fn drag_commit(&mut self, s: (f32, f32), cx: &mut Context<Self>) -> bool {
+        self.drag_frozen_segs = None;
+        *self.seg_cache.borrow_mut() = None;
         match self.drag_session.take() {
             Some(DragSession::Net(nd)) => {
                 self.commit_net_drag(nd, cx);
@@ -406,6 +445,8 @@ impl Editor {
 
     /// Esc：取消进行中的拖拽并恢复按下时快照（不写撤销）。返回是否有拖拽被取消。
     pub(crate) fn cancel_drag(&mut self) -> bool {
+        self.drag_frozen_segs = None;
+        *self.seg_cache.borrow_mut() = None;
         match self.drag_session.take() {
             Some(DragSession::Net(nd)) => {
                 if nd.started {

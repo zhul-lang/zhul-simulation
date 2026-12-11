@@ -57,6 +57,8 @@ pub struct Editor {
     pub(crate) prim_cache: crate::app::render_cache::PrimsCache,
     /// 走线缓存：(场景签名, 全场景线段)。命中测试/叠加层/底图共用，场景不变时不重复路由。
     pub(crate) seg_cache: std::cell::RefCell<Option<(u64, std::rc::Rc<Vec<crate::model::routing::Seg>>)>>,
+    /// 拖拽期间冻结的无关网线段：(需重算的网集合, 冻结的其余网线段)，防止拖一根线/元件引发全图自动布线跳动
+    pub(crate) drag_frozen_segs: Option<(std::collections::HashSet<String>, Vec<crate::model::routing::Seg>)>,
     /// `seg_cache` 那份线段的空间索引（以同一 Rc 指针为键，线段重算即失效）
     pub(crate) seg_index_cache: std::cell::RefCell<Option<SegIndexCache>>,
     /// 引脚表 + 点索引缓存（按场景签名失效；`pin_at` 悬停/落点热路径用）
@@ -208,6 +210,7 @@ impl Editor {
             selected_seg: None,
             prim_cache: crate::app::render_cache::PrimsCache::new(),
             seg_cache: Default::default(),
+            drag_frozen_segs: None,
             seg_index_cache: Default::default(),
             pin_cache: Default::default(),
             probes: Vec::new(),
