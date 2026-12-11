@@ -154,13 +154,47 @@ impl Editor {
 
         let tmp = std::env::temp_dir().join("zs-gui-sim");
         let _ = std::fs::create_dir_all(&tmp);
-        let trace_file = tmp.join("run.trace.jsonl");
+        let is_stm32_main = zs_model.contains("stm32");
+        let is_avr_main = zs_model.contains("atmega") || zs_model.starts_with("microchip/");
+        let trace_file = if is_stm32_main {
+            tmp.join("run.trace.jsonl")
+        } else {
+            // `zs test --trace-dir <tmp>` 按 `case.id` 写 `<case.id>.trace.jsonl`
+            tmp.join("gui.mcu.run.trace.jsonl")
+        };
         let _ = std::fs::remove_file(&trace_file);
         let znet_path = tmp.join("circuit.znet.json");
         let znet_ok = match crate::model::znet::export_znet_json(&self.scene, &self.lib, io_v) {
             Ok(j) => std::fs::write(&znet_path, &j).is_ok(),
             Err(_) => false,
         };
+
+        // AVR 核：先对当前原理图做一次直流求解，把 PC0..PC5 (ADC0..ADC5) 上的真实分压电压换算成
+        // 10-bit ADC 原始码注入固件——用户修改 R1/R2 电阻值后，固件读到的 ADC 码会真实随之变化。
+        let mut avr_inject_yaml = String::new();
+        if is_avr_main && znet_ok {
+            let empty_oled = Ssd1306Decoder::default();
+            let dc = self.solve_snapshot(&zs_bin, 0, &BTreeMap::new(), &empty_oled, None, io_v, true);
+            let mut raws = [0u16; 6];
+            let mut any_adc = false;
+            for ch in 0..6usize {
+                let pin_id = format!("PC{ch}");
+                if let Some(net) = el.pins.get(&pin_id) {
+                    if let Some(&v) = dc.nodes.get(net) {
+                        // ATmega328P 数据手册 §24.7：ADC = round(Vin * 1024 / Vref)，上限 1023
+                        raws[ch] = ((v / io_v.max(0.1)) * 1024.0).round().clamp(0.0, 1023.0) as u16;
+                        any_adc = true;
+                    }
+                }
+            }
+            if any_adc {
+                let list: Vec<String> = raws.iter().map(|r| r.to_string()).collect();
+                avr_inject_yaml = format!(
+                    "inject:\n  - kind: \"adc.value\"\n    series: [{}]\n",
+                    list.join(", ")
+                );
+            }
+        }
 
         let dur_ms = self.sim_duration_ms.max(1);
         let dur_us = dur_ms * 1000;
@@ -181,12 +215,13 @@ impl Editor {
         let _ = std::fs::write(&dummy_net, "project: \"gui-run\"\nnets: []\nelements: []\n");
         let _ = std::fs::write(&dummy_assert, "schema_version: \"1.0\"\nassertions: []\n");
         let case_yaml = format!(
-            "schema_version: \"1.0\"\ncase:\n  id: \"gui.mcu.run\"\n  class: \"boot\"\nfirmware:\n  image: \"{}\"\ncircuit:\n  netlist: \"circuit.net.yaml\"\n  config:\n    mcu:\n      model: \"{}\"\n      clock_hz: {}\n    circuit:\n      supply: {{ vcc: {}, ground_net: \"GND\" }}\n      capabilities:\n        trace.output:\n          provider: \"headless\"\n          path: \"{}\"\n          format: \"jsonl\"\nrun:\n  virtual_time_limit: \"{}ms\"\n  seed: 1\nexpect:\n  assert: \"assert.zs.yaml\"\n",
+            "schema_version: \"1.0\"\ncase:\n  id: \"gui.mcu.run\"\n  class: \"boot\"\nfirmware:\n  image: \"{}\"\ncircuit:\n  netlist: \"circuit.net.yaml\"\n  config:\n    mcu:\n      model: \"{}\"\n      clock_hz: {}\n    circuit:\n      supply: {{ vcc: {}, ground_net: \"GND\" }}\n      capabilities:\n        trace.output:\n          provider: \"headless\"\n          path: \"{}\"\n          format: \"jsonl\"\n{}run:\n  virtual_time_limit: \"{}ms\"\n  seed: 1\nexpect:\n  assert: \"assert.zs.yaml\"\n",
             fw_path.display(),
             zs_model,
             clock_hz,
             io_v,
             trace_file.display(),
+            avr_inject_yaml,
             dur_ms,
         );
         let _ = std::fs::write(&case_path, case_yaml);

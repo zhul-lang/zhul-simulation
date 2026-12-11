@@ -358,11 +358,25 @@ pub(crate) fn run_case(case_yaml: &Path, circuit_trace: Option<&Path>) -> Result
         || case.mcu_model.starts_with("arduino/")
         || case.mcu_model.starts_with("microchip/");
     if is_avr {
-        if !case.injections.is_empty() {
-            return Err(format!(
-                "用例 {} 对 AVR 核声明了 `inject[]`：AVR 侧还没有注入通道（不静默忽略）",
-                case.id
-            ));
+        let mut adc_raw = [768u16; 8];
+        for inj in &case.injections {
+            match inj {
+                zs_core::run::Injection::Analog { series } if !series.is_empty() => {
+                    if series.len() == 1 {
+                        adc_raw = [series[0] & 0x03FF; 8];
+                    } else {
+                        for (ch, &v) in series.iter().take(8).enumerate() {
+                            adc_raw[ch] = v & 0x03FF;
+                        }
+                    }
+                }
+                _ => {
+                    return Err(format!(
+                        "用例 {} 对 AVR 核声明了不支持的 `inject[]`：AVR 目前仅支持 `adc.value` 注入（不静默忽略）",
+                        case.id
+                    ));
+                }
+            }
         }
         let clock = case.clock_hz;
         let cfg = zs_avr::Config {
@@ -374,6 +388,7 @@ pub(crate) fn run_case(case_yaml: &Path, circuit_trace: Option<&Path>) -> Result
                 (case.virtual_time_limit_us * u64::from(clock) / 1_000_000).max(1),
             ),
             clock_hz: clock,
+            adc_raw,
             uart_rx: case
                 .uart_rx
                 .as_ref()
