@@ -205,8 +205,8 @@ impl Editor {
                                     // 优先放在光标处（画布内），否则放在可视画布中心
                                     let at = this.hover.unwrap_or_else(|| {
                                         this.s2w((
-                                            Self::content_x() + t::CANVAS_W * 0.5,
-                                            Self::content_y() + t::CANVAS_H * 0.5,
+                                            Self::content_x() + t::canvas_w() * 0.5,
+                                            Self::content_y() + t::canvas_h() * 0.5,
                                         ))
                                     });
                                     this.add_package(&d, at, cx);
@@ -219,7 +219,7 @@ impl Editor {
             );
         }
         div()
-            .w(px(t::LEFT_W))
+            .w(px(self.left_w))
             .h_full()
             .flex()
             .flex_col()
@@ -236,7 +236,27 @@ impl Editor {
                     .border_b_1()
                     .border_color(rgb(t::LINE()))
                     .child(div().text_size(px(t::fs(t::FS_SM))).text_color(rgb(t::TEXT2())).child(self.t("器件库")))
-                    .child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT3())).child(format!("{}", self.lib.packages.len()))),
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap_2()
+                            .child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT3())).child(format!("{}", self.lib.packages.len())))
+                            .child(
+                                div()
+                                    .id("close-library")
+                                    .px_1()
+                                    .rounded(px(t::R_SM))
+                                    .text_size(px(t::fs(t::FS_SM)))
+                                    .text_color(rgb(t::TEXT3()))
+                                    .cursor_pointer()
+                                    .hover(|s| s.bg(rgb(t::BG3())).text_color(rgb(t::TEXT())))
+                                    .on_mouse_down(MouseButton::Left, cx.listener(|this, _ev: &MouseDownEvent, _w, cx| {
+                                        this.toggle_library(cx);
+                                    }))
+                                    .child("×"),
+                            ),
+                    ),
             )
             .child(
                 div().px_2().py_2().child(

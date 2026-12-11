@@ -12,6 +12,14 @@ pub(crate) type SegIndexCache = (std::rc::Rc<Vec<crate::model::routing::Seg>>, s
 /// 引脚命中缓存：(场景签名, 全场景引脚表, 引脚点索引)。
 pub(crate) type PinCache = (u64, std::rc::Rc<Vec<crate::model::pin_query::PinPos>>, std::rc::Rc<crate::engine::SegIndex>);
 
+/// 正在拖拽调节的面板分隔条。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PanelResize {
+    Left,
+    Right,
+    Wave,
+}
+
 pub struct Editor {
     pub(crate) lib: Library,
     pub(crate) roots: PathBuf,
@@ -67,6 +75,17 @@ pub struct Editor {
     pub(crate) probes: Vec<String>,
     /// 波形面板开关
     pub(crate) wave_panel: bool,
+    /// 左侧器件库 / 右侧属性栏 / 底部时间轴显隐与自定义尺寸（支持拖拽分隔条缩放）
+    pub(crate) show_library: bool,
+    pub(crate) show_inspector: bool,
+    pub(crate) show_timeline: bool,
+    pub(crate) left_w: f32,
+    pub(crate) right_w: f32,
+    pub(crate) wave_h: f32,
+    /// 专注模式（最大化画布）前的面板显隐快照
+    pub(crate) zen_saved: Option<(bool, bool, bool, bool)>,
+    /// 正在拖拽的面板分隔条：(类型, 按下屏幕坐标, 起始尺寸)
+    pub(crate) panel_resize: Option<(PanelResize, f32, f32)>,
     /// 波形面板当前时间视窗 (起点 ns, 跨度 ns)；None = 适应整个仿真窗口
     pub(crate) wave_view: Option<(f64, f64)>,
     /// 波形画布的屏幕水平范围 (左边 x, 宽度)，绘制时写入，滚轮缩放时按鼠标位置定位
@@ -180,6 +199,19 @@ impl Editor {
             "help" => Some(Menu::Help),
             _ => None,
         });
+        let (init_lib, init_insp, init_waves, init_tl, init_lw, init_rw, init_wh) = if cfg!(test) {
+            (true, true, std::env::var("ZS_GUI_WAVES").map(|v| v != "0").unwrap_or(true), true, t::LEFT_W, t::RIGHT_W, 0.0)
+        } else {
+            (
+                boot_settings.show_library,
+                boot_settings.show_inspector,
+                std::env::var("ZS_GUI_WAVES").map(|v| v != "0").unwrap_or(boot_settings.show_waves),
+                boot_settings.show_timeline,
+                boot_settings.left_w.clamp(160.0, 440.0),
+                boot_settings.right_w.clamp(200.0, 480.0),
+                if boot_settings.wave_h > 0.0 { boot_settings.wave_h.clamp(80.0, 420.0) } else { 0.0 },
+            )
+        };
         let mut ed = Self {
             lib,
             roots,
@@ -237,7 +269,15 @@ impl Editor {
             seg_index_cache: Default::default(),
             pin_cache: Default::default(),
             probes: Vec::new(),
-            wave_panel: std::env::var("ZS_GUI_WAVES").map(|v| v != "0").unwrap_or(true),
+            wave_panel: init_waves,
+            show_library: init_lib,
+            show_inspector: init_insp,
+            show_timeline: init_tl,
+            left_w: init_lw,
+            right_w: init_rw,
+            wave_h: init_wh,
+            zen_saved: None,
+            panel_resize: None,
             wave_view: None,
             wave_bounds: std::rc::Rc::new(std::cell::Cell::new((0.0, 1.0))),
             firmware_summaries: std::collections::BTreeMap::new(),
@@ -369,17 +409,92 @@ impl Editor {
     }
 
 
+    /// 持久化当前窗口面板显隐与自定义尺寸到用户设置。
+    pub(crate) fn save_layout_settings(&mut self) {
+        self.settings.show_library = self.show_library;
+        self.settings.show_inspector = self.show_inspector;
+        self.settings.show_waves = self.wave_panel;
+        self.settings.show_timeline = self.show_timeline;
+        self.settings.left_w = self.left_w;
+        self.settings.right_w = self.right_w;
+        self.settings.wave_h = self.wave_h;
+        crate::app::settings::save(&self.settings);
+    }
+
+    pub(crate) fn toggle_library(&mut self, cx: &mut Context<Self>) {
+        self.show_library = !self.show_library;
+        self.zen_saved = None;
+        self.save_layout_settings();
+        cx.notify();
+    }
+
+    pub(crate) fn toggle_inspector(&mut self, cx: &mut Context<Self>) {
+        self.show_inspector = !self.show_inspector;
+        self.zen_saved = None;
+        self.save_layout_settings();
+        cx.notify();
+    }
+
+    pub(crate) fn toggle_waves(&mut self, cx: &mut Context<Self>) {
+        self.wave_panel = !self.wave_panel;
+        self.zen_saved = None;
+        self.save_layout_settings();
+        cx.notify();
+    }
+
+    pub(crate) fn toggle_timeline(&mut self, cx: &mut Context<Self>) {
+        self.show_timeline = !self.show_timeline;
+        self.zen_saved = None;
+        self.save_layout_settings();
+        cx.notify();
+    }
+
+    /// 专注模式：一键收起全部侧边与底部面板，最大化原理图画布；再次点击恢复原状。
+    pub(crate) fn toggle_zen(&mut self, cx: &mut Context<Self>) {
+        if let Some((lib, insp, waves, tl)) = self.zen_saved.take() {
+            self.show_library = lib;
+            self.show_inspector = insp;
+            self.wave_panel = waves;
+            self.show_timeline = tl;
+        } else {
+            self.zen_saved = Some((self.show_library, self.show_inspector, self.wave_panel, self.show_timeline));
+            self.show_library = false;
+            self.show_inspector = false;
+            self.wave_panel = false;
+            self.show_timeline = false;
+        }
+        self.save_layout_settings();
+        cx.notify();
+    }
+
+    /// 重置全部面板显隐与默认宽度/高度。
+    pub(crate) fn reset_layout(&mut self, cx: &mut Context<Self>) {
+        self.show_library = true;
+        self.show_inspector = true;
+        self.wave_panel = true;
+        self.show_timeline = true;
+        self.left_w = t::LEFT_W;
+        self.right_w = t::RIGHT_W;
+        self.wave_h = 0.0;
+        self.zen_saved = None;
+        self.save_layout_settings();
+        self.status = "已重置窗口布局".into();
+        cx.notify();
+    }
 }
 
 impl Render for Editor {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if !cfg!(test) {
+            t::set_canvas_x(if self.show_library { self.left_w } else { 0.0 });
+        }
         let menu = self.menu_bar(cx);
         let toolbar = self.toolbar(cx);
-        let library = self.library(cx);
+        let library = if self.show_library { Some(self.library(cx)) } else { None };
         let canvas = self.canvas_area(cx);
-        let inspector = self.inspector(cx);
-        let waves = self.wave_panel(cx);
-        let timeline = self.timeline(cx);
+        let inspector = if self.show_inspector { Some(self.inspector(cx)) } else { None };
+        let waves = if self.wave_panel { Some(self.wave_panel(cx)) } else { None };
+        let timeline = if self.show_timeline { Some(self.timeline(cx)) } else { None };
         let status = self.status_bar();
         let dropdown = if self.ui.menu.is_some() { Some(self.menu_dropdown(cx)) } else { None };
         let context = if self.context_menu.is_some() { Some(self.context_menu(cx)) } else { None };
@@ -388,6 +503,99 @@ impl Render for Editor {
         let find = if self.find_open { Some(self.find_panel(cx)) } else { None };
         let settings = if self.settings_open { Some(self.settings_panel(cx)) } else { None };
         let examples = if self.examples_open { Some(self.examples_dropdown(cx)) } else { None };
+        let left_splitter = if self.show_library {
+            let active = matches!(self.panel_resize, Some((PanelResize::Left, _, _)));
+            Some(
+                div()
+                    .id("splitter-left")
+                    .w(px(5.0))
+                    .h_full()
+                    .ml(px(-2.0))
+                    .mr(px(-3.0))
+                    .cursor(gpui_kit::CursorStyle::ResizeLeftRight)
+                    .when(active, |d| d.bg(rgb(t::ACCENT())))
+                    .hover(|s| s.bg(rgb(t::ACCENT())))
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(|this, ev: &MouseDownEvent, _w, cx| {
+                            if ev.click_count >= 2 {
+                                this.left_w = t::LEFT_W;
+                                this.save_layout_settings();
+                            } else {
+                                this.panel_resize = Some((PanelResize::Left, f32::from(ev.position.x), this.left_w));
+                            }
+                            cx.stop_propagation();
+                            cx.notify();
+                        }),
+                    ),
+            )
+        } else {
+            None
+        };
+        let right_splitter = if self.show_inspector {
+            let active = matches!(self.panel_resize, Some((PanelResize::Right, _, _)));
+            Some(
+                div()
+                    .id("splitter-right")
+                    .w(px(5.0))
+                    .h_full()
+                    .ml(px(-3.0))
+                    .mr(px(-2.0))
+                    .cursor(gpui_kit::CursorStyle::ResizeLeftRight)
+                    .when(active, |d| d.bg(rgb(t::ACCENT())))
+                    .hover(|s| s.bg(rgb(t::ACCENT())))
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(|this, ev: &MouseDownEvent, _w, cx| {
+                            if ev.click_count >= 2 {
+                                this.right_w = t::RIGHT_W;
+                                this.save_layout_settings();
+                            } else {
+                                this.panel_resize = Some((PanelResize::Right, f32::from(ev.position.x), this.right_w));
+                            }
+                            cx.stop_propagation();
+                            cx.notify();
+                        }),
+                    ),
+            )
+        } else {
+            None
+        };
+        let wave_splitter = if self.wave_panel {
+            let active = matches!(self.panel_resize, Some((PanelResize::Wave, _, _)));
+            let cur_wave_h = if self.wave_h > 0.0 {
+                self.wave_h
+            } else {
+                let n = self.probe_series().len();
+                if n == 0 { 34.0 } else { 34.0 + n as f32 * 48.0 }
+            };
+            Some(
+                div()
+                    .id("splitter-wave")
+                    .h(px(5.0))
+                    .w_full()
+                    .mt(px(-2.0))
+                    .mb(px(-3.0))
+                    .cursor(gpui_kit::CursorStyle::ResizeUpDown)
+                    .when(active, |d| d.bg(rgb(t::ACCENT())))
+                    .hover(|s| s.bg(rgb(t::ACCENT())))
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(move |this, ev: &MouseDownEvent, _w, cx| {
+                            if ev.click_count >= 2 {
+                                this.wave_h = 0.0;
+                                this.save_layout_settings();
+                            } else {
+                                this.panel_resize = Some((PanelResize::Wave, f32::from(ev.position.y), cur_wave_h));
+                            }
+                            cx.stop_propagation();
+                            cx.notify();
+                        }),
+                    ),
+            )
+        } else {
+            None
+        };
         div()
             .size_full()
             .relative()
@@ -398,6 +606,33 @@ impl Render for Editor {
             .track_focus(&self.ui.focus)
             .on_key_down(cx.listener(Self::on_key))
             .on_key_up(cx.listener(Self::on_key_up))
+            .on_mouse_move(cx.listener(|this, ev: &MouseMoveEvent, _w, cx| {
+                let Some((kind, press, start)) = this.panel_resize else { return };
+                match kind {
+                    PanelResize::Left => {
+                        let dx = f32::from(ev.position.x) - press;
+                        this.left_w = (start + dx).clamp(160.0, 440.0);
+                    }
+                    PanelResize::Right => {
+                        let dx = f32::from(ev.position.x) - press;
+                        this.right_w = (start - dx).clamp(200.0, 480.0);
+                    }
+                    PanelResize::Wave => {
+                        let dy = f32::from(ev.position.y) - press;
+                        this.wave_h = (start - dy).clamp(80.0, 420.0);
+                    }
+                }
+                cx.notify();
+            }))
+            .on_mouse_up(
+                MouseButton::Left,
+                cx.listener(|this, _ev: &MouseUpEvent, _w, cx| {
+                    if this.panel_resize.take().is_some() {
+                        this.save_layout_settings();
+                        cx.notify();
+                    }
+                }),
+            )
             .child(menu)
             .child(toolbar)
             .child(
@@ -406,12 +641,15 @@ impl Render for Editor {
                     .flex()
                     .flex_row()
                     .overflow_hidden()
-                    .child(library)
+                    .children(library)
+                    .children(left_splitter)
                     .child(canvas)
-                    .child(inspector),
+                    .children(right_splitter)
+                    .children(inspector),
             )
-            .child(waves)
-            .child(timeline)
+            .children(wave_splitter)
+            .children(waves)
+            .children(timeline)
             .child(status)
             .children(dropdown)
             .children(context)

@@ -127,7 +127,11 @@ impl Editor {
                         let n = zoom_view(v, end, 0.5, 0.25, 0.0);
                         ed.wave_view = if (n.1 - end).abs() < 1.0 { None } else { Some(n) };
                     }))
-                    .child(self.wave_btn("fit", self.t("适合"), cx, |ed| ed.wave_view = None)),
+                    .child(self.wave_btn("fit", self.t("适合"), cx, |ed| ed.wave_view = None))
+                    .child(self.wave_btn("close", "×".into(), cx, |ed| {
+                        ed.wave_panel = false;
+                        ed.save_layout_settings();
+                    })),
             );
         }
 
@@ -297,10 +301,13 @@ impl Editor {
                     .child(self.t("右键网络 → 添加探针，波形显示在这里")),
             );
         }
+        let auto_h = if series.is_empty() { 34.0 } else { 34.0 + series.len() as f32 * 48.0 };
+        let panel_h = if self.wave_h > 0.0 { self.wave_h } else { auto_h };
         div()
             .id("wave-panel")
             .w_full()
-            .h(px(if series.is_empty() { 34.0 } else { 34.0 + series.len() as f32 * 48.0 }))
+            .h(px(panel_h))
+            .overflow_hidden()
             .bg(rgb(t::BG1()))
             .border_t_1()
             .border_color(rgb(t::LINE()))

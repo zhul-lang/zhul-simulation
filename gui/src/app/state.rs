@@ -40,10 +40,10 @@ pub(crate) fn rename_net_in(scene: &mut Scene, from: &str, to: &str) {
 impl Editor {
     // ── 几何 ────────────────────────────────────────────────────────
     pub(crate) fn content_x() -> f32 {
-        t::CANVAS_X + t::RULER
+        t::canvas_x() + t::RULER
     }
     pub(crate) fn content_y() -> f32 {
-        t::CANVAS_Y + t::RULER
+        t::canvas_y() + t::RULER
     }
     pub(crate) fn w2s(&self, w: (f32, f32)) -> (f32, f32) {
         (Self::content_x() + (w.0 - self.cam.0) * self.zoom, Self::content_y() + (w.1 - self.cam.1) * self.zoom)

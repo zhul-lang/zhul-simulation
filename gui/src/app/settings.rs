@@ -43,8 +43,33 @@ pub struct Settings {
     pub sim_duration_ms: u64,
     #[serde(default = "default_sim_step_us")]
     pub sim_step_us: u64,
+    /// 窗口面板显隐与尺寸（自动持久化）。
+    #[serde(default = "default_true")]
+    pub show_library: bool,
+    #[serde(default = "default_true")]
+    pub show_inspector: bool,
+    #[serde(default = "default_true")]
+    pub show_waves: bool,
+    #[serde(default = "default_true")]
+    pub show_timeline: bool,
+    #[serde(default = "default_left_w")]
+    pub left_w: f32,
+    #[serde(default = "default_right_w")]
+    pub right_w: f32,
+    /// 波形面板自定义高度（0 = 按探针数自动适应）。
+    #[serde(default)]
+    pub wave_h: f32,
 }
 
+fn default_true() -> bool {
+    true
+}
+fn default_left_w() -> f32 {
+    crate::theme::LEFT_W
+}
+fn default_right_w() -> f32 {
+    crate::theme::RIGHT_W
+}
 fn default_sim_duration_ms() -> u64 {
     5000
 }
@@ -61,6 +86,13 @@ impl Default for Settings {
             recent_projects: Vec::new(),
             sim_duration_ms: default_sim_duration_ms(),
             sim_step_us: default_sim_step_us(),
+            show_library: true,
+            show_inspector: true,
+            show_waves: true,
+            show_timeline: true,
+            left_w: default_left_w(),
+            right_w: default_right_w(),
+            wave_h: 0.0,
         }
     }
 }

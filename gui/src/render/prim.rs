@@ -65,20 +65,21 @@ pub fn build_base_prims(inp: &PrimsInput<'_>) -> Vec<Prim> {
     };
     let mut out = Vec::new();
     let scale = scene.sheet.scale();
-    let ox = t::CANVAS_X + t::RULER;
-    let oy = t::CANVAS_Y + t::RULER;
+    let (cx0, cy0, cw, ch) = (t::canvas_x(), t::canvas_y(), t::canvas_w(), t::canvas_h());
+    let ox = cx0 + t::RULER;
+    let oy = cy0 + t::RULER;
     let w2s = |w: (f32, f32)| (ox + (w.0 - cam.0) * zoom, oy + (w.1 - cam.1) * zoom);
     let s2w = |s: (f32, f32)| ((s.0 - ox) / zoom + cam.0, (s.1 - oy) / zoom + cam.1);
     // 视口裁剪：可见世界矩形 + 边距（容纳 LED 光晕/引脚名等外溢绘制）
     let view = inp.cull.then(|| {
-        let a = s2w((t::CANVAS_X, t::CANVAS_Y));
-        let b = s2w((t::CANVAS_X + t::CANVAS_W, t::CANVAS_Y + t::CANVAS_H));
+        let a = s2w((cx0, cy0));
+        let b = s2w((cx0 + cw, cy0 + ch));
         let m = (40.0 / zoom).max(60.0);
         (a.0 - m, a.1 - m, b.0 + m, b.1 + m)
     });
     let visible = |r: (f32, f32, f32, f32)| view.map(|v| r.2 >= v.0 && r.0 <= v.2 && r.3 >= v.1 && r.1 <= v.3).unwrap_or(true);
     // 画布底
-    out.push(Prim::Rect { x: t::CANVAS_X, y: t::CANVAS_Y, w: t::CANVAS_W, h: t::CANVAS_H, color: rgb(t::BG2()) });
+    out.push(Prim::Rect { x: cx0, y: cy0, w: cw, h: ch, color: rgb(t::BG2()) });
 
     // 现代点阵画布网格（Figma / Flux.ai 风格）：细腻点阵 + 极轻主参考线
     if !inp.show_grid {
@@ -89,8 +90,8 @@ pub fn build_base_prims(inp: &PrimsInput<'_>) -> Vec<Prim> {
             minor *= 2.0;
         }
         let major = minor * 5.0;
-        let w0 = s2w((t::CANVAS_X, t::CANVAS_Y));
-        let w1 = s2w((t::CANVAS_X + t::CANVAS_W, t::CANVAS_Y + t::CANVAS_H));
+        let w0 = s2w((cx0, cy0));
+        let w1 = s2w((cx0 + cw, cy0 + ch));
         // 极轻主网格线
         let mut major_col = rgb(t::GRID_MAJOR());
         major_col.a = 0.45;
@@ -98,7 +99,7 @@ pub fn build_base_prims(inp: &PrimsInput<'_>) -> Vec<Prim> {
         while gx < w1.0 {
             let sx = w2s((gx, 0.0)).0;
             out.push(Prim::Stroke {
-                pts: vec![(sx, t::CANVAS_Y + t::RULER), (sx, t::CANVAS_Y + t::CANVAS_H)],
+                pts: vec![(sx, cy0 + t::RULER), (sx, cy0 + ch)],
                 w: 1.0,
                 color: major_col,
                 dashed: false,
@@ -110,7 +111,7 @@ pub fn build_base_prims(inp: &PrimsInput<'_>) -> Vec<Prim> {
         while gy < w1.1 {
             let sy = w2s((0.0, gy)).1;
             out.push(Prim::Stroke {
-                pts: vec![(t::CANVAS_X + t::RULER, sy), (t::CANVAS_X + t::CANVAS_W, sy)],
+                pts: vec![(cx0 + t::RULER, sy), (cx0 + cw, sy)],
                 w: 1.0,
                 color: major_col,
                 dashed: false,
@@ -127,7 +128,7 @@ pub fn build_base_prims(inp: &PrimsInput<'_>) -> Vec<Prim> {
             let mut y = (w0.1 / minor).floor() * minor;
             while y < w1.1 {
                 let sy = w2s((0.0, y)).1;
-                if sx >= t::CANVAS_X + t::RULER && sy >= t::CANVAS_Y + t::RULER {
+                if sx >= cx0 + t::RULER && sy >= cy0 + t::RULER {
                     out.push(Prim::Rect { x: sx - 0.8, y: sy - 0.8, w: 1.6, h: 1.6, color: dot_col });
                 }
                 y += minor;
@@ -372,14 +373,15 @@ pub fn build_overlay_prims(inp: &PrimsInput<'_>) -> Vec<Prim> {
         }
     };
     let scale = scene.sheet.scale();
-    let ox = t::CANVAS_X + t::RULER;
-    let oy = t::CANVAS_Y + t::RULER;
+    let (cx0, cy0, cw, ch) = (t::canvas_x(), t::canvas_y(), t::canvas_w(), t::canvas_h());
+    let ox = cx0 + t::RULER;
+    let oy = cy0 + t::RULER;
     let w2s = |w: (f32, f32)| (ox + (w.0 - cam.0) * zoom, oy + (w.1 - cam.1) * zoom);
     let s2w = |s: (f32, f32)| ((s.0 - ox) / zoom + cam.0, (s.1 - oy) / zoom + cam.1);
     // 视口裁剪（P2 脏区）：与底图同一可见世界矩形 + 边距；cull=false（SVG/PDF 导出）时全部可见
     let view = inp.cull.then(|| {
-        let a = s2w((t::CANVAS_X, t::CANVAS_Y));
-        let b = s2w((t::CANVAS_X + t::CANVAS_W, t::CANVAS_Y + t::CANVAS_H));
+        let a = s2w((cx0, cy0));
+        let b = s2w((cx0 + cw, cy0 + ch));
         let m = (40.0 / zoom).max(60.0);
         (a.0 - m, a.1 - m, b.0 + m, b.1 + m)
     });

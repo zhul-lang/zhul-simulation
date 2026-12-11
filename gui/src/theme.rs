@@ -251,3 +251,33 @@ pub const CANVAS_X: f32 = LEFT_W;
 pub const CANVAS_Y: f32 = MENU_H + TOOLBAR_H;
 pub const CANVAS_W: f32 = 1320.0 - LEFT_W - RIGHT_W;
 pub const CANVAS_H: f32 = 860.0 - CANVAS_Y - STATUS_H;
+
+// ── 动态画布视口（随窗口缩放 / 左右面板显隐与拖拽宽度实时更新；测试默认等于上方常量）──
+static DYN_CX: AtomicU32 = AtomicU32::new(CANVAS_X.to_bits());
+static DYN_CY: AtomicU32 = AtomicU32::new(CANVAS_Y.to_bits());
+static DYN_CW: AtomicU32 = AtomicU32::new(CANVAS_W.to_bits());
+static DYN_CH: AtomicU32 = AtomicU32::new(CANVAS_H.to_bits());
+
+pub fn set_canvas_x(x: f32) {
+    DYN_CX.store(x.max(0.0).to_bits(), Ordering::Relaxed);
+}
+
+pub fn set_canvas_rect(x: f32, y: f32, w: f32, h: f32) {
+    DYN_CX.store(x.max(0.0).to_bits(), Ordering::Relaxed);
+    DYN_CY.store(y.max(0.0).to_bits(), Ordering::Relaxed);
+    DYN_CW.store(w.max(120.0).to_bits(), Ordering::Relaxed);
+    DYN_CH.store(h.max(120.0).to_bits(), Ordering::Relaxed);
+}
+
+pub fn canvas_x() -> f32 {
+    f32::from_bits(DYN_CX.load(Ordering::Relaxed))
+}
+pub fn canvas_y() -> f32 {
+    f32::from_bits(DYN_CY.load(Ordering::Relaxed))
+}
+pub fn canvas_w() -> f32 {
+    f32::from_bits(DYN_CW.load(Ordering::Relaxed))
+}
+pub fn canvas_h() -> f32 {
+    f32::from_bits(DYN_CH.load(Ordering::Relaxed))
+}

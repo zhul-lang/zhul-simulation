@@ -84,11 +84,31 @@ impl Editor {
                         |this, cx| { this.show_grid = !this.show_grid; cx.notify(); },
                     ))
                     .child(self.menu_item(
+                        if self.show_library { t("器件库 ✓") } else { t("器件库") },
+                        "Cmd+B",
+                        cx,
+                        |this, cx| this.toggle_library(cx),
+                    ))
+                    .child(self.menu_item(
+                        if self.show_inspector { t("属性栏 ✓") } else { t("属性栏") },
+                        "Cmd+I",
+                        cx,
+                        |this, cx| this.toggle_inspector(cx),
+                    ))
+                    .child(self.menu_item(
                         if self.wave_panel { t("波形面板 ✓") } else { t("波形面板") },
+                        "Cmd+J",
+                        cx,
+                        |this, cx| this.toggle_waves(cx),
+                    ))
+                    .child(self.menu_item(
+                        if self.show_timeline { t("时间轴 ✓") } else { t("时间轴") },
                         "",
                         cx,
-                        |this, cx| { this.wave_panel = !this.wave_panel; cx.notify(); },
+                        |this, cx| this.toggle_timeline(cx),
                     ))
+                    .child(self.menu_item(t("专注模式"), "Cmd+\\", cx, |this, cx| this.toggle_zen(cx)))
+                    .child(self.menu_item(t("重置窗口布局"), "", cx, |this, cx| this.reset_layout(cx)))
                     .child(self.menu_item(t("主题"), "", cx, |_, cx| cx.notify()))
                     .child(self.menu_item(theme_label(this_settings(), crate::theme::ThemeKind::Dark, lang), "", cx, |this, cx| this.set_theme(crate::theme::ThemeKind::Dark, cx)))
                     .child(self.menu_item(theme_label(this_settings(), crate::theme::ThemeKind::Light, lang), "", cx, |this, cx| this.set_theme(crate::theme::ThemeKind::Light, cx)))

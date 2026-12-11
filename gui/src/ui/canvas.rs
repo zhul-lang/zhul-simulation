@@ -27,11 +27,12 @@ impl Editor {
     fn overlay_labels_impl(&self, cull: bool) -> Vec<OverlayLabel> {
         let mut out: Vec<OverlayLabel> = Vec::new();
         let scale = self.scene.sheet.scale();
-        let rel = |p: (f32, f32)| (p.0 - t::CANVAS_X, p.1 - t::CANVAS_Y);
+        let (cx0, cy0, cw, ch) = (t::canvas_x(), t::canvas_y(), t::canvas_w(), t::canvas_h());
+        let rel = |p: (f32, f32)| (p.0 - cx0, p.1 - cy0);
         // 视口裁剪（P2 脏区）：可见世界矩形外扩半个 OVERLAY_CULL_MARGIN 屏幕像素；cull=false 时全部可见
         let view = cull.then(|| {
-            let a = self.s2w((t::CANVAS_X, t::CANVAS_Y));
-            let b = self.s2w((t::CANVAS_X + t::CANVAS_W, t::CANVAS_Y + t::CANVAS_H));
+            let a = self.s2w((cx0, cy0));
+            let b = self.s2w((cx0 + cw, cy0 + ch));
             let m = OVERLAY_CULL_MARGIN * 0.5 / self.zoom;
             (a.0 - m, a.1 - m, b.0 + m, b.1 + m)
         });
@@ -203,22 +204,22 @@ impl Editor {
         while step * self.zoom < 60.0 {
             step *= 2.0;
         }
-        let ox = t::CANVAS_X + t::RULER;
-        let oy = t::CANVAS_Y + t::RULER;
-        let w0 = (t::CANVAS_X - ox) / self.zoom + self.cam.0;
-        let w1 = (t::CANVAS_X + t::CANVAS_W - ox) / self.zoom + self.cam.0;
+        let ox = cx0 + t::RULER;
+        let oy = cy0 + t::RULER;
+        let w0 = (cx0 - ox) / self.zoom + self.cam.0;
+        let w1 = (cx0 + cw - ox) / self.zoom + self.cam.0;
         let mut v = (w0 / step).floor() * step;
         while v < w1 {
             let sx = ox + (v - self.cam.0) * self.zoom;
-            out.push((sx + 3.0 - t::CANVAS_X, t::RULER - 5.0, format!("{v:.0}"), t::TEXT3(), t::FS_XS, false, None));
+            out.push((sx + 3.0 - cx0, t::RULER - 5.0, format!("{v:.0}"), t::TEXT3(), t::FS_XS, false, None));
             v += step;
         }
-        let h0 = (t::CANVAS_Y - oy) / self.zoom + self.cam.1;
-        let h1 = (t::CANVAS_Y + t::CANVAS_H - oy) / self.zoom + self.cam.1;
+        let h0 = (cy0 - oy) / self.zoom + self.cam.1;
+        let h1 = (cy0 + ch - oy) / self.zoom + self.cam.1;
         let mut v = (h0 / step).floor() * step;
         while v < h1 {
             let sy = oy + (v - self.cam.1) * self.zoom;
-            out.push((2.0, sy + 10.0 - t::CANVAS_Y, format!("{v:.0}"), t::TEXT3(), t::FS_XS, false, None));
+            out.push((2.0, sy + 10.0 - cy0, format!("{v:.0}"), t::TEXT3(), t::FS_XS, false, None));
             v += step;
         }
         // 文字避让：网名标签固定（可点击/命中按其位置），其余与已放置文字相交时错开（纯几何，render/label_layout.rs）
@@ -232,7 +233,7 @@ impl Editor {
         // 画布容器 overflow_hidden 本来就看不见；避让已在上面完成，这里只丢弃不可见项。
         if cull {
             let m = OVERLAY_CULL_MARGIN;
-            out.retain(|l| (-m..=t::CANVAS_W + m).contains(&l.0) && (-m..=t::CANVAS_H + m).contains(&l.1));
+            out.retain(|l| (-m..=cw + m).contains(&l.0) && (-m..=ch + m).contains(&l.1));
         }
         out
     }
@@ -258,7 +259,7 @@ impl Editor {
         // 选中线的拖拽手柄：小方块（拐点/段中点），按下即可拖
         for (net, grab, p) in self.wire_handles() {
             let rel = self.w2s(p);
-            let (lx, ly) = (rel.0 - t::CANVAS_X, rel.1 - t::CANVAS_Y);
+            let (lx, ly) = (rel.0 - t::canvas_x(), rel.1 - t::canvas_y());
             let net2 = net.clone();
             let is_corner = matches!(grab, crate::app::types::WireGrab::Corner { .. });
             let is_endpoint = matches!(grab, crate::app::types::WireGrab::Endpoint { .. });
@@ -371,13 +372,17 @@ impl Editor {
             segs: Some(&segs_cached[..]),
             seg_index: Some(&seg_index),
         };
-        // 底图按（场景签名 + 视图）缓存；叠加层每帧重建
+        // 底图按（场景签名 + 视图 + 动态画布尺寸）缓存；叠加层每帧重建
+        let vp_hash = (t::canvas_x().to_bits() as u64)
+            ^ ((t::canvas_w().to_bits() as u64).rotate_left(13))
+            ^ ((t::canvas_h().to_bits() as u64).rotate_left(29));
         let key = crate::app::render_cache::view_key(
             crate::app::render_cache::scene_signature(&self.scene),
             self.cam,
             self.zoom,
             (u64::from(self.show_grid) | ((self.sample_idx as u64) << 1))
-                ^ crate::app::render_cache::style_flags(self.settings.theme(), self.settings.font_scale).rotate_left(17),
+                ^ crate::app::render_cache::style_flags(self.settings.theme(), self.settings.font_scale).rotate_left(17)
+                ^ vp_hash,
         );
         let cam = self.cam;
         let zoom = self.zoom;
@@ -448,7 +453,17 @@ impl Editor {
             .overflow_hidden()
             .cursor(cursor)
             .child(
-                canvas(|_, _, _| {}, move |_, _, window: &mut Window, _| {
+                canvas(|_, _, _| {}, move |bounds, _, window: &mut Window, _| {
+                    let bw = f32::from(bounds.size.width);
+                    let bh = f32::from(bounds.size.height);
+                    if !cfg!(test) && bw >= 40.0 && bh >= 40.0 {
+                        t::set_canvas_rect(
+                            f32::from(bounds.origin.x),
+                            f32::from(bounds.origin.y),
+                            bw,
+                            bh,
+                        );
+                    }
                     paint_prims(window, &base);
                     paint_prims(window, &overlay);
                 })

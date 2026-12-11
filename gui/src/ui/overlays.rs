@@ -102,8 +102,8 @@ impl Editor {
         let old = self.renaming_net.clone().unwrap_or_default();
         let anchor = self.rename_anchor;
         let (left, top, w) = match anchor {
-            Some((x, y)) => (t::CANVAS_X + x - 8.0, t::CANVAS_Y + y - 6.0, 220.0),
-            None => (t::CANVAS_X + 160.0, t::CANVAS_Y + 40.0, 420.0),
+            Some((x, y)) => (t::canvas_x() + x - 8.0, t::canvas_y() + y - 6.0, 220.0),
+            None => (t::canvas_x() + 160.0, t::canvas_y() + 40.0, 420.0),
         };
         div()
             .absolute()
@@ -212,7 +212,7 @@ impl Editor {
         let cols = div().flex().flex_row().gap_6().child(column_a).child(column_b);
         div()
             .absolute()
-            .left(px(t::CANVAS_X + 120.0))
+            .left(px(t::canvas_x() + 120.0))
             .top(px(t::CANVAS_Y + 60.0))
             .w(px(760.0))
             .rounded(px(t::R_LG))

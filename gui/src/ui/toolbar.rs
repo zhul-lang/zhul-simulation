@@ -44,6 +44,12 @@ impl Editor {
                     .flex()
                     .items_center()
                     .gap_1()
+                    .child(self.panel_toggle_btn("lib", self.t("器件库"), self.show_library, cx, |this, cx| this.toggle_library(cx)))
+                    .child(self.panel_toggle_btn("insp", self.t("属性"), self.show_inspector, cx, |this, cx| this.toggle_inspector(cx)))
+                    .child(self.panel_toggle_btn("waves", self.t("波形"), self.wave_panel, cx, |this, cx| this.toggle_waves(cx)))
+                    .child(self.panel_toggle_btn("tl", self.t("时间轴"), self.show_timeline, cx, |this, cx| this.toggle_timeline(cx)))
+                    .child(self.panel_toggle_btn("zen", self.t("专注"), self.zen_saved.is_some(), cx, |this, cx| this.toggle_zen(cx)))
+                    .child(div().w(px(1.0)).h(px(18.0)).bg(rgb(t::LINE2())).mx_1())
                     .child(self.action_button(self.t("−"), Some(gpui_kit::assets::IconName::ZoomOut), cx, |this, cx| {
                         this.zoom = (this.zoom / 1.25).max(0.2);
                         cx.notify();
@@ -55,6 +61,40 @@ impl Editor {
                     }))
                     .child(self.action_button(self.t("适合"), Some(gpui_kit::assets::IconName::Ruler), cx, |this, cx| this.fit_view(cx))),
             )
+    }
+
+    fn panel_toggle_btn(
+        &self,
+        id: &str,
+        label: String,
+        active: bool,
+        cx: &mut Context<Self>,
+        action: impl Fn(&mut Self, &mut Context<Self>) + 'static,
+    ) -> impl IntoElement {
+        div()
+            .id(ElementId::Name(SharedString::from(format!("panel-toggle-{id}"))))
+            .role(Role::Button)
+            .aria_label(label.clone())
+            .px_2()
+            .h(px(24.0))
+            .rounded(px(t::R_SM))
+            .flex()
+            .items_center()
+            .text_size(px(t::fs(t::FS_XS)))
+            .text_color(rgb(if active { t::TEXT() } else { t::TEXT3() }))
+            .bg(rgb(if active { t::BG3() } else { t::BG1() }))
+            .border_1()
+            .border_color(rgb(if active { t::ACCENT() } else { t::LINE() }))
+            .cursor_pointer()
+            .hover(|s| s.bg(rgb(t::BG3())).text_color(rgb(t::TEXT())))
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |this, _ev: &MouseDownEvent, _w, cx| {
+                    this.ui.menu = None;
+                    action(this, cx);
+                }),
+            )
+            .child(label)
     }
 
     pub(crate) fn examples_dropdown(&mut self, cx: &mut Context<Self>) -> impl IntoElement {

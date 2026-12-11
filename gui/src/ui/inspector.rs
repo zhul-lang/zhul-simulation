@@ -511,7 +511,7 @@ impl Editor {
             }
         }
         div()
-            .w(px(t::RIGHT_W))
+            .w(px(self.right_w))
             .h_full()
             .flex()
             .flex_col()
@@ -534,7 +534,21 @@ impl Editor {
                             .items_center()
                             .gap_1()
                             .child(self.action_button(self.t("撤销"), Some(gpui_kit::assets::IconName::Undo2), cx, |this, cx| this.undo(cx)))
-                            .child(self.action_button(self.t("重做"), Some(gpui_kit::assets::IconName::Redo2), cx, |this, cx| this.redo(cx))),
+                            .child(self.action_button(self.t("重做"), Some(gpui_kit::assets::IconName::Redo2), cx, |this, cx| this.redo(cx)))
+                            .child(
+                                div()
+                                    .id("close-inspector")
+                                    .px_1()
+                                    .rounded(px(t::R_SM))
+                                    .text_size(px(t::fs(t::FS_SM)))
+                                    .text_color(rgb(t::TEXT3()))
+                                    .cursor_pointer()
+                                    .hover(|s| s.bg(rgb(t::BG3())).text_color(rgb(t::TEXT())))
+                                    .on_mouse_down(MouseButton::Left, cx.listener(|this, _ev: &MouseDownEvent, _w, cx| {
+                                        this.toggle_inspector(cx);
+                                    }))
+                                    .child("×"),
+                            ),
                     ),
             )
             .child(div().flex_1().p_3().flex().flex_col().gap_2().child(body))

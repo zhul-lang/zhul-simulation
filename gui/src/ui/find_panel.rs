@@ -32,7 +32,7 @@ impl Editor {
         }
         div()
             .absolute()
-            .left(px(t::CANVAS_X + 120.0))
+            .left(px(t::canvas_x() + 120.0))
             .top(px(t::CANVAS_Y + 40.0))
             .w(px(480.0))
             .rounded(px(t::R_MD))

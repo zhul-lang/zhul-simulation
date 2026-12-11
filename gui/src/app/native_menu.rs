@@ -26,7 +26,12 @@ actions!(schematic, [
     ZoomIn,
     ZoomOut,
     ToggleGrid,
+    ToggleLibrary,
+    ToggleInspector,
     ToggleWaves,
+    ToggleTimeline,
+    ToggleZen,
+    ResetLayout,
     ToggleShortcuts,
     ToggleSettings,
     ThemeDark,
@@ -96,10 +101,12 @@ pub fn install(cx: &mut App) {
         ed.show_grid = !ed.show_grid;
         cx.notify();
     }));
-    cx.on_action(|_: &ToggleWaves, cx: &mut App| with_editor(cx, |ed, cx| {
-        ed.wave_panel = !ed.wave_panel;
-        cx.notify();
-    }));
+    cx.on_action(|_: &ToggleLibrary, cx: &mut App| with_editor(cx, |ed, cx| ed.toggle_library(cx)));
+    cx.on_action(|_: &ToggleInspector, cx: &mut App| with_editor(cx, |ed, cx| ed.toggle_inspector(cx)));
+    cx.on_action(|_: &ToggleWaves, cx: &mut App| with_editor(cx, |ed, cx| ed.toggle_waves(cx)));
+    cx.on_action(|_: &ToggleTimeline, cx: &mut App| with_editor(cx, |ed, cx| ed.toggle_timeline(cx)));
+    cx.on_action(|_: &ToggleZen, cx: &mut App| with_editor(cx, |ed, cx| ed.toggle_zen(cx)));
+    cx.on_action(|_: &ResetLayout, cx: &mut App| with_editor(cx, |ed, cx| ed.reset_layout(cx)));
     cx.on_action(|_: &ToggleShortcuts, cx: &mut App| with_editor(cx, |ed, cx| {
         ed.help_open = !ed.help_open;
         cx.notify();
@@ -184,7 +191,12 @@ pub fn install(cx: &mut App) {
             MenuItem::action(t("缩小"), ZoomOut),
             MenuItem::separator(),
             MenuItem::action(t("显示网格"), ToggleGrid),
+            MenuItem::action(t("器件库"), ToggleLibrary),
+            MenuItem::action(t("属性栏"), ToggleInspector),
             MenuItem::action(t("波形面板"), ToggleWaves),
+            MenuItem::action(t("时间轴"), ToggleTimeline),
+            MenuItem::action(t("专注模式"), ToggleZen),
+            MenuItem::action(t("重置窗口布局"), ResetLayout),
             MenuItem::separator(),
             MenuItem::submenu(Menu::new(t("主题")).items([
                 MenuItem::action(format!("{}{}", theme_mark(crate::theme::ThemeKind::Dark), t("深色（Zed）")), ThemeDark),

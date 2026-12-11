@@ -132,7 +132,7 @@ impl Editor {
         let s = self.w2s(w);
         for (x, y, txt, _, _, _, net) in self.overlay_labels_with_net() {
             let Some(net) = net else { continue };
-            let (l, t) = (x + t::CANVAS_X, y + t::CANVAS_Y);
+            let (l, t) = (x + t::canvas_x(), y + t::canvas_y());
             let (ww, hh) = (txt.chars().count() as f32 * 7.0 + 8.0, 16.0);
             if s.0 >= l - 2.0 && s.0 <= l + ww && s.1 >= t - 2.0 && s.1 <= t + hh {
                 return Some(net);

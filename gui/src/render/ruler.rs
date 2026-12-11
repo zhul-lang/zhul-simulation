@@ -7,10 +7,10 @@ use crate::theme as t;
 // ── 标尺 ────────────────────────────────────────────────────────────
 pub fn ruler_prims(cam: (f32, f32), zoom: f32) -> Vec<Prim> {
     let mut out = Vec::new();
-    let cx0 = t::CANVAS_X;
-    let cy0 = t::CANVAS_Y;
-    let cw = t::CANVAS_W;
-    let ch = t::CANVAS_H;
+    let cx0 = t::canvas_x();
+    let cy0 = t::canvas_y();
+    let cw = t::canvas_w();
+    let ch = t::canvas_h();
     // 背景条
     out.push(Prim::Rect { x: cx0, y: cy0, w: cw, h: t::RULER, color: rgb(t::BG1()) });
     out.push(Prim::Rect { x: cx0, y: cy0, w: t::RULER, h: ch, color: rgb(t::BG1()) });
@@ -19,8 +19,8 @@ pub fn ruler_prims(cam: (f32, f32), zoom: f32) -> Vec<Prim> {
     while step * zoom < 60.0 {
         step *= 2.0;
     }
-    let origin_x = t::CANVAS_X + t::RULER;
-    let origin_y = t::CANVAS_Y + t::RULER;
+    let origin_x = t::canvas_x() + t::RULER;
+    let origin_y = t::canvas_y() + t::RULER;
     let w0 = (cx0 - origin_x) / zoom + cam.0;
     let w1 = (cx0 + cw - origin_x) / zoom + cam.0;
     let mut v = (w0 / step).floor() * step;

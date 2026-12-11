@@ -10,7 +10,7 @@ impl Editor {
         self.ui.menu = None;
         self.context_menu = None;
         let s = (f32::from(ev.position.x), f32::from(ev.position.y));
-        if s.0 < t::CANVAS_X || s.1 < t::CANVAS_Y {
+        if s.0 < t::canvas_x() || s.1 < t::canvas_y() {
             return;
         }
         let w = self.s2w(s);
@@ -285,7 +285,7 @@ impl Editor {
 
     pub(crate) fn on_move(&mut self, ev: &MouseMoveEvent, _window: &mut Window, cx: &mut Context<Self>) {
         let s = (f32::from(ev.position.x), f32::from(ev.position.y));
-        if s.0 >= t::CANVAS_X && s.1 >= t::CANVAS_Y {
+        if s.0 >= t::canvas_x() && s.1 >= t::canvas_y() {
             let world = self.s2w(s);
             self.hover = Some(world);
             // 悬停引脚（连线/选择工具都显示吸附环）
@@ -312,7 +312,7 @@ impl Editor {
     pub(crate) fn on_right_down(&mut self, ev: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         window.focus(&self.ui.focus, cx);
         let s = (f32::from(ev.position.x), f32::from(ev.position.y));
-        if s.0 < t::CANVAS_X || s.1 < t::CANVAS_Y {
+        if s.0 < t::canvas_x() || s.1 < t::canvas_y() {
             return;
         }
         let w = self.s2w(s);
@@ -361,7 +361,7 @@ impl Editor {
         // 器件库拖放：在画布上松手即放置
         if let Some(dir) = self.lib_drag.take() {
             let s = (f32::from(_ev.position.x), f32::from(_ev.position.y));
-            if s.0 >= t::CANVAS_X && s.1 >= t::CANVAS_Y {
+            if s.0 >= t::canvas_x() && s.1 >= t::canvas_y() {
                 let w = self.s2w(s);
                 self.add_package(&dir, w, cx);
                 self.tool = Tool::Select;
@@ -475,6 +475,14 @@ impl Editor {
             self.undo(cx);
         } else if cmd && k == "a" {
             self.select_all(cx);
+        } else if cmd && k == "b" {
+            self.toggle_library(cx);
+        } else if cmd && k == "i" {
+            self.toggle_inspector(cx);
+        } else if cmd && k == "j" {
+            self.toggle_waves(cx);
+        } else if cmd && k == "\\" {
+            self.toggle_zen(cx);
         } else if k == "delete" || k == "backspace" {
             if self.selected_bus.is_some() {
                 self.delete_selected_bus(cx);

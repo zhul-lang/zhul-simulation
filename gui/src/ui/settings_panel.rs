@@ -70,7 +70,7 @@ impl Editor {
             );
         div()
             .absolute()
-            .left(px(t::CANVAS_X + 140.0))
+            .left(px(t::canvas_x() + 140.0))
             .top(px(t::CANVAS_Y + 50.0))
             .w(px(420.0))
             .rounded(px(t::R_MD))
