@@ -1134,7 +1134,8 @@ impl PeripheralSet {
                             self.i2c[idx].addr_done = false;
                             self.i2c[idx].nack = false;
                         }
-                        self.regs.insert(base + off, value);
+                        // RM0008：CR1.START(8) 与 CR1.STOP(9) 为硬件自清位，不能留在寄存器里污染下次 `CR1 |= START`
+                        self.regs.insert(base + off, value & !((1 << 8) | (1 << 9)));
                     }
                     // DR
                     0x10 => {

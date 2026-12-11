@@ -209,6 +209,16 @@ impl Editor {
 
         let zs_model_owned = zs_model.to_string();
         let trace_file_bg = trace_file.clone();
+        // 自动识别场景里的 I²C 外设（如 SSD1306 OLED），向 `zs run` 注册对应从机地址使其正常回 ACK
+        let i2c_slave_spec: Option<String> = self
+            .scene
+            .elements
+            .iter()
+            .find(|e| e.component == "ssd1306")
+            .map(|e| {
+                let addr = e.params.get("address").copied().unwrap_or(60.0).round().clamp(1.0, 127.0) as u8;
+                format!("{addr}:0")
+            });
         let cancel_bg = cancel.clone();
         let done_bg = done_us_atom.clone();
         let insns_bg = insns_atom.clone();
@@ -244,6 +254,9 @@ impl Editor {
                     &trace_file_bg.to_string_lossy(),
                     "--json",
                 ]);
+                if let Some(ref spec) = i2c_slave_spec {
+                    cmd.args(["--inject-i2c-slave", spec]);
+                }
             } else {
                 cmd.args(["test", &case_path.to_string_lossy(), "--trace-dir", &tmp.to_string_lossy(), "--json"]);
             }
@@ -419,7 +432,7 @@ impl Editor {
         .detach();
     }
 
-    /// 把 `zs` 产出的真实事件流（`gpio` / `i2c` / `run_stop`）逐事件转成真实电路求解快照与外设表面。
+    /// 把 `zs` 产出的真实事件流（`gpio` / `i2c` / `run_stop`）逐事件转成真实电路求解快照与真实 SSD1306 GDDRAM 显存。
     fn build_samples_from_real_trace(
         &self,
         zs_bin: &Path,
@@ -430,19 +443,27 @@ impl Editor {
     ) -> Vec<Sample> {
         let text = std::fs::read_to_string(trace_file).unwrap_or_default();
         let mut pin_drives: BTreeMap<String, String> = BTreeMap::new();
-        let mut i2c_bytes: Vec<String> = Vec::new();
+        let mut oled = Ssd1306Decoder::default();
         let mut samples: Vec<Sample> = Vec::new();
 
-        // 找场景中声明的显示屏元件 id（支持 SSD1306 I²C / SPI 与 ST7789 SPI）
-        let oled_id = self
+        // 找场景中声明的显示屏元件 id 与 I²C 地址
+        let oled_elem = self
             .scene
             .elements
             .iter()
-            .find(|e| e.component.starts_with("ssd1306") || e.component.starts_with("st7789"))
-            .map(|e| e.id.clone());
+            .find(|e| e.component.starts_with("ssd1306") || e.component.starts_with("st7789"));
+        let oled_id = oled_elem.map(|e| e.id.clone());
+        let oled_addr: u8 = oled_elem
+            .and_then(|e| e.params.get("address").copied())
+            .unwrap_or(60.0)
+            .round() as u8;
 
         // 初始帧 t=0（上电复位态：全部引脚默认高阻，OLED 关屏）
-        samples.push(self.solve_snapshot(zs_bin, 0, &pin_drives, &i2c_bytes, oled_id.as_deref(), io_v, znet_ok));
+        samples.push(self.solve_snapshot(zs_bin, 0, &pin_drives, &oled, oled_id.as_deref(), io_v, znet_ok));
+
+        let mut last_i2c_t: u64 = 0;
+        let mut data_since_snap: usize = 0;
+        let mut prev_on = false;
 
         for line in text.lines() {
             let Ok(v) = serde_json::from_str::<serde_json::Value>(line) else { continue };
@@ -460,17 +481,39 @@ impl Editor {
                     if !pin_name.is_empty() {
                         let drv = if level == "high" { "pushpull_high" } else { "pushpull_low" };
                         pin_drives.insert(pin_name, drv.to_string());
-                        samples.push(self.solve_snapshot(zs_bin, t_us, &pin_drives, &i2c_bytes, oled_id.as_deref(), io_v, znet_ok));
+                        samples.push(self.solve_snapshot(zs_bin, t_us, &pin_drives, &oled, oled_id.as_deref(), io_v, znet_ok));
                     }
                 }
                 "i2c" => {
-                    let addr = v.get("addr").and_then(|x| x.as_str()).unwrap_or("0x3C");
-                    let byte = v.get("byte").and_then(|x| x.as_str()).unwrap_or("0x00");
-                    i2c_bytes.push(format!("{addr}:{byte}"));
-                    samples.push(self.solve_snapshot(zs_bin, t_us, &pin_drives, &i2c_bytes, oled_id.as_deref(), io_v, znet_ok));
+                    let ack = v.get("ack").and_then(|x| x.as_bool()).unwrap_or(false);
+                    if !ack {
+                        continue;
+                    }
+                    let addr_s = v.get("addr").and_then(|x| x.as_str()).unwrap_or("0x3C");
+                    let byte_s = v.get("byte").and_then(|x| x.as_str()).unwrap_or("0x00");
+                    let addr = parse_hex_u8(addr_s).unwrap_or(oled_addr);
+                    let byte = parse_hex_u8(byte_s).unwrap_or(0);
+                    if addr == oled_addr {
+                        let is_addr_byte = byte == (oled_addr << 1);
+                        let wrote_pixel = oled.feed(byte, is_addr_byte);
+                        last_i2c_t = t_us;
+                        if wrote_pixel {
+                            data_since_snap += 1;
+                        }
+                        // 在开屏瞬间或累计写入足够像素后采样一帧，避免 1200+ 字节逐字节调 `zs net` 拖慢回放
+                        if (oled.display_on != prev_on) || data_since_snap >= 128 {
+                            prev_on = oled.display_on;
+                            data_since_snap = 0;
+                            samples.push(self.solve_snapshot(zs_bin, t_us, &pin_drives, &oled, oled_id.as_deref(), io_v, znet_ok));
+                        }
+                    }
                 }
                 _ => {}
             }
+        }
+
+        if data_since_snap > 0 && last_i2c_t > samples.last().map(|s| s.t_us).unwrap_or(0) {
+            samples.push(self.solve_snapshot(zs_bin, last_i2c_t, &pin_drives, &oled, oled_id.as_deref(), io_v, znet_ok));
         }
 
         // 始终在末态时刻 virtual_us_end 补一帧稳态快照，确保时间轴完整覆盖实际仿真结束时刻
@@ -479,7 +522,7 @@ impl Editor {
                 zs_bin,
                 virtual_us_end,
                 &pin_drives,
-                &i2c_bytes,
+                &oled,
                 oled_id.as_deref(),
                 io_v,
                 znet_ok,
@@ -493,7 +536,7 @@ impl Editor {
         zs_bin: &Path,
         t_us: u64,
         pin_drives: &BTreeMap<String, String>,
-        i2c_bytes: &[String],
+        oled: &Ssd1306Decoder,
         oled_id: Option<&str>,
         io_v: f64,
         znet_ok: bool,
@@ -557,33 +600,156 @@ impl Editor {
                 }
             }
         }
-        // OLED 表面：严格按真实收到的 I²C 字节驱动，没有 I²C 写入就保持关屏
+        // OLED 表面：严格按真实 SSD1306 GDDRAM 显存位图渲染（固件写什么像素就显示什么，未点亮保持黑屏）
         if let Some(oid) = oled_id {
-            if i2c_bytes.is_empty() {
-                s.surfaces.insert(
-                    oid.to_string(),
-                    SurfaceState::Framebuffer {
-                        width: 128,
-                        height: 64,
-                        power_on: false,
-                        text: None,
-                        rows: Vec::new(),
-                    },
-                );
-            } else {
-                let last = i2c_bytes.last().cloned().unwrap_or_default();
-                s.surfaces.insert(
-                    oid.to_string(),
-                    SurfaceState::Framebuffer {
-                        width: 128,
-                        height: 64,
-                        power_on: true,
-                        text: Some(format!("I2C {}\n{}", i2c_bytes.len(), last)),
-                        rows: Vec::new(),
-                    },
-                );
-            }
+            s.surfaces.insert(
+                oid.to_string(),
+                SurfaceState::Framebuffer {
+                    width: 128,
+                    height: 64,
+                    power_on: oled.display_on,
+                    text: None,
+                    rows: if oled.display_on { oled.to_rows() } else { Vec::new() },
+                },
+            );
         }
         s
+    }
+}
+
+fn parse_hex_u8(s: &str) -> Option<u8> {
+    let t = s.trim();
+    if let Some(h) = t.strip_prefix("0x").or_else(|| t.strip_prefix("0X")) {
+        u8::from_str_radix(h, 16).ok()
+    } else {
+        t.parse::<u8>().ok()
+    }
+}
+
+/// 真实 SSD1306 128×64 I²C 控制器解码器（页/水平寻址 + 1024 字节 GDDRAM 显存）。
+struct Ssd1306Decoder {
+    gddram: [[u8; 128]; 8],
+    display_on: bool,
+    expect_ctrl: bool,
+    data_mode: bool,
+    col: usize,
+    page: usize,
+    col_start: usize,
+    col_end: usize,
+    page_start: usize,
+    page_end: usize,
+    cmd_pending: u8,
+    cmd_args_left: u8,
+    cmd_buf: [u8; 2],
+}
+
+impl Default for Ssd1306Decoder {
+    fn default() -> Self {
+        Self {
+            gddram: [[0; 128]; 8],
+            display_on: false,
+            expect_ctrl: true,
+            data_mode: false,
+            col: 0,
+            page: 0,
+            col_start: 0,
+            col_end: 127,
+            page_start: 0,
+            page_end: 7,
+            cmd_pending: 0,
+            cmd_args_left: 0,
+            cmd_buf: [0; 2],
+        }
+    }
+}
+
+impl Ssd1306Decoder {
+    /// 喂入一个真实 I²C 字节；若写入了 GDDRAM 像素返回 `true`。
+    fn feed(&mut self, byte: u8, is_addr_byte: bool) -> bool {
+        if is_addr_byte {
+            self.expect_ctrl = true;
+            return false;
+        }
+        if self.expect_ctrl {
+            self.expect_ctrl = false;
+            self.data_mode = (byte & 0x40) != 0;
+            return false;
+        }
+        if self.data_mode {
+            let p = self.page.min(7);
+            let c = self.col.min(127);
+            self.gddram[p][c] = byte;
+            if self.col < self.col_end {
+                self.col += 1;
+            } else {
+                self.col = self.col_start;
+                if self.page < self.page_end {
+                    self.page += 1;
+                } else {
+                    self.page = self.page_start;
+                }
+            }
+            return true;
+        }
+        // 命令流解析
+        if self.cmd_args_left > 0 {
+            let idx = (2 - self.cmd_args_left) as usize;
+            if idx < 2 {
+                self.cmd_buf[idx] = byte;
+            }
+            self.cmd_args_left -= 1;
+            if self.cmd_args_left == 0 {
+                match self.cmd_pending {
+                    0x21 => {
+                        self.col_start = (self.cmd_buf[0] as usize).min(127);
+                        self.col_end = (self.cmd_buf[1] as usize).min(127);
+                        self.col = self.col_start;
+                    }
+                    0x22 => {
+                        self.page_start = (self.cmd_buf[0] as usize).min(7);
+                        self.page_end = (self.cmd_buf[1] as usize).min(7);
+                        self.page = self.page_start;
+                    }
+                    _ => {}
+                }
+            }
+            return false;
+        }
+        match byte {
+            0xAE => self.display_on = false,
+            0xAF => self.display_on = true,
+            0x00..=0x0F => self.col = (self.col & 0xF0) | (byte as usize & 0x0F),
+            0x10..=0x1F => self.col = (self.col & 0x0F) | ((byte as usize & 0x0F) << 4),
+            0xB0..=0xB7 => self.page = (byte - 0xB0) as usize,
+            0x21 | 0x22 => {
+                self.cmd_pending = byte;
+                self.cmd_args_left = 2;
+            }
+            0x20 | 0x81 | 0x8D | 0xA8 | 0xD3 | 0xD5 | 0xD9 | 0xDA | 0xDB => {
+                self.cmd_pending = byte;
+                self.cmd_args_left = 1;
+            }
+            _ => {}
+        }
+        false
+    }
+
+    /// 把 128×64 GDDRAM 显存转成 64 行 128 列点阵字符串（`#` = 亮，`.` = 灭）。
+    fn to_rows(&self) -> Vec<String> {
+        let mut rows = Vec::with_capacity(64);
+        for y in 0..64usize {
+            let page = y / 8;
+            let bit = y % 8;
+            let mut line = String::with_capacity(128);
+            for x in 0..128usize {
+                if (self.gddram[page][x] >> bit) & 1 != 0 {
+                    line.push('#');
+                } else {
+                    line.push('.');
+                }
+            }
+            rows.push(line);
+        }
+        rows
     }
 }
