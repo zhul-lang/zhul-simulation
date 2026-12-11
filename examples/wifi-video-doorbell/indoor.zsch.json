@@ -175,7 +175,8 @@
         "GPIO42": "I2S0_WS",
         "GPIO47": "I2S1_DIN",
         "GPIO48": "LED_DIN"
-      }
+      },
+      "firmware": "indoor_fw/firmware/app.hex"
     },
     {
       "id": "LCD1",

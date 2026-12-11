@@ -241,7 +241,8 @@
         "GPIO46": "BELL",
         "GPIO47": "SPI_MISO",
         "GPIO48": "LED_DIN"
-      }
+      },
+      "firmware": "door_fw/firmware/app.hex"
     },
     {
       "id": "R_SDA",

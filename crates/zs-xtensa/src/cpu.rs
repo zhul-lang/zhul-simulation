@@ -197,6 +197,23 @@ impl Cpu {
                 }
                 _ => Err(self.fault(w, pc)),
             },
+            0x7 => {
+                // RRI8 双寄存器分支：`imm8[23:16] r[15:12] s[11:8] t[7:4] 0111`（RM p.310）
+                let imm8 = ((w >> 16) & 0xFF) as u8 as i8;
+                let take = match op1 {
+                    0x1 => self.a[s] == self.a[t],                         // BEQ
+                    0x9 => self.a[s] != self.a[t],                         // BNE
+                    0x2 => (self.a[s] as i32) < (self.a[t] as i32),        // BLT
+                    0xA => (self.a[s] as i32) >= (self.a[t] as i32),       // BGE
+                    0x3 => self.a[s] < self.a[t],                          // BLTU
+                    0xB => self.a[s] >= self.a[t],                         // BGEU
+                    _ => return Err(self.fault(w, pc)),
+                };
+                if take {
+                    self.pc = (i64::from(pc) + 4 + i64::from(imm8)) as u32;
+                }
+                Ok(Step::Continue)
+            }
             0x6 => {
                 // 同一 op0 两种格式：
                 //   * `CALL` 格式的 `J`：低 6 位 = 000110；
@@ -255,6 +272,27 @@ impl Cpu {
                     ((w >> 4) & 0xF) as usize,
                 );
                 let op1 = (w >> 16) & 0xF;
+                if op1 == 0x3 {
+                    // RSR (op2=0) / WSR (op2=1)：读写特殊寄存器（CCOUNT=234, SAR=3）
+                    let sr = (w >> 8) & 0xFF;
+                    match op2 {
+                        0x0 => {
+                            self.a[t] = match sr {
+                                234 => self.cycles as u32, // CCOUNT
+                                3 => self.sar,             // SAR
+                                _ => 0,
+                            };
+                            return Ok(Step::Continue);
+                        }
+                        0x1 => {
+                            if sr == 3 {
+                                self.sar = self.a[t];
+                            }
+                            return Ok(Step::Continue);
+                        }
+                        _ => {}
+                    }
+                }
                 if op1 == 0x1 {
                     // 移位族（op2 选操作；立即数移位的字段位序各不相同，见 zhul `isa.rs`）。
                     match op2 {

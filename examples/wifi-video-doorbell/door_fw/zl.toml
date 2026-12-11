@@ -1,0 +1,10 @@
+[package]
+name        = "wifi-doorbell-door"
+version     = "0.1.0"
+kind        = "app"
+description = "WiFi 双向音视频对讲门铃 · 门口终端 DOOR-01 (ESP32-S3-N16R8) 固件"
+license     = "MIT OR Apache-2.0"
+zl          = ">=0.3.0"
+
+[dependencies]
+"espressif/esp32s3" = { path = "../../../../zhul/packages/chip/espressif/esp32s3" }

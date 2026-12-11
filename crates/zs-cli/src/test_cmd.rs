@@ -489,7 +489,7 @@ pub(crate) fn run_case(case_yaml: &Path, circuit_trace: Option<&Path>) -> Result
                 (case.virtual_time_limit_us * u64::from(clock) / 1_000_000).max(1),
             ),
             clock_hz: clock,
-            entry: case.entry,
+            entry: case.entry.or_else(|| case.mcu_model.contains("esp32s3").then_some(0x4200_0000)),
             uart_rx: case
                 .uart_rx
                 .as_ref()

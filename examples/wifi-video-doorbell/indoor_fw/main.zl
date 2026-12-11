@@ -1,0 +1,71 @@
+// WiFi 双向音视频对讲门铃 · 室内显示终端 IN-01 固件 (ESP32-S3-WROOM-1 N16R8)
+// 引脚严格对应《协议与接口规范》§10.2 与 indoor.zsch.json：
+//   GPIO12/11/10/9/8 = ILI9341 SPI2 (SCK/MOSI/CS/DC/RST)
+//   GPIO7  = TFT_BL_PWM (Q1 2N7002 低边背光驱动)
+//   GPIO2  = BUZZ_PWM (Q2 S8050 低边蜂鸣器驱动，呼叫双音提示)
+// 编译：zl build --target espressif/xtensa-lx7 examples/wifi-video-doorbell/indoor_fw/main.zl
+
+import "espressif/esp32s3" as chip
+
+periph console:  Uart(baud = 115_200) on chip.u0txd
+periph tft_sck:  Gpio.Output on chip.gpio12
+periph tft_mosi: Gpio.Output on chip.gpio11
+periph tft_cs:   Gpio.Output on chip.gpio10
+periph tft_dc:   Gpio.Output on chip.gpio9
+periph tft_rst:  Gpio.Output on chip.gpio8
+periph tft_bl:   Gpio.Output on chip.gpio7
+periph buzzer:   Gpio.Output on chip.gpio2
+
+state IndoorFsm = {
+  booted: u8 = 0,
+  tick:   u8 = 0,
+  phase:  u8 = 0
+}
+
+every 250ms {
+  let b: u8 = state.booted
+  if b == 0u8 {
+    // 复位期间先关闭背光与蜂鸣器，释放 TFT 硬件复位
+    tft_bl.low()
+    buzzer.low()
+    tft_rst.low()
+    tft_rst.high()
+    tft_cs.high()
+    tft_dc.high()
+    console.write("[IN-01] ESP32-S3 BOOT OK\r\n")
+    console.write("[IN-01] ILI9341 320x240 SPI2 READY\r\n")
+    state.booted = 1u8
+  }
+
+  let t: u8 = state.tick
+  let ph: u8 = state.phase
+  let odd: bool = ph == 1u8
+
+  // 1. 呼叫振铃阶段 (tick 1..5)：蜂鸣器双声提示 + 背光全亮
+  let ringing: bool = (t == 1u8) or (t == 3u8) or (t == 5u8)
+  buzzer.set(ringing)
+  if t == 1u8 {
+    console.write("[IN-01] CALL RINGING -> BUZZER ON\r\n")
+  }
+  if t == 6u8 {
+    console.write("[IN-01] CALL ACTIVE -> STREAMING MJPEG\r\n")
+  }
+
+  // 2. 背光控制：呼叫/通话阶段全亮 (tick 1..12)，待机熄灭/调暗
+  let screen_on: bool = (t >= 1u8) and (t <= 12u8)
+  tft_bl.set(screen_on)
+
+  // 3. ILI9341 SPI2 帧缓冲刷新时序 (CS 拉低 → DC/SCK/MOSI 翻转 → CS 拉高)
+  if screen_on {
+    tft_cs.low()
+    tft_dc.set(odd)
+    tft_sck.set(odd)
+    tft_mosi.set(not odd)
+  } else {
+    tft_cs.high()
+    tft_sck.low()
+  }
+
+  state.phase = if ph == 0u8 { 1u8 } else { 0u8 }
+  state.tick = if t >= 15u8 { 0u8 } else { t +% 1u8 }
+}
