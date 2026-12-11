@@ -279,7 +279,7 @@ pub fn build_base_prims(inp: &PrimsInput<'_>) -> Vec<Prim> {
     // 远程标签接线旗标（KiCad / 嘉立创风格尖头网络端口标记）
     if !scene.label_nets.is_empty() {
         let fz = zoom.clamp(0.45, 2.5);
-        for (net, tip, dir) in crate::model::routing::remote_port_stubs(scene, lib) {
+        for (_pin_ref, net, tip, dir) in crate::model::routing::remote_port_stubs(scene, lib) {
             let sp = w2s(tip);
             let col = net_color(&net);
             let mut fill = rgb(t::BG0());

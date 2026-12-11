@@ -584,6 +584,76 @@ impl Editor {
                         this.delete_selected_text(cx);
                     }));
             }
+            None if self.selected.is_empty() && self.selected_nets.len() == 1 => {
+                let net = self.selected_nets[0].clone();
+                let editing = self.editing_field.as_ref() == Some(&crate::app::editor::EditField::NetName(net.clone()));
+                let disp_name = if editing { format!("{}│", self.edit_buffer) } else { net.clone() };
+                let is_remote = self.scene.label_nets.contains(&net);
+                let probed = self.probes.iter().any(|p| p == &net);
+                let refs = self.scene.nets.get(&net).cloned().unwrap_or_default();
+                let net_for_edit = net.clone();
+                let net_for_mode = net.clone();
+                let net_for_probe = net.clone();
+                let mut pin_list = div().flex().flex_col().gap(px(2.0));
+                for r in refs.iter().take(12) {
+                    pin_list = pin_list.child(
+                        div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT2())).child(r.clone()),
+                    );
+                }
+                body = body
+                    .child(div().text_size(px(t::fs(t::FS_MD))).text_color(rgb(t::TEXT())).child(self.t("网络属性")))
+                    .child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT3())).child(self.t("按 E 或点击下方输入框无痕重命名")))
+                    .child(div().h(px(1.0)).bg(rgb(t::LINE())).my_1())
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap_1()
+                            .child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT2())).child(self.t("网络名称")))
+                            .child(
+                                div()
+                                    .w_full()
+                                    .px_2()
+                                    .py(px(5.0))
+                                    .rounded(px(t::R_SM))
+                                    .bg(rgb(t::BG0()))
+                                    .border_1()
+                                    .border_color(rgb(if editing { t::ACCENT() } else { t::LINE() }))
+                                    .text_size(px(t::fs(t::FS_SM)))
+                                    .text_color(rgb(t::TEXT()))
+                                    .cursor_text()
+                                    .on_mouse_down(
+                                        MouseButton::Left,
+                                        cx.listener(move |this, _ev: &MouseDownEvent, window, cx| {
+                                            cx.stop_propagation();
+                                            this.begin_field_edit(
+                                                crate::app::editor::EditField::NetName(net_for_edit.clone()),
+                                                net_for_edit.clone(),
+                                                window,
+                                                cx,
+                                            );
+                                        }),
+                                    )
+                                    .child(disp_name),
+                            ),
+                    )
+                    .child(div().h(px(1.0)).bg(rgb(t::LINE())).my_1())
+                    .child(self.action_button(
+                        if is_remote { self.t("切换为实体走线") } else { self.t("切换为远程标签接线") },
+                        None,
+                        cx,
+                        move |this, cx| this.toggle_net_label_mode(&net_for_mode, cx),
+                    ))
+                    .child(self.action_button(
+                        if probed { self.t("移除探针") } else { self.t("添加仿真探针") },
+                        None,
+                        cx,
+                        move |this, cx| this.toggle_probe(&net_for_probe, cx),
+                    ))
+                    .child(div().h(px(1.0)).bg(rgb(t::LINE())).my_1())
+                    .child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT2())).child(self.t("连接引脚")))
+                    .child(pin_list);
+            }
             None => {
                 let n = self.selected.len();
                 let issues = self.erc_issues();

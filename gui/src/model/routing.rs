@@ -613,17 +613,18 @@ pub fn scene_segments(scene: &crate::model::Scene, lib: &crate::model::Library) 
         &pin_dirs,
         &scene.wire_45,
         &scene.label_nets,
+        &scene.net_port_pos,
     );
     out
 }
 
-/// 远程标签接线（`scene.label_nets`）每个引脚的短线桩外端坐标与外法线方向 `(net, tip_world, dir)`。
+/// 远程标签接线（`scene.label_nets`）每个引脚的短线桩外端坐标与外法线方向 `(pin_ref, net, tip_world, dir)`。
 pub const REMOTE_STUB_LEN: f32 = 20.0;
 
 pub fn remote_port_stubs(
     scene: &crate::model::Scene,
     lib: &crate::model::Library,
-) -> Vec<(String, (f32, f32), (f32, f32))> {
+) -> Vec<(String, String, (f32, f32), (f32, f32))> {
     if scene.label_nets.is_empty() {
         return Vec::new();
     }
@@ -648,8 +649,25 @@ pub fn remote_port_stubs(
         }
         for r in refs {
             if let Some(&(pos, dir)) = pins.get(r) {
-                let tip = (pos.0 + dir.0 * REMOTE_STUB_LEN, pos.1 + dir.1 * REMOTE_STUB_LEN);
-                out.push((net.clone(), tip, dir));
+                let tip = scene
+                    .net_port_pos
+                    .get(r)
+                    .copied()
+                    .unwrap_or((pos.0 + dir.0 * REMOTE_STUB_LEN, pos.1 + dir.1 * REMOTE_STUB_LEN));
+                let eff_dir = if let Some(&custom) = scene.net_port_pos.get(r) {
+                    let dx = custom.0 - pos.0;
+                    let dy = custom.1 - pos.1;
+                    if dx.abs() < 1.0 && dy.abs() < 1.0 {
+                        dir
+                    } else if dx.abs() >= dy.abs() {
+                        (if dx >= 0.0 { 1.0 } else { -1.0 }, 0.0)
+                    } else {
+                        (0.0, if dy >= 0.0 { 1.0 } else { -1.0 })
+                    }
+                } else {
+                    dir
+                };
+                out.push((r.clone(), net.clone(), tip, eff_dir));
             }
         }
     }
@@ -698,6 +716,7 @@ pub fn scene_segments_partial(
         &pin_dirs,
         &scene.wire_45,
         &scene.label_nets,
+        &scene.net_port_pos,
     );
     out
 }
@@ -714,7 +733,8 @@ pub fn all_segments(
 ) -> Vec<Seg> {
     let mut out = Vec::new();
     let empty = std::collections::BTreeSet::new();
-    all_segments_into(&mut out, nets, routes, trunks, obstacles, pins, pin_dirs, diagonal_nets, &empty);
+    let empty_pos = BTreeMap::new();
+    all_segments_into(&mut out, nets, routes, trunks, obstacles, pins, pin_dirs, diagonal_nets, &empty, &empty_pos);
     out
 }
 
@@ -729,16 +749,30 @@ fn all_segments_into(
     pin_dirs: &BTreeMap<String, (f32, f32)>,
     diagonal_nets: &std::collections::BTreeSet<String>,
     label_nets: &std::collections::BTreeSet<String>,
+    net_port_pos: &BTreeMap<String, (f32, f32)>,
 ) {
     let index = ObstacleIndex::new(obstacles);
     for (net, refs) in nets {
         if label_nets.contains(net) {
-            // 远程标签接线（模块化原理图）：在每个引脚向外拉出 1U 短线桩，端点挂同名网络旗标
+            // 远程标签接线（模块化原理图）：在每个引脚向外拉出短线桩（支持用户拖拽偏移）
             for r in refs {
                 let Some(&a) = pins.get(r) else { continue };
                 let dir = pin_dirs.get(r).copied().unwrap_or((1.0, 0.0));
-                let b = (a.0 + dir.0 * REMOTE_STUB_LEN, a.1 + dir.1 * REMOTE_STUB_LEN);
-                out.push(Seg { net: net.clone(), a, b });
+                let b = net_port_pos
+                    .get(r)
+                    .copied()
+                    .unwrap_or((a.0 + dir.0 * REMOTE_STUB_LEN, a.1 + dir.1 * REMOTE_STUB_LEN));
+                if (a.0 - b.0).abs() < 0.5 || (a.1 - b.1).abs() < 0.5 {
+                    out.push(Seg { net: net.clone(), a, b });
+                } else if dir.0.abs() >= dir.1.abs() {
+                    let mid = (b.0, a.1);
+                    out.push(Seg { net: net.clone(), a, b: mid });
+                    out.push(Seg { net: net.clone(), a: mid, b });
+                } else {
+                    let mid = (a.0, b.1);
+                    out.push(Seg { net: net.clone(), a, b: mid });
+                    out.push(Seg { net: net.clone(), a: mid, b });
+                }
             }
             continue;
         }

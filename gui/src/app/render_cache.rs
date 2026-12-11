@@ -62,6 +62,12 @@ pub fn scene_signature(scene: &Scene) -> u64 {
     for n in &scene.label_nets {
         n.hash(&mut h);
     }
+    scene.net_port_pos.len().hash(&mut h);
+    for (k, p) in &scene.net_port_pos {
+        k.hash(&mut h);
+        p.0.to_bits().hash(&mut h);
+        p.1.to_bits().hash(&mut h);
+    }
     scene.net_labels.len().hash(&mut h);
     for l in &scene.net_labels {
         l.net.hash(&mut h);
@@ -184,6 +190,7 @@ mod tests {
             sim_duration_ms: None,
             sim_step_us: None,
             label_nets: Default::default(),
+            net_port_pos: Default::default(),
             net_label_pos: Default::default(),
             texts: Default::default(),
         }

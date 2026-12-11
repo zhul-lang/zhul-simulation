@@ -213,7 +213,7 @@ pub fn export_kicad_sch(scene: &Scene, lib: &Library) -> String {
             ));
         }
     }
-    for (i, (net, tip, dir)) in crate::model::routing::remote_port_stubs(scene, lib).iter().enumerate() {
+    for (i, (_pin_ref, net, tip, dir)) in crate::model::routing::remote_port_stubs(scene, lib).iter().enumerate() {
         let lx = px_to_mm(tip.0);
         let ly = px_to_mm(tip.1);
         let rot = if dir.0 > 0.5 { 0 } else if dir.0 < -0.5 { 180 } else if dir.1 < -0.5 { 90 } else { 270 };

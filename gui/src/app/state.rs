@@ -27,6 +27,19 @@ pub(crate) fn rename_net_in(scene: &mut Scene, from: &str, to: &str) {
     if let Some(t) = scene.net_trunks.remove(from) {
         scene.net_trunks.insert(to.to_string(), t);
     }
+    if scene.label_nets.remove(from) {
+        scene.label_nets.insert(to.to_string());
+    }
+    if let Some(p) = scene.net_label_pos.remove(from) {
+        scene.net_label_pos.insert(to.to_string(), p);
+    }
+    for el in scene.elements.iter_mut() {
+        for v in el.pins.values_mut() {
+            if v == from {
+                *v = to.to_string();
+            }
+        }
+    }
     for l in scene.net_labels.iter_mut() {
         if l.net == from {
             l.net = to.to_string();

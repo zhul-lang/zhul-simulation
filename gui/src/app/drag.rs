@@ -157,6 +157,19 @@ impl Editor {
                 self.drag_session = Some(DragSession::Label(ld));
                 true
             }
+            Some(DragSession::RemotePort(mut rp)) => {
+                if rp.started || past_deadzone(s, rp.press) {
+                    rp.started = true;
+                    let dx = (s.0 - rp.press.0) / self.zoom;
+                    let dy = (s.1 - rp.press.1) / self.zoom;
+                    let nx = self.snap(rp.origin.0 + dx);
+                    let ny = self.snap(rp.origin.1 + dy);
+                    self.scene.net_port_pos.insert(rp.pin_ref.clone(), (nx, ny));
+                    *self.seg_cache.borrow_mut() = None;
+                }
+                self.drag_session = Some(DragSession::RemotePort(rp));
+                true
+            }
             Some(DragSession::Text(mut td)) => {
                 if td.started || past_deadzone(s, td.press) {
                     td.started = true;
@@ -374,6 +387,18 @@ impl Editor {
                 cx.notify();
                 true
             }
+            Some(DragSession::RemotePort(rp)) => {
+                if rp.started {
+                    let after = self.scene.net_port_pos.get(&rp.pin_ref).copied();
+                    if after != rp.before {
+                        self.dirty = true;
+                        self.status = format!("已移动远程标签 {}", rp.net);
+                        cx.emit(EditorEvent::SceneEdited);
+                    }
+                }
+                cx.notify();
+                true
+            }
             Some(DragSession::Text(td)) => {
                 if td.started {
                     let after = self.scene.texts.clone();
@@ -537,6 +562,17 @@ impl Editor {
                     }
                     None => {
                         self.scene.net_label_pos.remove(&ld.net);
+                    }
+                }
+                true
+            }
+            Some(DragSession::RemotePort(rp)) => {
+                match rp.before {
+                    Some(p) => {
+                        self.scene.net_port_pos.insert(rp.pin_ref, p);
+                    }
+                    None => {
+                        self.scene.net_port_pos.remove(&rp.pin_ref);
                     }
                 }
                 true

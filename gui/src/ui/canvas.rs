@@ -227,37 +227,6 @@ impl Editor {
                 push_lbl((p.0, p.1 - 10.0, txt, color, t::FS_XS, hl || l.kind.is_global(), None), true);
             }
         }
-        // 远程标签接线端口旗标文字（与 prim.rs 尖头旗标几何完全同步；点击任一旗标可选中整网）
-        if !self.scene.label_nets.is_empty() {
-            let fz = self.zoom.clamp(0.45, 2.5);
-            let font_sz = (t::FS_XS - 1.5).max(8.0) * fz;
-            for (net, tip, dir) in crate::model::routing::remote_port_stubs(&self.scene, &self.lib) {
-                if !vis((tip.0 - 40.0, tip.1 - 20.0, tip.0 + 40.0, tip.1 + 20.0)) {
-                    continue;
-                }
-                let sp = rel(self.w2s(tip));
-                let fw = (net.chars().count() as f32 * 6.2 + 12.0).max(26.0) * fz;
-                let fh = 13.0 * fz;
-                let pt = 5.5 * fz;
-                let tx = if dir.0 > 0.5 {
-                    sp.0 + pt + 4.0 * fz
-                } else if dir.0 < -0.5 {
-                    sp.0 - pt - fw + 4.0 * fz
-                } else {
-                    sp.0 - fw * 0.5 + 4.0 * fz
-                };
-                let ty = if dir.1 < -0.5 {
-                    sp.1 - pt - fh + 1.5 * fz
-                } else if dir.1 > 0.5 {
-                    sp.1 + pt + 1.5 * fz
-                } else {
-                    sp.1 - font_sz * 0.65
-                };
-                let hl = self.net_highlighted(&net);
-                let color = if hl { t::ACCENT() } else { rgba_u32(net_color(&net)) };
-                push_lbl((tx, ty, net.clone(), color, font_sz, hl, Some(net)), true);
-            }
-        }
         // 标尺刻度：顶部（x）与左侧（y）——强固定在标尺上，绝不参与碰撞推挤
         let mut step = 10.0f32;
         while step * self.zoom < 60.0 {
@@ -391,7 +360,75 @@ impl Editor {
             }
             labels = labels.child(el);
         }
-        // 独立文本标注元素（支持自定义字号 / 加粗 / 颜色 / 边框 / 拖拽移动 / 双击编辑）
+        // 远程标签接线端口旗标（支持直接拖拽移动、单击选中整网 + 右侧属性实时编辑、按 E 无痕就地编辑）
+        if !self.scene.label_nets.is_empty() {
+            let cx0_rp = t::canvas_x();
+            let cy0_rp = t::canvas_y();
+            let fz = self.zoom.clamp(0.45, 2.5);
+            let font_sz = (t::FS_XS - 1.5).max(8.0) * fz;
+            for (pin_ref, net, tip, dir) in crate::model::routing::remote_port_stubs(&self.scene, &self.lib) {
+                let sp = self.w2s(tip);
+                let sx = sp.0 - cx0_rp;
+                let sy = sp.1 - cy0_rp;
+                let editing = self.editing_field.as_ref() == Some(&crate::app::editor::EditField::NetName(net.clone()));
+                let disp = if editing { format!("{}│", self.edit_buffer) } else { net.clone() };
+                let fw = (disp.chars().count() as f32 * 6.2 + 12.0).max(26.0) * fz;
+                let fh = 13.0 * fz;
+                let pt = 5.5 * fz;
+                let tx = if dir.0 > 0.5 {
+                    sx + pt + 4.0 * fz
+                } else if dir.0 < -0.5 {
+                    sx - pt - fw + 4.0 * fz
+                } else {
+                    sx - fw * 0.5 + 4.0 * fz
+                };
+                let ty = if dir.1 < -0.5 {
+                    sy - pt - fh + 1.0 * fz
+                } else if dir.1 > 0.5 {
+                    sy + pt + 1.0 * fz
+                } else {
+                    sy - font_sz * 0.65
+                };
+                let hl = self.net_highlighted(&net) || editing;
+                let color = if hl { t::ACCENT() } else { rgba_u32(net_color(&net)) };
+                let pin_ref2 = pin_ref.clone();
+                let net2 = net.clone();
+                let port_el = div()
+                    .absolute()
+                    .left(px(tx - 2.0))
+                    .top(px(ty - 1.0))
+                    .px(px(2.0))
+                    .text_size(px(font_sz))
+                    .text_color(rgb(color))
+                    .when(editing, |d| d.bg(rgb(t::BG0())).border_1().border_color(rgb(t::ACCENT())).rounded(px(3.0)))
+                    .cursor(gpui_kit::CursorStyle::PointingHand)
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(move |this, ev: &MouseDownEvent, _window, cx| {
+                            let s = (f32::from(ev.position.x), f32::from(ev.position.y));
+                            this.selected.clear();
+                            this.selected_text = None;
+                            this.selected_bus = None;
+                            this.selected_seg = None;
+                            this.selected_nets = vec![net2.clone()];
+                            this.drag_session = Some(DragSession::RemotePort(crate::app::types::RemotePortDrag {
+                                pin_ref: pin_ref2.clone(),
+                                net: net2.clone(),
+                                press: s,
+                                origin: tip,
+                                before: this.scene.net_port_pos.get(&pin_ref2).copied(),
+                                started: false,
+                            }));
+                            this.status = format!("{} {}（拖拽移动 · 按 E 编辑）", this.t("选中网络"), net2);
+                            cx.stop_propagation();
+                            cx.notify();
+                        }),
+                    )
+                    .child(disp);
+                labels = labels.child(port_el);
+            }
+        }
+        // 独立文本标注元素（支持自定义字号 / 加粗 / 颜色 / 边框 / 拖拽移动 / 按 E 或右侧属性无痕编辑）
         let cx0_txt = t::canvas_x();
         let cy0_txt = t::canvas_y();
         for (ti, item) in self.scene.texts.iter().enumerate() {

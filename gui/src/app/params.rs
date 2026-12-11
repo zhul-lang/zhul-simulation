@@ -284,6 +284,23 @@ impl Editor {
                 cx.notify();
                 return;
             }
+            crate::app::editor::EditField::NetName(old) => {
+                let next = raw.trim().to_string();
+                if !next.is_empty() && next != old && !self.scene.nets.contains_key(&next) {
+                    crate::app::state::rename_net_in(&mut self.scene, &old, &next);
+                    for s in self.selected_nets.iter_mut() {
+                        if s == &old {
+                            *s = next.clone();
+                        }
+                    }
+                    self.push_undo(UndoCmd::RenameNet { before: old, after: next.clone() });
+                    self.dirty = true;
+                    self.status = format!("已重命名网络为 {next}");
+                    cx.emit(crate::app::events::EditorEvent::SceneEdited);
+                }
+                cx.notify();
+                return;
+            }
             crate::app::editor::EditField::TextContent(idx) => {
                 if let Some(item) = self.scene.texts.get(idx) {
                     let next = raw.trim().to_string();
@@ -363,7 +380,8 @@ impl Editor {
             | crate::app::editor::EditField::SimStep
             | crate::app::editor::EditField::TextContent(_)
             | crate::app::editor::EditField::TextX(_)
-            | crate::app::editor::EditField::TextY(_) => unreachable!(),
+            | crate::app::editor::EditField::TextY(_)
+            | crate::app::editor::EditField::NetName(_) => unreachable!(),
         }
         cx.notify();
     }

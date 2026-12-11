@@ -445,8 +445,8 @@ impl Editor {
             cx.notify();
             return;
         }
-        // 属性面板数值输入模式：自管输入缓冲（不吃全局快捷键）
-        if self.editing_field.is_some() {
+        // 无痕内联输入模式（数值 / 文本 / 网络名）：自管输入缓冲，不吃全局快捷键
+        if let Some(ref field) = self.editing_field.clone() {
             match k {
                 "enter" => self.commit_field_edit(cx),
                 "escape" => self.cancel_field_edit(cx),
@@ -454,12 +454,24 @@ impl Editor {
                     self.edit_buffer.pop();
                     cx.notify();
                 }
-                _ if !cmd && k.chars().count() == 1 => {
-                    if let Some(ch) = k.chars().next() {
-                        if ch.is_ascii_alphanumeric() || matches!(ch, '.' | '-' | '+' | 'µ' | 'μ') {
-                            self.edit_buffer.push(ch);
-                            cx.notify();
+                _ if !cmd => {
+                    let typed = ev.keystroke.key_char.as_deref().unwrap_or(k);
+                    let accept = match field {
+                        crate::app::editor::EditField::TextContent(_) => {
+                            !typed.is_empty() && typed.chars().all(|c| !c.is_control())
                         }
+                        crate::app::editor::EditField::NetName(_) => {
+                            !typed.is_empty()
+                                && typed.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '+' | '.' | '/'))
+                        }
+                        _ => {
+                            typed.chars().count() == 1
+                                && typed.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '+' | 'µ' | 'μ'))
+                        }
+                    };
+                    if accept {
+                        self.edit_buffer.push_str(typed);
+                        cx.notify();
                     }
                 }
                 _ => {}
@@ -522,6 +534,16 @@ impl Editor {
                 }
             } else {
                 self.delete_selected(cx);
+            }
+        } else if k == "e" && !cmd {
+            // KiCad 风格统一编辑快捷键 E：无痕进入文本或网络名就地编辑
+            if let Some(ti) = self.selected_text {
+                if let Some(item) = self.scene.texts.get(ti) {
+                    let init = item.text.clone();
+                    self.begin_field_edit(crate::app::editor::EditField::TextContent(ti), init, _window, cx);
+                }
+            } else if let Some(net) = self.selected_nets.first().cloned() {
+                self.begin_field_edit(crate::app::editor::EditField::NetName(net.clone()), net, _window, cx);
             }
         } else if k == "t" && !cmd {
             let at = self.hover.unwrap_or_else(|| {

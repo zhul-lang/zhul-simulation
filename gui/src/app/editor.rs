@@ -150,6 +150,7 @@ pub(crate) enum EditField {
     TextContent(usize),
     TextX(usize),
     TextY(usize),
+    NetName(String),
 }
 
 impl gpui_kit::EventEmitter<EditorEvent> for Editor {}
@@ -176,6 +177,7 @@ impl Editor {
                 sim_duration_ms: None,
                 sim_step_us: None,
                 label_nets: Default::default(),
+                net_port_pos: Default::default(),
                 net_label_pos: Default::default(),
                 texts: Default::default(),
             }

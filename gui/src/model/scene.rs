@@ -35,6 +35,9 @@ pub struct Scene {
     /// 远程标签接线模式（模块化原理图）：这些网不拉跨区长线，而在每个引脚端拉出短线桩并挂同名网络旗标。
     #[serde(default, skip_serializing_if = "std::collections::BTreeSet::is_empty")]
     pub label_nets: std::collections::BTreeSet<String>,
+    /// 远程标签接线端口的自定义世界坐标（key 为 `"U1.GPIO45"`；用户拖拽旗标后持久化）。
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub net_port_pos: BTreeMap<String, (f32, f32)>,
     /// 用户沿导线手动拖动后的网名标签位置（世界坐标，渲染时自动吸附到所属网的最近线段上）。
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub net_label_pos: BTreeMap<String, (f32, f32)>,
@@ -141,12 +144,8 @@ impl Element {
     /// 引脚"向外"方向（世界坐标单位向量）：用于连线从引脚垂直引出的小尾巴。
     pub fn pin_dir(&self, sym: &Symbol, pin_id: &str) -> Option<(f32, f32)> {
         let pin = sym.pins.iter().find(|p| p.id == pin_id)?;
-        let (x, y) = pin.at;
-        let mut d = if x.abs() >= y.abs() {
-            (if x >= 0.0 { 1.0 } else { -1.0 }, 0.0)
-        } else {
-            (0.0, if y >= 0.0 { 1.0 } else { -1.0 })
-        };
+        // 引脚 rotation 指向元件本体内侧，外法线恰好为 (-1, 0) 旋转 pin.rotation
+        let mut d = rotate((-1.0, 0.0), pin.rotation);
         d = rotate(d, self.rotation);
         if self.mirror {
             d.0 = -d.0;

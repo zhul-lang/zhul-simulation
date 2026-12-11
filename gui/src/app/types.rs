@@ -98,8 +98,20 @@ pub enum DragSession {
     Net(NetDrag),
     /// 网名标签沿所属导线滑动（标签始终吸附在线上）
     Label(LabelDrag),
+    /// 远程标签接线端口旗标拖动（自由吸附到网格，短线桩正交跟随）
+    RemotePort(RemotePortDrag),
     /// 画布独立文本元素拖动
     Text(TextDrag),
+}
+
+/// 远程标签接线端口旗标拖拽状态。
+pub struct RemotePortDrag {
+    pub pin_ref: String,
+    pub net: String,
+    pub press: (f32, f32),
+    pub origin: (f32, f32),
+    pub before: Option<(f32, f32)>,
+    pub started: bool,
 }
 
 /// 画布独立文本元素拖拽状态。
@@ -125,14 +137,14 @@ impl DragSession {
     pub fn as_element(&self) -> Option<&Drag> {
         match self {
             DragSession::Element(d) => Some(d),
-            DragSession::Net(_) | DragSession::Label(_) | DragSession::Text(_) => None,
+            DragSession::Net(_) | DragSession::Label(_) | DragSession::RemotePort(_) | DragSession::Text(_) => None,
         }
     }
 
     pub fn as_net(&self) -> Option<&NetDrag> {
         match self {
             DragSession::Net(n) => Some(n),
-            DragSession::Element(_) | DragSession::Label(_) | DragSession::Text(_) => None,
+            DragSession::Element(_) | DragSession::Label(_) | DragSession::RemotePort(_) | DragSession::Text(_) => None,
         }
     }
 }
