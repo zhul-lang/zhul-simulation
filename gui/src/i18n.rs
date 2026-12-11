@@ -87,7 +87,7 @@ static EN: &[(&str, &str)] = &[
     ("双击", "double-click"), ("放置总线", "Place bus"), ("删除总线", "Delete bus"),
     ("原理图画布", "Schematic canvas"), ("查找位号 / 网名", "Find refdes / net"), ("探针", "Probe"),
     ("时间轴", "Timeline"), ("滚轮缩放 · Shift+滚轮平移", "Wheel to zoom · Shift+wheel to pan"),
-    ("波形", "Waves"), ("专注", "Zen"), ("专注模式", "Zen Mode"),
+    ("波形", "Waves"), ("专注", "Zen"), ("专注模式", "Zen Mode"), ("固件与仿真", "Firmware & Simulation"),
     ("器件库 ✓", "Library ✓"), ("属性栏", "Inspector"), ("属性栏 ✓", "Inspector ✓"),
     ("时间轴 ✓", "Timeline ✓"), ("重置窗口布局", "Reset Layout"), ("已重置窗口布局", "Window layout reset"),
     // 事件日志 / 命中提示

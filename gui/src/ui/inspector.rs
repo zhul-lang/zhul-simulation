@@ -74,7 +74,10 @@ impl Editor {
                 // 若选中元件是 MCU：提供特定芯片型号切换 + 固件上传（.hex/.bin/.elf）+ 一键运行指令仿真
                 if crate::model::mcu_catalog::is_mcu_component(&el.component) {
                     let cur_spec = crate::model::mcu_catalog::mcu_spec_for(&el.component);
-                    let arch_txt = cur_spec.map(|s| s.arch).unwrap_or("MCU");
+                    let spec_txt = match cur_spec {
+                        Some(s) => format!("{} · {}", s.name, s.arch),
+                        None => "MCU".to_string(),
+                    };
                     let fw_display = el
                         .firmware
                         .as_deref()
@@ -89,33 +92,6 @@ impl Editor {
                         .unwrap_or_else(|| self.t("未加载固件"));
                     let fw_summary = self.firmware_summaries.get(&el.id).cloned();
                     let sim_running = self.sim_running;
-                    let cur_dir = cur_spec.map(|s| s.dir).unwrap_or("");
-                    let mut model_row = div().flex().flex_wrap().gap_1();
-                    for spec in crate::model::mcu_catalog::MCU_SPECS {
-                        let active = spec.dir == cur_dir;
-                        let target_dir = spec.dir;
-                        model_row = model_row.child(
-                            div()
-                                .px_1()
-                                .py(px(2.0))
-                                .rounded(px(t::R_SM))
-                                .bg(rgb(if active { t::ACCENT_SOFT() } else { t::BG0() }))
-                                .border_1()
-                                .border_color(rgb(if active { t::ACCENT() } else { t::LINE() }))
-                                .text_size(px(t::fs(t::FS_XS)))
-                                .text_color(rgb(if active { t::TEXT() } else { t::TEXT2() }))
-                                .cursor(gpui_kit::CursorStyle::PointingHand)
-                                .hover(|s| s.bg(rgb(t::BG3())))
-                                .on_mouse_down(
-                                    MouseButton::Left,
-                                    cx.listener(move |this, _ev: &MouseDownEvent, _w, cx| {
-                                        cx.stop_propagation();
-                                        this.set_mcu_model(idx, target_dir, cx);
-                                    }),
-                                )
-                                .child(spec.name),
-                        );
-                    }
                     let dur_init = crate::app::params::format_time_compact(self.sim_duration_ms * 1000);
                     let dur_editing = self.editing_field.as_ref() == Some(&crate::app::editor::EditField::SimDuration);
                     let dur_disp = if dur_editing { format!("{}│", self.edit_buffer) } else { dur_init.clone() };
@@ -173,9 +149,8 @@ impl Editor {
                         .flex_col()
                         .gap_1()
                         .child(div().h(px(1.0)).bg(rgb(t::LINE())).my_1())
-                        .child(div().text_size(px(t::fs(t::FS_SM))).text_color(rgb(t::TEXT2())).child(self.t("芯片型号与固件")))
-                        .child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT3())).child(arch_txt))
-                        .child(model_row)
+                        .child(div().text_size(px(t::fs(t::FS_SM))).text_color(rgb(t::TEXT2())).child(self.t("固件与仿真")))
+                        .child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT3())).child(spec_txt))
                         .child(
                             div()
                                 .flex()
