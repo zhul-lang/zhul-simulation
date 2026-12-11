@@ -242,9 +242,17 @@ pub fn export_kicad_sch(scene: &Scene, lib: &Library) -> String {
 }
 
 /// 导出为 **立创EDA / EasyEDA 原理图 JSON（`.easyeda.json`）**。
+///
+/// 严格遵循 EasyEDA Standard 原理图格式（嘉立创EDA 专业版可直接导入）：
+/// * 坐标按 `20px (1U) = 10 EasyEDA 单位 (100 mil)` 缩放，引脚与导线端点全部落在标准 100 mil 格点上；
+/// * `LIB` 头与子图元之间必须使用 `#@$` 分隔（否则立创EDA 会把元件识别为空符号 `☒`）；
+/// * 引脚 `P` 采用标准 7 段 `^^` 格式，含引脚线路径、引脚名与引脚号；
+/// * 元件图形同时导出 `R` / `PL` 本体轮廓以及 `T~P`（位号）与 `T~N`（器件值）。
 pub fn export_easyeda_json(scene: &Scene, lib: &Library) -> Result<String, String> {
     let scale = scene.sheet.scale();
     let segs = crate::model::routing::scene_segments(scene, lib);
+    // ZSCH 20px = 1U = 100 mil = 10 EasyEDA 单位
+    let sc = |v: f32| v * 0.5;
     let mut shapes: Vec<String> = Vec::new();
     let mut gid = 100usize;
     let mut next_id = || {
@@ -256,66 +264,137 @@ pub fn export_easyeda_json(scene: &Scene, lib: &Library) -> Result<String, Strin
     for el in &scene.elements {
         let sym = lib.symbol_for(el);
         let mut sub: Vec<String> = Vec::new();
-        let (x0, y0, x1, y1) = el.body_bbox(&sym, scale);
+        let (bx0, by0, bx1, by1) = el.body_bbox(&sym, scale);
+        let (x0, y0, x1, y1) = (sc(bx0), sc(by0), sc(bx1), sc(by1));
+        let (cx, cy) = (sc(el.x), sc(el.y));
+        let val = elem_value_str(el, lib).replace('~', "-").replace('`', "'");
+        let prefix = crate::model::prefix_for(&el.component);
+
+        // 元件本体与符号图形（PL / R）
+        let mut drew_body = false;
+        for g in &sym.graphic {
+            if g.points.len() < 2 {
+                continue;
+            }
+            let mut pts: Vec<String> = g
+                .points
+                .iter()
+                .map(|p| {
+                    let w = el.to_world(*p, scale);
+                    format!("{:.1} {:.1}", sc(w.0), sc(w.1))
+                })
+                .collect();
+            if g.closed {
+                if let Some(first) = pts.first().cloned() {
+                    pts.push(first);
+                }
+            }
+            let fill = if g.closed && matches!(g.layer, crate::model::Layer::Body) {
+                drew_body = true;
+                "#FFFDE7"
+            } else {
+                "none"
+            };
+            sub.push(format!(
+                "PL~{}~#880000~1~0~{fill}~{}~0",
+                pts.join(" "),
+                next_id()
+            ));
+        }
+        if !drew_body {
+            sub.push(format!(
+                "R~{:.1}~{:.1}~0~0~{:.1}~{:.1}~#880000~1~0~#FFFDE7~{}~0~",
+                x0,
+                y0,
+                (x1 - x0).max(10.0),
+                (y1 - y0).max(10.0),
+                next_id()
+            ));
+        }
+
+        // 位号（T~P）与值（T~N）
         sub.push(format!(
-            "R~{:.1}~{:.1}~0~0~{:.1}~{:.1}~#880000~1~0~none~#FFFDE7~{}~0~",
-            x0,
-            y0,
-            (x1 - x0).max(10.0),
-            (y1 - y0).max(10.0),
-            next_id()
-        ));
-        sub.push(format!(
-            "T~P~{:.1}~{:.1}~0~#000080~Arial~9pt~bold~normal~start~{}~0~{}~0~0",
-            el.x,
-            y0 - 8.0,
+            "T~P~{:.1}~{:.1}~0~#000080~Arial~8pt~bold~~~start~{}~0~{}~0~0",
+            cx,
+            y0 - 4.0,
             el.id,
             next_id()
         ));
+        sub.push(format!(
+            "T~N~{:.1}~{:.1}~0~#000080~Arial~7pt~normal~~~start~{}~0~{}~0~0",
+            cx,
+            y1 + 9.0,
+            val,
+            next_id()
+        ));
+
+        // 引脚（标准 7 段 ^^ 格式：端点落在 pin_world，引脚线连到本体边缘）
         for (pi, pin) in sym.pins.iter().enumerate() {
-            if let Some((px, py)) = el.pin_world(&sym, &pin.id, scale) {
-                sub.push(format!(
-                    "P~show~0~{}~{:.1}~{:.1}~0~{}~0^^M {:.1} {:.1} h 0^^#880000^^{}^^#0000FF",
-                    pi + 1,
-                    px,
-                    py,
-                    next_id(),
-                    px,
-                    py,
-                    pin.id
-                ));
-            }
+            let Some((wpx, wpy)) = el.pin_world(&sym, &pin.id, scale) else { continue };
+            let (px, py) = (sc(wpx), sc(wpy));
+            let dir = el.pin_dir(&sym, &pin.id).unwrap_or((1.0, 0.0));
+            let lead = sc(pin.length.max(5.0) * scale);
+            // 从引脚端点向元件本体内部延伸引脚线
+            let (ix, iy) = (px - dir.0 * lead, py - dir.1 * lead);
+            let rot = if dir.0.abs() >= dir.1.abs() {
+                if dir.0 < 0.0 { 180 } else { 0 }
+            } else if dir.1 < 0.0 {
+                270
+            } else {
+                90
+            };
+            let num = pi + 1;
+            let pid_txt = pin.id.replace('~', "-");
+            let (nx, ny) = (ix - dir.0 * 3.0, iy - dir.1 * 3.0);
+            let (bx, by) = ((px + ix) * 0.5, (py + iy) * 0.5 - 2.0);
+            let anchor = if dir.0 < -0.5 { "start" } else if dir.0 > 0.5 { "end" } else { "middle" };
+            sub.push(format!(
+                "P~show~0~{num}~{px:.1}~{py:.1}~{rot}~{}~0^^\
+                 {px:.1}~{py:.1}^^\
+                 M {px:.1} {py:.1} L {ix:.1} {iy:.1}~#880000^^\
+                 1~{nx:.1}~{ny:.1}~0~{pid_txt}~{anchor}~~~#0000FF^^\
+                 0~{bx:.1}~{by:.1}~0~{num}~middle~~~#0000FF^^\
+                 0~{ix:.1}~{iy:.1}^^\
+                 0~M {ix:.1} {iy:.1}",
+                next_id()
+            ));
         }
+
+        let attrs = format!(
+            "package`{}`pre`{}`Contributor`zhul-simulation`Name`{}`",
+            el.component, prefix, val
+        );
         shapes.push(format!(
-            "LIB~{:.1}~{:.1}~package`{}`~{}~0~{}~#@{}" ,
-            el.x,
-            el.y,
-            el.component,
-            el.rotation,
+            "LIB~{cx:.1}~{cy:.1}~{attrs}~0~0~{}~0~~~#@${}",
             next_id(),
             sub.join("#@$")
         ));
     }
 
-    // 2. 导线（W）与网络标签（N）
+    // 2. 导线（W）、接点（J）与网络标签（N）
     let mut labeled: BTreeSet<String> = BTreeSet::new();
+    let mut deg: BTreeMap<(i32, i32), usize> = BTreeMap::new();
     for s in &segs {
+        let (ax, ay, bx, by) = (sc(s.a.0), sc(s.a.1), sc(s.b.0), sc(s.b.1));
         shapes.push(format!(
-            "W~{:.1} {:.1} {:.1} {:.1}~#008800~1~0~none~{}~0",
-            s.a.0,
-            s.a.1,
-            s.b.0,
-            s.b.1,
+            "W~{ax:.1} {ay:.1} {bx:.1} {by:.1}~#008800~1~0~none~{}~0",
             next_id()
         ));
+        *deg.entry((ax.round() as i32, ay.round() as i32)).or_insert(0) += 1;
+        *deg.entry((bx.round() as i32, by.round() as i32)).or_insert(0) += 1;
         if labeled.insert(s.net.clone()) {
             shapes.push(format!(
                 "N~{:.1}~{:.1}~0~#0000FF~{}~{}~start~0~0~Arial~8pt",
-                (s.a.0 + s.b.0) * 0.5,
-                (s.a.1 + s.b.1) * 0.5,
+                (ax + bx) * 0.5,
+                (ay + by) * 0.5,
                 s.net,
                 next_id()
             ));
+        }
+    }
+    for ((jx, jy), count) in deg {
+        if count >= 3 {
+            shapes.push(format!("J~{jx}.0~{jy}.0~2.5~#CC0000~{}~0", next_id()));
         }
     }
 
@@ -325,8 +404,8 @@ pub fn export_easyeda_json(scene: &Scene, lib: &Library) -> Result<String, Strin
         let weight = if t.style.bold { "bold" } else { "normal" };
         shapes.push(format!(
             "T~L~{:.1}~{:.1}~0~{hex}~Arial~{:.0}pt~{weight}~normal~start~{}~0~{}~0~0",
-            t.x,
-            t.y,
+            sc(t.x),
+            sc(t.y),
             t.style.font_size,
             t.text.replace('~', "-"),
             next_id()
@@ -343,9 +422,9 @@ pub fn export_easyeda_json(scene: &Scene, lib: &Library) -> Result<String, Strin
             "y": 0,
             "c_para": {}
         },
-        "canvas": format!("CA~1000~1000~#FFFFFF~yes~#CCCCCC~10~1000~1000~line~10~pixel~5~0~0"),
+        "canvas": "CA~1000~1000~#FFFFFF~yes~#CCCCCC~10~1000~1000~line~10~pixel~5~0~0",
         "shape": shapes,
-        "BBox": { "x": 0, "y": 0, "width": scene.sheet.w, "height": scene.sheet.h }
+        "BBox": { "x": 0, "y": 0, "width": sc(scene.sheet.w), "height": sc(scene.sheet.h) }
     });
     serde_json::to_string_pretty(&doc).map_err(|e| format!("序列化 EasyEDA JSON 失败：{e}"))
 }
@@ -445,7 +524,20 @@ mod tests {
         let easyeda = export_easyeda_json(&scene, &lib).expect("easyeda");
         let parsed: serde_json::Value = serde_json::from_str(&easyeda).expect("valid json");
         assert_eq!(parsed["docType"], "1");
-        assert!(parsed["shape"].as_array().unwrap().len() >= 10);
+        let shapes = parsed["shape"].as_array().unwrap();
+        assert!(shapes.len() >= 10);
+        let libs: Vec<&str> = shapes
+            .iter()
+            .filter_map(|v| v.as_str())
+            .filter(|s| s.starts_with("LIB~"))
+            .collect();
+        assert_eq!(libs.len(), scene.elements.len(), "每个元件都应导出 LIB");
+        for l in &libs {
+            assert!(l.contains("#@$"), "LIB 与子图元必须以 #@$ 分隔：{l}");
+            assert!(l.contains("#@$T~P~"), "LIB 必须包含位号 T~P：{l}");
+            let pin = l.split("#@$").find(|p| p.starts_with("P~show~")).expect("LIB 必须包含引脚 P~show~");
+            assert_eq!(pin.split("^^").count(), 7, "EasyEDA 引脚必须是标准 7 段 ^^ 格式：{pin}");
+        }
 
         let spice = export_spice_netlist(&scene, &lib);
         assert!(spice.contains("V1 V33 0 DC 3.3"));
