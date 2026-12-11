@@ -41,6 +41,9 @@ pub struct Scene {
     /// 子图（层级图纸）
     #[serde(default)]
     pub subsheets: Vec<crate::model::sheet::SheetRef>,
+    /// 独立文本标注元素（可拖拽、可配字号/加粗/颜色/边框）
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub texts: Vec<crate::model::text::TextItem>,
     /// 场景记住的仿真时长（毫秒）与步长（微秒），避免切换/重开项目丢失表单状态。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sim_duration_ms: Option<u64>,

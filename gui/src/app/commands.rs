@@ -29,6 +29,8 @@ pub enum UndoCmd {
     Trunk { net: String, before: Option<crate::engine::Trunk>, after: Option<crate::engine::Trunk> },
     /// 网名标签沿线拖动后的位置（None = 自动布局）。
     LabelPos { net: String, before: Option<(f32, f32)>, after: Option<(f32, f32)> },
+    /// 画布独立文本元素增删改移（整体快照）。
+    Texts { before: Vec<crate::model::TextItem>, after: Vec<crate::model::TextItem> },
     /// 一次交互产生的多个命令（一步撤销，逆序回滚）。
     Group(Vec<UndoCmd>),
     /// 全部手动路由（自动布线命令）。

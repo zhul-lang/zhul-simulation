@@ -84,6 +84,30 @@ impl Editor {
                 return;
             }
         }
+        // 独立文本元素命中：点击选中并可拖拽，双击直接进入文本编辑
+        if let Some(ti) = self.text_at(w) {
+            self.selected.clear();
+            self.selected_nets.clear();
+            self.selected_seg = None;
+            self.selected_bus = None;
+            self.selected_text = Some(ti);
+            if ev.click_count >= 2 {
+                let txt = self.scene.texts[ti].text.clone();
+                self.begin_field_edit(crate::app::editor::EditField::TextContent(ti), txt, window, cx);
+            } else {
+                let item = &self.scene.texts[ti];
+                self.drag_session = Some(DragSession::Text(crate::app::types::TextDrag {
+                    idx: ti,
+                    press: s,
+                    origin: (item.x, item.y),
+                    before: self.scene.texts.clone(),
+                    started: false,
+                }));
+                cx.notify();
+            }
+            return;
+        }
+        self.selected_text = None;
         // 候选命中 → 统一优先级（手柄 > 标签 > 引脚 > 线 > 元件 > 空白）
         let mut pin = self.pin_ref_at(w, 12.0);
         if !mods.alt {
@@ -484,7 +508,9 @@ impl Editor {
         } else if cmd && k == "\\" {
             self.toggle_zen(cx);
         } else if k == "delete" || k == "backspace" {
-            if self.selected_bus.is_some() {
+            if self.selected_text.is_some() {
+                self.delete_selected_text(cx);
+            } else if self.selected_bus.is_some() {
                 self.delete_selected_bus(cx);
             } else if !self.selected_nets.is_empty() {
                 if self.selected_nets.len() == 1 && !m.shift && self.selected_seg.is_some() {
@@ -495,6 +521,11 @@ impl Editor {
             } else {
                 self.delete_selected(cx);
             }
+        } else if k == "t" && !cmd {
+            let at = self.hover.unwrap_or_else(|| {
+                self.s2w((Self::content_x() + t::canvas_w() * 0.5, Self::content_y() + t::canvas_h() * 0.5))
+            });
+            self.add_text_item(at, cx);
         } else if k == "r" && !cmd {
             self.rotate_selected(cx);
         } else if k == "f" && !cmd {

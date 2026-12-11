@@ -157,6 +157,21 @@ impl Editor {
                 self.drag_session = Some(DragSession::Label(ld));
                 true
             }
+            Some(DragSession::Text(mut td)) => {
+                if td.started || past_deadzone(s, td.press) {
+                    td.started = true;
+                    let dx = (s.0 - td.press.0) / self.zoom;
+                    let dy = (s.1 - td.press.1) / self.zoom;
+                    let nx = self.snap(td.origin.0 + dx);
+                    let ny = self.snap(td.origin.1 + dy);
+                    if let Some(item) = self.scene.texts.get_mut(td.idx) {
+                        item.x = nx;
+                        item.y = ny;
+                    }
+                }
+                self.drag_session = Some(DragSession::Text(td));
+                true
+            }
             None => false,
         }
     }
@@ -359,6 +374,18 @@ impl Editor {
                 cx.notify();
                 true
             }
+            Some(DragSession::Text(td)) => {
+                if td.started {
+                    let after = self.scene.texts.clone();
+                    if after != td.before {
+                        self.push_undo(UndoCmd::Texts { before: td.before, after });
+                        self.dirty = true;
+                        cx.emit(EditorEvent::SceneEdited);
+                    }
+                }
+                cx.notify();
+                true
+            }
             None => false,
         }
     }
@@ -512,6 +539,10 @@ impl Editor {
                         self.scene.net_label_pos.remove(&ld.net);
                     }
                 }
+                true
+            }
+            Some(DragSession::Text(td)) => {
+                self.scene.texts = td.before;
                 true
             }
             None => false,

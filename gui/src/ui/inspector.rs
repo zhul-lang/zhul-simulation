@@ -428,6 +428,162 @@ impl Editor {
                             .unwrap_or_else(|| "—".into()),
                     ));
             }
+            None if self.selected_text.and_then(|ti| self.scene.texts.get(ti)).is_some() => {
+                let ti = self.selected_text.unwrap();
+                let item = self.scene.texts[ti].clone();
+                let editing = self.editing_field == Some(crate::app::editor::EditField::TextContent(ti));
+                let txt_disp = if editing { format!("{}│", self.edit_buffer) } else { item.text.clone() };
+                let init_txt = item.text.clone();
+                let mut sz_row = div().flex().flex_wrap().gap_1();
+                for sz in [10.0_f32, 12.0, 14.0, 18.0, 24.0] {
+                    let active = (item.style.font_size - sz).abs() < 0.5;
+                    sz_row = sz_row.child(
+                        div()
+                            .px_2()
+                            .py(px(2.0))
+                            .rounded(px(t::R_SM))
+                            .bg(rgb(if active { t::ACCENT_SOFT() } else { t::BG0() }))
+                            .border_1()
+                            .border_color(rgb(if active { t::ACCENT() } else { t::LINE() }))
+                            .text_size(px(t::fs(t::FS_XS)))
+                            .text_color(rgb(if active { t::TEXT() } else { t::TEXT2() }))
+                            .cursor_pointer()
+                            .on_mouse_down(MouseButton::Left, cx.listener(move |this, _ev: &MouseDownEvent, _w, cx| {
+                                cx.stop_propagation();
+                                this.update_text_style(ti, |s| s.font_size = sz, cx);
+                            }))
+                            .child(format!("{sz:.0}")),
+                    );
+                }
+                let mut col_row = div().flex().items_center().gap_2();
+                let palette: [(Option<u32>, u32); 6] = [
+                    (None, t::TEXT()),
+                    (Some(0x2563eb), 0x2563eb),
+                    (Some(0xdc2626), 0xdc2626),
+                    (Some(0x16a34a), 0x16a34a),
+                    (Some(0xd97706), 0xd97706),
+                    (Some(0x64748b), 0x64748b),
+                ];
+                for (opt_c, swatch) in palette {
+                    let active = item.style.color == opt_c;
+                    col_row = col_row.child(
+                        div()
+                            .w(px(18.0))
+                            .h(px(18.0))
+                            .rounded(px(9.0))
+                            .bg(rgb(swatch))
+                            .border_2()
+                            .border_color(rgb(if active { t::ACCENT() } else { t::LINE() }))
+                            .cursor_pointer()
+                            .on_mouse_down(MouseButton::Left, cx.listener(move |this, _ev: &MouseDownEvent, _w, cx| {
+                                cx.stop_propagation();
+                                this.update_text_style(ti, |s| s.color = opt_c, cx);
+                            })),
+                    );
+                }
+                let bold_on = item.style.bold;
+                let box_on = item.style.boxed;
+                body = body
+                    .child(div().text_size(px(t::fs(t::FS_MD))).text_color(rgb(t::TEXT())).child(format!("{} · {}", self.t("文本元素"), item.id)))
+                    .child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT2())).child(self.t("文本内容")))
+                    .child(
+                        div()
+                            .w_full()
+                            .min_h(px(28.0))
+                            .px_2()
+                            .py_1()
+                            .rounded(px(t::R_SM))
+                            .bg(rgb(t::BG0()))
+                            .border_1()
+                            .border_color(rgb(if editing { t::ACCENT() } else { t::LINE() }))
+                            .text_size(px(t::fs(t::FS_SM)))
+                            .text_color(rgb(t::TEXT()))
+                            .cursor(gpui_kit::CursorStyle::IBeam)
+                            .on_mouse_down(MouseButton::Left, cx.listener(move |this, _ev: &MouseDownEvent, window, cx| {
+                                cx.stop_propagation();
+                                this.begin_field_edit(crate::app::editor::EditField::TextContent(ti), init_txt.clone(), window, cx);
+                            }))
+                            .child(txt_disp),
+                    )
+                    .child(self.editable_stepper(
+                        "X",
+                        format!("{:.0}", item.x),
+                        crate::app::editor::EditField::TextX(ti),
+                        cx,
+                        move |this, d| {
+                            let before = this.scene.texts.clone();
+                            let g = this.grid();
+                            if let Some(t) = this.scene.texts.get_mut(ti) { t.x += d * g; }
+                            let after = this.scene.texts.clone();
+                            this.push_undo(UndoCmd::Texts { before, after });
+                            this.dirty = true;
+                        },
+                    ))
+                    .child(self.editable_stepper(
+                        "Y",
+                        format!("{:.0}", item.y),
+                        crate::app::editor::EditField::TextY(ti),
+                        cx,
+                        move |this, d| {
+                            let before = this.scene.texts.clone();
+                            let g = this.grid();
+                            if let Some(t) = this.scene.texts.get_mut(ti) { t.y += d * g; }
+                            let after = this.scene.texts.clone();
+                            this.push_undo(UndoCmd::Texts { before, after });
+                            this.dirty = true;
+                        },
+                    ))
+                    .child(div().h(px(1.0)).bg(rgb(t::LINE())).my_1())
+                    .child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT2())).child(self.t("字号")))
+                    .child(sz_row)
+                    .child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT2())).child(self.t("样式")))
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap_2()
+                            .child(
+                                div()
+                                    .px_2()
+                                    .py(px(2.0))
+                                    .rounded(px(t::R_SM))
+                                    .bg(rgb(if bold_on { t::ACCENT_SOFT() } else { t::BG0() }))
+                                    .border_1()
+                                    .border_color(rgb(if bold_on { t::ACCENT() } else { t::LINE() }))
+                                    .text_size(px(t::fs(t::FS_XS)))
+                                    .text_color(rgb(if bold_on { t::TEXT() } else { t::TEXT2() }))
+                                    .cursor_pointer()
+                                    .on_mouse_down(MouseButton::Left, cx.listener(move |this, _ev: &MouseDownEvent, _w, cx| {
+                                        cx.stop_propagation();
+                                        this.update_text_style(ti, |s| s.bold = !s.bold, cx);
+                                    }))
+                                    .child(self.t("加粗")),
+                            )
+                            .child(
+                                div()
+                                    .px_2()
+                                    .py(px(2.0))
+                                    .rounded(px(t::R_SM))
+                                    .bg(rgb(if box_on { t::ACCENT_SOFT() } else { t::BG0() }))
+                                    .border_1()
+                                    .border_color(rgb(if box_on { t::ACCENT() } else { t::LINE() }))
+                                    .text_size(px(t::fs(t::FS_XS)))
+                                    .text_color(rgb(if box_on { t::TEXT() } else { t::TEXT2() }))
+                                    .cursor_pointer()
+                                    .on_mouse_down(MouseButton::Left, cx.listener(move |this, _ev: &MouseDownEvent, _w, cx| {
+                                        cx.stop_propagation();
+                                        this.update_text_style(ti, |s| s.boxed = !s.boxed, cx);
+                                    }))
+                                    .child(self.t("边框")),
+                            ),
+                    )
+                    .child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT2())).child(self.t("颜色")))
+                    .child(col_row)
+                    .child(div().h(px(1.0)).bg(rgb(t::LINE())).my_1())
+                    .child(self.action_button(self.t("删除"), Some(gpui_kit::assets::IconName::Trash), cx, |this, cx| {
+                        this.delete_selected_text(cx);
+                    }));
+            }
             None => {
                 let n = self.selected.len();
                 let issues = self.erc_issues();

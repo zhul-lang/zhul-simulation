@@ -16,6 +16,7 @@ use crate::prelude::*;
 
 impl Editor {
     /// 切换选中 MCU 的芯片型号（同步调整场景 `io_v`）。
+    #[allow(dead_code)]
     pub(crate) fn set_mcu_model(&mut self, idx: usize, dir: &str, cx: &mut Context<Self>) {
         let Some(spec) = mcu_spec_for(dir) else { return };
         let Some(el) = self.scene.elements.get_mut(idx) else { return };

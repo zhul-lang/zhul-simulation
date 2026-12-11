@@ -108,6 +108,8 @@ pub struct Editor {
     pub(crate) sheet_stack: Vec<(std::path::PathBuf, Scene)>,
     /// 选中的总线
     pub(crate) selected_bus: Option<usize>,
+    /// 选中的画布独立文本元素
+    pub(crate) selected_text: Option<usize>,
     /// 上次自动保存时间
     pub(crate) last_autosave: Option<std::time::Instant>,
     /// 是否显示网格
@@ -143,6 +145,9 @@ pub(crate) enum EditField {
     Param(usize, String),
     SimDuration,
     SimStep,
+    TextContent(usize),
+    TextX(usize),
+    TextY(usize),
 }
 
 impl gpui_kit::EventEmitter<EditorEvent> for Editor {}
@@ -169,6 +174,7 @@ impl Editor {
                 sim_duration_ms: None,
                 sim_step_us: None,
                 net_label_pos: Default::default(),
+                texts: Default::default(),
             }
         });
         let focus = cx.focus_handle();
@@ -289,6 +295,7 @@ impl Editor {
             sim_step_us: init_step_us,
             sheet_stack: Vec::new(),
             selected_bus: None,
+            selected_text: None,
             last_autosave: None,
             show_grid: std::env::var("ZS_GUI_GRID").map(|v| v != "0").unwrap_or(true),
             lib_drag: None,
@@ -479,6 +486,81 @@ impl Editor {
         self.zen_saved = None;
         self.save_layout_settings();
         self.status = "已重置窗口布局".into();
+        cx.notify();
+    }
+
+    /// 命中画布独立文本元素（返回最上层命中的下标）。
+    pub(crate) fn text_at(&self, w: (f32, f32)) -> Option<usize> {
+        for (i, item) in self.scene.texts.iter().enumerate().rev() {
+            let (x0, y0, x1, y1) = item.bbox();
+            if w.0 >= x0 - 4.0 && w.0 <= x1 + 4.0 && w.1 >= y0 - 4.0 && w.1 <= y1 + 4.0 {
+                return Some(i);
+            }
+        }
+        None
+    }
+
+    /// 在画布指定世界坐标放置一个新的独立文本标注元素并选中。
+    pub(crate) fn add_text_item(&mut self, at: (f32, f32), cx: &mut Context<Self>) {
+        let before = self.scene.texts.clone();
+        let mut n = self.scene.texts.len() + 1;
+        let id = loop {
+            let cand = format!("T{n}");
+            if !self.scene.texts.iter().any(|t| t.id == cand) {
+                break cand;
+            }
+            n += 1;
+        };
+        let item = crate::model::TextItem {
+            id: id.clone(),
+            x: self.snap(at.0),
+            y: self.snap(at.1),
+            text: self.t("文本标注"),
+            style: crate::model::TextStyle::default(),
+        };
+        self.scene.texts.push(item);
+        let idx = self.scene.texts.len() - 1;
+        let after = self.scene.texts.clone();
+        self.push_undo(UndoCmd::Texts { before, after });
+        self.selected.clear();
+        self.selected_nets.clear();
+        self.selected_seg = None;
+        self.selected_bus = None;
+        self.selected_text = Some(idx);
+        self.dirty = true;
+        self.status = format!("已放置文本 {id}");
+        cx.emit(EditorEvent::SceneEdited);
+        cx.notify();
+    }
+
+    /// 删除当前选中的独立文本元素（可撤销）。
+    pub(crate) fn delete_selected_text(&mut self, cx: &mut Context<Self>) {
+        let Some(idx) = self.selected_text.take() else { return };
+        if idx >= self.scene.texts.len() {
+            return;
+        }
+        let before = self.scene.texts.clone();
+        self.scene.texts.remove(idx);
+        let after = self.scene.texts.clone();
+        self.push_undo(UndoCmd::Texts { before, after });
+        self.dirty = true;
+        cx.emit(EditorEvent::SceneEdited);
+        cx.notify();
+    }
+
+    /// 修改独立文本元素的样式（字号 / 加粗 / 边框 / 颜色），支持撤销。
+    pub(crate) fn update_text_style(&mut self, idx: usize, f: impl FnOnce(&mut crate::model::TextStyle), cx: &mut Context<Self>) {
+        if idx >= self.scene.texts.len() {
+            return;
+        }
+        let before = self.scene.texts.clone();
+        f(&mut self.scene.texts[idx].style);
+        let after = self.scene.texts.clone();
+        if before != after {
+            self.push_undo(UndoCmd::Texts { before, after });
+            self.dirty = true;
+            cx.emit(EditorEvent::SceneEdited);
+        }
         cx.notify();
     }
 }

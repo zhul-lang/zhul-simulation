@@ -26,6 +26,13 @@ impl Editor {
 
     fn overlay_labels_impl(&self, cull: bool) -> Vec<OverlayLabel> {
         let mut out: Vec<OverlayLabel> = Vec::new();
+        // 与 `out` 同步：true 表示几何强锚定（元件位号/值、引脚丝印、网名、标尺刻度），绝不被避让算法挤飞或跳动；
+        // false 仅用于浮动电气读数徽章（避免压住元件或网名）。
+        let mut pinned: Vec<bool> = Vec::new();
+        let mut push_lbl = |item: OverlayLabel, is_pinned: bool| {
+            out.push(item);
+            pinned.push(is_pinned);
+        };
         let scale = self.scene.sheet.scale();
         let (cx0, cy0, cw, ch) = (t::canvas_x(), t::canvas_y(), t::canvas_w(), t::canvas_h());
         let rel = |p: (f32, f32)| (p.0 - cx0, p.1 - cy0);
@@ -52,13 +59,13 @@ impl Editor {
             let fz = z.clamp(0.45, 2.5);
             let p = rel(self.w2s(((x0 + x1) / 2.0, y0)));
             let id_half = el.id.chars().count() as f32 * 3.5 * fz;
-            out.push((p.0 - id_half, p.1 - 22.0 * fz, el.id.clone(), t::TEXT(), t::FS_SM * fz, true, None));
+            push_lbl((p.0 - id_half, p.1 - 22.0 * fz, el.id.clone(), t::TEXT(), t::FS_SM * fz, true, None), true);
             if let Some(val_txt) = format_elem_value(el, &self.lib) {
                 let is_mcu = crate::model::mcu_catalog::is_mcu_component(&el.component);
                 let cy = if is_mcu { y1 - 14.0 } else { (y0 + y1) / 2.0 };
                 let pc = rel(self.w2s(((x0 + x1) / 2.0, cy)));
                 let v_half = val_txt.chars().count() as f32 * 3.1 * fz;
-                out.push((pc.0 - v_half, pc.1 - 7.0 * fz, val_txt, t::TEXT2(), t::FS_XS * fz, false, None));
+                push_lbl((pc.0 - v_half, pc.1 - 7.0 * fz, val_txt, t::TEXT2(), t::FS_XS * fz, false, None), true);
             }
             if let Some(v) = values.get(&el.id) {
                 let active = v.1.abs() > 1e-5 || v.2.unwrap_or(0.0) > 0.01;
@@ -74,7 +81,7 @@ impl Editor {
                 };
                 let pb = rel(self.w2s((el.x, y1)));
                 let v_half = txt.chars().count() as f32 * 3.1 * fz;
-                out.push((pb.0 - v_half, pb.1 + 10.0 * fz, txt, color, t::FS_XS * fz, true, None));
+                push_lbl((pb.0 - v_half, pb.1 + 10.0 * fz, txt, color, t::FS_XS * fz, true, None), false);
             }
             // MCU 引脚名称与实时电平（缩放 ≥ 55% 时按左右两侧精准对齐在芯片内侧，缩放过小时自动隐藏防堆叠）
             if crate::model::mcu_catalog::is_mcu_component(&el.component) && z >= 0.55 {
@@ -107,7 +114,7 @@ impl Editor {
                         (body_r - est_w - 6.0 * fz).max(body_l + 6.0 * fz)
                     };
                     let oy = p.1 - font_sz * 0.65;
-                    out.push((ox, oy, label, color, font_sz, reading.is_some(), None));
+                    push_lbl((ox, oy, label, color, font_sz, reading.is_some(), None), true);
                 }
             } else if (el.component.starts_with("ssd1306") || el.component.starts_with("st7789")) && z >= 0.55 {
                 // 显示屏模块引脚名贴底部边框内侧居中对齐（与现实底排排针丝印一致）
@@ -118,7 +125,7 @@ impl Editor {
                     let by = rel(self.w2s((0.0, body_b))).1;
                     let label = pin.id.to_ascii_uppercase();
                     let half = label.chars().count() as f32 * font_sz * 0.28;
-                    out.push((p.0 - half, by - font_sz * 1.45, label, t::TEXT2(), font_sz, false, None));
+                    push_lbl((p.0 - half, by - font_sz * 1.45, label, t::TEXT2(), font_sz, false, None), true);
                 }
             }
         }
@@ -157,7 +164,7 @@ impl Editor {
                 let m = rel(self.w2s(anchor));
                 let fz = self.zoom.clamp(0.45, 2.5);
                 let half_w = (net.chars().count() as f32 * 3.5 + 4.0) * fz;
-                out.push((m.0 - half_w, m.1 - 8.5 * fz, net.clone(), rgba_u32(net_color(net)), t::FS_XS * fz, true, Some(net.clone())));
+                push_lbl((m.0 - half_w, m.1 - 8.5 * fz, net.clone(), rgba_u32(net_color(net)), t::FS_XS * fz, true, Some(net.clone())), true);
             }
         }
         // 子图标签（标题 + 端口名）
@@ -167,12 +174,12 @@ impl Editor {
             }
             let (x0, y0, _x1, _y1) = sh.rect();
             let p = rel(self.w2s((x0, y0)));
-            out.push((p.0 + 8.0, p.1 + 12.0, format!("▣ {}", sh.name), t::TEXT(), t::FS_SM, false, None));
+            push_lbl((p.0 + 8.0, p.1 + 12.0, format!("▣ {}", sh.name), t::TEXT(), t::FS_SM, false, None), true);
             for port in &sh.ports {
                 let pos = sh.port_pos(port);
                 let s0 = rel(self.w2s(pos));
                 let dir = if port.side == crate::model::PortSide::Left { 1.0 } else { -1.0 };
-                out.push((s0.0 + dir * 22.0, s0.1 - 20.0, port.name.clone(), t::TEXT2(), t::FS_XS, false, None));
+                push_lbl((s0.0 + dir * 22.0, s0.1 - 20.0, port.name.clone(), t::TEXT2(), t::FS_XS, false, None), true);
             }
         }
         // 总线标签
@@ -183,7 +190,7 @@ impl Editor {
                     continue;
                 }
                 let mid = rel(self.w2s(c));
-                out.push((mid.0, mid.1 - 24.0, format!("⧉ {}", bus.name), t::ACCENT(), t::FS_XS, true, None));
+                push_lbl((mid.0, mid.1 - 24.0, format!("⧉ {}", bus.name), t::ACCENT(), t::FS_XS, true, None), true);
             }
         }
         // 网络标签（local / global）
@@ -196,10 +203,10 @@ impl Editor {
                 // 联动高亮：标签所属网被选中 → 强调色 + 加粗（与波形行共用 net_highlighted 判定）
                 let hl = self.net_highlighted(&l.net);
                 let color = if hl || l.kind.is_global() { t::ACCENT() } else { t::SIGNAL() };
-                out.push((p.0, p.1 - 10.0, txt, color, t::FS_XS, hl || l.kind.is_global(), None));
+                push_lbl((p.0, p.1 - 10.0, txt, color, t::FS_XS, hl || l.kind.is_global(), None), true);
             }
         }
-        // 标尺刻度：顶部（x）与左侧（y）
+        // 标尺刻度：顶部（x）与左侧（y）——强固定在标尺上，绝不参与碰撞推挤
         let mut step = 10.0f32;
         while step * self.zoom < 60.0 {
             step *= 2.0;
@@ -211,7 +218,7 @@ impl Editor {
         let mut v = (w0 / step).floor() * step;
         while v < w1 {
             let sx = ox + (v - self.cam.0) * self.zoom;
-            out.push((sx + 3.0 - cx0, t::RULER - 5.0, format!("{v:.0}"), t::TEXT3(), t::FS_XS, false, None));
+            push_lbl((sx + 3.0 - cx0, t::RULER - 5.0, format!("{v:.0}"), t::TEXT3(), t::FS_XS, false, None), true);
             v += step;
         }
         let h0 = (cy0 - oy) / self.zoom + self.cam.1;
@@ -219,13 +226,12 @@ impl Editor {
         let mut v = (h0 / step).floor() * step;
         while v < h1 {
             let sy = oy + (v - self.cam.1) * self.zoom;
-            out.push((2.0, sy + 10.0 - cy0, format!("{v:.0}"), t::TEXT3(), t::FS_XS, false, None));
+            push_lbl((2.0, sy + 10.0 - cy0, format!("{v:.0}"), t::TEXT3(), t::FS_XS, false, None), true);
             v += step;
         }
-        // 文字避让：网名标签固定（可点击/命中按其位置），其余与已放置文字相交时错开（纯几何，render/label_layout.rs）
+        // 仅对浮动读数徽章做温和避让；元件位号/参数值/引脚名/网名/标尺刻度全部强锚定不跳动
         let boxes: Vec<_> = out.iter().map(|(x, y, txt, ..)| crate::render::label_layout::text_box(*x, *y, txt)).collect();
-        let fixed: Vec<bool> = out.iter().map(|l| l.6.is_some()).collect();
-        for (l, d) in out.iter_mut().zip(crate::render::label_layout::resolve(&boxes, &fixed)) {
+        for (l, d) in out.iter_mut().zip(crate::render::label_layout::resolve(&boxes, &pinned)) {
             l.0 += d.0;
             l.1 += d.1;
         }
@@ -243,7 +249,7 @@ impl Editor {
     pub fn canvas_area(&mut self, cx: &mut Context<Self>) -> impl IntoElement {
         // 文本叠加层（相对画布容器；扣掉画布原点）
         let mut labels = div().absolute().left(px(0.)).top(px(0.)).size_full();
-        let mut legend = div().absolute().left(px(t::CANVAS_W - 250.0)).top(px(t::RULER + 6.0)).flex().items_center().gap_3();
+        let mut legend = div().absolute().right(px(12.0)).top(px(t::RULER + 6.0)).flex().items_center().gap_3();
         for (label, color) in [("电源", t::POWER()), ("地", t::GROUND()), ("信号", t::SIGNAL()), ("LED", t::LED())] {
             let label = self.t(label);
             legend = legend.child(
@@ -332,6 +338,40 @@ impl Editor {
                     );
             }
             labels = labels.child(el);
+        }
+        // 独立文本标注元素（支持自定义字号 / 加粗 / 颜色 / 边框 / 拖拽移动 / 双击编辑）
+        let cx0_txt = t::canvas_x();
+        let cy0_txt = t::canvas_y();
+        for (ti, item) in self.scene.texts.iter().enumerate() {
+            let sp = self.w2s((item.x, item.y));
+            let lx = sp.0 - cx0_txt;
+            let ly = sp.1 - cy0_txt;
+            let selected = self.selected_text == Some(ti);
+            let editing = self.editing_field == Some(crate::app::editor::EditField::TextContent(ti));
+            let disp = if editing { format!("{}│", self.edit_buffer) } else { item.text.clone() };
+            let fz = (item.style.font_size * self.zoom).clamp(8.0, 56.0);
+            let col = item.style.color.unwrap_or_else(t::TEXT);
+            let mut node = div()
+                .absolute()
+                .left(px(lx))
+                .top(px(ly))
+                .px(px(if item.style.boxed || selected { 6.0 } else { 2.0 }))
+                .py(px(if item.style.boxed || selected { 3.0 } else { 1.0 }))
+                .rounded(px(t::R_SM))
+                .text_size(px(fz))
+                .text_color(rgb(col))
+                .when(item.style.bold, |d| d.font_weight(gpui_kit::FontWeight::BOLD))
+                .when(item.style.boxed, |d| {
+                    d.bg(rgb(t::BG1())).border_1().border_color(rgb(t::LINE2()))
+                })
+                .when(selected, |d| {
+                    d.bg(rgb(t::BG1())).border_1().border_color(rgb(t::ACCENT()))
+                })
+                .child(disp);
+            if editing {
+                node = node.border_color(rgb(t::ACCENT()));
+            }
+            labels = labels.child(node);
         }
         let (rubber, ghost) = self.drag_session.as_ref().and_then(DragSession::as_element).map_or((None, Vec::new()), |d| {
             let widest = self.hover.unwrap_or((0.0, 0.0));

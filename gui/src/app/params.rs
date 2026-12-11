@@ -284,6 +284,43 @@ impl Editor {
                 cx.notify();
                 return;
             }
+            crate::app::editor::EditField::TextContent(idx) => {
+                if let Some(item) = self.scene.texts.get(idx) {
+                    let next = raw.trim().to_string();
+                    if !next.is_empty() && next != item.text {
+                        let before = self.scene.texts.clone();
+                        self.scene.texts[idx].text = next;
+                        let after = self.scene.texts.clone();
+                        self.push_undo(UndoCmd::Texts { before, after });
+                        self.dirty = true;
+                        cx.emit(crate::app::events::EditorEvent::SceneEdited);
+                    }
+                }
+                cx.notify();
+                return;
+            }
+            crate::app::editor::EditField::TextX(idx) | crate::app::editor::EditField::TextY(idx) => {
+                if let Some(v) = parse_engineering_value(&raw) {
+                    if idx < self.scene.texts.len() {
+                        let before = self.scene.texts.clone();
+                        if matches!(field, crate::app::editor::EditField::TextX(_)) {
+                            self.scene.texts[idx].x = self.snap(v as f32);
+                        } else {
+                            self.scene.texts[idx].y = self.snap(v as f32);
+                        }
+                        let after = self.scene.texts.clone();
+                        if before != after {
+                            self.push_undo(UndoCmd::Texts { before, after });
+                            self.dirty = true;
+                            cx.emit(crate::app::events::EditorEvent::SceneEdited);
+                        }
+                    }
+                } else {
+                    self.status = format!("无效数值：{raw}");
+                }
+                cx.notify();
+                return;
+            }
             _ => {}
         }
         let Some(val) = parse_engineering_value(&raw) else {
@@ -322,7 +359,11 @@ impl Editor {
                 self.set_element_param(idx, &key, val);
                 cx.emit(crate::app::events::EditorEvent::SceneEdited);
             }
-            crate::app::editor::EditField::SimDuration | crate::app::editor::EditField::SimStep => unreachable!(),
+            crate::app::editor::EditField::SimDuration
+            | crate::app::editor::EditField::SimStep
+            | crate::app::editor::EditField::TextContent(_)
+            | crate::app::editor::EditField::TextX(_)
+            | crate::app::editor::EditField::TextY(_) => unreachable!(),
         }
         cx.notify();
     }

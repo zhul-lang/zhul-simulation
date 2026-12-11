@@ -25,6 +25,12 @@ impl Editor {
                     .child(self.tool_button(self.t("放置"), gpui_kit::assets::IconName::Plus, Tool::Place, cx))
                     .child(self.tool_button(self.t("连线"), gpui_kit::assets::IconName::Cable, Tool::Wire, cx))
                     .child(self.tool_button(self.t("平移"), gpui_kit::assets::IconName::Move, Tool::Pan, cx))
+                    .child(self.action_button(self.t("文本"), Some(gpui_kit::assets::IconName::FileText), cx, |this, cx| {
+                        let at = this.hover.unwrap_or_else(|| {
+                            this.s2w((Self::content_x() + t::canvas_w() * 0.5, Self::content_y() + t::canvas_h() * 0.5))
+                        });
+                        this.add_text_item(at, cx);
+                    }))
                     .child(div().w(px(1.0)).h(px(18.0)).bg(rgb(t::LINE2())).mx_1())
                     .child(self.action_button(self.t("撤销"), Some(gpui_kit::assets::IconName::Undo2), cx, |this, cx| this.undo(cx)))
                     .child(self.action_button(self.t("重做"), Some(gpui_kit::assets::IconName::Redo2), cx, |this, cx| this.redo(cx)))

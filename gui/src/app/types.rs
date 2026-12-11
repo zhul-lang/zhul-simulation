@@ -98,6 +98,17 @@ pub enum DragSession {
     Net(NetDrag),
     /// 网名标签沿所属导线滑动（标签始终吸附在线上）
     Label(LabelDrag),
+    /// 画布独立文本元素拖动
+    Text(TextDrag),
+}
+
+/// 画布独立文本元素拖拽状态。
+pub struct TextDrag {
+    pub idx: usize,
+    pub press: (f32, f32),
+    pub origin: (f32, f32),
+    pub before: Vec<crate::model::TextItem>,
+    pub started: bool,
 }
 
 /// 网名标签拖拽状态。
@@ -114,14 +125,14 @@ impl DragSession {
     pub fn as_element(&self) -> Option<&Drag> {
         match self {
             DragSession::Element(d) => Some(d),
-            DragSession::Net(_) | DragSession::Label(_) => None,
+            DragSession::Net(_) | DragSession::Label(_) | DragSession::Text(_) => None,
         }
     }
 
     pub fn as_net(&self) -> Option<&NetDrag> {
         match self {
             DragSession::Net(n) => Some(n),
-            DragSession::Element(_) | DragSession::Label(_) => None,
+            DragSession::Element(_) | DragSession::Label(_) | DragSession::Text(_) => None,
         }
     }
 }

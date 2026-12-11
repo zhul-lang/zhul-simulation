@@ -120,6 +120,7 @@ mod tests {
             sim_duration_ms: None,
             sim_step_us: None,
             net_label_pos: Default::default(),
+            texts: Default::default(),
         };
         scene.nets.insert("V33".into(), vec!["R1.a".into()]);
         scene

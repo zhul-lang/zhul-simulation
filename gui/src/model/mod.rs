@@ -18,6 +18,7 @@ pub mod shortcuts;
 pub mod library;
 pub mod mcu_catalog;
 pub mod scene;
+pub mod text;
 pub mod trace;
 pub mod znet;
 
@@ -33,6 +34,7 @@ pub use library::{Layer, Library};
 #[allow(unused_imports)]
 pub use library::Symbol;
 pub use scene::{rotate, Element, Scene};
+pub use text::{TextItem, TextStyle};
 #[allow(unused_imports)]
 pub use scene::Sheet;
 pub use trace::{CircuitTrace, Sample};

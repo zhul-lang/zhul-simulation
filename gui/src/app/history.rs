@@ -92,6 +92,7 @@ impl Editor {
                     self.scene.net_label_pos.remove(net);
                 }
             },
+            UndoCmd::Texts { before, after } => self.scene.texts = pick(forward, before, after).clone(),
             UndoCmd::Mirror { idx, from, to } => {
                 let m = pick(forward, from, to);
                 for (k, i) in idx.iter().enumerate() {

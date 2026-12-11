@@ -88,6 +88,8 @@ static EN: &[(&str, &str)] = &[
     ("原理图画布", "Schematic canvas"), ("查找位号 / 网名", "Find refdes / net"), ("探针", "Probe"),
     ("时间轴", "Timeline"), ("滚轮缩放 · Shift+滚轮平移", "Wheel to zoom · Shift+wheel to pan"),
     ("波形", "Waves"), ("专注", "Zen"), ("专注模式", "Zen Mode"), ("固件与仿真", "Firmware & Simulation"),
+    ("文本", "Text"), ("文本标注", "Text Note"), ("文本元素", "Text Element"), ("文本内容", "Content"),
+    ("样式", "Style"), ("加粗", "Bold"), ("边框", "Box"), ("颜色", "Color"), ("已放置文本 ", "Placed text "),
     ("器件库 ✓", "Library ✓"), ("属性栏", "Inspector"), ("属性栏 ✓", "Inspector ✓"),
     ("时间轴 ✓", "Timeline ✓"), ("重置窗口布局", "Reset Layout"), ("已重置窗口布局", "Window layout reset"),
     // 事件日志 / 命中提示
@@ -299,6 +301,7 @@ pub const MESSAGE_PHRASES: &[(&str, &str)] = &[
     ("网名 ", "Net name "),
     ("无问题", "No issues"),
     ("已放置总线 ", "Placed bus "),
+    ("已放置文本 ", "Placed text "),
     ("已删除总线 ", "Deleted bus "),
     ("已放置网络标签 ", "Placed net label "),
     ("{} 项", "{} item(s)"),
