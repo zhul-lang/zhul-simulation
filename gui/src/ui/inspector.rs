@@ -237,24 +237,65 @@ impl Editor {
                                         .px_2()
                                         .py_1()
                                         .rounded(px(t::R_SM))
-                                        .bg(rgb(t::ACCENT_SOFT()))
+                                        .bg(rgb(if sim_running { t::BG0() } else { t::ACCENT_SOFT() }))
                                         .border_1()
-                                        .border_color(rgb(t::ACCENT()))
+                                        .border_color(rgb(if sim_running { t::POWER() } else { t::ACCENT() }))
                                         .text_size(px(t::fs(t::FS_XS)))
-                                        .text_color(rgb(t::TEXT()))
+                                        .text_color(rgb(if sim_running { t::POWER() } else { t::TEXT() }))
                                         .cursor(gpui_kit::CursorStyle::PointingHand)
                                         .hover(|s| s.bg(rgb(t::BG3())))
                                         .on_mouse_down(
                                             MouseButton::Left,
                                             cx.listener(move |this, _ev: &MouseDownEvent, _w, cx| {
                                                 cx.stop_propagation();
-                                                this.run_mcu_firmware(idx, cx);
+                                                if this.sim_running {
+                                                    this.stop_mcu_firmware(cx);
+                                                } else {
+                                                    this.run_mcu_firmware(idx, cx);
+                                                }
                                             }),
                                         )
-                                        .child(self.t(if sim_running { "仿真中…" } else { "运行仿真" })),
+                                        .child(self.t(if sim_running { "停止" } else { "运行仿真" })),
                                 ),
                         );
-                    if let Some(summary) = fw_summary {
+                    if let Some((done_us, total_us, insns)) = self.sim_progress {
+                        let ratio = if total_us > 0 { (done_us as f32 / total_us as f32).clamp(0.0, 1.0) } else { 0.0 };
+                        let pct = (ratio * 100.0).round() as u32;
+                        let bar_w = 224.0 * ratio;
+                        let done_s = done_us as f64 / 1_000_000.0;
+                        let total_s = total_us as f64 / 1_000_000.0;
+                        let insn_m = insns as f64 / 1_000_000.0;
+                        fw_box = fw_box.child(
+                            div()
+                                .flex()
+                                .flex_col()
+                                .gap_1()
+                                .px_2()
+                                .py_1()
+                                .rounded(px(t::R_SM))
+                                .bg(rgb(t::BG0()))
+                                .border_1()
+                                .border_color(rgb(t::LINE()))
+                                .child(
+                                    div()
+                                        .w(px(224.0))
+                                        .h(px(6.0))
+                                        .rounded(px(3.0))
+                                        .bg(rgb(t::BG3()))
+                                        .child(div().w(px(bar_w.max(3.0))).h(px(6.0)).rounded(px(3.0)).bg(rgb(t::ACCENT()))),
+                                )
+                                .child(
+                                    div()
+                                        .flex()
+                                        .items_center()
+                                        .justify_between()
+                                        .text_size(px(t::fs(t::FS_XS)))
+                                        .text_color(rgb(t::TEXT2()))
+                                        .child(format!("{pct}% · {done_s:.2}s / {total_s:.2}s"))
+                                        .child(format!("{insn_m:.1}M")),
+                                ),
+                        );
+                    } else if let Some(summary) = fw_summary {
                         fw_box = fw_box.child(
                             div()
                                 .px_2()

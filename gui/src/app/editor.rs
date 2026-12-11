@@ -71,6 +71,10 @@ pub struct Editor {
     pub(crate) firmware_summaries: std::collections::BTreeMap<String, String>,
     /// 后台仿真进程是否正在运行
     pub(crate) sim_running: bool,
+    /// 后台仿真实时进度：(已完成虚拟时间 µs, 目标总时长 µs, 已执行指令数)
+    pub(crate) sim_progress: Option<(u64, u64, u64)>,
+    /// 取消当前后台仿真的原子标志
+    pub(crate) sim_cancel: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
     /// 示例下拉菜单开关
     pub(crate) examples_open: bool,
     /// 用户指定的仿真运行总时长（毫秒，默认 1000ms = 1s）
@@ -229,6 +233,8 @@ impl Editor {
             wave_panel: std::env::var("ZS_GUI_WAVES").map(|v| v != "0").unwrap_or(true),
             firmware_summaries: std::collections::BTreeMap::new(),
             sim_running: false,
+            sim_progress: None,
+            sim_cancel: None,
             examples_open: false,
             sim_duration_ms: init_dur_ms,
             sim_step_us: init_step_us,

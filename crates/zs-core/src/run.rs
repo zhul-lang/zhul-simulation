@@ -666,6 +666,9 @@ pub fn run_image_snap(
         })
         .unwrap_or_default();
 
+    // 进度上报：`ZS_PROGRESS=1` 时每 524,288 条指令向 stderr 输出一行 `ZS_PROG <now_us> <limit_us> <insns>`，零开销驱动 GUI 实时进度条
+    let emit_progress = std::env::var_os("ZS_PROGRESS").is_some();
+
     #[allow(unused_assignments)]
     let mut outcome = RunOutcome::Budget;
     loop {
@@ -674,9 +677,13 @@ pub fn run_image_snap(
             break;
         }
         if let Some(limit) = cfg.max_virtual_us {
-            if vt.now_us() > limit {
+            let cur_us = vt.now_us();
+            if cur_us > limit {
                 outcome = RunOutcome::VirtualTimeLimit;
                 break;
+            }
+            if emit_progress && (cpu.instructions & 0x7FFFF) == 0 {
+                eprintln!("ZS_PROG {} {} {}", cur_us, limit, cpu.instructions);
             }
         }
         if !yz_bps.is_empty() {

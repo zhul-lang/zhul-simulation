@@ -4,8 +4,11 @@
 //! 画布上的每一帧电压、电流、LED 亮度与 OLED 表面状态，全部来自当前固件在 `zs` 里的真实执行事件。
 
 use std::collections::BTreeMap;
+use std::io::{BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
 
 use crate::model::mcu_catalog::{is_mcu_component, mcu_spec_for};
 use crate::model::trace::{CircuitTrace, Sample, SurfaceState};
@@ -107,6 +110,17 @@ impl Editor {
         self.roots.join(p)
     }
 
+    /// 立即停止当前后台仿真进程。
+    pub(crate) fn stop_mcu_firmware(&mut self, cx: &mut Context<Self>) {
+        if let Some(flag) = self.sim_cancel.take() {
+            flag.store(true, Ordering::Relaxed);
+        }
+        self.sim_running = false;
+        self.sim_progress = None;
+        self.status = "已停止仿真".into();
+        cx.notify();
+    }
+
     /// 真实执行选中 MCU 上加载的 `.hex`/`.bin`/`.elf` 固件，并把真实 trace 事件驱动到电路求解与外设表面。
     pub(crate) fn run_mcu_firmware(&mut self, idx: usize, cx: &mut Context<Self>) {
         if self.sim_running {
@@ -177,9 +191,17 @@ impl Editor {
         );
         let _ = std::fs::write(&case_path, case_yaml);
 
-        // 先提示用户正在按目标时长仿真，放到后台线程执行，避免 1s / 10s 仿真阻塞界面
+        // 先提示用户正在按目标时长仿真，放到后台线程执行并实时上报进度，支持随时点击「停止」
         let running_msg = format!("正在仿真 {fw_name} ({dur_label})...");
+        let cancel = Arc::new(AtomicBool::new(false));
+        let done_us_atom = Arc::new(AtomicU64::new(0));
+        let insns_atom = Arc::new(AtomicU64::new(0));
+        let finished_atom = Arc::new(AtomicBool::new(false));
+        let result_slot: Arc<Mutex<Option<(Option<String>, Option<String>, u64)>>> = Arc::new(Mutex::new(None));
+
         self.sim_running = true;
+        self.sim_progress = Some((0, dur_us, 0));
+        self.sim_cancel = Some(cancel.clone());
         self.firmware_summaries.insert(el_id.clone(), running_msg.clone());
         self.status = running_msg;
         self.playing = false;
@@ -187,123 +209,212 @@ impl Editor {
 
         let zs_model_owned = zs_model.to_string();
         let trace_file_bg = trace_file.clone();
-        cx.spawn(async move |this, cx| {
-            let (summary, last_err, virtual_us_end) = cx
-                .background_executor()
-                .spawn(async move {
-                    let mut summary: Option<String> = None;
-                    let mut last_err: Option<String> = None;
-                    let mut virtual_us_end: u64 = 0;
+        let cancel_bg = cancel.clone();
+        let done_bg = done_us_atom.clone();
+        let insns_bg = insns_atom.clone();
+        let finished_bg = finished_atom.clone();
+        let result_bg = result_slot.clone();
 
-                    // 1. STM32 / ARMv7-M：严格按用户选中的虚拟时长 `--ticks-us <dur_us>` 停机，
-                    //    `--budget` 按最大周期数 + 1_000_000 设定（指令数 ≤ 周期数恒成立，绝不提前按指令数截断）。
-                    if zs_model_owned.contains("stm32") {
-                        let us_arg = dur_us.to_string();
-                        let cycles_upper = (clock_hz / 1_000_000)
-                            .max(1)
-                            .saturating_mul(dur_us)
-                            .saturating_add(1_000_000);
-                        let budget_arg = cycles_upper.to_string();
-                        match Command::new(&zs_bin)
-                            .args([
-                                "run",
-                                &fw_path.to_string_lossy(),
-                                "--ticks-us",
-                                &us_arg,
-                                "--budget",
-                                &budget_arg,
-                                "--trace",
-                                &trace_file_bg.to_string_lossy(),
-                                "--json",
-                            ])
-                            .output()
-                        {
-                            Ok(out) => {
-                                if let Ok(v) = serde_json::from_slice::<serde_json::Value>(&out.stdout) {
-                                    if let Some(insns) = v.get("instructions").and_then(|x| x.as_u64()) {
-                                        let us = v.get("virtual_us").and_then(|x| x.as_u64()).unwrap_or(0);
-                                        virtual_us_end = us;
-                                        let reason = v.get("reason").and_then(|x| x.as_str()).unwrap_or("ok");
-                                        summary = Some(format!("{insns} 条指令 · {us} µs ({reason})"));
-                                    } else if let Some(msg) = v.get("message").and_then(|x| x.as_str()) {
-                                        last_err = Some(msg.to_string());
+        std::thread::spawn(move || {
+            let mut summary: Option<String> = None;
+            let mut last_err: Option<String> = None;
+            let mut virtual_us_end: u64 = 0;
+
+            let mut cmd = Command::new(&zs_bin);
+            cmd.env("ZS_PROGRESS", "1")
+                .stdout(Stdio::piped())
+                .stderr(Stdio::piped());
+
+            let is_stm32 = zs_model_owned.contains("stm32");
+            if is_stm32 {
+                let us_arg = dur_us.to_string();
+                let cycles_upper = (clock_hz / 1_000_000)
+                    .max(1)
+                    .saturating_mul(dur_us)
+                    .saturating_add(1_000_000);
+                let budget_arg = cycles_upper.to_string();
+                cmd.args([
+                    "run",
+                    &fw_path.to_string_lossy(),
+                    "--ticks-us",
+                    &us_arg,
+                    "--budget",
+                    &budget_arg,
+                    "--trace",
+                    &trace_file_bg.to_string_lossy(),
+                    "--json",
+                ]);
+            } else {
+                cmd.args(["test", &case_path.to_string_lossy(), "--trace-dir", &tmp.to_string_lossy(), "--json"]);
+            }
+
+            match cmd.spawn() {
+                Ok(mut child) => {
+                    let stderr = child.stderr.take();
+                    let stdout = child.stdout.take();
+                    let done_r = done_bg.clone();
+                    let insns_r = insns_bg.clone();
+                    let err_lines: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
+                    let err_lines_r = err_lines.clone();
+                    let stderr_handle = std::thread::spawn(move || {
+                        if let Some(se) = stderr {
+                            for line in BufReader::new(se).lines().map_while(Result::ok) {
+                                if let Some(rest) = line.strip_prefix("ZS_PROG ") {
+                                    let mut it = rest.split_whitespace();
+                                    if let (Some(u), Some(_lim), Some(ins)) = (it.next(), it.next(), it.next()) {
+                                        if let Ok(v) = u.parse::<u64>() {
+                                            done_r.store(v, Ordering::Relaxed);
+                                        }
+                                        if let Ok(v) = ins.parse::<u64>() {
+                                            insns_r.store(v, Ordering::Relaxed);
+                                        }
                                     }
-                                } else {
-                                    let err_txt = String::from_utf8_lossy(&out.stderr).trim().to_string();
-                                    let out_txt = String::from_utf8_lossy(&out.stdout).trim().to_string();
-                                    let raw = if !err_txt.is_empty() { err_txt } else { out_txt };
-                                    if !raw.is_empty() {
-                                        last_err = Some(raw.lines().next().unwrap_or(&raw).to_string());
+                                } else if !line.trim().is_empty() {
+                                    if let Ok(mut g) = err_lines_r.lock() {
+                                        g.push(line);
                                     }
                                 }
-                            }
-                            Err(e) => {
-                                last_err = Some(format!("无法启动 zs ({}): {e}", zs_bin.display()));
                             }
                         }
-                    } else {
-                        // 2. AVR / 8051 / ESP32-S3：通过 `zs test --trace-dir` 按 `virtual_time_limit` 跑真实 ISA 仿真器
-                        match Command::new(&zs_bin)
-                            .args(["test", &case_path.to_string_lossy(), "--trace-dir", &tmp.to_string_lossy(), "--json"])
-                            .output()
-                        {
-                            Ok(out) => {
-                                if let Ok(v) = serde_json::from_slice::<serde_json::Value>(&out.stdout) {
-                                    let row = v.get("cases").and_then(|c| c.as_array()).and_then(|a| a.first()).unwrap_or(&v);
-                                    if let Some(insns) = row.get("instructions").and_then(|x| x.as_u64()) {
-                                        let us = row.get("virtual_us").and_then(|x| x.as_u64()).unwrap_or(0);
-                                        virtual_us_end = us;
-                                        summary = Some(format!("{insns} 条指令 · {us} µs"));
-                                    } else if let Some(msg) = row.get("message").and_then(|x| x.as_str()) {
-                                        last_err = Some(msg.to_string());
-                                    }
+                    });
+                    let stdout_handle = std::thread::spawn(move || {
+                        let mut buf = Vec::new();
+                        if let Some(mut so) = stdout {
+                            let _ = so.read_to_end(&mut buf);
+                        }
+                        buf
+                    });
+
+                    loop {
+                        if cancel_bg.load(Ordering::Relaxed) {
+                            let _ = child.kill();
+                            let _ = child.wait();
+                            break;
+                        }
+                        match child.try_wait() {
+                            Ok(Some(_)) => break,
+                            Ok(None) => std::thread::sleep(std::time::Duration::from_millis(30)),
+                            Err(_) => break,
+                        }
+                    }
+                    let _ = stderr_handle.join();
+                    let out_bytes = stdout_handle.join().unwrap_or_default();
+
+                    if !cancel_bg.load(Ordering::Relaxed) {
+                        if let Ok(v) = serde_json::from_slice::<serde_json::Value>(&out_bytes) {
+                            let row = if is_stm32 {
+                                &v
+                            } else {
+                                v.get("cases").and_then(|c| c.as_array()).and_then(|a| a.first()).unwrap_or(&v)
+                            };
+                            if let Some(insns) = row.get("instructions").and_then(|x| x.as_u64()) {
+                                let us = row.get("virtual_us").and_then(|x| x.as_u64()).unwrap_or(0);
+                                virtual_us_end = us;
+                                done_bg.store(us, Ordering::Relaxed);
+                                insns_bg.store(insns, Ordering::Relaxed);
+                                if is_stm32 {
+                                    let reason = row.get("reason").and_then(|x| x.as_str()).unwrap_or("ok");
+                                    summary = Some(format!("{insns} 条指令 · {us} µs ({reason})"));
                                 } else {
-                                    let err_txt = String::from_utf8_lossy(&out.stderr).trim().to_string();
-                                    let out_txt = String::from_utf8_lossy(&out.stdout).trim().to_string();
-                                    let raw = if !err_txt.is_empty() { err_txt } else { out_txt };
-                                    if !raw.is_empty() {
-                                        last_err = Some(raw.lines().next().unwrap_or(&raw).to_string());
-                                    }
+                                    summary = Some(format!("{insns} 条指令 · {us} µs"));
                                 }
+                            } else if let Some(msg) = row.get("message").and_then(|x| x.as_str()) {
+                                last_err = Some(msg.to_string());
                             }
-                            Err(e) => {
-                                last_err = Some(format!("无法启动 zs ({}): {e}", zs_bin.display()));
+                        } else {
+                            let err_txt = err_lines.lock().ok().and_then(|g| g.first().cloned()).unwrap_or_default();
+                            let out_txt = String::from_utf8_lossy(&out_bytes).trim().to_string();
+                            let raw = if !err_txt.is_empty() { err_txt } else { out_txt };
+                            if !raw.is_empty() {
+                                last_err = Some(raw.lines().next().unwrap_or(&raw).to_string());
                             }
                         }
                     }
-                    (summary, last_err, virtual_us_end)
-                })
-                .await;
-
-            let _ = this.update(cx, |ed, cx| {
-                ed.sim_running = false;
-                let zs_bin = ed.find_zs_binary();
-                // 从真实执行产出的 `run.trace.jsonl` 重建画布轨迹（绝不复用旧场景的假帧）
-                let real_samples = ed.build_samples_from_real_trace(&zs_bin, &trace_file, io_v, virtual_us_end, znet_ok);
-                ed.trace = CircuitTrace {
-                    samples: real_samples,
-                    path: trace_file.to_string_lossy().to_string(),
-                };
-                ed.sample_idx = ed.trace.samples.len().saturating_sub(1);
-                ed.playing = false;
-
-                if let Some(s) = summary {
-                    let msg = format!("{fw_name}: {s}");
-                    ed.firmware_summaries.insert(el_id.clone(), msg.clone());
-                    ed.status = format!("固件仿真完成：{msg}");
-                } else {
-                    let detail = last_err.unwrap_or_else(|| "请确认固件格式与芯片型号匹配".into());
-                    let msg = format!("{fw_name}: {detail}");
-                    ed.firmware_summaries.insert(el_id.clone(), msg.clone());
-                    ed.status = format!("运行固件失败：{msg}");
                 }
-                if ed.trace.samples.len() > 1 {
-                    ed.sample_idx = 0;
-                    ed.toggle_play(cx);
-                    return;
+                Err(e) => {
+                    last_err = Some(format!("无法启动 zs ({}): {e}", zs_bin.display()));
                 }
-                cx.notify();
-            });
+            }
+            if let Ok(mut g) = result_bg.lock() {
+                *g = Some((summary, last_err, virtual_us_end));
+            }
+            finished_bg.store(true, Ordering::Release);
+        });
+
+        cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor().timer(std::time::Duration::from_millis(80)).await;
+                let done = done_us_atom.load(Ordering::Relaxed);
+                let insns = insns_atom.load(Ordering::Relaxed);
+                let is_done = finished_atom.load(Ordering::Acquire);
+                let is_canceled = cancel.load(Ordering::Relaxed);
+
+                if !is_done && !is_canceled {
+                    let keep = this
+                        .update(cx, |ed, cx| {
+                            if !ed.sim_running {
+                                return false;
+                            }
+                            ed.sim_progress = Some((done, dur_us, insns));
+                            cx.notify();
+                            true
+                        })
+                        .unwrap_or(false);
+                    if !keep {
+                        break;
+                    }
+                    continue;
+                }
+
+                if is_canceled {
+                    let _ = this.update(cx, |ed, cx| {
+                        ed.sim_running = false;
+                        ed.sim_progress = None;
+                        ed.sim_cancel = None;
+                        cx.notify();
+                    });
+                    break;
+                }
+
+                let (summary, last_err, virtual_us_end) = result_slot
+                    .lock()
+                    .ok()
+                    .and_then(|mut g| g.take())
+                    .unwrap_or((None, None, 0));
+
+                let _ = this.update(cx, |ed, cx| {
+                    ed.sim_running = false;
+                    ed.sim_progress = None;
+                    ed.sim_cancel = None;
+                    let zs_bin = ed.find_zs_binary();
+                    // 从真实执行产出的 `run.trace.jsonl` 重建画布轨迹（绝不复用旧场景的假帧）
+                    let real_samples = ed.build_samples_from_real_trace(&zs_bin, &trace_file, io_v, virtual_us_end, znet_ok);
+                    ed.trace = CircuitTrace {
+                        samples: real_samples,
+                        path: trace_file.to_string_lossy().to_string(),
+                    };
+                    ed.sample_idx = ed.trace.samples.len().saturating_sub(1);
+                    ed.playing = false;
+
+                    if let Some(s) = summary {
+                        let msg = format!("{fw_name}: {s}");
+                        ed.firmware_summaries.insert(el_id.clone(), msg.clone());
+                        ed.status = format!("固件仿真完成：{msg}");
+                    } else {
+                        let detail = last_err.unwrap_or_else(|| "请确认固件格式与芯片型号匹配".into());
+                        let msg = format!("{fw_name}: {detail}");
+                        ed.firmware_summaries.insert(el_id.clone(), msg.clone());
+                        ed.status = format!("运行固件失败：{msg}");
+                    }
+                    if ed.trace.samples.len() > 1 {
+                        ed.sample_idx = 0;
+                        ed.toggle_play(cx);
+                        return;
+                    }
+                    cx.notify();
+                });
+                break;
+            }
         })
         .detach();
     }
