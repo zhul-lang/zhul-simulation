@@ -4,18 +4,19 @@ symbol:
   name: "resistor.iec"
   unit_count: 1
   graphics:
+    # 本体严格 4U × 2U（1U = 5 符号单位 = 20px），引脚在左右边缘外 1U
     - shape: "rect"
       layer: "body"
-      at: [-20, -10]
-      size: [40, 20]
+      at: [-10, -5]
+      size: [20, 10]
   pins:
     - id: "a"
-      at: [-40, 0]
+      at: [-15, 0]
       rotation: 0
-      length: 20
+      length: 5
       style: "line"
     - id: "b"
-      at: [40, 0]
+      at: [15, 0]
       rotation: 180
-      length: 20
+      length: 5
       style: "line"

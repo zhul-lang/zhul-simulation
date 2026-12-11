@@ -117,10 +117,10 @@ fn wire_tool_connects_two_pins_into_a_net(cx: &mut TestAppContext) {
     editor.update(&mut vcx, |e, _| {
         e.scene.nets.remove("V33");
     });
-    // W 进入连线工具；点 V1.pos（世界 30,220）→ 点 R1.a（世界 240,220）
+    // W 进入连线工具；点 V1.pos（世界 90,220）→ 点 R1.a（世界 340,220）
     vcx.simulate_keystrokes("w");
-    vcx.simulate_click(screen((30.0, 220.0)), Modifiers::default());
-    vcx.simulate_click(screen((240.0, 220.0)), Modifiers::default());
+    vcx.simulate_click(screen((90.0, 220.0)), Modifiers::default());
+    vcx.simulate_click(screen((340.0, 220.0)), Modifiers::default());
 
     let (name, refs) = editor.read_with(&vcx, |e, _| {
         let (n, r) = e

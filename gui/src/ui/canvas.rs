@@ -109,8 +109,8 @@ impl Editor {
                     out.push((ox, oy, label, color, font_sz, reading.is_some(), None));
                 }
             } else if (el.component.starts_with("ssd1306") || el.component.starts_with("st7789")) && z >= 0.55 {
-                // 显示屏模块引脚名贴左侧本体内边对齐
-                let body_l = rel(self.w2s(el.to_world((-35.0, 0.0), scale))).0;
+                // 显示屏模块引脚名贴左侧本体内边对齐（本体左沿 x = -25）
+                let body_l = rel(self.w2s(el.to_world((-25.0, 0.0), scale))).0;
                 let font_sz = (t::FS_XS - 1.0).max(8.5) * fz;
                 for pin in &sym.pins {
                     let p = rel(self.w2s(el.to_world(pin.at, scale)));
@@ -386,9 +386,9 @@ impl Editor {
             for el in &self.scene.elements {
                 if let Some(surface) = sample.surfaces.get(&el.id) {
                     let (p0, p1) = match el.component.as_str() {
-                        "ssd1306" => (self.w2s(el.to_world((-14.0, -14.0), scale)), self.w2s(el.to_world((30.0, 14.0), scale))),
-                        "ssd1306-spi" => (self.w2s(el.to_world((-10.0, -14.0), scale)), self.w2s(el.to_world((30.0, 14.0), scale))),
-                        "st7789-spi" => (self.w2s(el.to_world((-10.0, -18.0), scale)), self.w2s(el.to_world((30.0, 14.0), scale))),
+                        "ssd1306" => (self.w2s(el.to_world((-6.0, -14.0), scale)), self.w2s(el.to_world((22.0, 14.0), scale))),
+                        "ssd1306-spi" => (self.w2s(el.to_world((-4.0, -14.0), scale)), self.w2s(el.to_world((22.0, 14.0), scale))),
+                        "st7789-spi" => (self.w2s(el.to_world((-4.0, -18.0), scale)), self.w2s(el.to_world((22.0, 14.0), scale))),
                         _ => {
                             let sym = self.lib.symbol_for(el);
                             let (x0, y0, x1, y1) = el.bbox(&sym, scale);

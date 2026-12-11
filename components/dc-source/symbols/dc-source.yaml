@@ -4,28 +4,25 @@ symbol:
   name: "dc_source.iec"
   unit_count: 1
   graphics:
+    # 本体严格 4U × 4U（半径 2U = 10），引脚在左右边缘外 1U
     - shape: "circle"
       layer: "body"
       at: [0, 0]
       size: [10, 10]
     - shape: "polyline"
       layer: "foreground"
-      points: [[-5, 0], [5, 0]]
+      points: [[-4, 0], [4, 0]]
     - shape: "polyline"
       layer: "foreground"
-      points: [[0, -5], [0, 5]]
-    - shape: "text"
-      layer: "foreground"
-      text: "+"
-      at: [15, -5]
+      points: [[0, -4], [0, 4]]
   pins:
     - id: "pos"
-      at: [-30, 0]
+      at: [-15, 0]
       rotation: 0
-      length: 20
+      length: 5
       style: "line"
     - id: "neg"
-      at: [30, 0]
+      at: [15, 0]
       rotation: 180
-      length: 20
+      length: 5
       style: "line"

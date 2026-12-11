@@ -25,8 +25,8 @@ fn scene_three_pin_net() -> PathBuf {
             {"id": "R3", "component": "resistor", "symbol": "resistor.iec", "x": 340, "y": 520, "rotation": 90}
         ],
         "nets": {"N1": ["R1.a", "R2.a", "R3.a"]},
-        // 首对引脚 R1.a(-20,200) → R2.a(440,200) 的手动折线：从上方绕开 R1/R2 本体
-        "net_routes": {"N1": [[-20.0, 200.0], [-20.0, 100.0], [440.0, 100.0], [440.0, 200.0]]},
+        // 首对引脚 R1.a(80,200) → R2.a(540,200) 的手动折线：从上方绕开 R1/R2 本体
+        "net_routes": {"N1": [[80.0, 200.0], [80.0, 100.0], [540.0, 100.0], [540.0, 200.0]]},
         "values": {}, "io_v": 3.3
     });
     std::fs::write(&path, serde_json::to_string_pretty(&scene).unwrap()).unwrap();

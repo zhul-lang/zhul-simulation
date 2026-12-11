@@ -8,8 +8,8 @@ use gpui_kit::{Entity, Modifiers, MouseButton, TestAppContext, VisualTestContext
 use crate::app::editor::Editor;
 use crate::ui_tests::{open, screen};
 
-const V1_POS: (f32, f32) = (30.0, 220.0);
-const R1_A: (f32, f32) = (240.0, 220.0);
+const V1_POS: (f32, f32) = (90.0, 220.0);
+const R1_A: (f32, f32) = (340.0, 220.0);
 
 /// (ERC 报的悬空引脚, 独立计算的未入网引脚, 标注数, 带定位 issue 数)
 fn erc_state(editor: &Entity<Editor>, vcx: &VisualTestContext) -> (BTreeSet<String>, BTreeSet<String>, usize, usize) {

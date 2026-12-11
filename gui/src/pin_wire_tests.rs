@@ -6,8 +6,8 @@ use crate::app::editor::Editor;
 use crate::ui_tests::{open, screen};
 
 /// led 场景里 V1.pos / R1.a 的世界坐标（与 wire_tool_connects_two_pins_into_a_net 一致）。
-const V1_POS: (f32, f32) = (30.0, 220.0);
-const R1_A: (f32, f32) = (240.0, 220.0);
+const V1_POS: (f32, f32) = (90.0, 220.0);
+const R1_A: (f32, f32) = (340.0, 220.0);
 
 type Nets = std::collections::BTreeMap<String, Vec<String>>;
 

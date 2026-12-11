@@ -72,11 +72,11 @@ mod tests {
         };
         let sym = lib.symbol_for(&el);
         let (x0, y0, x1, y1) = el.bbox(&sym, 4.0);
-        assert!((x0 - 240.0).abs() < 1e-3, "pin a 在 -40*4 = -160 → 240，实际 {x0}");
-        assert!((x1 - 560.0).abs() < 1e-3, "pin b 在 +40*4 = +160 → 560，实际 {x1}");
+        assert!((x0 - 340.0).abs() < 1e-3, "pin a 在 -15*4 = -60 → 340，实际 {x0}");
+        assert!((x1 - 460.0).abs() < 1e-3, "pin b 在 +15*4 = +60 → 460，实际 {x1}");
         assert!(y1 > y0);
         let pin = el.pin_world(&sym, "a", 4.0).expect("有引脚 a");
-        assert!((pin.0 - 240.0).abs() < 1e-3);
+        assert!((pin.0 - 340.0).abs() < 1e-3);
     }
 
     #[test]

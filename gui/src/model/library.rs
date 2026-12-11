@@ -400,4 +400,60 @@ pub(crate) fn builtin_mcu_symbol(el: &Element) -> Symbol {
     crate::model::mcu_catalog::symbol_for_mcu_element(el)
 }
 
+#[cfg(test)]
+mod geometry_gate_tests {
+    use super::*;
+
+    /// 硬门禁：所有元器件包（含所有内置 MCU 与显示屏）必须满足单位网格契约（1U = 5 符号单位 = 20px）：
+    /// 1) 所有引脚坐标严格落在 1U 整网格点上；
+    /// 2) 引脚长度统一为 1U（电容内部到极板为 1.5U，绝不超过 7.5），杜绝 4-5 格超长引脚；
+    /// 3) 引脚根部精确落在元件本体边界上（绝不悬空）。
+    #[test]
+    fn all_packages_obey_unit_grid_and_edge_pin_contract() {
+        let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..");
+        let lib = Library::load(&root);
+        assert!(lib.packages.len() >= 12, "应加载全部 12 个器件包，实际 {}", lib.packages.len());
+        for pkg in &lib.packages {
+            let mut bx0 = f32::INFINITY;
+            let mut by0 = f32::INFINITY;
+            let mut bx1 = f32::NEG_INFINITY;
+            let mut by1 = f32::NEG_INFINITY;
+            for g in &pkg.symbol.graphic {
+                for &(x, y) in &g.points {
+                    bx0 = bx0.min(x);
+                    by0 = by0.min(y);
+                    bx1 = bx1.max(x);
+                    by1 = by1.max(y);
+                }
+            }
+            for pin in &pkg.symbol.pins {
+                assert!(
+                    (pin.at.0 / 5.0 - (pin.at.0 / 5.0).round()).abs() < 1e-3
+                        && (pin.at.1 / 5.0 - (pin.at.1 / 5.0).round()).abs() < 1e-3,
+                    "{}.{}: 引脚坐标 {:?} 必须是 1U (=5) 整倍数",
+                    pkg.dir,
+                    pin.id,
+                    pin.at
+                );
+                assert!(
+                    pin.length >= 5.0 - 1e-3 && pin.length <= 7.5 + 1e-3,
+                    "{}.{}: 引脚长度 {} 越界（应为 1U=5，电容最多 7.5）",
+                    pkg.dir,
+                    pin.id,
+                    pin.length
+                );
+                let dir = crate::model::rotate((pin.length, 0.0), pin.rotation);
+                let root_pt = (pin.at.0 + dir.0, pin.at.1 + dir.1);
+                assert!(
+                    root_pt.0 >= bx0 - 0.5 && root_pt.0 <= bx1 + 0.5 && root_pt.1 >= by0 - 0.5 && root_pt.1 <= by1 + 0.5,
+                    "{}.{}: 引脚根部 {:?} 未接在本体 [{bx0}..{bx1}, {by0}..{by1}] 边缘",
+                    pkg.dir,
+                    pin.id,
+                    root_pt
+                );
+            }
+        }
+    }
+}
+
 

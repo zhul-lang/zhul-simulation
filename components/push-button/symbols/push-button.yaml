@@ -4,28 +4,32 @@ symbol:
   name: "push_button.iec"
   unit_count: 1
   graphics:
+    # 本体严格 4U × 2U（[-10..10]），触点在本体左右边界，引脚在边缘外 1U
     - shape: "circle"
       layer: "body"
-      at: [-15, 0]
-      size: [5, 5]
+      at: [-8, 0]
+      size: [2, 2]
     - shape: "circle"
       layer: "body"
-      at: [15, 0]
-      size: [5, 5]
+      at: [8, 0]
+      size: [2, 2]
     - shape: "polyline"
       layer: "body"
-      points: [[-15, 0], [10, 10]]
+      points: [[-8, 0], [8, -6]]
     - shape: "polyline"
       layer: "foreground"
-      points: [[-5, 15], [5, 15]]
+      points: [[-4, -8], [4, -8]]
+    - shape: "polyline"
+      layer: "foreground"
+      points: [[0, -8], [0, -3]]
   pins:
     - id: "a"
-      at: [-40, 0]
+      at: [-15, 0]
       rotation: 0
-      length: 25
+      length: 5
       style: "line"
     - id: "b"
-      at: [40, 0]
+      at: [15, 0]
       rotation: 180
-      length: 25
+      length: 5
       style: "line"

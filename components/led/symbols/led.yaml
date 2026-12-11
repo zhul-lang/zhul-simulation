@@ -4,29 +4,27 @@ symbol:
   name: "led.iec"
   unit_count: 1
   graphics:
-    # 二极管三角（阳极在左，指向右；与 5 单位网格对齐）
+    # 本体严格 4U × 4U（[-10..10]），引脚在左右边缘外 1U
     - shape: "polyline"
       layer: "body"
       points: [[-10, -10], [-10, 10], [10, 0], [-10, -10]]
-    # 阴极横杠
     - shape: "polyline"
       layer: "body"
       points: [[10, -10], [10, 10]]
-    # 发光箭头 ×2
     - shape: "polyline"
       layer: "foreground"
-      points: [[-5, -10], [-10, -15]]
+      points: [[0, -8], [5, -13]]
     - shape: "polyline"
       layer: "foreground"
-      points: [[0, -10], [-5, -15]]
+      points: [[5, -6], [10, -11]]
   pins:
     - id: "anode"
-      at: [-30, 0]
+      at: [-15, 0]
       rotation: 0
-      length: 20
+      length: 5
       style: "line"
     - id: "cathode"
-      at: [30, 0]
+      at: [15, 0]
       rotation: 180
-      length: 20
+      length: 5
       style: "line"

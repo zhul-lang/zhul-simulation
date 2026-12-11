@@ -4,20 +4,21 @@ symbol:
   name: "capacitor.iec"
   unit_count: 1
   graphics:
+    # 本体 2U × 2U（x ∈ [-5, 5], y ∈ [-5, 5]），两极板居中对称，外引线各 1U
     - shape: "polyline"
       layer: "body"
-      points: [[-2, -10], [-2, 10]]
+      points: [[-2.5, -5], [-2.5, 5]]
     - shape: "polyline"
       layer: "body"
-      points: [[2, -10], [2, 10]]
+      points: [[2.5, -5], [2.5, 5]]
   pins:
     - id: "pos"
-      at: [-30, 0]
+      at: [-10, 0]
       rotation: 0
-      length: 28
+      length: 7.5
       style: "line"
     - id: "neg"
-      at: [30, 0]
+      at: [10, 0]
       rotation: 180
-      length: 28
+      length: 7.5
       style: "line"

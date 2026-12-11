@@ -4,36 +4,37 @@ symbol:
   name: "ssd1306.module"
   unit_count: 1
   graphics:
+    # 本体严格 10U × 8U（[-25..25, -20..20]），左侧 4 针各 1U
     - shape: "rect"
       layer: "body"
-      at: [-35, -20]
-      size: [70, 40]
+      at: [-25, -20]
+      size: [50, 40]
     - shape: "rect"
       layer: "background"
-      at: [-14, -14]
-      size: [44, 28]
+      at: [-6, -14]
+      size: [28, 28]
     - shape: "text"
       layer: "foreground"
       text: "SSD1306 I2C"
-      at: [-12, 18]
+      at: [-6, 18]
   pins:
     - id: "vcc"
-      at: [-40, -15]
+      at: [-30, -15]
       rotation: 0
       length: 5
       style: "line"
     - id: "gnd"
-      at: [-40, -5]
+      at: [-30, -5]
       rotation: 0
       length: 5
       style: "line"
     - id: "scl"
-      at: [-40, 5]
+      at: [-30, 5]
       rotation: 0
       length: 5
       style: "clock"
     - id: "sda"
-      at: [-40, 15]
+      at: [-30, 15]
       rotation: 0
       length: 5
       style: "line"
