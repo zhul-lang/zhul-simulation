@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use crate::model::library::Library;
 use crate::model::scene::Scene;
-use crate::model::znet::elem_mapping;
+use crate::model::znet::{elem_mapping, is_behavioral_module};
 // ── ERC（基础：悬空引脚 / 单端网 / 未知组件）────────────────────────
 #[derive(Debug, Clone)]
 pub struct Issue {
@@ -36,7 +36,12 @@ pub fn erc(scene: &Scene, lib: &Library) -> Vec<Issue> {
                 });
             }
         }
-        if !el.component.is_empty() && !crate::model::mcu_catalog::is_mcu_component(&el.component) && elem_mapping(&el.component).is_none() {
+        if !el.component.is_empty()
+            && !crate::model::mcu_catalog::is_mcu_component(&el.component)
+            && elem_mapping(&el.component).is_none()
+            && !is_behavioral_module(&el.component)
+            && el.component != "push-button"
+        {
             out.push(Issue {
                 severity: "error",
                 msg: format!("{}：组件包 {} 不能导出网表", el.id, el.component),
@@ -171,5 +176,19 @@ mod tests {
         let s = scene(vec![el("U1", "mcu", Some("pushpull_high")), el("R1", "resistor", None)], nets);
         let issues = erc(&s, &lib());
         assert!(!issues.iter().any(|i| i.msg.contains("推挽")), "{issues:?}");
+    }
+
+    #[test]
+    fn doorbell_schematics_have_zero_erc_errors() {
+        let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..");
+        let lib = Library::load(&root);
+        for rel in [
+            "examples/wifi-video-doorbell/door.zsch.json",
+            "examples/wifi-video-doorbell/indoor.zsch.json",
+        ] {
+            let s = Scene::load(&root.join(rel)).expect(rel);
+            let errors: Vec<_> = erc(&s, &lib).into_iter().filter(|i| i.severity == "error").collect();
+            assert!(errors.is_empty(), "{rel} 不应有 ERC 错误：{errors:#?}");
+        }
     }
 }

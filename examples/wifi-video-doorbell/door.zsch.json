@@ -60,8 +60,8 @@
       "y": 220,
       "rotation": 90,
       "pins": {
-        "a": "V5",
-        "b": "GND"
+        "pos": "V5",
+        "neg": "GND"
       },
       "params": {
         "capacitance": 0.00047
@@ -92,8 +92,8 @@
       "y": 220,
       "rotation": 90,
       "pins": {
-        "a": "V33",
-        "b": "GND"
+        "pos": "V33",
+        "neg": "GND"
       },
       "params": {
         "capacitance": 2.2e-05
@@ -134,8 +134,8 @@
       "y": 560,
       "rotation": 0,
       "pins": {
-        "a": "BELL",
-        "b": "GND"
+        "pos": "BELL",
+        "neg": "GND"
       },
       "params": {
         "capacitance": 1e-07
@@ -486,12 +486,12 @@
     "GND": [
       "PS1.neg",
       "D1.a",
-      "C1.b",
+      "C1.neg",
       "U2.gnd_in",
       "U2.gnd_out",
-      "C2.b",
+      "C2.neg",
       "SW1.b",
-      "C_BELL.b",
+      "C_BELL.neg",
       "LED1.gnd",
       "MIC1.gnd",
       "MIC1.lr",
@@ -515,7 +515,7 @@
     "V5": [
       "F1.b",
       "D1.k",
-      "C1.a",
+      "C1.pos",
       "U2.vin",
       "LED1.vdd",
       "U6.vin",
@@ -523,7 +523,7 @@
     ],
     "V33": [
       "U2.vout",
-      "C2.a",
+      "C2.pos",
       "R_BELL.a",
       "MIC1.vdd",
       "U6.sd",
@@ -538,7 +538,7 @@
     "BELL": [
       "SW1.a",
       "R_BELL.b",
-      "C_BELL.a",
+      "C_BELL.pos",
       "U1.GPIO46"
     ],
     "LED_DIN": [

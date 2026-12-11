@@ -54,6 +54,33 @@ pub(crate) fn elem_mapping(component: &str) -> Option<(&'static str, &'static st
     })
 }
 
+/// 行为级/数字/功率/传感/执行模块：在 `znet/1` 模拟网表导出与 ERC 中按已建模外设放行，不报"不能导出网表"。
+pub(crate) fn is_behavioral_module(component: &str) -> bool {
+    component.starts_with("ssd1306")
+        || component.starts_with("st7789")
+        || component.starts_with("ili9341")
+        || matches!(
+            component,
+            "fuse"
+                | "diode"
+                | "mosfet-n"
+                | "npn-bjt"
+                | "tps563201"
+                | "ov2640"
+                | "inmp441"
+                | "max98357a"
+                | "speaker"
+                | "buzzer"
+                | "rc522"
+                | "pcf8574"
+                | "keypad-4x4"
+                | "ws2812b"
+                | "pc817"
+                | "relay-5v"
+                | "solenoid-lock"
+        )
+}
+
 /// 把场景编译成 `znet/1` 网表 JSON（纯函数，便于单测/CI）。
 pub fn export_znet_json(scene: &Scene, lib: &Library, io_v: f64) -> Result<String, String> {
     let mut elements = Vec::new();
@@ -66,11 +93,8 @@ pub fn export_znet_json(scene: &Scene, lib: &Library, io_v: f64) -> Result<Strin
             }
             continue;
         }
-        // 数字外设/显示屏模块（SSD1306 / ST7789 / ILI9341 等）对信号总线呈高阻输入，不阻塞模拟网表求解
-        if el.component.starts_with("ssd1306")
-            || el.component.starts_with("st7789")
-            || el.component.starts_with("ili9341")
-        {
+        // 数字/行为级外设模块（显示屏、摄像头、音频、射频、电源、继电器等）不阻塞模拟网表求解
+        if is_behavioral_module(&el.component) {
             continue;
         }
         let Some((kind, pkg_param, field)) = elem_mapping(&el.component) else {

@@ -60,8 +60,8 @@
       "y": 220,
       "rotation": 90,
       "pins": {
-        "a": "V5",
-        "b": "GND"
+        "pos": "V5",
+        "neg": "GND"
       },
       "params": {
         "capacitance": 0.00047
@@ -92,8 +92,8 @@
       "y": 220,
       "rotation": 90,
       "pins": {
-        "a": "V33",
-        "b": "GND"
+        "pos": "V33",
+        "neg": "GND"
       },
       "params": {
         "capacitance": 2.2e-05
@@ -368,10 +368,10 @@
     "GND": [
       "PS2.neg",
       "D1.a",
-      "C7.b",
+      "C7.neg",
       "U12.gnd_in",
       "U12.gnd_out",
-      "C5.b",
+      "C5.neg",
       "MIC10.gnd",
       "MIC10.lr",
       "U11.gnd",
@@ -389,7 +389,7 @@
     "V5": [
       "F2.b",
       "D1.k",
-      "C7.a",
+      "C7.pos",
       "U12.vin",
       "U11.vin",
       "R18.a",
@@ -398,7 +398,7 @@
     ],
     "V33": [
       "U12.vout",
-      "C5.a",
+      "C5.pos",
       "MIC10.vdd",
       "U11.sd",
       "U10.3V3",
