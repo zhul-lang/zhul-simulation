@@ -45,6 +45,12 @@ impl Editor {
                     this.add_net_label(crate::model::LabelKind::Global, at, cx);
                     this.context_menu = None;
                 }))
+                .child(self.menu_item(self.t("切换远程标签接线"), "", cx, |this, cx| {
+                    if let Some(net) = this.selected_nets.first().cloned() {
+                        this.toggle_net_label_mode(&net, cx);
+                    }
+                    this.context_menu = None;
+                }))
                 .child(self.menu_item(self.t("重命名连线"), self.t("双击").as_str(), cx, |this, cx| {
                     if let Some(net) = this.selected_nets.first().cloned() {
                         this.renaming_net = Some(net.clone());

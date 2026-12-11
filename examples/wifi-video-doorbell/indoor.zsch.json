@@ -554,5 +554,27 @@
       }
     }
   ],
-  "io_v": 3.3
+  "io_v": 3.3,
+  "label_nets": [
+    "BUZZ_PWM",
+    "GND",
+    "I2S0_SCK",
+    "I2S0_SD",
+    "I2S0_WS",
+    "I2S1_BCLK",
+    "I2S1_DIN",
+    "I2S1_LRC",
+    "KEY_ANSWER",
+    "KEY_HANGUP",
+    "KEY_UNLOCK",
+    "LED_DIN",
+    "TFT_BL_PWM",
+    "TFT_CS",
+    "TFT_DC",
+    "TFT_MOSI",
+    "TFT_RST",
+    "TFT_SCK",
+    "V33",
+    "V5"
+  ]
 }

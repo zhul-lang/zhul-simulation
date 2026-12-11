@@ -602,7 +602,58 @@ pub fn scene_segments(scene: &crate::model::Scene, lib: &crate::model::Library) 
             pins.insert(key, el.pin_world(&sym, &p.id, scale).unwrap_or((0.0, 0.0)));
         }
     }
-    all_segments(&scene.nets, &scene.net_routes, &scene.net_trunks, &obstacles, &pins, &pin_dirs, &scene.wire_45)
+    let mut out = Vec::new();
+    all_segments_into(
+        &mut out,
+        &scene.nets,
+        &scene.net_routes,
+        &scene.net_trunks,
+        &obstacles,
+        &pins,
+        &pin_dirs,
+        &scene.wire_45,
+        &scene.label_nets,
+    );
+    out
+}
+
+/// 远程标签接线（`scene.label_nets`）每个引脚的短线桩外端坐标与外法线方向 `(net, tip_world, dir)`。
+pub const REMOTE_STUB_LEN: f32 = 20.0;
+
+pub fn remote_port_stubs(
+    scene: &crate::model::Scene,
+    lib: &crate::model::Library,
+) -> Vec<(String, (f32, f32), (f32, f32))> {
+    if scene.label_nets.is_empty() {
+        return Vec::new();
+    }
+    let scale = scene.sheet.scale();
+    let mut pins: BTreeMap<String, ((f32, f32), (f32, f32))> = BTreeMap::new();
+    for el in &scene.elements {
+        let sym: std::borrow::Cow<'_, crate::model::Symbol> = match lib.symbol_ref(el) {
+            Some(s) => std::borrow::Cow::Borrowed(s),
+            None => std::borrow::Cow::Owned(crate::model::library::builtin_mcu_symbol(el)),
+        };
+        for p in &sym.pins {
+            if let Some(pos) = el.pin_world(&sym, &p.id, scale) {
+                let dir = el.pin_dir(&sym, &p.id).unwrap_or((1.0, 0.0));
+                pins.insert(format!("{}.{}", el.id, p.id), (pos, dir));
+            }
+        }
+    }
+    let mut out = Vec::new();
+    for (net, refs) in &scene.nets {
+        if !scene.label_nets.contains(net) {
+            continue;
+        }
+        for r in refs {
+            if let Some(&(pos, dir)) = pins.get(r) {
+                let tip = (pos.0 + dir.0 * REMOTE_STUB_LEN, pos.1 + dir.1 * REMOTE_STUB_LEN);
+                out.push((net.clone(), tip, dir));
+            }
+        }
+    }
+    out
 }
 
 /// 局部重算走线：拖拽期间仅重算 `affected` 里的网，其余无关网直接复用 `frozen` 冻结线段，避免拖拽触发全图自动布线跳动。
@@ -646,10 +697,12 @@ pub fn scene_segments_partial(
         &pins,
         &pin_dirs,
         &scene.wire_45,
+        &scene.label_nets,
     );
     out
 }
 
+#[allow(dead_code)]
 pub fn all_segments(
     nets: &BTreeMap<String, Vec<String>>,
     routes: &BTreeMap<String, Vec<(f32, f32)>>,
@@ -660,7 +713,8 @@ pub fn all_segments(
     diagonal_nets: &std::collections::BTreeSet<String>,
 ) -> Vec<Seg> {
     let mut out = Vec::new();
-    all_segments_into(&mut out, nets, routes, trunks, obstacles, pins, pin_dirs, diagonal_nets);
+    let empty = std::collections::BTreeSet::new();
+    all_segments_into(&mut out, nets, routes, trunks, obstacles, pins, pin_dirs, diagonal_nets, &empty);
     out
 }
 
@@ -674,9 +728,20 @@ fn all_segments_into(
     pins: &BTreeMap<String, (f32, f32)>,
     pin_dirs: &BTreeMap<String, (f32, f32)>,
     diagonal_nets: &std::collections::BTreeSet<String>,
+    label_nets: &std::collections::BTreeSet<String>,
 ) {
     let index = ObstacleIndex::new(obstacles);
     for (net, refs) in nets {
+        if label_nets.contains(net) {
+            // 远程标签接线（模块化原理图）：在每个引脚向外拉出 1U 短线桩，端点挂同名网络旗标
+            for r in refs {
+                let Some(&a) = pins.get(r) else { continue };
+                let dir = pin_dirs.get(r).copied().unwrap_or((1.0, 0.0));
+                let b = (a.0 + dir.0 * REMOTE_STUB_LEN, a.1 + dir.1 * REMOTE_STUB_LEN);
+                out.push(Seg { net: net.clone(), a, b });
+            }
+            continue;
+        }
         // 多端网（≥3 引脚）有主干记录：按"主干 + 垂直分支"渲染（engine::topology），不再逐对串联。
         // 引脚坐标缺失的引用直接跳过；可用引脚不足 2 个时回退到逐对路由。
         if refs.len() >= 3 {

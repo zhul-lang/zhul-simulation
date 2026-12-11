@@ -175,6 +175,7 @@ impl Editor {
             subsheets: Default::default(),
                 sim_duration_ms: None,
                 sim_step_us: None,
+                label_nets: Default::default(),
                 net_label_pos: Default::default(),
                 texts: Default::default(),
             }

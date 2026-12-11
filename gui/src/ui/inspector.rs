@@ -635,7 +635,18 @@ impl Editor {
                     }))
                     .child(self.kv(&self.t("子图"), &format!("{}", self.scene.subsheets.len())))
                     .child(self.kv(&self.t("标签"), &format!("{}", self.scene.net_labels.len())))
+                    .child(self.kv(&self.t("远程标记网"), &format!("{}", self.scene.label_nets.len())))
                     .child(self.kv(&self.t("总线"), &format!("{}", self.scene.buses.len())))
+                    .child(self.action_button(
+                        if self.scene.label_nets.is_empty() {
+                            self.t("模块化远程标签接线")
+                        } else {
+                            self.t("切换全部实体走线")
+                        },
+                        None,
+                        cx,
+                        |this, cx| this.toggle_all_nets_label_mode(cx),
+                    ))
                     .child(div().h(px(1.0)).bg(rgb(t::LINE())).my_1())
                     .child(div().flex().items_center().justify_between().child(div().text_size(px(t::fs(t::FS_SM))).text_color(rgb(t::TEXT2())).child("ERC")).child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT3())).child(self.t_fmt("{} 项", &[issues.len().to_string().as_str()]))))
                     .child(erc_col);

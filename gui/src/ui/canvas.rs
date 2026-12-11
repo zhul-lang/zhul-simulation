@@ -153,6 +153,9 @@ impl Editor {
         let elem_index: std::collections::HashMap<&str, usize> =
             self.scene.elements.iter().enumerate().map(|(i, e)| (e.id.as_str(), i)).collect();
         for (net, refs) in &self.scene.nets {
+            if self.scene.label_nets.contains(net) {
+                continue;
+            }
             // 只取前两个引脚（锚点默认值只用 pts[0]/pts[1]），裁剪用它们的包围矩形
             let pts: Vec<(f32, f32)> = refs
                 .iter()
@@ -222,6 +225,37 @@ impl Editor {
                 let hl = self.net_highlighted(&l.net);
                 let color = if hl || l.kind.is_global() { t::ACCENT() } else { t::SIGNAL() };
                 push_lbl((p.0, p.1 - 10.0, txt, color, t::FS_XS, hl || l.kind.is_global(), None), true);
+            }
+        }
+        // 远程标签接线端口旗标文字（与 prim.rs 尖头旗标几何完全同步；点击任一旗标可选中整网）
+        if !self.scene.label_nets.is_empty() {
+            let fz = self.zoom.clamp(0.45, 2.5);
+            let font_sz = (t::FS_XS - 1.5).max(8.0) * fz;
+            for (net, tip, dir) in crate::model::routing::remote_port_stubs(&self.scene, &self.lib) {
+                if !vis((tip.0 - 40.0, tip.1 - 20.0, tip.0 + 40.0, tip.1 + 20.0)) {
+                    continue;
+                }
+                let sp = rel(self.w2s(tip));
+                let fw = (net.chars().count() as f32 * 6.2 + 12.0).max(26.0) * fz;
+                let fh = 13.0 * fz;
+                let pt = 5.5 * fz;
+                let tx = if dir.0 > 0.5 {
+                    sp.0 + pt + 4.0 * fz
+                } else if dir.0 < -0.5 {
+                    sp.0 - pt - fw + 4.0 * fz
+                } else {
+                    sp.0 - fw * 0.5 + 4.0 * fz
+                };
+                let ty = if dir.1 < -0.5 {
+                    sp.1 - pt - fh + 1.5 * fz
+                } else if dir.1 > 0.5 {
+                    sp.1 + pt + 1.5 * fz
+                } else {
+                    sp.1 - font_sz * 0.65
+                };
+                let hl = self.net_highlighted(&net);
+                let color = if hl { t::ACCENT() } else { rgba_u32(net_color(&net)) };
+                push_lbl((tx, ty, net.clone(), color, font_sz, hl, Some(net)), true);
             }
         }
         // 标尺刻度：顶部（x）与左侧（y）——强固定在标尺上，绝不参与碰撞推挤

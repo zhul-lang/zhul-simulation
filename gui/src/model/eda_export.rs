@@ -213,6 +213,16 @@ pub fn export_kicad_sch(scene: &Scene, lib: &Library) -> String {
             ));
         }
     }
+    for (i, (net, tip, dir)) in crate::model::routing::remote_port_stubs(scene, lib).iter().enumerate() {
+        let lx = px_to_mm(tip.0);
+        let ly = px_to_mm(tip.1);
+        let rot = if dir.0 > 0.5 { 0 } else if dir.0 < -0.5 { 180 } else if dir.1 < -0.5 { 90 } else { 270 };
+        let txt = sexp_escape(net);
+        out.push_str(&format!(
+            "  (global_label \"{txt}\" (shape passive) (at {lx:.3} {ly:.3} {rot}) (effects (font (size 1.27 1.27))) (uuid \"{}\"))\n",
+            det_uuid(&format!("glbl:{i}:{txt}"))
+        ));
+    }
     for (i, l) in scene.net_labels.iter().enumerate() {
         let lx = px_to_mm(l.x);
         let ly = px_to_mm(l.y);
@@ -382,7 +392,15 @@ pub fn export_easyeda_json(scene: &Scene, lib: &Library) -> Result<String, Strin
         ));
         *deg.entry((ax.round() as i32, ay.round() as i32)).or_insert(0) += 1;
         *deg.entry((bx.round() as i32, by.round() as i32)).or_insert(0) += 1;
-        if labeled.insert(s.net.clone()) {
+        if scene.label_nets.contains(&s.net) {
+            shapes.push(format!(
+                "N~{:.1}~{:.1}~0~#0000FF~{}~{}~start~0~0~Arial~8pt",
+                bx,
+                by,
+                s.net,
+                next_id()
+            ));
+        } else if labeled.insert(s.net.clone()) {
             shapes.push(format!(
                 "N~{:.1}~{:.1}~0~#0000FF~{}~{}~start~0~0~Arial~8pt",
                 (ax + bx) * 0.5,

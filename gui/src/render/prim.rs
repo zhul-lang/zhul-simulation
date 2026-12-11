@@ -276,6 +276,50 @@ pub fn build_base_prims(inp: &PrimsInput<'_>) -> Vec<Prim> {
             text: format!("{prefix}{}", l.text),
         });
     }
+    // 远程标签接线旗标（KiCad / 嘉立创风格尖头网络端口标记）
+    if !scene.label_nets.is_empty() {
+        let fz = zoom.clamp(0.45, 2.5);
+        for (net, tip, dir) in crate::model::routing::remote_port_stubs(scene, lib) {
+            let sp = w2s(tip);
+            let col = net_color(&net);
+            let mut fill = rgb(t::BG0());
+            fill.a = 0.94;
+            let fw = (net.chars().count() as f32 * 6.2 + 12.0).max(26.0) * fz;
+            let fh = 13.0 * fz;
+            let hh = fh * 0.5;
+            let pt = 5.5 * fz;
+            let pts = if dir.0 > 0.5 {
+                // 向右伸出：左尖右平
+                vec![(sp.0, sp.1), (sp.0 + pt, sp.1 - hh), (sp.0 + pt + fw, sp.1 - hh), (sp.0 + pt + fw, sp.1 + hh), (sp.0 + pt, sp.1 + hh)]
+            } else if dir.0 < -0.5 {
+                // 向左伸出：右尖左平
+                vec![(sp.0, sp.1), (sp.0 - pt, sp.1 - hh), (sp.0 - pt - fw, sp.1 - hh), (sp.0 - pt - fw, sp.1 + hh), (sp.0 - pt, sp.1 + hh)]
+            } else if dir.1 < -0.5 {
+                // 向上伸出：下尖上平
+                vec![(sp.0, sp.1), (sp.0 - fw * 0.5, sp.1 - pt), (sp.0 - fw * 0.5, sp.1 - pt - fh), (sp.0 + fw * 0.5, sp.1 - pt - fh), (sp.0 + fw * 0.5, sp.1 - pt)]
+            } else {
+                // 向下伸出：上尖下平
+                vec![(sp.0, sp.1), (sp.0 - fw * 0.5, sp.1 + pt), (sp.0 - fw * 0.5, sp.1 + pt + fh), (sp.0 + fw * 0.5, sp.1 + pt + fh), (sp.0 + fw * 0.5, sp.1 + pt)]
+            };
+            out.push(Prim::Fill { pts: pts.clone(), color: fill });
+            out.push(Prim::Stroke { pts, w: (1.2 * fz).max(0.8), color: col, dashed: false, closed: true });
+            let tx = if dir.0 > 0.5 {
+                sp.0 + pt + 4.0 * fz
+            } else if dir.0 < -0.5 {
+                sp.0 - pt - fw + 4.0 * fz
+            } else {
+                sp.0 - fw * 0.5 + 4.0 * fz
+            };
+            let ty = if dir.1 < -0.5 {
+                sp.1 - pt - fh * 0.25
+            } else if dir.1 > 0.5 {
+                sp.1 + pt + fh * 0.78
+            } else {
+                sp.1 + 3.5 * fz
+            };
+            out.push(Prim::Text { x: tx, y: ty, size: (t::FS_XS - 1.0).max(8.5) * fz, color: col, text: net });
+        }
+    }
     out
 }
 

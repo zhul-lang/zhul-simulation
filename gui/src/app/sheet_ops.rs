@@ -133,4 +133,38 @@ impl Editor {
         cx.emit(EditorEvent::SceneEdited);
         cx.notify();
     }
+
+    /// 切换指定网络的「远程标签接线 / 实体走线」模式（模块化原理图）。
+    pub(crate) fn toggle_net_label_mode(&mut self, net: &str, cx: &mut Context<Self>) {
+        if self.scene.label_nets.contains(net) {
+            self.scene.label_nets.remove(net);
+            self.status = format!("已切换为实体走线：{net}");
+        } else {
+            self.scene.label_nets.insert(net.to_string());
+            self.scene.net_routes.remove(net);
+            self.status = format!("已切换为远程标签接线：{net}");
+        }
+        self.dirty = true;
+        cx.emit(EditorEvent::SceneEdited);
+        cx.notify();
+    }
+
+    /// 一键切换整张图纸的「模块化远程标签接线 / 全部实体走线」模式。
+    pub(crate) fn toggle_all_nets_label_mode(&mut self, cx: &mut Context<Self>) {
+        if self.scene.label_nets.is_empty() {
+            for (net, refs) in &self.scene.nets {
+                if refs.len() >= 2 {
+                    self.scene.label_nets.insert(net.clone());
+                }
+            }
+            self.scene.net_routes.clear();
+            self.status = self.t("已切换为模块化远程标签接线");
+        } else {
+            self.scene.label_nets.clear();
+            self.status = self.t("已切换为全部实体走线");
+        }
+        self.dirty = true;
+        cx.emit(EditorEvent::SceneEdited);
+        cx.notify();
+    }
 }

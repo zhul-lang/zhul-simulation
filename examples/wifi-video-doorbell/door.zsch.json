@@ -425,7 +425,7 @@
       "id": "K1",
       "component": "relay-5v",
       "symbol": "actuator.relay_5v",
-      "x": 1900,
+      "x": 1960,
       "y": 1540,
       "rotation": 0,
       "pins": {
@@ -439,7 +439,7 @@
       "id": "PS3",
       "component": "dc-source",
       "symbol": "dc_source.iec",
-      "x": 2160,
+      "x": 2220,
       "y": 1320,
       "rotation": 0,
       "pins": {
@@ -454,7 +454,7 @@
       "id": "LOCK1",
       "component": "solenoid-lock",
       "symbol": "actuator.solenoid_lock",
-      "x": 2200,
+      "x": 2260,
       "y": 1540,
       "rotation": 0,
       "pins": {
@@ -466,7 +466,7 @@
       "id": "D7",
       "component": "diode",
       "symbol": "semiconductor.diode",
-      "x": 2200,
+      "x": 2260,
       "y": 1660,
       "rotation": 0,
       "pins": {
@@ -764,5 +764,39 @@
       }
     }
   ],
-  "io_v": 3.3
+  "io_v": 3.3,
+  "label_nets": [
+    "BELL",
+    "CAM_D0",
+    "CAM_D1",
+    "CAM_D2",
+    "CAM_D3",
+    "CAM_D4",
+    "CAM_D5",
+    "CAM_D6",
+    "CAM_D7",
+    "CAM_HREF",
+    "CAM_PCLK",
+    "CAM_VSYNC",
+    "CAM_XCLK",
+    "GND",
+    "I2C_SCL",
+    "I2C_SDA",
+    "I2S0_SCK",
+    "I2S0_SD",
+    "I2S0_WS",
+    "I2S1_BCLK",
+    "I2S1_DIN",
+    "I2S1_LRC",
+    "LED_DIN",
+    "RELAY_CTRL",
+    "RFID_CS",
+    "RFID_RST",
+    "SPI_MISO",
+    "SPI_MOSI",
+    "SPI_SCK",
+    "V12",
+    "V33",
+    "V5"
+  ]
 }
