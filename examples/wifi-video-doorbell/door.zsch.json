@@ -1,8 +1,8 @@
 {
   "format": "zsch/1",
   "sheet": {
-    "w": 2440,
-    "h": 1760,
+    "w": 2920,
+    "h": 2100,
     "grid": 20,
     "symbol_scale": 4.0
   },
@@ -11,8 +11,8 @@
       "id": "PS1",
       "component": "dc-source",
       "symbol": "dc_source.iec",
-      "x": 160,
-      "y": 200,
+      "x": 180,
+      "y": 260,
       "rotation": 0,
       "pins": {
         "pos": "V5_RAW",
@@ -26,8 +26,8 @@
       "id": "F1",
       "component": "fuse",
       "symbol": "protection.fuse",
-      "x": 360,
-      "y": 140,
+      "x": 400,
+      "y": 200,
       "rotation": 0,
       "pins": {
         "a": "V5_RAW",
@@ -41,8 +41,8 @@
       "id": "D1",
       "component": "diode",
       "symbol": "semiconductor.diode",
-      "x": 520,
-      "y": 220,
+      "x": 600,
+      "y": 280,
       "rotation": 270,
       "pins": {
         "a": "GND",
@@ -56,8 +56,8 @@
       "id": "C1",
       "component": "capacitor",
       "symbol": "capacitor.iec",
-      "x": 640,
-      "y": 220,
+      "x": 780,
+      "y": 280,
       "rotation": 90,
       "pins": {
         "pos": "V5",
@@ -71,8 +71,8 @@
       "id": "U2",
       "component": "tps563201",
       "symbol": "power.tps563201",
-      "x": 840,
-      "y": 200,
+      "x": 1040,
+      "y": 260,
       "rotation": 0,
       "pins": {
         "vin": "V5",
@@ -88,8 +88,8 @@
       "id": "C2",
       "component": "capacitor",
       "symbol": "capacitor.iec",
-      "x": 1060,
-      "y": 220,
+      "x": 1320,
+      "y": 280,
       "rotation": 90,
       "pins": {
         "pos": "V33",
@@ -103,8 +103,8 @@
       "id": "SW1",
       "component": "push-button",
       "symbol": "push_button.iec",
-      "x": 180,
-      "y": 500,
+      "x": 220,
+      "y": 620,
       "rotation": 0,
       "pins": {
         "a": "BELL",
@@ -115,8 +115,8 @@
       "id": "R_BELL",
       "component": "resistor",
       "symbol": "resistor.iec",
-      "x": 360,
-      "y": 440,
+      "x": 460,
+      "y": 560,
       "rotation": 0,
       "pins": {
         "a": "V33",
@@ -130,8 +130,8 @@
       "id": "C_BELL",
       "component": "capacitor",
       "symbol": "capacitor.iec",
-      "x": 360,
-      "y": 560,
+      "x": 460,
+      "y": 680,
       "rotation": 0,
       "pins": {
         "pos": "BELL",
@@ -145,8 +145,8 @@
       "id": "LED1",
       "component": "ws2812b",
       "symbol": "indicator.ws2812b",
-      "x": 620,
-      "y": 500,
+      "x": 760,
+      "y": 620,
       "rotation": 0,
       "pins": {
         "vdd": "V5",
@@ -158,8 +158,8 @@
       "id": "MIC1",
       "component": "inmp441",
       "symbol": "audio.inmp441",
-      "x": 260,
-      "y": 820,
+      "x": 400,
+      "y": 980,
       "rotation": 0,
       "pins": {
         "vdd": "V33",
@@ -174,8 +174,8 @@
       "id": "U6",
       "component": "max98357a",
       "symbol": "audio.max98357a",
-      "x": 280,
-      "y": 1240,
+      "x": 340,
+      "y": 1420,
       "rotation": 0,
       "pins": {
         "vin": "V5",
@@ -192,8 +192,8 @@
       "id": "SPK1",
       "component": "speaker",
       "symbol": "audio.speaker",
-      "x": 580,
-      "y": 1240,
+      "x": 680,
+      "y": 1420,
       "rotation": 0,
       "pins": {
         "p": "SPK_P",
@@ -207,8 +207,8 @@
       "id": "U1",
       "component": "mcu.esp32s3",
       "symbol": "mcu.box",
-      "x": 1060,
-      "y": 900,
+      "x": 1360,
+      "y": 980,
       "rotation": 0,
       "pins": {
         "3V3": "V33",
@@ -248,8 +248,8 @@
       "id": "R_SDA",
       "component": "resistor",
       "symbol": "resistor.iec",
-      "x": 1340,
-      "y": 140,
+      "x": 1660,
+      "y": 200,
       "rotation": 0,
       "pins": {
         "a": "V33",
@@ -263,8 +263,8 @@
       "id": "R_SCL",
       "component": "resistor",
       "symbol": "resistor.iec",
-      "x": 1340,
-      "y": 240,
+      "x": 1660,
+      "y": 280,
       "rotation": 0,
       "pins": {
         "a": "V33",
@@ -278,8 +278,8 @@
       "id": "R_PD45",
       "component": "resistor",
       "symbol": "resistor.iec",
-      "x": 1340,
-      "y": 1420,
+      "x": 1660,
+      "y": 360,
       "rotation": 0,
       "pins": {
         "a": "RELAY_CTRL",
@@ -293,8 +293,8 @@
       "id": "CAM1",
       "component": "ov2640",
       "symbol": "sensor.ov2640",
-      "x": 1700,
-      "y": 320,
+      "x": 2280,
+      "y": 380,
       "rotation": 0,
       "pins": {
         "vdd3v3": "V33",
@@ -321,8 +321,8 @@
       "id": "U5",
       "component": "pcf8574",
       "symbol": "io.pcf8574",
-      "x": 1680,
-      "y": 820,
+      "x": 2180,
+      "y": 960,
       "rotation": 0,
       "pins": {
         "vcc": "V33",
@@ -346,8 +346,8 @@
       "id": "KEY1",
       "component": "keypad-4x4",
       "symbol": "input.keypad_4x4",
-      "x": 2120,
-      "y": 820,
+      "x": 2620,
+      "y": 960,
       "rotation": 0,
       "pins": {
         "r1": "KP_R1",
@@ -364,8 +364,8 @@
       "id": "RFID1",
       "component": "rc522",
       "symbol": "rf.rc522",
-      "x": 1680,
-      "y": 1240,
+      "x": 2280,
+      "y": 1480,
       "rotation": 0,
       "pins": {
         "sck": "SPI_SCK",
@@ -381,8 +381,8 @@
       "id": "R1",
       "component": "resistor",
       "symbol": "resistor.iec",
-      "x": 1460,
-      "y": 1540,
+      "x": 1100,
+      "y": 1860,
       "rotation": 0,
       "pins": {
         "a": "RELAY_CTRL",
@@ -396,8 +396,8 @@
       "id": "U3",
       "component": "pc817",
       "symbol": "isolation.pc817",
-      "x": 1660,
-      "y": 1540,
+      "x": 1380,
+      "y": 1860,
       "rotation": 0,
       "pins": {
         "a": "OPTO_A",
@@ -410,8 +410,8 @@
       "id": "D6",
       "component": "diode",
       "symbol": "semiconductor.diode",
-      "x": 1840,
-      "y": 1420,
+      "x": 1680,
+      "y": 1740,
       "rotation": 0,
       "pins": {
         "a": "GND",
@@ -425,8 +425,8 @@
       "id": "K1",
       "component": "relay-5v",
       "symbol": "actuator.relay_5v",
-      "x": 1960,
-      "y": 1540,
+      "x": 1780,
+      "y": 1860,
       "rotation": 0,
       "pins": {
         "coil_p": "COIL_DRV",
@@ -439,8 +439,8 @@
       "id": "PS3",
       "component": "dc-source",
       "symbol": "dc_source.iec",
-      "x": 2220,
-      "y": 1320,
+      "x": 2140,
+      "y": 1720,
       "rotation": 0,
       "pins": {
         "pos": "V12",
@@ -454,8 +454,8 @@
       "id": "LOCK1",
       "component": "solenoid-lock",
       "symbol": "actuator.solenoid_lock",
-      "x": 2260,
-      "y": 1540,
+      "x": 2240,
+      "y": 1880,
       "rotation": 0,
       "pins": {
         "p": "LOCK_SW",
@@ -466,8 +466,8 @@
       "id": "D7",
       "component": "diode",
       "symbol": "semiconductor.diode",
-      "x": 2260,
-      "y": 1660,
+      "x": 2240,
+      "y": 2000,
       "rotation": 0,
       "pins": {
         "a": "GND",
@@ -717,50 +717,134 @@
   "texts": [
     {
       "id": "T_TITLE",
-      "x": 60,
-      "y": -80,
-      "text": "WiFi 双向音视频对讲门铃 · 门口终端 DOOR-01 原理图 (ESP32-S3-N16R8)",
+      "x": 80,
+      "y": 30,
+      "text": "WiFi 双向音视频对讲门铃 · 门口终端 DOOR-01 模块化原理图 (ESP32-S3-N16R8)",
       "style": {
         "font_size": 20.0,
+        "color": 1981066,
         "bold": true,
-        "boxed": true,
-        "color": 1981066
+        "boxed": true
       }
     },
     {
       "id": "T_PWR",
-      "x": 60,
-      "y": -20,
-      "text": "① 电源树：5V/2A → F1 2A + SMBJ5.0A TVS → TPS563201 3.3V Buck",
+      "x": 80,
+      "y": 110,
+      "text": "① 电源树：5V/2A → F1 2A + SMBJ5.0A TVS → TPS563201 3.3V/3A Buck",
       "style": {
-        "font_size": 12.0,
+        "font_size": 13.0,
+        "color": 11817737,
         "bold": true,
-        "boxed": false,
-        "color": 11817737
+        "boxed": true
+      }
+    },
+    {
+      "id": "T_PULL",
+      "x": 1560,
+      "y": 110,
+      "text": "② I²C 上拉 & 启动配置",
+      "style": {
+        "font_size": 13.0,
+        "color": 4674921,
+        "bold": true,
+        "boxed": true
+      }
+    },
+    {
+      "id": "T_BELL",
+      "x": 80,
+      "y": 460,
+      "text": "③ 门铃按键 (GPIO46 去抖) & WS2812B 状态灯",
+      "style": {
+        "font_size": 13.0,
+        "color": 1013358,
+        "bold": true,
+        "boxed": true
+      }
+    },
+    {
+      "id": "T_MIC",
+      "x": 80,
+      "y": 820,
+      "text": "④ I²S0 数字麦克风 INMP441 (16kHz)",
+      "style": {
+        "font_size": 13.0,
+        "color": 1013358,
+        "bold": true,
+        "boxed": true
+      }
+    },
+    {
+      "id": "T_AMP",
+      "x": 80,
+      "y": 1180,
+      "text": "⑤ I²S1 D类功放 MAX98357A + 8Ω/3W 扬声器",
+      "style": {
+        "font_size": 13.0,
+        "color": 1013358,
+        "bold": true,
+        "boxed": true
+      }
+    },
+    {
+      "id": "T_MCU",
+      "x": 1180,
+      "y": 560,
+      "text": "⑥ 门口主控 ESP32-S3-WROOM-1 (N16R8)",
+      "style": {
+        "font_size": 13.0,
+        "color": 1920728,
+        "bold": true,
+        "boxed": true
       }
     },
     {
       "id": "T_CAM",
-      "x": 1560,
-      "y": -20,
-      "text": "⑥ OV2640 摄像头 (DVP 8位)  |  ⑦ PCF8574 + 4×4 键盘  |  ⑧ RC522  |  ⑨ 12V 隔离电磁锁",
+      "x": 2080,
+      "y": 110,
+      "text": "⑦ OV2640 摄像头模组 (DVP 8位 · 支持调用系统摄像头)",
       "style": {
-        "font_size": 12.0,
+        "font_size": 13.0,
+        "color": 1920728,
         "bold": true,
-        "boxed": false,
-        "color": 1920728
+        "boxed": true
       }
     },
     {
-      "id": "T_NOTE",
-      "x": 60,
-      "y": 1740,
-      "text": "注：GPIO45 10kΩ下拉防误开锁 · GPIO46 10kΩ上拉+100nF去抖 · 摄像头 SCCB (0x30) 与 PCF8574 (0x20) 共用 I²C0",
+      "id": "T_KP",
+      "x": 2080,
+      "y": 700,
+      "text": "⑧ PCF8574 (0x20) + 4×4 矩阵键盘",
       "style": {
-        "font_size": 12.0,
-        "bold": false,
-        "boxed": false,
-        "color": 4674921
+        "font_size": 13.0,
+        "color": 7153881,
+        "bold": true,
+        "boxed": true
+      }
+    },
+    {
+      "id": "T_RFID",
+      "x": 2080,
+      "y": 1260,
+      "text": "⑨ RC522 13.56MHz RFID 读卡器 (SPI2)",
+      "style": {
+        "font_size": 13.0,
+        "color": 1013358,
+        "bold": true,
+        "boxed": true
+      }
+    },
+    {
+      "id": "T_LOCK",
+      "x": 1040,
+      "y": 1660,
+      "text": "⑩ 光耦隔离继电器驱动 + 12V 电磁锁独立回路 (GPIO45 10k下拉防误开锁)",
+      "style": {
+        "font_size": 13.0,
+        "color": 12131356,
+        "bold": true,
+        "boxed": true
       }
     }
   ],

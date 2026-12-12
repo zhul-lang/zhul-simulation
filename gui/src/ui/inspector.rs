@@ -531,6 +531,33 @@ impl Editor {
                         );
                     }
                     body = body.child(mic_box);
+                } else if comp == "ov2640" {
+                    let cam_on = self.devices.cam_active;
+                    let mut cam_box = div()
+                        .flex()
+                        .flex_col()
+                        .gap_1()
+                        .p_2()
+                        .rounded(px(t::R_SM))
+                        .bg(rgb(t::BG2()))
+                        .border_1()
+                        .border_color(rgb(t::LINE()))
+                        .child(div().text_size(px(t::fs(t::FS_SM))).text_color(rgb(t::TEXT())).child(self.t("系统摄像头采集")))
+                        .child(self.action_button(
+                            if cam_on { self.t("停止系统摄像头") } else { self.t("开启系统摄像头采集") },
+                            None,
+                            cx,
+                            |this, cx| this.toggle_system_cam(cx),
+                        ));
+                    if !self.devices.cam_status.is_empty() {
+                        cam_box = cam_box.child(
+                            div()
+                                .text_size(px(t::fs(t::FS_XS)))
+                                .text_color(rgb(t::TEXT2()))
+                                .child(self.devices.cam_status.clone()),
+                        );
+                    }
+                    body = body.child(cam_box);
                 }
                 body = body
                     .child(div().h(px(1.0)).bg(rgb(t::LINE())).my_1())

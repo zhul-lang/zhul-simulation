@@ -638,6 +638,24 @@ impl Editor {
                         rect,
                         &crate::model::trace::SurfaceState::Audio { active: true, freq_hz: 16_000.0, level: mic_lv },
                     );
+                } else if el.component == "ov2640" && self.devices.cam_active {
+                    let rows = self.devices.cam_rows.lock().map(|g| g.clone()).unwrap_or_default();
+                    let sym = self.lib.symbol_for(el);
+                    let (x0, y0, x1, y1) = el.body_bbox(&sym, scale);
+                    let p0 = self.w2s((x0 + 36.0, y0 + 80.0));
+                    let p1 = self.w2s((x1 - 36.0, y1 - 80.0));
+                    let rect = (p0.0.min(p1.0), p0.1.min(p1.1), p0.0.max(p1.0), p0.1.max(p1.1));
+                    crate::render::surface::emit_surface(
+                        &mut overlay,
+                        rect,
+                        &crate::model::trace::SurfaceState::Framebuffer {
+                            width: 32,
+                            height: 20,
+                            power_on: true,
+                            text: if rows.is_empty() { Some("CAM...".into()) } else { None },
+                            rows,
+                        },
+                    );
                 } else if el.component == "buzzer" && buzz_on {
                     let sym = self.lib.symbol_for(el);
                     let (x0, y0, x1, y1) = el.body_bbox(&sym, scale);
