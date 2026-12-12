@@ -56,7 +56,7 @@ impl Editor {
             let sym = self.lib.symbol_for(el);
             let (x0, y0, x1, y1) = elem_boxes[ei];
             let z = self.zoom;
-            let fz = z.clamp(0.45, 2.5);
+            let fz = z.clamp(0.15, 4.0);
             let p = rel(self.w2s(((x0 + x1) / 2.0, y0)));
             let id_half = el.id.chars().count() as f32 * 3.5 * fz;
             push_lbl((p.0 - id_half, p.1 - 22.0 * fz, el.id.clone(), t::TEXT(), t::FS_SM * fz, true, None), true);
@@ -183,7 +183,7 @@ impl Editor {
                     crate::render::label_layout::net_label_anchor(default, &net_segs, &elem_boxes, 4.0)
                 };
                 let m = rel(self.w2s(anchor));
-                let fz = self.zoom.clamp(0.45, 2.5);
+                let fz = self.zoom.clamp(0.15, 4.0);
                 let half_w = (net.chars().count() as f32 * 3.5 + 4.0) * fz;
                 push_lbl((m.0 - half_w, m.1 - 8.5 * fz, net.clone(), rgba_u32(net_color(net)), t::FS_XS * fz, true, Some(net.clone())), true);
             }
@@ -312,7 +312,7 @@ impl Editor {
                     ),
             );
         }
-        let fz = self.zoom.clamp(0.45, 2.5);
+        let fz = self.zoom.clamp(0.15, 4.0);
         for (x, y, txt, color, size, chip, net) in self.overlay_labels_with_net() {
             let mut el = div()
                 .absolute()
@@ -365,7 +365,7 @@ impl Editor {
         if !self.scene.label_nets.is_empty() {
             let cx0_rp = t::canvas_x();
             let cy0_rp = t::canvas_y();
-            let fz = self.zoom.clamp(0.45, 2.5);
+            let fz = self.zoom.clamp(0.15, 4.0);
             let font_sz = (t::FS_XS - 1.5).max(8.0) * fz;
             for (pin_ref, net, tip, dir) in crate::model::routing::remote_port_stubs(&self.scene, &self.lib) {
                 let sp = self.w2s(tip);
@@ -440,15 +440,16 @@ impl Editor {
             let selected = self.selected_text == Some(ti);
             let editing = self.editing_field == Some(crate::app::editor::EditField::TextContent(ti));
             let disp = if editing { format!("{}│", self.edit_buffer) } else { item.text.clone() };
-            let fz = (item.style.font_size * self.zoom).clamp(8.0, 56.0);
+            let z_txt = self.zoom.clamp(0.15, 4.0);
+            let fz = (item.style.font_size * z_txt).clamp(3.0, 96.0);
             let col = item.style.color.unwrap_or_else(t::TEXT);
             let mut node = div()
                 .absolute()
                 .left(px(lx))
                 .top(px(ly))
-                .px(px(if item.style.boxed || selected { 6.0 } else { 2.0 }))
-                .py(px(if item.style.boxed || selected { 3.0 } else { 1.0 }))
-                .rounded(px(t::R_SM))
+                .px(px(if item.style.boxed || selected { 6.0 * z_txt } else { 2.0 * z_txt }))
+                .py(px(if item.style.boxed || selected { 3.0 * z_txt } else { 1.0 * z_txt }))
+                .rounded(px(t::R_SM * z_txt))
                 .whitespace_nowrap()
                 .text_size(px(fz))
                 .text_color(rgb(col))
@@ -468,7 +469,7 @@ impl Editor {
         // 4×4 矩阵键盘画布交互按键（1-9 / * 0 # / A-D 清晰居中丝印，支持直接点击触发按键）
         {
             let scale = self.scene.sheet.scale();
-            let fz = self.zoom.clamp(0.45, 2.5);
+            let fz = self.zoom.clamp(0.15, 4.0);
             let last_key = self.devices.keypad_last.as_ref().map(|(k, _)| k.as_str());
             for el in &self.scene.elements {
                 if el.component == "keypad-4x4" && self.zoom >= 0.4 {
@@ -561,7 +562,7 @@ impl Editor {
                             .child(format!("NFC {uid}"));
                         labels = labels.child(badge);
                     }
-                } else if el.component == "uart-sim" && self.zoom >= 0.35 {
+                } else if el.component == "uart-sim" && self.zoom >= 0.20 {
                     let p0 = self.w2s(el.to_world((-15.0, -20.0), scale));
                     let p1 = self.w2s(el.to_world((45.0, 20.0), scale));
                     let lx = p0.0.min(p1.0) - cx0_txt;
@@ -587,7 +588,7 @@ impl Editor {
                         .gap(px(1.0 * fz))
                         .child(
                             div()
-                                .text_size(px((7.5 * fz).clamp(6.0, 14.0)))
+                                .text_size(px((8.5 * fz).clamp(2.5, 28.0)))
                                 .text_color(rgb(0x58a6ff))
                                 .whitespace_nowrap()
                                 .child(format!("UART {baud} 8N1")),
@@ -598,7 +599,7 @@ impl Editor {
                         for ln in &lines[start..] {
                             term = term.child(
                                 div()
-                                    .text_size(px((7.0 * fz).clamp(5.5, 13.0)))
+                                    .text_size(px((8.0 * fz).clamp(2.5, 26.0)))
                                     .text_color(rgb(0x3fb950))
                                     .whitespace_nowrap()
                                     .overflow_hidden()
@@ -608,7 +609,7 @@ impl Editor {
                     } else {
                         term = term.child(
                             div()
-                                .text_size(px((7.0 * fz).clamp(5.5, 13.0)))
+                                .text_size(px((8.0 * fz).clamp(2.5, 26.0)))
                                 .text_color(rgb(0x6e7681))
                                 .whitespace_nowrap()
                                 .child("READY > waiting TX..."),
