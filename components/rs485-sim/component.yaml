@@ -1,0 +1,27 @@
+schema_version: "1.0"
+component:
+  id: "instrument.rs485_sim"
+  name: "RS-485 Bus Simulator (6P)"
+  name_zh: "RS-485 总线仿真器 (6针)"
+  category: "instrument"
+  model_type: "code"
+  version: "0.1.0"
+  license: "MIT"
+  summary: "RS-485 半双工差分总线仿真器（A/B 差分 + RO/DI/DE_RE，支持 Modbus RTU 帧测试）"
+parameters:
+  baud_rate:
+    type: "quantity"
+    unit: "bps"
+    default: 9600
+    min: 1200
+    max: 115200
+pins:
+  - { id: "ro", number: "1", name: "RO", electrical_type: "output" }
+  - { id: "de_re", number: "2", name: "DE/RE", electrical_type: "input" }
+  - { id: "di", number: "3", name: "DI", electrical_type: "input" }
+  - { id: "gnd", number: "4", name: "GND", electrical_type: "ground" }
+  - { id: "a", number: "5", name: "A+", electrical_type: "bidirectional" }
+  - { id: "b", number: "6", name: "B-", electrical_type: "bidirectional" }
+symbols:
+  - file: "symbols/rs485-sim.yaml"
+    name: "instrument.rs485_sim"

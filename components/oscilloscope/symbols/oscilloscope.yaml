@@ -1,0 +1,22 @@
+schema_version: "1.0"
+symbol:
+  name: "instrument.oscilloscope"
+  unit_count: 1
+  graphics:
+    - shape: "rect"
+      layer: "body"
+      at: [-30, -30]
+      size: [60, 60]
+    - shape: "rect"
+      layer: "background"
+      at: [-10, -22]
+      size: [34, 44]
+    - shape: "polyline"
+      layer: "foreground"
+      points: [[-8, 0], [-2, -10], [4, 10], [10, -10], [16, 10], [22, 0]]
+  pins:
+    - { id: "ch1", at: [-35, -20], rotation: 0, length: 5 }
+    - { id: "ch2", at: [-35, -10], rotation: 0, length: 5 }
+    - { id: "ch3", at: [-35, 0], rotation: 0, length: 5 }
+    - { id: "ch4", at: [-35, 10], rotation: 0, length: 5 }
+    - { id: "gnd", at: [-35, 20], rotation: 0, length: 5 }

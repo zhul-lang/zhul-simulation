@@ -1,0 +1,19 @@
+schema_version: "1.0"
+component:
+  id: "instrument.oscilloscope"
+  name: "4-Ch Virtual Oscilloscope (5P)"
+  name_zh: "虚拟四通道示波器 (5针)"
+  category: "instrument"
+  model_type: "code"
+  version: "0.1.0"
+  license: "MIT"
+  summary: "4 通道虚拟数字示波器（CH1-CH4 + GND，支持模拟/数字波形实时观测）"
+pins:
+  - { id: "ch1", number: "1", name: "CH1", electrical_type: "input" }
+  - { id: "ch2", number: "2", name: "CH2", electrical_type: "input" }
+  - { id: "ch3", number: "3", name: "CH3", electrical_type: "input" }
+  - { id: "ch4", number: "4", name: "CH4", electrical_type: "input" }
+  - { id: "gnd", number: "5", name: "GND", electrical_type: "ground" }
+symbols:
+  - file: "symbols/oscilloscope.yaml"
+    name: "instrument.oscilloscope"

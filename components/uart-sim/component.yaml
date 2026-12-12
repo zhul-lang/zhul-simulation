@@ -1,0 +1,25 @@
+schema_version: "1.0"
+component:
+  id: "instrument.uart_sim"
+  name: "UART Serial Simulator (4P)"
+  name_zh: "UART 串口仿真器 (4针)"
+  category: "instrument"
+  model_type: "code"
+  version: "0.1.0"
+  license: "MIT"
+  summary: "虚拟 UART/TTL 串口收发终端仿真器（支持波特率配置、ASCII/HEX 收发与日志监控）"
+parameters:
+  baud_rate:
+    type: "quantity"
+    unit: "bps"
+    default: 115200
+    min: 1200
+    max: 4000000
+pins:
+  - { id: "tx", number: "1", name: "TX", electrical_type: "output" }
+  - { id: "rx", number: "2", name: "RX", electrical_type: "input" }
+  - { id: "vcc", number: "3", name: "VCC", electrical_type: "power_in" }
+  - { id: "gnd", number: "4", name: "GND", electrical_type: "ground" }
+symbols:
+  - file: "symbols/uart-sim.yaml"
+    name: "instrument.uart_sim"

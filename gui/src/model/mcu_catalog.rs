@@ -171,6 +171,7 @@ pub fn builtin_mcu_packages() -> Vec<Package> {
             Package {
                 dir: spec.dir.to_string(),
                 id: spec.id.to_string(),
+                category: "mcu".to_string(),
                 name: spec.name.to_string(),
                 name_zh: Some(format!("{} 微控制器", spec.name)),
                 symbol: mcu_symbol_for_pins(&pin_ids),

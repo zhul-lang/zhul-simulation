@@ -1,0 +1,19 @@
+schema_version: "1.0"
+component:
+  id: "instrument.spi_analyzer"
+  name: "SPI Protocol Analyzer (5P)"
+  name_zh: "SPI 协议分析仪 (5针)"
+  category: "instrument"
+  model_type: "code"
+  version: "0.1.0"
+  license: "MIT"
+  summary: "SPI 总线逻辑分析与解码仪器（SCK/MOSI/MISO/CS/GND，实时解码主从字节流）"
+pins:
+  - { id: "sck", number: "1", name: "SCK", electrical_type: "input" }
+  - { id: "mosi", number: "2", name: "MOSI", electrical_type: "input" }
+  - { id: "miso", number: "3", name: "MISO", electrical_type: "input" }
+  - { id: "cs", number: "4", name: "CS", electrical_type: "input" }
+  - { id: "gnd", number: "5", name: "GND", electrical_type: "ground" }
+symbols:
+  - file: "symbols/spi-analyzer.yaml"
+    name: "instrument.spi_analyzer"

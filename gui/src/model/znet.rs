@@ -78,6 +78,13 @@ pub(crate) fn is_behavioral_module(component: &str) -> bool {
                 | "pc817"
                 | "relay-5v"
                 | "solenoid-lock"
+                | "uart-sim"
+                | "rs485-sim"
+                | "rs232-sim"
+                | "can-sim"
+                | "i2c-analyzer"
+                | "spi-analyzer"
+                | "oscilloscope"
         )
 }
 

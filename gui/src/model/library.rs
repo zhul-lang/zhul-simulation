@@ -18,6 +18,7 @@ pub struct Library {
 pub struct Package {
     pub dir: String,
     pub id: String,
+    pub category: String,
     pub name: String,
     pub name_zh: Option<String>,
     pub symbol: Symbol,
@@ -177,12 +178,17 @@ impl Library {
                         .collect()
                 })
                 .unwrap_or_default();
+            let category = meta
+                .component
+                .category
+                .unwrap_or_else(|| meta.component.id.split('.').next().unwrap_or("other").to_string());
             let pkg = Package {
                 dir: comp_dir
                     .file_name()
                     .map(|s| s.to_string_lossy().to_string())
                     .unwrap_or_default(),
                 id: meta.component.id,
+                category,
                 name: meta.component.name,
                 name_zh: meta.component.name_zh,
                 symbol,
@@ -238,6 +244,8 @@ struct ParamYaml {
 #[derive(Deserialize)]
 struct ComponentHead {
     id: String,
+    #[serde(default)]
+    category: Option<String>,
     name: String,
     #[serde(default)]
     name_zh: Option<String>,

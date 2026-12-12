@@ -1,0 +1,17 @@
+schema_version: "1.0"
+component:
+  id: "instrument.i2c_analyzer"
+  name: "I²C Protocol Analyzer (3P)"
+  name_zh: "I²C 协议分析仪 (3针)"
+  category: "instrument"
+  model_type: "code"
+  version: "0.1.0"
+  license: "MIT"
+  summary: "I²C 总线逻辑分析与解码仪器（SCL/SDA/GND，自动解析 7-bit 地址、ACK/NACK 与数据字节）"
+pins:
+  - { id: "scl", number: "1", name: "SCL", electrical_type: "input" }
+  - { id: "sda", number: "2", name: "SDA", electrical_type: "input" }
+  - { id: "gnd", number: "3", name: "GND", electrical_type: "ground" }
+symbols:
+  - file: "symbols/i2c-analyzer.yaml"
+    name: "instrument.i2c_analyzer"

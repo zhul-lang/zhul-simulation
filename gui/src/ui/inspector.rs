@@ -578,6 +578,56 @@ impl Editor {
                         );
                     }
                     body = body.child(cam_box);
+                } else if matches!(comp, "uart-sim" | "rs485-sim" | "rs232-sim" | "can-sim" | "i2c-analyzer" | "spi-analyzer") {
+                    let (proto_tag, preset_a, preset_b) = match comp {
+                        "rs485-sim" => ("RS485", "01 03 00 00 00 02 C4 0B", "01 06 00 01 00 01 19 CA"),
+                        "rs232-sim" => ("RS232", "AT+INFO\\r\\n", "STATUS?\\r\\n"),
+                        "can-sim" => ("CAN", "ID:0x123 [11 22 33 44]", "ID:0x200 [01 00 FF 55]"),
+                        "i2c-analyzer" => ("I2C", "ADDR 0x20 W [0xFF]", "ADDR 0x30 R [0x26 0x42]"),
+                        "spi-analyzer" => ("SPI", "CS0 TX [0x76 0x00]", "CS0 RX [0x92 0x00]"),
+                        _ => ("UART", "AT+PING\\r\\n", "HELLO ZHUL\\r\\n"),
+                    };
+                    let mut log_col = div().flex().flex_col().gap(px(2.0));
+                    if self.devices.proto_log.is_empty() {
+                        log_col = log_col.child(
+                            div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT3())).child(self.t("暂无收发帧记录")),
+                        );
+                    } else {
+                        for ln in self.devices.proto_log.iter().rev().take(6) {
+                            log_col = log_col.child(
+                                div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::OK())).child(ln.clone()),
+                            );
+                        }
+                    }
+                    body = body.child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap_1()
+                            .p_2()
+                            .rounded(px(t::R_SM))
+                            .bg(rgb(t::BG2()))
+                            .border_1()
+                            .border_color(rgb(t::LINE()))
+                            .child(div().text_size(px(t::fs(t::FS_SM))).text_color(rgb(t::TEXT())).child(self.t("协议仿真终端")))
+                            .child(
+                                div()
+                                    .flex()
+                                    .flex_wrap()
+                                    .gap_1()
+                                    .child(self.action_button(self.t("发送测试帧 1"), None, cx, move |this, cx| {
+                                        this.send_proto_frame(proto_tag, preset_a, cx);
+                                    }))
+                                    .child(self.action_button(self.t("发送测试帧 2"), None, cx, move |this, cx| {
+                                        this.send_proto_frame(proto_tag, preset_b, cx);
+                                    }))
+                                    .child(self.action_button(self.t("清空日志"), None, cx, |this, cx| {
+                                        this.devices.proto_log.clear();
+                                        cx.notify();
+                                    })),
+                            )
+                            .child(log_col),
+                    );
                 }
                 body = body
                     .child(div().h(px(1.0)).bg(rgb(t::LINE())).my_1())

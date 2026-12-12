@@ -80,26 +80,104 @@ impl Editor {
     pub(crate) fn library(&mut self, cx: &mut Context<Self>) -> impl IntoElement {
         let lang = self.settings.lang();
         let query = self.ui.search.read(cx).value().to_string().to_lowercase();
-        let items: Vec<(String, String, String, usize, Symbol)> = self
-            .lib
-            .packages
-            .iter()
-            .filter(|p| {
-                if query.is_empty() {
-                    return true;
-                }
+        let group_of = |cat: &str, id: &str| -> &'static str {
+            if cat == "mcu" || id.starts_with("st.") || id.starts_with("microchip.") || id.starts_with("stc.") || id.starts_with("espressif.") {
+                "微控制器 MCU"
+            } else if cat == "instrument" || id.starts_with("instrument.") {
+                "协议仿真与仪器"
+            } else if matches!(cat, "display" | "sensor") {
+                "显示与视觉"
+            } else if cat == "audio" {
+                "音频外设"
+            } else if matches!(cat, "rf" | "io") {
+                "通信与扩展"
+            } else if matches!(cat, "interactive" | "input" | "indicator") {
+                "交互与指示"
+            } else if matches!(cat, "power" | "actuator" | "isolation" | "protection" | "semiconductor") || id == "passive.dc_source" {
+                "电源与功率驱动"
+            } else {
+                "基础无源器件"
+            }
+        };
+        const GROUP_ORDER: &[&str] = &[
+            "微控制器 MCU",
+            "协议仿真与仪器",
+            "显示与视觉",
+            "音频外设",
+            "通信与扩展",
+            "交互与指示",
+            "电源与功率驱动",
+            "基础无源器件",
+        ];
+        let mut grouped: std::collections::BTreeMap<&'static str, Vec<(String, String, String, usize, Symbol)>> =
+            std::collections::BTreeMap::new();
+        for p in &self.lib.packages {
+            if !query.is_empty() {
                 let disp = p.display_name(lang).to_lowercase();
                 let zh = p.display_name(crate::app::settings::Lang::Zh).to_lowercase();
-                disp.contains(&query)
+                if !(disp.contains(&query)
                     || zh.contains(&query)
                     || p.name.to_lowercase().contains(&query)
                     || p.id.to_lowercase().contains(&query)
                     || p.dir.to_lowercase().contains(&query)
-            })
-            .map(|p| (p.dir.clone(), p.display_name(lang), p.id.clone(), p.pins.len(), p.symbol.clone()))
-            .collect();
+                    || p.category.to_lowercase().contains(&query))
+                {
+                    continue;
+                }
+            }
+            let g = group_of(&p.category, &p.id);
+            grouped
+                .entry(g)
+                .or_default()
+                .push((p.dir.clone(), p.display_name(lang), p.id.clone(), p.pins.len(), p.symbol.clone()));
+        }
         let mut list = div().flex().flex_col().gap_1();
-        for (dir, name, id, pin_count, sym) in items {
+        for &g_key in GROUP_ORDER {
+            let Some(items) = grouped.remove(g_key) else { continue };
+            if items.is_empty() {
+                continue;
+            }
+            let collapsed = query.is_empty() && self.lib_collapsed.contains(g_key);
+            let count = items.len();
+            let g_label = self.t(g_key);
+            list = list.child(
+                div()
+                    .px_2()
+                    .py(px(3.0))
+                    .mt(px(2.0))
+                    .rounded(px(t::R_SM))
+                    .bg(rgb(t::BG2()))
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .cursor(gpui_kit::CursorStyle::PointingHand)
+                    .hover(|s| s.bg(rgb(t::BG3())))
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(move |this, _ev: &MouseDownEvent, _w, cx| {
+                            if !this.lib_collapsed.remove(g_key) {
+                                this.lib_collapsed.insert(g_key);
+                            }
+                            cx.notify();
+                        }),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap_1()
+                            .text_size(px(t::fs(t::FS_XS)))
+                            .font_weight(gpui_kit::FontWeight::SEMIBOLD)
+                            .text_color(rgb(t::TEXT2()))
+                            .child(if collapsed { "▸" } else { "▾" })
+                            .child(g_label),
+                    )
+                    .child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT3())).child(format!("{count}"))),
+            );
+            if collapsed {
+                continue;
+            }
+            for (dir, name, id, pin_count, sym) in items {
             let d = dir.clone();
             let drag_name = name.clone();
             let thumb_prims = symbol_thumbnail_prims(&sym, 36.0, 26.0);
@@ -249,6 +327,7 @@ impl Editor {
                             .child("+"),
                     ),
             );
+            }
         }
         div()
             .w(px(self.left_w))

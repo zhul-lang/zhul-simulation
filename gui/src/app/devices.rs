@@ -63,6 +63,8 @@ pub struct DeviceState {
     /// 最近一次网络调用结果摘要
     pub wifi_status: String,
     pub wifi_busy: bool,
+    /// 协议仿真器（UART / RS-485 / RS-232 / CAN / I²C / SPI）收发帧日志
+    pub proto_log: Vec<String>,
 }
 
 impl Default for DeviceState {
@@ -91,6 +93,7 @@ impl Default for DeviceState {
             wifi_url: "http://127.0.0.1:8090/api/status".into(),
             wifi_status: String::new(),
             wifi_busy: false,
+            proto_log: Vec::new(),
         }
     }
 }
@@ -605,6 +608,17 @@ impl Editor {
             }
         })
         .detach();
+    }
+
+    /// 协议仿真器（UART / RS-485 / RS-232 / CAN）注入测试帧并记录收发日志。
+    pub(crate) fn send_proto_frame(&mut self, proto: &str, frame: &str, cx: &mut Context<Self>) {
+        let entry = format!("[{proto} TX] {frame}");
+        self.devices.proto_log.push(entry.clone());
+        if self.devices.proto_log.len() > 24 {
+            self.devices.proto_log.remove(0);
+        }
+        self.status = format!("协议仿真器已发送：{entry}");
+        cx.notify();
     }
 
     /// ESP32-S3 Wi-Fi HTTP 网络调用测试（非阻塞，支持 GET / POST）。

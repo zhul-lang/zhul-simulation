@@ -1,0 +1,25 @@
+schema_version: "1.0"
+component:
+  id: "instrument.can_sim"
+  name: "CAN Bus Simulator (4P)"
+  name_zh: "CAN 总线仿真器 (4针)"
+  category: "instrument"
+  model_type: "code"
+  version: "0.1.0"
+  license: "MIT"
+  summary: "CAN 2.0A/B 工业/车规差分总线协议仿真器（CANH/CANL，支持标准/扩展帧注入）"
+parameters:
+  bitrate_kbps:
+    type: "quantity"
+    unit: "kbps"
+    default: 500
+    min: 50
+    max: 1000
+pins:
+  - { id: "canh", number: "1", name: "CANH", electrical_type: "bidirectional" }
+  - { id: "canl", number: "2", name: "CANL", electrical_type: "bidirectional" }
+  - { id: "vcc", number: "3", name: "VCC", electrical_type: "power_in" }
+  - { id: "gnd", number: "4", name: "GND", electrical_type: "ground" }
+symbols:
+  - file: "symbols/can-sim.yaml"
+    name: "instrument.can_sim"

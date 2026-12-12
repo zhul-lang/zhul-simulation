@@ -1,0 +1,26 @@
+schema_version: "1.0"
+component:
+  id: "instrument.rs232_sim"
+  name: "RS-232 Serial Simulator (5P)"
+  name_zh: "RS-232 串口仿真器 (5针)"
+  category: "instrument"
+  model_type: "code"
+  version: "0.1.0"
+  license: "MIT"
+  summary: "RS-232 (DB9) 标准串口协议仿真器（TXD/RXD/RTS/CTS/GND，支持流控与帧收发）"
+parameters:
+  baud_rate:
+    type: "quantity"
+    unit: "bps"
+    default: 115200
+    min: 1200
+    max: 921600
+pins:
+  - { id: "txd", number: "1", name: "TXD", electrical_type: "output" }
+  - { id: "rxd", number: "2", name: "RXD", electrical_type: "input" }
+  - { id: "rts", number: "3", name: "RTS", electrical_type: "output" }
+  - { id: "cts", number: "4", name: "CTS", electrical_type: "input" }
+  - { id: "gnd", number: "5", name: "GND", electrical_type: "ground" }
+symbols:
+  - file: "symbols/rs232-sim.yaml"
+    name: "instrument.rs232_sim"

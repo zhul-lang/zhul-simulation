@@ -1,0 +1,19 @@
+schema_version: "1.0"
+symbol:
+  name: "instrument.rs232_sim"
+  unit_count: 1
+  graphics:
+    - shape: "rect"
+      layer: "body"
+      at: [-25, -30]
+      size: [50, 60]
+    - shape: "rect"
+      layer: "background"
+      at: [-6, -20]
+      size: [24, 40]
+  pins:
+    - { id: "txd", at: [-30, -20], rotation: 0, length: 5 }
+    - { id: "rxd", at: [-30, -10], rotation: 0, length: 5 }
+    - { id: "rts", at: [-30, 0], rotation: 0, length: 5 }
+    - { id: "cts", at: [-30, 10], rotation: 0, length: 5 }
+    - { id: "gnd", at: [-30, 20], rotation: 0, length: 5 }
