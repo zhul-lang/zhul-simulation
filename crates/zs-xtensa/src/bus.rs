@@ -310,16 +310,16 @@ impl Bus {
     }
 
     fn note_pins(&mut self, mask: u32, high: bool) {
-        for pin in 0..16u8 {
-            if mask & (1 << pin) != 0 {
+        for pin in 0..32u8 {
+            if mask & (1u32 << pin) != 0 {
                 self.pin_events.push(PinChange { pin, high });
             }
         }
     }
 
     fn note_pins_bank1(&mut self, mask: u32, high: bool) {
-        for bit in 0..16u8 {
-            if mask & (1 << bit) != 0 {
+        for bit in 0..17u8 {
+            if mask & (1u32 << bit) != 0 {
                 self.pin_events.push(PinChange {
                     pin: 32 + bit,
                     high,

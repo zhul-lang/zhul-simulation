@@ -19,13 +19,14 @@ periph buzzer:   Gpio.Output on chip.gpio2
 state IndoorFsm = {
   booted: u8 = 0,
   tick:   u8 = 0,
-  phase:  u8 = 0
+  phase:  u8 = 0,
+  div_lo: u8 = 0,
+  div_hi: u8 = 0
 }
 
 every 250ms {
   let b: u8 = state.booted
   if b == 0u8 {
-    // 复位期间先关闭背光与蜂鸣器，释放 TFT 硬件复位
     tft_bl.low()
     buzzer.low()
     tft_rst.low()
@@ -37,35 +38,46 @@ every 250ms {
     state.booted = 1u8
   }
 
-  let t: u8 = state.tick
-  let ph: u8 = state.phase
-  let odd: bool = ph == 1u8
-
-  // 1. 呼叫振铃阶段 (tick 1..5)：蜂鸣器双声提示 + 背光全亮
-  let ringing: bool = (t == 1u8) or (t == 3u8) or (t == 5u8)
-  buzzer.set(ringing)
-  if t == 1u8 {
-    console.write("[IN-01] CALL RINGING -> BUZZER ON\r\n")
-  }
-  if t == 6u8 {
-    console.write("[IN-01] CALL ACTIVE -> STREAMING MJPEG\r\n")
-  }
-
-  // 2. 背光控制：呼叫/通话阶段全亮 (tick 1..12)，待机熄灭/调暗
-  let screen_on: bool = (t >= 1u8) and (t <= 12u8)
-  tft_bl.set(screen_on)
-
-  // 3. ILI9341 SPI2 帧缓冲刷新时序 (CS 拉低 → DC/SCK/MOSI 翻转 → CS 拉高)
-  if screen_on {
-    tft_cs.low()
-    tft_dc.set(odd)
-    tft_sck.set(odd)
-    tft_mosi.set(not odd)
+  let lo: u8 = state.div_lo
+  if lo < 200u8 {
+    state.div_lo = lo +% 1u8
   } else {
-    tft_cs.high()
-    tft_sck.low()
-  }
+    state.div_lo = 0u8
+    let hi: u8 = state.div_hi
+    if hi < 240u8 {
+      state.div_hi = hi +% 1u8
+    } else {
+      state.div_hi = 0u8
 
-  state.phase = if ph == 0u8 { 1u8 } else { 0u8 }
-  state.tick = if t >= 15u8 { 0u8 } else { t +% 1u8 }
+      let t: u8 = state.tick
+      let ph: u8 = state.phase
+      let odd: bool = ph == 1u8
+
+      let ring1: bool = (t == 1u8) or (t == 3u8)
+      let ringing: bool = ring1 or (t == 5u8)
+      buzzer.set(ringing)
+      if t == 1u8 {
+        console.write("[IN-01] CALL RINGING -> BUZZER ON\r\n")
+      }
+      if t == 6u8 {
+        console.write("[IN-01] CALL ACTIVE -> STREAMING MJPEG\r\n")
+      }
+
+      let screen_on: bool = (t >= 1u8) and (t <= 12u8)
+      tft_bl.set(screen_on)
+
+      if screen_on {
+        tft_cs.low()
+        tft_dc.set(odd)
+        tft_sck.set(odd)
+        tft_mosi.set(not odd)
+      } else {
+        tft_cs.high()
+        tft_sck.low()
+      }
+
+      state.phase = if ph == 0u8 { 1u8 } else { 0u8 }
+      state.tick = if t >= 15u8 { 0u8 } else { t +% 1u8 }
+    }
+  }
 }

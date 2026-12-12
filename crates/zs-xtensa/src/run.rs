@@ -227,6 +227,7 @@ pub fn run_image_with_env(
     let stream_events = std::env::var_os("ZS_STREAM").is_some();
     let limit_us = cfg.max_cycles.map(&now_us).unwrap_or(0);
     let mut stream_buf = std::io::BufWriter::new(std::io::stderr());
+    let mut last_stream_us = [u64::MAX; 64];
     let mut streamed_count: usize = 0;
 
     while cpu.steps < cfg.max_steps {
@@ -260,7 +261,10 @@ pub fn run_image_with_env(
         }
         for change in bus.take_pin_events() {
             let t_us = now_us(cpu.cycles);
-            if stream_events && streamed_count < 4096 {
+            let idx = (change.pin as usize).min(63);
+            let prev = last_stream_us[idx];
+            // 按引脚做时间节流（每 2ms 最多刷一次，兼顾高频脉冲与 5~10s 全窗实时显示）
+            if stream_events && (prev == u64::MAX || t_us.saturating_sub(prev) >= 2_000) {
                 use std::io::Write;
                 let lv = if change.high { "high" } else { "low" };
                 let _ = writeln!(
@@ -268,8 +272,9 @@ pub fn run_image_with_env(
                     "ZS_EV {{\"t_us\":{t_us},\"kind\":\"gpio\",\"port\":\"\",\"pin\":\"GPIO{}\",\"level\":\"{lv}\"}}",
                     change.pin
                 );
+                last_stream_us[idx] = t_us;
                 streamed_count += 1;
-                if (streamed_count & 0x1F) == 0 {
+                if (streamed_count & 0xF) == 0 {
                     let _ = stream_buf.flush();
                 }
             }

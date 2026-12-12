@@ -1,9 +1,9 @@
 // WiFi 双向音视频对讲门铃 · 门口终端 DOOR-01 固件 (ESP32-S3-WROOM-1 N16R8)
 // 引脚严格对应《协议与接口规范》§10.1 与 door.zsch.json：
-//   GPIO45 = RELAY_CTRL (光耦继电器，启动先拉低防误开锁，鉴权后吸合 1.75s)
+//   GPIO45 = RELAY_CTRL (光耦继电器，启动先拉低防误开锁，鉴权后吸合 ~1.75s)
 //   GPIO4  = I2C_SDA / GPIO5 = I2C_SCL (OV2640 SCCB 0x30 + PCF8574 键盘 0x20)
 //   GPIO21 = SPI_SCK / GPIO14 = SPI_MOSI (RC522 13.56MHz RFID)
-//   GPIO13 = CAM_PCLK / GPIO2 = I2S1_DIN (视频采样与语音播放活动指示)
+//   GPIO13 = CAM_PCLK / GPIO8 = CAM_D4 / GPIO2 = I2S1_DIN (视频采样与语音播放)
 // 编译：zl build --target espressif/xtensa-lx7 examples/wifi-video-doorbell/door_fw/main.zl
 
 import "espressif/esp32s3" as chip
@@ -15,53 +15,74 @@ periph i2c_scl:  Gpio.Output on chip.gpio5
 periph spi_sck:  Gpio.Output on chip.gpio21
 periph spi_mosi: Gpio.Output on chip.gpio14
 periph cam_pclk: Gpio.Output on chip.gpio13
+periph cam_d4:   Gpio.Output on chip.gpio8
 periph i2s_din:  Gpio.Output on chip.gpio2
 
 state DoorFsm = {
   booted: u8 = 0,
   tick:   u8 = 0,
-  phase:  u8 = 0
+  phase:  u8 = 0,
+  div_lo: u8 = 0,
+  div_hi: u8 = 0
 }
 
 every 250ms {
   let b: u8 = state.booted
   if b == 0u8 {
-    // 启动安全：GPIO45 必须先拉低，防止上电瞬间误开锁
     relay.low()
     i2c_sda.high()
     i2c_scl.high()
     spi_sck.low()
     spi_mosi.low()
+    cam_pclk.low()
+    cam_d4.low()
+    i2s_din.low()
     console.write("[DOOR-01] ESP32-S3 BOOT OK\r\n")
     console.write("[DOOR-01] RELAY=LOW I2C=0x20/0x30 SPI2=RC522\r\n")
     state.booted = 1u8
   }
 
-  let t: u8 = state.tick
-  let ph: u8 = state.phase
-  let poll_hi: bool = ph == 0u8
+  let lo: u8 = state.div_lo
+  if lo < 200u8 {
+    state.div_lo = lo +% 1u8
+  } else {
+    state.div_lo = 0u8
+    let hi: u8 = state.div_hi
+    if hi < 240u8 {
+      state.div_hi = hi +% 1u8
+    } else {
+      state.div_hi = 0u8
 
-  // 1. 周期性 I2C (PCF8574 键盘) 与 SPI2 (RC522 读卡) 轮询脉冲
-  i2c_scl.set(poll_hi)
-  i2c_sda.set(not poll_hi)
-  spi_sck.set(poll_hi)
-  spi_mosi.set(t == 2u8 or t == 4u8)
+      let t: u8 = state.tick
+      let ph: u8 = state.phase
+      let poll_hi: bool = ph == 0u8
 
-  // 2. 摄像头视频流与 I2S1 语音播报活动期 (tick 2..13)
-  let media_on: bool = (t >= 2u8) and (t <= 13u8)
-  cam_pclk.set(media_on and poll_hi)
-  i2s_din.set(media_on and (not poll_hi))
+      // 1. 周期性 I2C (PCF8574 键盘) 与 SPI2 (RC522 读卡) 轮询时钟
+      i2c_scl.set(poll_hi)
+      i2c_sda.set(not poll_hi)
+      spi_sck.set(poll_hi)
+      let mosi_hi: bool = (t == 2u8) or (t == 4u8)
+      spi_mosi.set(mosi_hi)
 
-  // 3. 门禁鉴权通过：吸合继电器 1.75s (tick 6..12，对应 relay_open_ms = 1800)
-  if t == 6u8 {
-    relay.high()
-    console.write("[DOOR-01] AUTH OK -> UNLOCK 1800ms\r\n")
+      // 2. 摄像头视频流 (PCLK / D4) 与 I2S1 语音播报活动期 (tick 2..13)
+      let media_on: bool = (t >= 2u8) and (t <= 13u8)
+      cam_pclk.set(media_on and poll_hi)
+      let d4_hi: bool = (t == 3u8) or (t == 9u8)
+      cam_d4.set(media_on and d4_hi)
+      i2s_din.set(media_on and (not poll_hi))
+
+      // 3. 门禁鉴权通过：吸合继电器 ~1.75s (tick 6..12)
+      if t == 6u8 {
+        relay.high()
+        console.write("[DOOR-01] AUTH OK -> UNLOCK 1800ms\r\n")
+      }
+      if t == 13u8 {
+        relay.low()
+        console.write("[DOOR-01] RELAY OFF -> STANDBY\r\n")
+      }
+
+      state.phase = if ph == 0u8 { 1u8 } else { 0u8 }
+      state.tick = if t >= 15u8 { 0u8 } else { t +% 1u8 }
+    }
   }
-  if t == 13u8 {
-    relay.low()
-    console.write("[DOOR-01] RELAY OFF -> STANDBY\r\n")
-  }
-
-  state.phase = if ph == 0u8 { 1u8 } else { 0u8 }
-  state.tick = if t >= 15u8 { 0u8 } else { t +% 1u8 }
 }

@@ -783,6 +783,12 @@ impl Editor {
                         events.push((t_us, TraceEv::Gpio { drv: drive_of(od, high), pin }));
                     }
                 }
+                "pin" => {
+                    if let Some(n) = v.get("pin").and_then(|x| x.as_u64()) {
+                        let pin = format!("GPIO{n}");
+                        events.push((t_us, TraceEv::Gpio { drv: drive_of(false, high), pin }));
+                    }
+                }
                 // 引脚刚被配置成输出：立刻按 ODR 当前电平驱动；切回输入：高阻
                 "gpio_mode" => {
                     let pin = pin_name();
@@ -1019,6 +1025,45 @@ fn solve_snapshot_standalone(
                         }
                     }
                 }
+            }
+        }
+    }
+    // 兜底合成：当场景含交互件（如按键）导致 znet/1 跳过模拟求解、或部分数字引脚未被模拟网表覆盖时，
+    // 直接依据固件真实的 pin_drives 驱动态合成引脚与对应网络电压，确保波形面板与画布探针显示真实 0V / io_v 电平。
+    if !znet_ok || s.nodes.is_empty() {
+        for el in &base_scene.elements {
+            if el.component == "dc-source" {
+                let v = el.params.get("voltage").copied().unwrap_or(io_v);
+                if let Some(net) = el.pins.get("pos") {
+                    s.nodes.entry(net.clone()).or_insert(v);
+                }
+                if let Some(net) = el.pins.get("neg") {
+                    s.nodes.entry(net.clone()).or_insert(0.0);
+                }
+            } else if is_mcu_component(&el.component) {
+                for (pin, net) in &el.pins {
+                    if let Some(drv) = pin_drives.get(pin) {
+                        let (v, lv) = match drv.as_str() {
+                            "pushpull_high" | "opendrain_high" => (io_v, "high"),
+                            "pushpull_low" | "opendrain_low" => (0.0, "low"),
+                            _ => continue,
+                        };
+                        s.pins.entry(pin.clone()).or_insert((v, lv.to_string()));
+                        s.nodes.insert(net.clone(), v);
+                    }
+                }
+            }
+        }
+        for net in base_scene.nets.keys() {
+            let up = net.to_ascii_uppercase();
+            if up == "GND" {
+                s.nodes.entry(net.clone()).or_insert(0.0);
+            } else if up == "V33" || up == "3V3" {
+                s.nodes.entry(net.clone()).or_insert(io_v);
+            } else if up == "V5" || up == "5V" {
+                s.nodes.entry(net.clone()).or_insert(5.0);
+            } else if up == "V12" || up == "12V" {
+                s.nodes.entry(net.clone()).or_insert(12.0);
             }
         }
     }
