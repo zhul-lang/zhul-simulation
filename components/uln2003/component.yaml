@@ -1,0 +1,17 @@
+schema_version: "1.0"
+id: "interface.uln2003"
+name: "ULN2003 7-Ch Darlington"
+name_zh: "ULN2003 达林顿驱动阵列"
+category: "interface"
+symbol: "symbols/uln2003.yaml"
+pins:
+  - { id: "in1", name: "IN1", number: "1" }
+  - { id: "in2", name: "IN2", number: "2" }
+  - { id: "in3", name: "IN3", number: "3" }
+  - { id: "in4", name: "IN4", number: "4" }
+  - { id: "gnd", name: "GND", number: "5" }
+  - { id: "out1", name: "OUT1", number: "6" }
+  - { id: "out2", name: "OUT2", number: "7" }
+  - { id: "out3", name: "OUT3", number: "8" }
+  - { id: "out4", name: "OUT4", number: "9" }
+  - { id: "com", name: "COM", number: "10" }

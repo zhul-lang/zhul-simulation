@@ -1,0 +1,13 @@
+schema_version: "1.0"
+id: "connector.sd_card"
+name: "MicroSD Card Slot (SPI)"
+name_zh: "MicroSD 卡槽 (SPI)"
+category: "connector"
+symbol: "symbols/sd-card.yaml"
+pins:
+  - { id: "cs", name: "CS", number: "1" }
+  - { id: "mosi", name: "MOSI", number: "2" }
+  - { id: "sck", name: "SCK", number: "3" }
+  - { id: "miso", name: "MISO", number: "4" }
+  - { id: "vcc", name: "3V3", number: "5" }
+  - { id: "gnd", name: "GND", number: "6" }

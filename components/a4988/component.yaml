@@ -1,0 +1,17 @@
+schema_version: "1.0"
+id: "interface.a4988"
+name: "A4988 Stepper Motor Driver"
+name_zh: "A4988 步进电机驱动器"
+category: "interface"
+symbol: "symbols/a4988.yaml"
+pins:
+  - { id: "step", name: "STEP", number: "1" }
+  - { id: "dir", name: "DIR", number: "2" }
+  - { id: "en", name: "EN", number: "3" }
+  - { id: "vdd", name: "VDD", number: "4" }
+  - { id: "gnd", name: "GND", number: "5" }
+  - { id: "vmot", name: "VMOT", number: "6" }
+  - { id: "a1", name: "1A", number: "7" }
+  - { id: "a2", name: "1B", number: "8" }
+  - { id: "b1", name: "2A", number: "9" }
+  - { id: "b2", name: "2B", number: "10" }

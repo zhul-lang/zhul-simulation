@@ -1,0 +1,11 @@
+schema_version: "1.0"
+id: "connector.header_4p"
+name: "Pin Header 1x4 (2.54mm)"
+name_zh: "4针排针 (2.54mm)"
+category: "connector"
+symbol: "symbols/header-4p.yaml"
+pins:
+  - { id: "p1", name: "1", number: "1" }
+  - { id: "p2", name: "2", number: "2" }
+  - { id: "p3", name: "3", number: "3" }
+  - { id: "p4", name: "4", number: "4" }

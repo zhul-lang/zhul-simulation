@@ -1,0 +1,15 @@
+schema_version: "1.0"
+id: "comms.ch340g"
+name: "CH340G USB-to-UART"
+name_zh: "CH340G USB 转串口芯片"
+category: "comms"
+symbol: "symbols/ch340g.yaml"
+pins:
+  - { id: "ud_p", name: "UD+", number: "1" }
+  - { id: "ud_m", name: "UD-", number: "2" }
+  - { id: "vcc", name: "VCC", number: "3" }
+  - { id: "gnd", name: "GND", number: "4" }
+  - { id: "txd", name: "TXD", number: "5" }
+  - { id: "rxd", name: "RXD", number: "6" }
+  - { id: "dtr", name: "DTR", number: "7" }
+  - { id: "rts", name: "RTS", number: "8" }

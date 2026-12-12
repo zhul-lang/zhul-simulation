@@ -1,0 +1,19 @@
+schema_version: "1.0"
+symbol:
+  name: "instrument.logic_analyzer"
+  unit_count: 1
+  graphics:
+    - shape: "rect"
+      layer: "body"
+      at: [-25, -45]
+      size: [50, 90]
+  pins:
+    - { id: "d0", at: [-30, -40], rotation: 0, length: 5 }
+    - { id: "d1", at: [-30, -30], rotation: 0, length: 5 }
+    - { id: "d2", at: [-30, -20], rotation: 0, length: 5 }
+    - { id: "d3", at: [-30, -10], rotation: 0, length: 5 }
+    - { id: "d4", at: [-30, 0], rotation: 0, length: 5 }
+    - { id: "d5", at: [-30, 10], rotation: 0, length: 5 }
+    - { id: "d6", at: [-30, 20], rotation: 0, length: 5 }
+    - { id: "d7", at: [-30, 30], rotation: 0, length: 5 }
+    - { id: "gnd", at: [-30, 40], rotation: 0, length: 5 }

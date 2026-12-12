@@ -1,0 +1,17 @@
+schema_version: "1.0"
+id: "interface.mcp4725"
+name: "MCP4725 12-Bit DAC (I²C)"
+name_zh: "MCP4725 12位 DAC 模块"
+category: "interface"
+symbol: "symbols/mcp4725.yaml"
+pins:
+  - { id: "vdd", name: "VDD", number: "1" }
+  - { id: "gnd", name: "GND", number: "2" }
+  - { id: "scl", name: "SCL", number: "3" }
+  - { id: "sda", name: "SDA", number: "4" }
+  - { id: "vout", name: "VOUT", number: "5" }
+parameters:
+  address:
+    default: 96.0
+    min: 96.0
+    max: 97.0

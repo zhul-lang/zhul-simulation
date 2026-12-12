@@ -1,0 +1,18 @@
+schema_version: "1.0"
+symbol:
+  name: "display.lcd1602"
+  unit_count: 1
+  graphics:
+    - shape: "rect"
+      layer: "body"
+      at: [-35, -20]
+      size: [70, 40]
+    - shape: "rect"
+      layer: "background"
+      at: [-15, -15]
+      size: [45, 30]
+  pins:
+    - { id: "vcc", at: [-40, -15], rotation: 0, length: 5 }
+    - { id: "gnd", at: [-40, -5], rotation: 0, length: 5 }
+    - { id: "sda", at: [-40, 5], rotation: 0, length: 5 }
+    - { id: "scl", at: [-40, 15], rotation: 0, length: 5 }

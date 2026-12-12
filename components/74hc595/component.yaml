@@ -1,0 +1,22 @@
+schema_version: "1.0"
+id: "interface.74hc595"
+name: "74HC595 8-Bit Shift Register"
+name_zh: "74HC595 串转并移位寄存器"
+category: "interface"
+symbol: "symbols/74hc595.yaml"
+pins:
+  - { id: "ser", name: "DS", number: "1" }
+  - { id: "srclk", name: "SHCP", number: "2" }
+  - { id: "rclk", name: "STCP", number: "3" }
+  - { id: "oe", name: "OE", number: "4" }
+  - { id: "srclr", name: "MR", number: "5" }
+  - { id: "vcc", name: "VCC", number: "6" }
+  - { id: "gnd", name: "GND", number: "7" }
+  - { id: "q0", name: "Q0", number: "8" }
+  - { id: "q1", name: "Q1", number: "9" }
+  - { id: "q2", name: "Q2", number: "10" }
+  - { id: "q3", name: "Q3", number: "11" }
+  - { id: "q4", name: "Q4", number: "12" }
+  - { id: "q5", name: "Q5", number: "13" }
+  - { id: "q6", name: "Q6", number: "14" }
+  - { id: "q7", name: "Q7", number: "15" }

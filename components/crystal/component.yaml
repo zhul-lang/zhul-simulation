@@ -1,0 +1,15 @@
+schema_version: "1.0"
+id: "passive.crystal"
+name: "Crystal Oscillator"
+name_zh: "晶振"
+category: "passive"
+symbol: "symbols/crystal.yaml"
+pins:
+  - { id: "x1", name: "X1", number: "1" }
+  - { id: "x2", name: "X2", number: "2" }
+parameters:
+  frequency_mhz:
+    default: 8.0
+    unit: "MHz"
+    min: 0.032
+    max: 200.0

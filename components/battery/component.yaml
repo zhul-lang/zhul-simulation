@@ -1,0 +1,15 @@
+schema_version: "1.0"
+id: "power.battery"
+name: "Li-Ion Battery (3.7V)"
+name_zh: "锂电池 (3.7V / 18650)"
+category: "power"
+symbol: "symbols/battery.yaml"
+pins:
+  - { id: "pos", name: "+", number: "1" }
+  - { id: "neg", name: "-", number: "2" }
+parameters:
+  voltage:
+    default: 3.7
+    unit: "V"
+    min: 1.2
+    max: 48.0

@@ -1,0 +1,13 @@
+schema_version: "1.0"
+id: "interface.74hc00"
+name: "74HC00 Quad NAND Gate"
+name_zh: "74HC00 四路与非门"
+category: "interface"
+symbol: "symbols/74hc00.yaml"
+pins:
+  - { id: "a1", name: "1A", number: "1" }
+  - { id: "b1", name: "1B", number: "2" }
+  - { id: "vcc", name: "VCC", number: "3" }
+  - { id: "gnd", name: "GND", number: "4" }
+  - { id: "y1", name: "1Y", number: "5" }
+  - { id: "y2", name: "2Y", number: "6" }

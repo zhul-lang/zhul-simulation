@@ -1,0 +1,16 @@
+schema_version: "1.0"
+id: "display.seg7"
+name: "7-Segment LED Display"
+name_zh: "七段数码管 (共阴)"
+category: "display"
+symbol: "symbols/seg7-display.yaml"
+pins:
+  - { id: "a", name: "A", number: "1" }
+  - { id: "b", name: "B", number: "2" }
+  - { id: "c", name: "C", number: "3" }
+  - { id: "d", name: "D", number: "4" }
+  - { id: "com", name: "COM", number: "5" }
+  - { id: "e", name: "E", number: "6" }
+  - { id: "f", name: "F", number: "7" }
+  - { id: "g", name: "G", number: "8" }
+  - { id: "dp", name: "DP", number: "9" }

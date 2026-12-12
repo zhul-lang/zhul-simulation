@@ -1,0 +1,15 @@
+schema_version: "1.0"
+id: "interface.ne555"
+name: "NE555 Precision Timer"
+name_zh: "NE555 经典定时器"
+category: "interface"
+symbol: "symbols/ne555.yaml"
+pins:
+  - { id: "gnd", name: "GND", number: "1" }
+  - { id: "trig", name: "TRIG", number: "2" }
+  - { id: "out", name: "OUT", number: "3" }
+  - { id: "rst", name: "RESET", number: "4" }
+  - { id: "vcc", name: "VCC", number: "5" }
+  - { id: "disch", name: "DISCH", number: "6" }
+  - { id: "thres", name: "THRES", number: "7" }
+  - { id: "ctrl", name: "CTRL", number: "8" }

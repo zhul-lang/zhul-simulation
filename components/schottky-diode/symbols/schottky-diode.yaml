@@ -1,0 +1,15 @@
+schema_version: "1.0"
+symbol:
+  name: "semiconductor.schottky"
+  unit_count: 1
+  graphics:
+    - shape: "polyline"
+      layer: "body"
+      closed: true
+      points: [[-10, -10], [-10, 10], [10, 0]]
+    - shape: "polyline"
+      layer: "body"
+      points: [[7, -10], [10, -10], [10, 10], [13, 10]]
+  pins:
+    - { id: "a", at: [-15, 0], rotation: 0, length: 5 }
+    - { id: "k", at: [15, 0], rotation: 180, length: 5 }

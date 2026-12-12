@@ -1,0 +1,14 @@
+schema_version: "1.0"
+symbol:
+  name: "connector.header_4p"
+  unit_count: 1
+  graphics:
+    - shape: "rect"
+      layer: "body"
+      at: [-20, -20]
+      size: [40, 40]
+  pins:
+    - { id: "p1", at: [-25, -15], rotation: 0, length: 5 }
+    - { id: "p2", at: [-25, -5], rotation: 0, length: 5 }
+    - { id: "p3", at: [-25, 5], rotation: 0, length: 5 }
+    - { id: "p4", at: [-25, 15], rotation: 0, length: 5 }

@@ -1,0 +1,15 @@
+schema_version: "1.0"
+id: "interface.w25q128"
+name: "W25Q128 16MB SPI Flash"
+name_zh: "W25Q128 16MB SPI Flash"
+category: "interface"
+symbol: "symbols/w25q128.yaml"
+pins:
+  - { id: "cs", name: "CS", number: "1" }
+  - { id: "clk", name: "CLK", number: "2" }
+  - { id: "di", name: "DI", number: "3" }
+  - { id: "do", name: "DO", number: "4" }
+  - { id: "vcc", name: "VCC", number: "5" }
+  - { id: "gnd", name: "GND", number: "6" }
+  - { id: "wp", name: "WP", number: "7" }
+  - { id: "hold", name: "HOLD", number: "8" }

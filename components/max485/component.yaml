@@ -1,0 +1,15 @@
+schema_version: "1.0"
+id: "comms.max485"
+name: "MAX485 RS-485 Transceiver"
+name_zh: "MAX485 RS-485 收发器"
+category: "comms"
+symbol: "symbols/max485.yaml"
+pins:
+  - { id: "ro", name: "RO", number: "1" }
+  - { id: "re", name: "RE", number: "2" }
+  - { id: "de", name: "DE", number: "3" }
+  - { id: "di", name: "DI", number: "4" }
+  - { id: "vcc", name: "VCC", number: "5" }
+  - { id: "a", name: "A", number: "6" }
+  - { id: "b", name: "B", number: "7" }
+  - { id: "gnd", name: "GND", number: "8" }

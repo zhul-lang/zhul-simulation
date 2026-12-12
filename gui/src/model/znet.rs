@@ -100,8 +100,10 @@ pub fn export_znet_json(scene: &Scene, lib: &Library, io_v: f64) -> Result<Strin
             }
             continue;
         }
-        // 数字/行为级外设模块（显示屏、摄像头、音频、射频、电源、继电器等）不阻塞模拟网表求解
-        if is_behavioral_module(&el.component) {
+        // 数字/行为级外设模块（含所有已安装第三方组件包，排除显式未映射的 push-button）不阻塞模拟网表求解
+        if is_behavioral_module(&el.component)
+            || (el.component != "push-button" && elem_mapping(&el.component).is_none() && lib.get(&el.component).is_some())
+        {
             continue;
         }
         let Some((kind, pkg_param, field)) = elem_mapping(&el.component) else {

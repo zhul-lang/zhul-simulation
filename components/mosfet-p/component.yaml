@@ -1,0 +1,16 @@
+schema_version: "1.0"
+id: "semiconductor.mosfet_p"
+name: "P-Channel MOSFET (AO3401)"
+name_zh: "P 沟道 MOSFET (AO3401)"
+category: "semiconductor"
+symbol: "symbols/mosfet-p.yaml"
+pins:
+  - { id: "g", name: "G", number: "1" }
+  - { id: "s", name: "S", number: "2" }
+  - { id: "d", name: "D", number: "3" }
+parameters:
+  vgs_th_v:
+    default: -1.0
+    unit: "V"
+    min: -5.0
+    max: -0.3

@@ -1,0 +1,25 @@
+schema_version: "1.0"
+symbol:
+  name: "interface.74hc595"
+  unit_count: 1
+  graphics:
+    - shape: "rect"
+      layer: "body"
+      at: [-25, -40]
+      size: [50, 80]
+  pins:
+    - { id: "ser", at: [-30, -35], rotation: 0, length: 5 }
+    - { id: "srclk", at: [-30, -25], rotation: 0, length: 5 }
+    - { id: "rclk", at: [-30, -15], rotation: 0, length: 5 }
+    - { id: "oe", at: [-30, -5], rotation: 0, length: 5 }
+    - { id: "srclr", at: [-30, 5], rotation: 0, length: 5 }
+    - { id: "vcc", at: [-30, 15], rotation: 0, length: 5 }
+    - { id: "gnd", at: [-30, 25], rotation: 0, length: 5 }
+    - { id: "q0", at: [30, -35], rotation: 180, length: 5 }
+    - { id: "q1", at: [30, -25], rotation: 180, length: 5 }
+    - { id: "q2", at: [30, -15], rotation: 180, length: 5 }
+    - { id: "q3", at: [30, -5], rotation: 180, length: 5 }
+    - { id: "q4", at: [30, 5], rotation: 180, length: 5 }
+    - { id: "q5", at: [30, 15], rotation: 180, length: 5 }
+    - { id: "q6", at: [30, 25], rotation: 180, length: 5 }
+    - { id: "q7", at: [30, 35], rotation: 180, length: 5 }

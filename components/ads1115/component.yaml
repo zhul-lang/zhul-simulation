@@ -1,0 +1,22 @@
+schema_version: "1.0"
+id: "interface.ads1115"
+name: "ADS1115 16-Bit ADC (I²C)"
+name_zh: "ADS1115 16位高精度 ADC"
+category: "interface"
+symbol: "symbols/ads1115.yaml"
+pins:
+  - { id: "vdd", name: "VDD", number: "1" }
+  - { id: "gnd", name: "GND", number: "2" }
+  - { id: "scl", name: "SCL", number: "3" }
+  - { id: "sda", name: "SDA", number: "4" }
+  - { id: "addr", name: "ADDR", number: "5" }
+  - { id: "a0", name: "A0", number: "6" }
+  - { id: "a1", name: "A1", number: "7" }
+  - { id: "a2", name: "A2", number: "8" }
+  - { id: "a3", name: "A3", number: "9" }
+  - { id: "alrt", name: "ALRT", number: "10" }
+parameters:
+  address:
+    default: 72.0
+    min: 72.0
+    max: 75.0

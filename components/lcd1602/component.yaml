@@ -1,0 +1,16 @@
+schema_version: "1.0"
+id: "display.lcd1602"
+name: "LCD1602 16x2 (I²C)"
+name_zh: "LCD1602 字符液晶屏 (I²C)"
+category: "display"
+symbol: "symbols/lcd1602.yaml"
+pins:
+  - { id: "vcc", name: "VCC", number: "1" }
+  - { id: "gnd", name: "GND", number: "2" }
+  - { id: "sda", name: "SDA", number: "3" }
+  - { id: "scl", name: "SCL", number: "4" }
+parameters:
+  address:
+    default: 39.0
+    min: 32.0
+    max: 63.0

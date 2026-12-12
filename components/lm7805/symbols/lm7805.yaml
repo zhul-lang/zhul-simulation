@@ -1,0 +1,13 @@
+schema_version: "1.0"
+symbol:
+  name: "power.lm7805"
+  unit_count: 1
+  graphics:
+    - shape: "rect"
+      layer: "body"
+      at: [-20, -15]
+      size: [40, 30]
+  pins:
+    - { id: "vin", at: [-25, -5], rotation: 0, length: 5 }
+    - { id: "gnd", at: [-25, 5], rotation: 0, length: 5 }
+    - { id: "vout", at: [25, -5], rotation: 180, length: 5 }

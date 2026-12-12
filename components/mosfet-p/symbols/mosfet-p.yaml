@@ -1,0 +1,13 @@
+schema_version: "1.0"
+symbol:
+  name: "semiconductor.mosfet_p"
+  unit_count: 1
+  graphics:
+    - shape: "rect"
+      layer: "body"
+      at: [-15, -15]
+      size: [30, 30]
+  pins:
+    - { id: "g", at: [-20, -5], rotation: 0, length: 5 }
+    - { id: "s", at: [20, -5], rotation: 180, length: 5 }
+    - { id: "d", at: [20, 5], rotation: 180, length: 5 }

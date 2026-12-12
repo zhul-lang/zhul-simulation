@@ -1,0 +1,19 @@
+schema_version: "1.0"
+id: "comms.w5500"
+name: "W5500 Ethernet (SPI)"
+name_zh: "W5500 以太网控制器 (SPI)"
+category: "comms"
+symbol: "symbols/w5500.yaml"
+pins:
+  - { id: "vcc", name: "3V3", number: "1" }
+  - { id: "gnd", name: "GND", number: "2" }
+  - { id: "sck", name: "SCLK", number: "3" }
+  - { id: "mosi", name: "MOSI", number: "4" }
+  - { id: "miso", name: "MISO", number: "5" }
+  - { id: "cs", name: "SCS", number: "6" }
+  - { id: "rst", name: "RST", number: "7" }
+  - { id: "int", name: "INT", number: "8" }
+  - { id: "txp", name: "TXP", number: "9" }
+  - { id: "txn", name: "TXN", number: "10" }
+  - { id: "rxp", name: "RXP", number: "11" }
+  - { id: "rxn", name: "RXN", number: "12" }

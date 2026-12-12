@@ -1,0 +1,14 @@
+schema_version: "1.0"
+id: "comms.sim800l"
+name: "SIM800L GSM/GPRS Module"
+name_zh: "SIM800L GSM/GPRS 通信模块"
+category: "comms"
+symbol: "symbols/sim800l.yaml"
+pins:
+  - { id: "vcc", name: "VCC", number: "1" }
+  - { id: "gnd", name: "GND", number: "2" }
+  - { id: "txd", name: "TXD", number: "3" }
+  - { id: "rxd", name: "RXD", number: "4" }
+  - { id: "rst", name: "RST", number: "5" }
+  - { id: "ring", name: "RING", number: "6" }
+  - { id: "net", name: "NET", number: "7" }

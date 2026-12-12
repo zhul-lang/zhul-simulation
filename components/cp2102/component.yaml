@@ -1,0 +1,15 @@
+schema_version: "1.0"
+id: "comms.cp2102"
+name: "CP2102 USB-to-UART"
+name_zh: "CP2102 USB 转串口芯片"
+category: "comms"
+symbol: "symbols/cp2102.yaml"
+pins:
+  - { id: "dp", name: "D+", number: "1" }
+  - { id: "dm", name: "D-", number: "2" }
+  - { id: "vbus", name: "VBUS", number: "3" }
+  - { id: "gnd", name: "GND", number: "4" }
+  - { id: "txd", name: "TXD", number: "5" }
+  - { id: "rxd", name: "RXD", number: "6" }
+  - { id: "v33", name: "3V3", number: "7" }
+  - { id: "rst", name: "RST", number: "8" }

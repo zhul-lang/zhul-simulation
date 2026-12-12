@@ -1,0 +1,20 @@
+schema_version: "1.0"
+id: "passive.potentiometer"
+name: "Potentiometer"
+name_zh: "电位器"
+category: "passive"
+symbol: "symbols/potentiometer.yaml"
+pins:
+  - { id: "a", name: "1", number: "1" }
+  - { id: "b", name: "3", number: "2" }
+  - { id: "wiper", name: "W", number: "3" }
+parameters:
+  resistance:
+    default: 10000.0
+    unit: "Ω"
+    min: 10.0
+    max: 10000000.0
+  position:
+    default: 0.5
+    min: 0.0
+    max: 1.0

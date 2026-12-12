@@ -1,0 +1,15 @@
+schema_version: "1.0"
+id: "input.dip_4"
+name: "4-Way DIP Switch"
+name_zh: "4位拨码开关"
+category: "input"
+symbol: "symbols/dip-switch-4.yaml"
+pins:
+  - { id: "a1", name: "1A", number: "1" }
+  - { id: "a2", name: "2A", number: "2" }
+  - { id: "a3", name: "3A", number: "3" }
+  - { id: "a4", name: "4A", number: "4" }
+  - { id: "b1", name: "1B", number: "5" }
+  - { id: "b2", name: "2B", number: "6" }
+  - { id: "b3", name: "3B", number: "7" }
+  - { id: "b4", name: "4B", number: "8" }

@@ -1,0 +1,16 @@
+schema_version: "1.0"
+id: "power.ams1117_3v3"
+name: "AMS1117-3.3 LDO Regulator"
+name_zh: "AMS1117-3.3 线性稳压器"
+category: "power"
+symbol: "symbols/ams1117-3v3.yaml"
+pins:
+  - { id: "vin", name: "VIN", number: "1" }
+  - { id: "gnd", name: "GND", number: "2" }
+  - { id: "vout", name: "VOUT", number: "3" }
+parameters:
+  vout_v:
+    default: 3.3
+    unit: "V"
+    min: 1.2
+    max: 5.0

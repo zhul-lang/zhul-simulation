@@ -40,6 +40,7 @@ pub fn erc(scene: &Scene, lib: &Library) -> Vec<Issue> {
             && !crate::model::mcu_catalog::is_mcu_component(&el.component)
             && elem_mapping(&el.component).is_none()
             && !is_behavioral_module(&el.component)
+            && lib.get(&el.component).is_none()
             && el.component != "push-button"
         {
             out.push(Issue {

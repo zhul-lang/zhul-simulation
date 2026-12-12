@@ -1,0 +1,18 @@
+schema_version: "1.0"
+id: "interface.ds3231"
+name: "DS3231 Precision RTC (I²C)"
+name_zh: "DS3231 高精度实时时钟"
+category: "interface"
+symbol: "symbols/ds3231.yaml"
+pins:
+  - { id: "vcc", name: "VCC", number: "1" }
+  - { id: "gnd", name: "GND", number: "2" }
+  - { id: "scl", name: "SCL", number: "3" }
+  - { id: "sda", name: "SDA", number: "4" }
+  - { id: "sqw", name: "SQW", number: "5" }
+  - { id: "k32", name: "32K", number: "6" }
+parameters:
+  address:
+    default: 104.0
+    min: 104.0
+    max: 104.0

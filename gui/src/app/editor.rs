@@ -144,8 +144,10 @@ pub struct Editor {
     pub(crate) cursor_blink_gen: u64,
     /// 硬件在环（HIL）交互外设状态（4×4 键盘 / RC522 卡片 / 蜂鸣器发声 / 麦克风采集 / Wi-Fi 网络调用）
     pub(crate) devices: crate::app::devices::DeviceState,
-    /// 左侧器件库已折叠的分组键集合
-    pub(crate) lib_collapsed: std::collections::BTreeSet<&'static str>,
+    /// 左侧器件库已展开的分组键集合（默认空 = 全部收起；支持第三方自定义分类）
+    pub(crate) lib_expanded: std::collections::BTreeSet<String>,
+    /// 左侧器件库矢量缩略图缓存（(包目录名, 主题ID) → 预编译 Prim，避免每帧重算）
+    pub(crate) lib_thumb_cache: std::collections::HashMap<(String, u8), std::sync::Arc<Vec<crate::render::Prim>>>,
     /// 用户个性化设置（主题/语言/字号）
     pub(crate) settings: crate::app::settings::Settings,
     /// 共享上下文：焦点/搜索/菜单/事件日志
@@ -333,7 +335,8 @@ impl Editor {
             cursor_visible: true,
             cursor_blink_gen: 0,
             devices: crate::app::devices::DeviceState::default(),
-            lib_collapsed: std::collections::BTreeSet::new(),
+            lib_expanded: std::collections::BTreeSet::new(),
+            lib_thumb_cache: std::collections::HashMap::new(),
             hover_net: None,
             hover_pin: None,
             space_held: false,
@@ -721,12 +724,9 @@ impl Render for Editor {
             .track_focus(&self.ui.focus)
             .on_mouse_down(
                 MouseButton::Left,
-                cx.listener(|this, _ev: &MouseDownEvent, window, cx| {
-                    if this.editing_field.is_some() {
+                cx.listener(|this, ev: &MouseDownEvent, window, cx| {
+                    if ev.click_count == 1 && this.editing_field.is_some() {
                         this.commit_field_edit(cx);
-                    }
-                    if this.renaming_net.is_some() {
-                        this.apply_rename(window, cx);
                     }
                     if !this.ui.focus.is_focused(window) {
                         window.focus(&this.ui.focus, cx);

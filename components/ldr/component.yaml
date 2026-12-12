@@ -1,0 +1,15 @@
+schema_version: "1.0"
+id: "sensor.ldr"
+name: "Photoresistor (LDR)"
+name_zh: "光敏电阻 (LDR)"
+category: "sensor"
+symbol: "symbols/ldr.yaml"
+pins:
+  - { id: "a", name: "1", number: "1" }
+  - { id: "b", name: "2", number: "2" }
+parameters:
+  lux:
+    default: 500.0
+    unit: "lx"
+    min: 1.0
+    max: 100000.0

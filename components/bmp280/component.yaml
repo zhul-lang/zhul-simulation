@@ -1,0 +1,19 @@
+schema_version: "1.0"
+id: "sensor.bmp280"
+name: "BMP280 Barometer (I²C/SPI)"
+name_zh: "BMP280 气压温度传感器"
+category: "sensor"
+symbol: "symbols/bmp280.yaml"
+pins:
+  - { id: "vcc", name: "VCC", number: "1" }
+  - { id: "gnd", name: "GND", number: "2" }
+  - { id: "scl", name: "SCL", number: "3" }
+  - { id: "sda", name: "SDA", number: "4" }
+  - { id: "csb", name: "CSB", number: "5" }
+  - { id: "sdo", name: "SDO", number: "6" }
+parameters:
+  pressure_hpa:
+    default: 1013.25
+    unit: "hPa"
+    min: 300.0
+    max: 1100.0

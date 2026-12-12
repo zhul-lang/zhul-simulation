@@ -73,6 +73,10 @@ fn pin_world(editor: &Entity<Editor>, vcx: &VisualTestContext, r: &str) -> (f32,
 #[gpui_kit::test]
 fn roundtrip_place_from_library(cx: &mut TestAppContext) {
     let (editor, mut vcx) = open(cx);
+    editor.update(&mut vcx, |e, cx| {
+        e.lib_expanded.insert("微控制器 MCU".into());
+        cx.notify();
+    });
     roundtrip("放置元件", &editor, &mut vcx, |_, vcx| {
         vcx.simulate_mouse_down(gpui_kit::point(gpui_kit::px(60.0), gpui_kit::px(150.0)), MouseButton::Left, Modifiers::default());
         vcx.simulate_mouse_move(screen((300.0, 300.0)), Some(MouseButton::Left), Modifiers::default());

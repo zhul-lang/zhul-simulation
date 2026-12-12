@@ -1,0 +1,16 @@
+schema_version: "1.0"
+symbol:
+  name: "comms.hc05"
+  unit_count: 1
+  graphics:
+    - shape: "rect"
+      layer: "body"
+      at: [-25, -20]
+      size: [50, 40]
+  pins:
+    - { id: "vcc", at: [-30, -15], rotation: 0, length: 5 }
+    - { id: "gnd", at: [-30, -5], rotation: 0, length: 5 }
+    - { id: "txd", at: [-30, 5], rotation: 0, length: 5 }
+    - { id: "rxd", at: [-30, 15], rotation: 0, length: 5 }
+    - { id: "en", at: [30, -15], rotation: 180, length: 5 }
+    - { id: "state", at: [30, -5], rotation: 180, length: 5 }

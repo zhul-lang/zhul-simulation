@@ -1,0 +1,18 @@
+schema_version: "1.0"
+symbol:
+  name: "interface.ne555"
+  unit_count: 1
+  graphics:
+    - shape: "rect"
+      layer: "body"
+      at: [-25, -20]
+      size: [50, 40]
+  pins:
+    - { id: "gnd", at: [-30, -15], rotation: 0, length: 5 }
+    - { id: "trig", at: [-30, -5], rotation: 0, length: 5 }
+    - { id: "out", at: [-30, 5], rotation: 0, length: 5 }
+    - { id: "rst", at: [-30, 15], rotation: 0, length: 5 }
+    - { id: "vcc", at: [30, -15], rotation: 180, length: 5 }
+    - { id: "disch", at: [30, -5], rotation: 180, length: 5 }
+    - { id: "thres", at: [30, 5], rotation: 180, length: 5 }
+    - { id: "ctrl", at: [30, 15], rotation: 180, length: 5 }

@@ -1,0 +1,19 @@
+schema_version: "1.0"
+symbol:
+  name: "display.seg7"
+  unit_count: 1
+  graphics:
+    - shape: "rect"
+      layer: "body"
+      at: [-25, -25]
+      size: [50, 50]
+  pins:
+    - { id: "a", at: [-30, -20], rotation: 0, length: 5 }
+    - { id: "b", at: [-30, -10], rotation: 0, length: 5 }
+    - { id: "c", at: [-30, 0], rotation: 0, length: 5 }
+    - { id: "d", at: [-30, 10], rotation: 0, length: 5 }
+    - { id: "com", at: [-30, 20], rotation: 0, length: 5 }
+    - { id: "e", at: [30, -20], rotation: 180, length: 5 }
+    - { id: "f", at: [30, -10], rotation: 180, length: 5 }
+    - { id: "g", at: [30, 0], rotation: 180, length: 5 }
+    - { id: "dp", at: [30, 10], rotation: 180, length: 5 }

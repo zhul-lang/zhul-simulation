@@ -1,0 +1,11 @@
+schema_version: "1.0"
+id: "indicator.rgb_led"
+name: "RGB LED (Common Cathode)"
+name_zh: "全彩 RGB LED (共阴)"
+category: "input"
+symbol: "symbols/rgb-led.yaml"
+pins:
+  - { id: "r", name: "R", number: "1" }
+  - { id: "g", name: "G", number: "2" }
+  - { id: "b", name: "B", number: "3" }
+  - { id: "com", name: "COM", number: "4" }

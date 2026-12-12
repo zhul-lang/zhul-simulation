@@ -1,0 +1,19 @@
+schema_version: "1.0"
+id: "comms.hc05"
+name: "HC-05 Bluetooth SPP"
+name_zh: "HC-05 蓝牙串口模块"
+category: "comms"
+symbol: "symbols/hc05-bt.yaml"
+pins:
+  - { id: "vcc", name: "VCC", number: "1" }
+  - { id: "gnd", name: "GND", number: "2" }
+  - { id: "txd", name: "TXD", number: "3" }
+  - { id: "rxd", name: "RXD", number: "4" }
+  - { id: "en", name: "EN", number: "5" }
+  - { id: "state", name: "STATE", number: "6" }
+parameters:
+  baud:
+    default: 9600.0
+    unit: "bps"
+    min: 1200.0
+    max: 1382400.0

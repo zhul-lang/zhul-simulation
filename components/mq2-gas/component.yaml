@@ -1,0 +1,17 @@
+schema_version: "1.0"
+id: "sensor.mq2"
+name: "MQ-2 Smoke & Gas Sensor"
+name_zh: "MQ-2 烟雾可燃气体传感器"
+category: "sensor"
+symbol: "symbols/mq2-gas.yaml"
+pins:
+  - { id: "vcc", name: "VCC", number: "1" }
+  - { id: "gnd", name: "GND", number: "2" }
+  - { id: "ao", name: "AO", number: "3" }
+  - { id: "do", name: "DO", number: "4" }
+parameters:
+  ppm:
+    default: 120.0
+    unit: "ppm"
+    min: 0.0
+    max: 10000.0

@@ -1,0 +1,13 @@
+schema_version: "1.0"
+id: "connector.usb_c"
+name: "USB Type-C Receptacle"
+name_zh: "USB Type-C 接口"
+category: "connector"
+symbol: "symbols/usb-c.yaml"
+pins:
+  - { id: "vbus", name: "VBUS", number: "1" }
+  - { id: "dp", name: "D+", number: "2" }
+  - { id: "dm", name: "D-", number: "3" }
+  - { id: "cc1", name: "CC1", number: "4" }
+  - { id: "cc2", name: "CC2", number: "5" }
+  - { id: "gnd", name: "GND", number: "6" }

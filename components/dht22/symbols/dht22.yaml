@@ -1,0 +1,13 @@
+schema_version: "1.0"
+symbol:
+  name: "sensor.dht22"
+  unit_count: 1
+  graphics:
+    - shape: "rect"
+      layer: "body"
+      at: [-25, -15]
+      size: [50, 30]
+  pins:
+    - { id: "vcc", at: [-30, -10], rotation: 0, length: 5 }
+    - { id: "data", at: [-30, 0], rotation: 0, length: 5 }
+    - { id: "gnd", at: [-30, 10], rotation: 0, length: 5 }

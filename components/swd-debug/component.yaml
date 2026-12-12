@@ -1,0 +1,11 @@
+schema_version: "1.0"
+id: "connector.swd"
+name: "SWD Debug Header (4P)"
+name_zh: "SWD 调试下载接口 (4P)"
+category: "connector"
+symbol: "symbols/swd-debug.yaml"
+pins:
+  - { id: "vcc", name: "3V3", number: "1" }
+  - { id: "swdio", name: "SWDIO", number: "2" }
+  - { id: "swclk", name: "SWCLK", number: "3" }
+  - { id: "gnd", name: "GND", number: "4" }

@@ -1,0 +1,9 @@
+schema_version: "1.0"
+id: "connector.terminal_2p"
+name: "Screw Terminal 2P"
+name_zh: "2P 接线端子 (KF301)"
+category: "connector"
+symbol: "symbols/terminal-2p.yaml"
+pins:
+  - { id: "p1", name: "1", number: "1" }
+  - { id: "p2", name: "2", number: "2" }

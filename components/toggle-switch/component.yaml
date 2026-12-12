@@ -1,0 +1,10 @@
+schema_version: "1.0"
+id: "input.toggle_switch"
+name: "SPDT Toggle Switch"
+name_zh: "拨动开关 (SPDT)"
+category: "input"
+symbol: "symbols/toggle-switch.yaml"
+pins:
+  - { id: "com", name: "COM", number: "1" }
+  - { id: "no", name: "NO", number: "2" }
+  - { id: "nc", name: "NC", number: "3" }

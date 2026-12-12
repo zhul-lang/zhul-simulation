@@ -1,0 +1,14 @@
+schema_version: "1.0"
+symbol:
+  name: "sensor.hcsr04"
+  unit_count: 1
+  graphics:
+    - shape: "rect"
+      layer: "body"
+      at: [-25, -20]
+      size: [50, 40]
+  pins:
+    - { id: "vcc", at: [-30, -15], rotation: 0, length: 5 }
+    - { id: "trig", at: [-30, -5], rotation: 0, length: 5 }
+    - { id: "echo", at: [-30, 5], rotation: 0, length: 5 }
+    - { id: "gnd", at: [-30, 15], rotation: 0, length: 5 }

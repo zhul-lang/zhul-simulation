@@ -1,0 +1,22 @@
+schema_version: "1.0"
+id: "instrument.logic_analyzer"
+name: "8-Ch Logic Analyzer"
+name_zh: "8通道逻辑分析仪"
+category: "instrument"
+symbol: "symbols/logic-analyzer.yaml"
+pins:
+  - { id: "d0", name: "D0", number: "1" }
+  - { id: "d1", name: "D1", number: "2" }
+  - { id: "d2", name: "D2", number: "3" }
+  - { id: "d3", name: "D3", number: "4" }
+  - { id: "d4", name: "D4", number: "5" }
+  - { id: "d5", name: "D5", number: "6" }
+  - { id: "d6", name: "D6", number: "7" }
+  - { id: "d7", name: "D7", number: "8" }
+  - { id: "gnd", name: "GND", number: "9" }
+parameters:
+  sample_mhz:
+    default: 24.0
+    unit: "MHz"
+    min: 1.0
+    max: 400.0

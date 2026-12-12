@@ -1,0 +1,22 @@
+schema_version: "1.0"
+symbol:
+  name: "comms.w5500"
+  unit_count: 1
+  graphics:
+    - shape: "rect"
+      layer: "body"
+      at: [-25, -30]
+      size: [50, 60]
+  pins:
+    - { id: "vcc", at: [-30, -25], rotation: 0, length: 5 }
+    - { id: "gnd", at: [-30, -15], rotation: 0, length: 5 }
+    - { id: "sck", at: [-30, -5], rotation: 0, length: 5 }
+    - { id: "mosi", at: [-30, 5], rotation: 0, length: 5 }
+    - { id: "miso", at: [-30, 15], rotation: 0, length: 5 }
+    - { id: "cs", at: [-30, 25], rotation: 0, length: 5 }
+    - { id: "rst", at: [30, -25], rotation: 180, length: 5 }
+    - { id: "int", at: [30, -15], rotation: 180, length: 5 }
+    - { id: "txp", at: [30, -5], rotation: 180, length: 5 }
+    - { id: "txn", at: [30, 5], rotation: 180, length: 5 }
+    - { id: "rxp", at: [30, 15], rotation: 180, length: 5 }
+    - { id: "rxn", at: [30, 25], rotation: 180, length: 5 }

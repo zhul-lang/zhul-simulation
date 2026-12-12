@@ -1,0 +1,15 @@
+schema_version: "1.0"
+id: "semiconductor.zener"
+name: "Zener Diode (5.1V)"
+name_zh: "稳压二极管 (Zener)"
+category: "semiconductor"
+symbol: "symbols/zener-diode.yaml"
+pins:
+  - { id: "a", name: "A", number: "1" }
+  - { id: "k", name: "K", number: "2" }
+parameters:
+  zener_voltage_v:
+    default: 5.1
+    unit: "V"
+    min: 1.8
+    max: 100.0

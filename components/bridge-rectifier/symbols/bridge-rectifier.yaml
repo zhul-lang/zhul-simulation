@@ -1,0 +1,14 @@
+schema_version: "1.0"
+symbol:
+  name: "semiconductor.bridge"
+  unit_count: 1
+  graphics:
+    - shape: "rect"
+      layer: "body"
+      at: [-20, -15]
+      size: [40, 30]
+  pins:
+    - { id: "ac1", at: [-25, -5], rotation: 0, length: 5 }
+    - { id: "ac2", at: [-25, 5], rotation: 0, length: 5 }
+    - { id: "pos", at: [25, -5], rotation: 180, length: 5 }
+    - { id: "neg", at: [25, 5], rotation: 180, length: 5 }

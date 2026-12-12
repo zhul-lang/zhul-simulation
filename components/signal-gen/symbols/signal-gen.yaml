@@ -1,0 +1,12 @@
+schema_version: "1.0"
+symbol:
+  name: "instrument.signal_gen"
+  unit_count: 1
+  graphics:
+    - shape: "rect"
+      layer: "body"
+      at: [-25, -15]
+      size: [50, 30]
+  pins:
+    - { id: "out", at: [-30, -5], rotation: 0, length: 5 }
+    - { id: "gnd", at: [-30, 5], rotation: 0, length: 5 }

@@ -1,0 +1,16 @@
+schema_version: "1.0"
+symbol:
+  name: "connector.usb_c"
+  unit_count: 1
+  graphics:
+    - shape: "rect"
+      layer: "body"
+      at: [-20, -30]
+      size: [40, 60]
+  pins:
+    - { id: "vbus", at: [-25, -25], rotation: 0, length: 5 }
+    - { id: "dp", at: [-25, -15], rotation: 0, length: 5 }
+    - { id: "dm", at: [-25, -5], rotation: 0, length: 5 }
+    - { id: "cc1", at: [-25, 5], rotation: 0, length: 5 }
+    - { id: "cc2", at: [-25, 15], rotation: 0, length: 5 }
+    - { id: "gnd", at: [-25, 25], rotation: 0, length: 5 }

@@ -811,6 +811,11 @@ fn refdes_auto_numbering_and_duplicate(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn library_drag_drop_places_component(cx: &mut TestAppContext) {
     let (editor, mut vcx) = open(cx);
+    // 分组默认收起，先展开第一个分组再从第一行拖拽放置
+    editor.update(&mut vcx, |e, cx| {
+        e.lib_expanded.insert("微控制器 MCU".into());
+        cx.notify();
+    });
     let before = editor.read_with(&vcx, |e, _| e.scene.elements.len());
     // 从器件库第一行拖到画布
     vcx.simulate_mouse_down(gpui_kit::point(gpui_kit::px(60.0), gpui_kit::px(150.0)), MouseButton::Left, Modifiers::default());

@@ -1,0 +1,14 @@
+schema_version: "1.0"
+symbol:
+  name: "sensor.mq2"
+  unit_count: 1
+  graphics:
+    - shape: "rect"
+      layer: "body"
+      at: [-25, -15]
+      size: [50, 30]
+  pins:
+    - { id: "vcc", at: [-30, -5], rotation: 0, length: 5 }
+    - { id: "gnd", at: [-30, 5], rotation: 0, length: 5 }
+    - { id: "ao", at: [30, -5], rotation: 180, length: 5 }
+    - { id: "do", at: [30, 5], rotation: 180, length: 5 }

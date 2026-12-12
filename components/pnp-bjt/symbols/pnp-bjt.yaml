@@ -1,0 +1,13 @@
+schema_version: "1.0"
+symbol:
+  name: "semiconductor.pnp_bjt"
+  unit_count: 1
+  graphics:
+    - shape: "rect"
+      layer: "body"
+      at: [-15, -15]
+      size: [30, 30]
+  pins:
+    - { id: "b", at: [-20, -5], rotation: 0, length: 5 }
+    - { id: "e", at: [20, -5], rotation: 180, length: 5 }
+    - { id: "c", at: [20, 5], rotation: 180, length: 5 }

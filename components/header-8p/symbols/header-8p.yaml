@@ -1,0 +1,18 @@
+schema_version: "1.0"
+symbol:
+  name: "connector.header_8p"
+  unit_count: 1
+  graphics:
+    - shape: "rect"
+      layer: "body"
+      at: [-20, -40]
+      size: [40, 80]
+  pins:
+    - { id: "p1", at: [-25, -35], rotation: 0, length: 5 }
+    - { id: "p2", at: [-25, -25], rotation: 0, length: 5 }
+    - { id: "p3", at: [-25, -15], rotation: 0, length: 5 }
+    - { id: "p4", at: [-25, -5], rotation: 0, length: 5 }
+    - { id: "p5", at: [-25, 5], rotation: 0, length: 5 }
+    - { id: "p6", at: [-25, 15], rotation: 0, length: 5 }
+    - { id: "p7", at: [-25, 25], rotation: 0, length: 5 }
+    - { id: "p8", at: [-25, 35], rotation: 0, length: 5 }

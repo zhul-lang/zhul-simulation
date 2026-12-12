@@ -80,38 +80,59 @@ impl Editor {
     pub(crate) fn library(&mut self, cx: &mut Context<Self>) -> impl IntoElement {
         let lang = self.settings.lang();
         let query = self.ui.search.read(cx).value().to_string().to_lowercase();
-        let group_of = |cat: &str, id: &str| -> &'static str {
-            if cat == "mcu" || id.starts_with("st.") || id.starts_with("microchip.") || id.starts_with("stc.") || id.starts_with("espressif.") {
-                "微控制器 MCU"
-            } else if cat == "instrument" || id.starts_with("instrument.") {
-                "协议仿真与仪器"
-            } else if matches!(cat, "display" | "sensor") {
-                "显示与视觉"
-            } else if cat == "audio" {
-                "音频外设"
-            } else if matches!(cat, "rf" | "io") {
-                "通信与扩展"
-            } else if matches!(cat, "interactive" | "input" | "indicator") {
-                "交互与指示"
-            } else if matches!(cat, "power" | "actuator" | "isolation" | "protection" | "semiconductor") || id == "passive.dc_source" {
-                "电源与功率驱动"
+        let theme_id: u8 = match self.settings.theme() {
+            crate::theme::ThemeKind::Dark => 0,
+            crate::theme::ThemeKind::Light => 1,
+            crate::theme::ThemeKind::HighContrast => 2,
+        };
+        let group_of = |cat: &str, id: &str, dir: &str| -> String {
+            let c = cat.trim().to_ascii_lowercase();
+            if c == "mcu" || dir.starts_with("mcu.") {
+                "微控制器 MCU".into()
+            } else if c == "instrument" || id.starts_with("instrument.") {
+                "协议仿真与仪器".into()
+            } else if c == "display" || dir == "ov2640" {
+                "显示与视觉".into()
+            } else if c == "sensor" {
+                "传感器".into()
+            } else if c == "audio" {
+                "音频外设".into()
+            } else if matches!(c.as_str(), "comms" | "rf" | "wireless") {
+                "通信与无线".into()
+            } else if matches!(c.as_str(), "interface" | "io" | "logic" | "memory" | "analog") {
+                "逻辑与接口".into()
+            } else if matches!(c.as_str(), "input" | "interactive" | "indicator") {
+                "交互与指示".into()
+            } else if matches!(c.as_str(), "semiconductor" | "isolation") {
+                "分立半导体".into()
+            } else if matches!(c.as_str(), "power" | "actuator") || id == "passive.dc_source" {
+                "电源管理".into()
+            } else if c == "connector" {
+                "接插件".into()
+            } else if c.is_empty() || matches!(c.as_str(), "passive" | "protection") {
+                "基础无源器件".into()
             } else {
-                "基础无源器件"
+                // 第三方上传的自定义分类：直接按 component.yaml 的 category 原样建组
+                cat.trim().to_string()
             }
         };
         const GROUP_ORDER: &[&str] = &[
             "微控制器 MCU",
-            "协议仿真与仪器",
-            "显示与视觉",
-            "音频外设",
-            "通信与扩展",
-            "交互与指示",
-            "电源与功率驱动",
             "基础无源器件",
+            "分立半导体",
+            "电源管理",
+            "显示与视觉",
+            "传感器",
+            "通信与无线",
+            "逻辑与接口",
+            "音频外设",
+            "交互与指示",
+            "接插件",
+            "协议仿真与仪器",
         ];
-        let mut grouped: std::collections::BTreeMap<&'static str, Vec<(String, String, String, usize, Symbol)>> =
-            std::collections::BTreeMap::new();
-        for p in &self.lib.packages {
+        // 先只收集索引与展示元数据，折叠分组零开销跳过缩略图与 DOM 构造
+        let mut grouped: std::collections::BTreeMap<String, Vec<usize>> = std::collections::BTreeMap::new();
+        for (idx, p) in self.lib.packages.iter().enumerate() {
             if !query.is_empty() {
                 let disp = p.display_name(lang).to_lowercase();
                 let zh = p.display_name(crate::app::settings::Lang::Zh).to_lowercase();
@@ -125,25 +146,39 @@ impl Editor {
                     continue;
                 }
             }
-            let g = group_of(&p.category, &p.id);
-            grouped
-                .entry(g)
-                .or_default()
-                .push((p.dir.clone(), p.display_name(lang), p.id.clone(), p.pins.len(), p.symbol.clone()));
+            let g = group_of(&p.category, &p.id, &p.dir);
+            grouped.entry(g).or_default().push(idx);
+        }
+        // 内置标准分类按固定顺序排列，第三方自定义分类自动追加在后
+        let mut ordered_keys: Vec<String> = GROUP_ORDER
+            .iter()
+            .filter(|&&k| grouped.contains_key(k))
+            .map(|&k| k.to_string())
+            .collect();
+        for k in grouped.keys() {
+            if !GROUP_ORDER.contains(&k.as_str()) {
+                ordered_keys.push(k.clone());
+            }
         }
         let mut list = div().flex().flex_col().gap_1();
-        for &g_key in GROUP_ORDER {
-            let Some(items) = grouped.remove(g_key) else { continue };
-            if items.is_empty() {
+        for g_key in ordered_keys {
+            let Some(indices) = grouped.remove(&g_key) else { continue };
+            if indices.is_empty() {
                 continue;
             }
-            let collapsed = query.is_empty() && self.lib_collapsed.contains(g_key);
-            let count = items.len();
-            let g_label = self.t(g_key);
+            // 默认全部收起：仅在用户主动展开或输入搜索词时展开
+            let expanded = !query.is_empty() || self.lib_expanded.contains(&g_key);
+            let count = indices.len();
+            let g_label = GROUP_ORDER
+                .iter()
+                .find(|&&k| k == g_key)
+                .map(|&k| self.t(k).to_string())
+                .unwrap_or_else(|| g_key.clone());
+            let g_key_click = g_key.clone();
             list = list.child(
                 div()
                     .px_2()
-                    .py(px(3.0))
+                    .py(px(4.0))
                     .mt(px(2.0))
                     .rounded(px(t::R_SM))
                     .bg(rgb(t::BG2()))
@@ -155,8 +190,8 @@ impl Editor {
                     .on_mouse_down(
                         MouseButton::Left,
                         cx.listener(move |this, _ev: &MouseDownEvent, _w, cx| {
-                            if !this.lib_collapsed.remove(g_key) {
-                                this.lib_collapsed.insert(g_key);
+                            if !this.lib_expanded.remove(&g_key_click) {
+                                this.lib_expanded.insert(g_key_click.clone());
                             }
                             cx.notify();
                         }),
@@ -169,18 +204,30 @@ impl Editor {
                             .text_size(px(t::fs(t::FS_XS)))
                             .font_weight(gpui_kit::FontWeight::SEMIBOLD)
                             .text_color(rgb(t::TEXT2()))
-                            .child(if collapsed { "▸" } else { "▾" })
+                            .child(if expanded { "▾" } else { "▸" })
                             .child(g_label),
                     )
                     .child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT3())).child(format!("{count}"))),
             );
-            if collapsed {
+            if !expanded {
                 continue;
             }
-            for (dir, name, id, pin_count, sym) in items {
+            for idx in indices {
+                let (dir, name, id, pin_count, thumb_prims) = {
+                    let p = &self.lib.packages[idx];
+                    let dir = p.dir.clone();
+                    let name = p.display_name(lang);
+                    let id = p.id.clone();
+                    let pin_count = p.pins.len();
+                    let prims = self
+                        .lib_thumb_cache
+                        .entry((dir.clone(), theme_id))
+                        .or_insert_with(|| std::sync::Arc::new(symbol_thumbnail_prims(&p.symbol, 36.0, 26.0)))
+                        .clone();
+                    (dir, name, id, pin_count, prims)
+                };
             let d = dir.clone();
             let drag_name = name.clone();
-            let thumb_prims = symbol_thumbnail_prims(&sym, 36.0, 26.0);
             let thumb = div()
                 .w(px(36.0))
                 .h(px(26.0))
@@ -352,6 +399,23 @@ impl Editor {
                             .flex()
                             .items_center()
                             .gap_2()
+                            .when(!self.lib_expanded.is_empty(), |d| {
+                                let lbl = self.t("收起");
+                                d.child(
+                                    div()
+                                        .px_1()
+                                        .rounded(px(t::R_SM))
+                                        .text_size(px(t::fs(t::FS_XS)))
+                                        .text_color(rgb(t::TEXT3()))
+                                        .cursor_pointer()
+                                        .hover(|s| s.bg(rgb(t::BG3())).text_color(rgb(t::TEXT())))
+                                        .on_mouse_down(MouseButton::Left, cx.listener(|this, _ev: &MouseDownEvent, _w, cx| {
+                                            this.lib_expanded.clear();
+                                            cx.notify();
+                                        }))
+                                        .child(lbl),
+                                )
+                            })
                             .child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT3())).child(format!("{}", self.lib.packages.len())))
                             .child(
                                 div()

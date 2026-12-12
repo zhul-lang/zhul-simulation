@@ -1,0 +1,16 @@
+schema_version: "1.0"
+symbol:
+  name: "passive.crystal"
+  unit_count: 1
+  graphics:
+    - shape: "rect"
+      layer: "body"
+      at: [-10, -10]
+      size: [20, 20]
+    - shape: "rect"
+      layer: "foreground"
+      at: [-5, -7]
+      size: [10, 14]
+  pins:
+    - { id: "x1", at: [-15, 0], rotation: 0, length: 5 }
+    - { id: "x2", at: [15, 0], rotation: 180, length: 5 }

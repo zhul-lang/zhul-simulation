@@ -1,0 +1,15 @@
+schema_version: "1.0"
+symbol:
+  name: "passive.ferrite_bead"
+  unit_count: 1
+  graphics:
+    - shape: "rect"
+      layer: "body"
+      at: [-15, -5]
+      size: [30, 10]
+    - shape: "polyline"
+      layer: "foreground"
+      points: [[-10, 5], [10, -5]]
+  pins:
+    - { id: "a", at: [-20, 0], rotation: 0, length: 5 }
+    - { id: "b", at: [20, 0], rotation: 180, length: 5 }
