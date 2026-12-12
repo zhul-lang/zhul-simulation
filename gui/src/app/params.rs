@@ -279,6 +279,9 @@ impl Editor {
         }
         self.editing_field = Some(field);
         self.edit_buffer = initial;
+        self.edit_undo.clear();
+        self.edit_redo.clear();
+        self.edit_select_all = false;
         self.reset_cursor_blink(cx);
         window.focus(&self.ui.focus, cx);
         cx.notify();
@@ -288,6 +291,9 @@ impl Editor {
     pub(crate) fn commit_field_edit(&mut self, cx: &mut Context<Self>) {
         let Some(field) = self.editing_field.take() else { return };
         let raw = std::mem::take(&mut self.edit_buffer);
+        self.edit_undo.clear();
+        self.edit_redo.clear();
+        self.edit_select_all = false;
         match field {
             crate::app::editor::EditField::SimDuration => {
                 let Some(us) = parse_time_us(&raw, 1_000_000.0) else {

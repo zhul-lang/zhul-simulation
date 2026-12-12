@@ -133,6 +133,11 @@ pub struct Editor {
     pub(crate) editing_field: Option<EditField>,
     /// 属性面板输入框缓冲文本
     pub(crate) edit_buffer: String,
+    /// 内联输入框独立撤销/重做栈（Cmd+Z / Cmd+Shift+Z 只撤销输入文本，绝不误触画布撤销）
+    pub(crate) edit_undo: Vec<String>,
+    pub(crate) edit_redo: Vec<String>,
+    /// 内联输入框全选标记（Cmd+A 后键入或退格直接替换全部）
+    pub(crate) edit_select_all: bool,
     /// 内联输入光标闪烁可见性（530ms 周期）
     pub(crate) cursor_visible: bool,
     /// 光标闪烁代数（每次进入编辑或按键时递增，自动终止旧闪烁循环）
@@ -322,6 +327,9 @@ impl Editor {
             rename_anchor: None,
             editing_field: None,
             edit_buffer: String::new(),
+            edit_undo: Vec::new(),
+            edit_redo: Vec::new(),
+            edit_select_all: false,
             cursor_visible: true,
             cursor_blink_gen: 0,
             devices: crate::app::devices::DeviceState::default(),

@@ -451,17 +451,88 @@ impl Editor {
             cx.notify();
             return;
         }
-        // 无痕内联输入模式（数值 / 文本 / 网络名）：自管输入缓冲，不吃全局快捷键
+        // 无痕内联输入模式（数值 / 文本 / 网络名）：自管输入缓冲与文本快捷键（Cmd+Z/A/C/V/X），绝不透传给画布
         if let Some(ref field) = self.editing_field.clone() {
+            cx.stop_propagation();
+            let push_undo = |ed: &mut Self| {
+                if ed.edit_undo.last() != Some(&ed.edit_buffer) {
+                    ed.edit_undo.push(ed.edit_buffer.clone());
+                    if ed.edit_undo.len() > 64 {
+                        ed.edit_undo.remove(0);
+                    }
+                }
+                ed.edit_redo.clear();
+            };
+            if cmd {
+                match k {
+                    "a" => {
+                        self.edit_select_all = true;
+                        self.reset_cursor_blink(cx);
+                        cx.notify();
+                    }
+                    "c" => {
+                        cx.write_to_clipboard(gpui_kit::gpui::ClipboardItem::new_string(self.edit_buffer.clone()));
+                    }
+                    "x" => {
+                        cx.write_to_clipboard(gpui_kit::gpui::ClipboardItem::new_string(self.edit_buffer.clone()));
+                        push_undo(self);
+                        self.edit_buffer.clear();
+                        self.edit_select_all = false;
+                        self.reset_cursor_blink(cx);
+                        cx.notify();
+                    }
+                    "v" => {
+                        if let Some(item) = cx.read_from_clipboard() {
+                            if let Some(text) = item.text() {
+                                let clean: String = text.chars().filter(|c| !c.is_control()).collect();
+                                if !clean.is_empty() {
+                                    push_undo(self);
+                                    if self.edit_select_all {
+                                        self.edit_buffer.clear();
+                                        self.edit_select_all = false;
+                                    }
+                                    self.edit_buffer.push_str(&clean);
+                                    self.reset_cursor_blink(cx);
+                                    cx.notify();
+                                }
+                            }
+                        }
+                    }
+                    "z" if m.shift => {
+                        if let Some(next) = self.edit_redo.pop() {
+                            self.edit_undo.push(std::mem::replace(&mut self.edit_buffer, next));
+                            self.edit_select_all = false;
+                            self.reset_cursor_blink(cx);
+                            cx.notify();
+                        }
+                    }
+                    "z" => {
+                        if let Some(prev) = self.edit_undo.pop() {
+                            self.edit_redo.push(std::mem::replace(&mut self.edit_buffer, prev));
+                            self.edit_select_all = false;
+                            self.reset_cursor_blink(cx);
+                            cx.notify();
+                        }
+                    }
+                    _ => {}
+                }
+                return;
+            }
             match k {
                 "enter" => self.commit_field_edit(cx),
                 "escape" => self.cancel_field_edit(cx),
                 "backspace" => {
-                    self.edit_buffer.pop();
+                    push_undo(self);
+                    if self.edit_select_all {
+                        self.edit_buffer.clear();
+                        self.edit_select_all = false;
+                    } else {
+                        self.edit_buffer.pop();
+                    }
                     self.reset_cursor_blink(cx);
                     cx.notify();
                 }
-                _ if !cmd => {
+                _ => {
                     let typed = ev.keystroke.key_char.as_deref().unwrap_or(k);
                     let accept = match field {
                         crate::app::editor::EditField::TextContent(_)
@@ -478,12 +549,16 @@ impl Editor {
                         }
                     };
                     if accept {
+                        push_undo(self);
+                        if self.edit_select_all {
+                            self.edit_buffer.clear();
+                            self.edit_select_all = false;
+                        }
                         self.edit_buffer.push_str(typed);
                         self.reset_cursor_blink(cx);
                         cx.notify();
                     }
                 }
-                _ => {}
             }
             return;
         }
@@ -502,9 +577,9 @@ impl Editor {
             }
             return;
         }
-        // 焦点不在画布（例如搜索输入框）时，不吃单键快捷键，只放行 Cmd+S/Cmd+Z
+        // 焦点不在画布（例如左侧器件库搜索输入框）时，所有按键（含 Cmd+Z/A/C/V/X）归输入框处理，画布绝不抢占
         if let Some(focused) = _window.focused(cx) {
-            if focused != self.ui.focus && !(cmd && (k == "s" || k == "z")) {
+            if focused != self.ui.focus {
                 return;
             }
         }
