@@ -27,6 +27,8 @@ pub struct Package {
     pub defaults: BTreeMap<String, f64>,
     /// 参数元数据（单位/范围/描述），用于属性面板编辑。
     pub params: BTreeMap<String, ParamSpec>,
+    /// 预编译的 L1/L3 可执行行为模型（`model/behavior.yaml`，缺省为 None）。
+    pub behavior: Option<std::sync::Arc<crate::runtime::BehaviorModel>>,
 }
 
 impl Package {
@@ -182,6 +184,14 @@ impl Library {
                 .component
                 .category
                 .unwrap_or_else(|| meta.component.id.split('.').next().unwrap_or("other").to_string());
+            let behavior = {
+                let bp = comp_dir.join("model/behavior.yaml");
+                if bp.is_file() {
+                    crate::runtime::BehaviorModel::load(&bp, &comp_dir)
+                } else {
+                    None
+                }
+            };
             let pkg = Package {
                 dir: comp_dir
                     .file_name()
@@ -195,6 +205,7 @@ impl Library {
                 pins,
                 defaults,
                 params,
+                behavior,
             };
             by_dir.insert(pkg.dir.clone(), packages.len());
             packages.push(pkg);

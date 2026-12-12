@@ -629,6 +629,106 @@ impl Editor {
                             .child(log_col),
                     );
                 }
+                // 通用元器件可执行行为模型交互控件与实时输出引脚面板
+                if let Some(model) = self.lib.get(&comp).and_then(|p| p.behavior.clone()) {
+                    let el_id_rt = self.scene.elements[idx].id.clone();
+                    let inst_outs: Vec<(String, f64)> = self
+                        .runtime
+                        .instances
+                        .get(&el_id_rt)
+                        .map(|i| i.pin_outputs.iter().map(|(k, v)| (k.clone(), *v)).collect())
+                        .unwrap_or_default();
+                    if !model.controls.is_empty() || !inst_outs.is_empty() {
+                        let mut rt_box = div()
+                            .flex()
+                            .flex_col()
+                            .gap_1()
+                            .p_2()
+                            .rounded(px(t::R_SM))
+                            .bg(rgb(t::BG2()))
+                            .border_1()
+                            .border_color(rgb(t::LINE()))
+                            .child(
+                                div()
+                                    .text_size(px(t::fs(t::FS_SM)))
+                                    .text_color(rgb(t::TEXT()))
+                                    .child(self.t("实时交互与状态")),
+                            );
+                        for ctrl in &model.controls {
+                            let cur = self.runtime.control_value(&el_id_rt, &ctrl.id, ctrl.default);
+                            let eid = el_id_rt.clone();
+                            let cid = ctrl.id.clone();
+                            match ctrl.kind {
+                                crate::runtime::ControlKind::Toggle | crate::runtime::ControlKind::Button => {
+                                    let on = cur > 0.5;
+                                    let next = if on { 0.0 } else { 1.0 };
+                                    rt_box = rt_box.child(self.action_button(
+                                        format!("{}: {}", ctrl.label, if on { "ON" } else { "OFF" }),
+                                        None,
+                                        cx,
+                                        move |this, cx| {
+                                            this.runtime.set_control(&eid, &cid, next);
+                                            cx.notify();
+                                        },
+                                    ));
+                                }
+                                crate::runtime::ControlKind::Slider => {
+                                    let step = ((ctrl.max - ctrl.min) / 20.0).max(0.05);
+                                    let v_dn = (cur - step).clamp(ctrl.min, ctrl.max);
+                                    let v_up = (cur + step).clamp(ctrl.min, ctrl.max);
+                                    let eid2 = eid.clone();
+                                    let cid2 = cid.clone();
+                                    rt_box = rt_box.child(
+                                        div()
+                                            .flex()
+                                            .items_center()
+                                            .justify_between()
+                                            .gap_1()
+                                            .child(
+                                                div()
+                                                    .text_size(px(t::fs(t::FS_XS)))
+                                                    .text_color(rgb(t::TEXT2()))
+                                                    .child(format!("{}: {:.2}", ctrl.label, cur)),
+                                            )
+                                            .child(
+                                                div()
+                                                    .flex()
+                                                    .items_center()
+                                                    .gap_1()
+                                                    .child(self.action_button("-", None, cx, move |this, cx| {
+                                                        this.runtime.set_control(&eid, &cid, v_dn);
+                                                        cx.notify();
+                                                    }))
+                                                    .child(self.action_button("+", None, cx, move |this, cx| {
+                                                        this.runtime.set_control(&eid2, &cid2, v_up);
+                                                        cx.notify();
+                                                    })),
+                                            ),
+                                    );
+                                }
+                            }
+                        }
+                        if !inst_outs.is_empty() {
+                            rt_box = rt_box.child(
+                                div()
+                                    .text_size(px(t::fs(t::FS_XS)))
+                                    .text_color(rgb(t::TEXT3()))
+                                    .child(self.t("输出引脚")),
+                            );
+                            for (pin_name, v) in inst_outs {
+                                rt_box = rt_box.child(
+                                    div()
+                                        .flex()
+                                        .justify_between()
+                                        .text_size(px(t::fs(t::FS_XS)))
+                                        .child(div().text_color(rgb(t::TEXT2())).child(pin_name))
+                                        .child(div().text_color(rgb(t::OK())).child(format!("{v:.2} V"))),
+                                );
+                            }
+                        }
+                        body = body.child(div().h(px(1.0)).bg(rgb(t::LINE())).my_1()).child(rt_box);
+                    }
+                }
                 body = body
                     .child(div().h(px(1.0)).bg(rgb(t::LINE())).my_1())
                     .child(div().text_size(px(t::fs(t::FS_SM))).text_color(rgb(t::TEXT2())).child(self.t("参数")))

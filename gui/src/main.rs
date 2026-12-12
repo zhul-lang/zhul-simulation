@@ -11,6 +11,7 @@ mod model;
 mod paths;
 mod prelude;
 mod render;
+mod runtime;
 mod theme;
 #[cfg(test)]
 mod ui_tests;

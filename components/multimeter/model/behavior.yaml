@@ -1,0 +1,18 @@
+schema_version: "1.0"
+surface:
+  - kind: "rect"
+    rect: [0.18, 0.16, 0.72, 0.68]
+    color: "#0b1017"
+    border: "#2a3b4c"
+  - kind: "text"
+    x: 0.24
+    y: 0.22
+    size: 0.16
+    color: "#8b949e"
+    text: "DMM DC"
+  - kind: "text"
+    x: 0.24
+    y: 0.46
+    size: 0.28
+    color: "#3fb950"
+    text: "{pin('pos') - pin('com'):.2f}V"

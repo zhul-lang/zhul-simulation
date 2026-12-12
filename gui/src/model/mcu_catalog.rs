@@ -308,6 +308,7 @@ pub fn builtin_mcu_packages() -> Vec<Package> {
                 pins,
                 defaults: BTreeMap::new(),
                 params: BTreeMap::new(),
+                behavior: None,
             }
         })
         .collect()

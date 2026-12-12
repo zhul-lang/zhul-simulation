@@ -1,0 +1,22 @@
+schema_version: "1.0"
+outputs:
+  vout: "pin('vin') >= 7.0 ? param('vout_v') : 0.0"
+surface:
+  - kind: "rect"
+    rect: [0.14, 0.22, 0.72, 0.56]
+    color: "#0b1017"
+    border: "#2a3b4c"
+  - kind: "led"
+    cx: 0.78
+    cy: 0.34
+    r: 0.08
+    r_expr: "0.1"
+    g_expr: "0.95"
+    b_expr: "0.4"
+    on_expr: "pin('vout') > 1.0"
+  - kind: "text"
+    x: 0.18
+    y: 0.36
+    size: 0.24
+    color: "#58a6ff"
+    text: "{pin('vout'):.2f}V"

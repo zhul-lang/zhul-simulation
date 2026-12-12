@@ -1,0 +1,10 @@
+schema_version: "1.0"
+surface:
+  - kind: "led"
+    cx: 0.52
+    cy: 0.50
+    r: 0.28
+    r_expr: "clamp(pin('r') / 3.3, 0.0, 1.0)"
+    g_expr: "clamp(pin('g') / 3.3, 0.0, 1.0)"
+    b_expr: "clamp(pin('b') / 3.3, 0.0, 1.0)"
+    on_expr: "(pin('r') + pin('g') + pin('b')) > 0.5"

@@ -1,0 +1,18 @@
+schema_version: "1.0"
+controls:
+  - id: "wiper"
+    label: "滑动比例"
+    kind: "slider"
+    default: 0.5
+    min: 0.0
+    max: 1.0
+outputs:
+  wiper: "pin('b') + (pin('a') - pin('b')) * ctrl('wiper')"
+surface:
+  - kind: "bar"
+    rect: [0.10, 0.22, 0.80, 0.56]
+    value_expr: "ctrl('wiper')"
+    min: 0.0
+    max: 1.0
+    color: "#58a6ff"
+    bg: "#161b22"

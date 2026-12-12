@@ -616,6 +616,149 @@ impl Editor {
                         );
                     }
                     labels = labels.child(term);
+                } else if self.zoom >= 0.20 {
+                    // 通用元器件可执行模型动态表面（归一化 [0..1] 映射到元件 body_bbox）与画布交互控件
+                    if let Some(inst) = self.runtime.instances.get(&el.id) {
+                        if !inst.surface.is_empty() {
+                            let sym = self.lib.symbol_for(el);
+                            let (bx0, by0, bx1, by1) = el.body_bbox(&sym, scale);
+                            let p0 = self.w2s((bx0, by0));
+                            let p1 = self.w2s((bx1, by1));
+                            let sx0 = p0.0.min(p1.0) - cx0_txt;
+                            let sy0 = p0.1.min(p1.1) - cy0_txt;
+                            let sw = (p1.0 - p0.0).abs().max(12.0);
+                            let sh = (p1.1 - p0.1).abs().max(12.0);
+                            for sp in &inst.surface {
+                                match sp {
+                                    crate::runtime::SurfacePrim::Rect { rect, color, border } => {
+                                        let mut r = div()
+                                            .absolute()
+                                            .left(px(sx0 + rect[0] * sw))
+                                            .top(px(sy0 + rect[1] * sh))
+                                            .w(px((rect[2] * sw).max(2.0)))
+                                            .h(px((rect[3] * sh).max(2.0)))
+                                            .rounded(px((2.5 * fz).clamp(1.0, 6.0)))
+                                            .bg(rgb(*color));
+                                        if let Some(bc) = border {
+                                            r = r.border_1().border_color(rgb(*bc));
+                                        }
+                                        labels = labels.child(r);
+                                    }
+                                    crate::runtime::SurfacePrim::Led { cx: lcx, cy: lcy, r: lr, rgb: col, on } => {
+                                        let d = (lr * 2.0 * sw.min(sh)).max(4.0);
+                                        let led = div()
+                                            .absolute()
+                                            .left(px(sx0 + lcx * sw - d * 0.5))
+                                            .top(px(sy0 + lcy * sh - d * 0.5))
+                                            .w(px(d))
+                                            .h(px(d))
+                                            .rounded(px(d * 0.5))
+                                            .bg(rgb(if *on { *col } else { 0x262c36 }))
+                                            .border_1()
+                                            .border_color(rgb(if *on { 0xffffff } else { 0x484f58 }));
+                                        labels = labels.child(led);
+                                    }
+                                    crate::runtime::SurfacePrim::Bar { rect, ratio, color, bg } => {
+                                        let bw = (rect[2] * sw).max(4.0);
+                                        let bh = (rect[3] * sh).max(3.0);
+                                        let bar = div()
+                                            .absolute()
+                                            .left(px(sx0 + rect[0] * sw))
+                                            .top(px(sy0 + rect[1] * sh))
+                                            .w(px(bw))
+                                            .h(px(bh))
+                                            .rounded(px((2.0 * fz).clamp(1.0, 4.0)))
+                                            .overflow_hidden()
+                                            .bg(rgb(*bg))
+                                            .child(div().h_full().w(px(bw * ratio.clamp(0.0, 1.0))).bg(rgb(*color)));
+                                        labels = labels.child(bar);
+                                    }
+                                    crate::runtime::SurfacePrim::Text { x, y, size, color, text } => {
+                                        let tsz = (size * sh).clamp(3.0, 32.0);
+                                        labels = labels.child(
+                                            div()
+                                                .absolute()
+                                                .left(px(sx0 + x * sw))
+                                                .top(px(sy0 + y * sh))
+                                                .whitespace_nowrap()
+                                                .text_size(px(tsz))
+                                                .text_color(rgb(*color))
+                                                .child(text.clone()),
+                                        );
+                                    }
+                                    crate::runtime::SurfacePrim::Seg7 { rect, mask, color } => {
+                                        let rx = sx0 + rect[0] * sw;
+                                        let ry = sy0 + rect[1] * sh;
+                                        let rw = (rect[2] * sw).max(8.0);
+                                        let rh = (rect[3] * sh).max(12.0);
+                                        let th = (rw * 0.14).clamp(1.5, 5.0);
+                                        let seg_rects: [(f32, f32, f32, f32); 7] = [
+                                            (th, 0.0, rw - 2.0 * th, th),                           // a
+                                            (rw - th, th, th, rh * 0.5 - 1.5 * th),                 // b
+                                            (rw - th, rh * 0.5 + 0.5 * th, th, rh * 0.5 - 1.5 * th),// c
+                                            (th, rh - th, rw - 2.0 * th, th),                       // d
+                                            (0.0, rh * 0.5 + 0.5 * th, th, rh * 0.5 - 1.5 * th),    // e
+                                            (0.0, th, th, rh * 0.5 - 1.5 * th),                     // f
+                                            (th, rh * 0.5 - 0.5 * th, rw - 2.0 * th, th),           // g
+                                        ];
+                                        for (bit, (ox, oy, w, h)) in seg_rects.iter().enumerate() {
+                                            let lit = (mask & (1 << bit)) != 0;
+                                            labels = labels.child(
+                                                div()
+                                                    .absolute()
+                                                    .left(px(rx + ox))
+                                                    .top(px(ry + oy))
+                                                    .w(px(w.max(1.5)))
+                                                    .h(px(h.max(1.5)))
+                                                    .rounded(px(1.0))
+                                                    .bg(rgb(if lit { *color } else { 0x262c36 })),
+                                            );
+                                        }
+                                    }
+                                }
+                            }
+                            // 画布内可点击交互控件（如拨动开关 / 按键）
+                            if let Some(model) = self.lib.get(&el.component).and_then(|p| p.behavior.as_ref()) {
+                                for ctrl in &model.controls {
+                                    let Some(rc) = ctrl.rect else { continue };
+                                    if !matches!(ctrl.kind, crate::runtime::ControlKind::Toggle | crate::runtime::ControlKind::Button) {
+                                        continue;
+                                    }
+                                    let cur = self.runtime.control_value(&el.id, &ctrl.id, ctrl.default);
+                                    let on = cur > 0.5;
+                                    let el_id = el.id.clone();
+                                    let cid = ctrl.id.clone();
+                                    let next_v = if on { 0.0 } else { 1.0 };
+                                    let btn = div()
+                                        .absolute()
+                                        .left(px(sx0 + rc[0] * sw))
+                                        .top(px(sy0 + rc[1] * sh))
+                                        .w(px((rc[2] * sw).max(14.0)))
+                                        .h(px((rc[3] * sh).max(10.0)))
+                                        .flex()
+                                        .items_center()
+                                        .justify_center()
+                                        .rounded(px((3.0 * fz).clamp(1.5, 6.0)))
+                                        .bg(rgb(if on { t::ACCENT() } else { t::BG2() }))
+                                        .border_1()
+                                        .border_color(rgb(t::LINE2()))
+                                        .text_size(px((7.5 * fz).clamp(3.0, 14.0)))
+                                        .text_color(rgb(if on { 0xffffff } else { t::TEXT() }))
+                                        .cursor(gpui_kit::CursorStyle::PointingHand)
+                                        .on_mouse_down(
+                                            MouseButton::Left,
+                                            cx.listener(move |this, _ev: &MouseDownEvent, _w, cx| {
+                                                this.runtime.set_control(&el_id, &cid, next_v);
+                                                cx.stop_propagation();
+                                                cx.notify();
+                                            }),
+                                        )
+                                        .child(if on { "ON" } else { "OFF" });
+                                    labels = labels.child(btn);
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }

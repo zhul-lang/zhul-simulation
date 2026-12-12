@@ -1,0 +1,9 @@
+schema_version: "1.0"
+surface:
+  - kind: "rect"
+    rect: [0.20, 0.12, 0.60, 0.76]
+    color: "#0b1017"
+    border: "#2a3b4c"
+  - kind: "seg7"
+    rect: [0.30, 0.20, 0.40, 0.60]
+    color: "#ff4d4f"

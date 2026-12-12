@@ -142,6 +142,8 @@ static EN: &[(&str, &str)] = &[
     ("接插件", "Connectors"),
     ("协议仿真与仪器", "Simulators & Instruments"),
     ("收起", "Collapse"),
+    ("实时交互与状态", "Live Controls & State"),
+    ("输出引脚", "Output Pins"),
     ("协议仿真终端", "Protocol Simulator Console"),
     ("发送测试帧 1", "Send Frame 1"),
     ("发送测试帧 2", "Send Frame 2"),

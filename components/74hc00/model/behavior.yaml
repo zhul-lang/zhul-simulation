@@ -1,0 +1,22 @@
+schema_version: "1.0"
+outputs:
+  y1: "!(high('a1') && high('b1')) ? 3.3 : 0.0"
+surface:
+  - kind: "rect"
+    rect: [0.22, 0.28, 0.56, 0.44]
+    color: "#0b1017"
+    border: "#2a3b4c"
+  - kind: "led"
+    cx: 0.70
+    cy: 0.50
+    r: 0.09
+    r_expr: "0.2"
+    g_expr: "0.9"
+    b_expr: "0.4"
+    on_expr: "high('y1')"
+  - kind: "text"
+    x: 0.26
+    y: 0.40
+    size: 0.18
+    color: "#58a6ff"
+    text: "NAND"

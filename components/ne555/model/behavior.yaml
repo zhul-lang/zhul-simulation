@@ -1,0 +1,29 @@
+schema_version: "1.0"
+wakeup_ms: 100
+outputs:
+  out: "pin('vcc') >= 4.0 && ((floor(t_ms / 250.0) % 2.0) == 0.0) ? pin('vcc') : 0.0"
+surface:
+  - kind: "rect"
+    rect: [0.20, 0.24, 0.60, 0.52]
+    color: "#0b1017"
+    border: "#2a3b4c"
+  - kind: "led"
+    cx: 0.70
+    cy: 0.40
+    r: 0.08
+    r_expr: "0.95"
+    g_expr: "0.6"
+    b_expr: "0.1"
+    on_expr: "high('out')"
+  - kind: "text"
+    x: 0.24
+    y: 0.36
+    size: 0.18
+    color: "#e3b341"
+    text: "555"
+  - kind: "text"
+    x: 0.24
+    y: 0.56
+    size: 0.14
+    color: "#3fb950"
+    text: "{pin('out'):.1f}V"

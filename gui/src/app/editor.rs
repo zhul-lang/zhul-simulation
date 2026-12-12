@@ -144,6 +144,8 @@ pub struct Editor {
     pub(crate) cursor_blink_gen: u64,
     /// 硬件在环（HIL）交互外设状态（4×4 键盘 / RC522 卡片 / 蜂鸣器发声 / 麦克风采集 / Wi-Fi 网络调用）
     pub(crate) devices: crate::app::devices::DeviceState,
+    /// 元器件可执行行为模型运行时（L1 编译表达式 + L3 常驻插件 + 动态表面渲染 + 交互控件）
+    pub(crate) runtime: crate::runtime::ComponentRuntime,
     /// 左侧器件库已展开的分组键集合（默认空 = 全部收起；支持第三方自定义分类）
     pub(crate) lib_expanded: std::collections::BTreeSet<String>,
     /// 左侧器件库矢量缩略图缓存（(包目录名, 主题ID) → 预编译 Prim，避免每帧重算）
@@ -335,6 +337,7 @@ impl Editor {
             cursor_visible: true,
             cursor_blink_gen: 0,
             devices: crate::app::devices::DeviceState::default(),
+            runtime: crate::runtime::ComponentRuntime::default(),
             lib_expanded: std::collections::BTreeSet::new(),
             lib_thumb_cache: std::collections::HashMap::new(),
             hover_net: None,
@@ -597,6 +600,11 @@ impl Editor {
 
 impl Render for Editor {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let (base_nodes, t_us) = self
+            .sample()
+            .map(|s| (s.nodes.clone(), s.t_us))
+            .unwrap_or_default();
+        self.runtime.evaluate_scene(&self.scene, &self.lib, &base_nodes, t_us);
         if !cfg!(test) {
             t::set_canvas_x(if self.show_library { self.left_w } else { 0.0 });
         }

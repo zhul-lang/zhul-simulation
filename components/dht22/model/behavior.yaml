@@ -1,0 +1,33 @@
+schema_version: "1.0"
+controls:
+  - id: "temp"
+    label: "温度 (°C)"
+    kind: "slider"
+    default: 25.0
+    min: -20.0
+    max: 80.0
+  - id: "hum"
+    label: "湿度 (%)"
+    kind: "slider"
+    default: 55.0
+    min: 0.0
+    max: 100.0
+outputs:
+  data: "pin('vcc') >= 3.0 ? 3.3 : 0.0"
+surface:
+  - kind: "rect"
+    rect: [0.22, 0.16, 0.66, 0.68]
+    color: "#0b1017"
+    border: "#2a3b4c"
+  - kind: "text"
+    x: 0.26
+    y: 0.24
+    size: 0.20
+    color: "#f0883e"
+    text: "{ctrl('temp'):.1f}C"
+  - kind: "text"
+    x: 0.26
+    y: 0.52
+    size: 0.20
+    color: "#58a6ff"
+    text: "{ctrl('hum'):.0f}%"

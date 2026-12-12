@@ -1,0 +1,15 @@
+schema_version: "1.0"
+controls:
+  - id: "sw"
+    label: "拨动开关"
+    kind: "toggle"
+    default: 0.0
+    rect: [0.18, 0.22, 0.64, 0.56]
+outputs:
+  no: "ctrl('sw') > 0.5 ? pin('com') : 0.0"
+  nc: "ctrl('sw') > 0.5 ? 0.0 : pin('com')"
+surface:
+  - kind: "rect"
+    rect: [0.10, 0.12, 0.80, 0.76]
+    color: "#161b22"
+    border: "#30363d"

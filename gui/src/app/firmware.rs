@@ -147,10 +147,27 @@ impl Editor {
             cx.notify();
             return;
         }
+        let ext_isa = self
+            .lib
+            .get(&el.component)
+            .and_then(|p| p.behavior.as_ref())
+            .and_then(|b| b.worker_exec.as_ref())
+            .map(|(exec, cwd)| (exec.clone(), cwd.clone(), el.component.clone(), 16_000_000u64, 3.3f64));
+        let isa = crate::runtime::isa::IsaDescriptor::resolve(&el.component, ext_isa);
         let spec = mcu_spec_for(&el.component);
-        let zs_model = spec.map(|s| s.zs_model).unwrap_or("st.stm32f103c8t6");
-        let clock_hz = spec.map(|s| s.clock_hz).unwrap_or(16_000_000);
-        let io_v = self.scene.io_v.unwrap_or_else(|| spec.map(|s| s.io_v).unwrap_or(3.3));
+        let zs_model = match &isa {
+            Some(d) => match &d.backend {
+                crate::runtime::isa::IsaBackend::Builtin { zs_model, .. } => zs_model.as_str(),
+                crate::runtime::isa::IsaBackend::ExternalPlugin { .. } => "external",
+            },
+            None => spec.map(|s| s.zs_model).unwrap_or("st.stm32f103c8t6"),
+        };
+        let clock_hz = isa.as_ref().map(|d| d.clock_hz).unwrap_or_else(|| spec.map(|s| s.clock_hz).unwrap_or(16_000_000));
+        let io_v = self.scene.io_v.unwrap_or_else(|| isa.as_ref().map(|d| d.io_v).unwrap_or(3.3));
+        let external_isa_cmd = match isa.as_ref().map(|d| &d.backend) {
+            Some(crate::runtime::isa::IsaBackend::ExternalPlugin { exec, cwd }) => Some((exec.clone(), cwd.clone())),
+            _ => None,
+        };
         let zs_bin = self.find_zs_binary();
 
         let tmp = std::env::temp_dir().join("zs-gui-sim");
@@ -329,14 +346,31 @@ impl Editor {
             let mut last_err: Option<String> = None;
             let mut virtual_us_end: u64 = 0;
 
-            let mut cmd = Command::new(&zs_bin);
+            let mut cmd = if let Some((ref argv, ref cwd)) = external_isa_cmd {
+                let mut c = Command::new(&argv[0]);
+                c.args(&argv[1..])
+                    .current_dir(cwd)
+                    .args([
+                        "--firmware",
+                        &fw_path.to_string_lossy(),
+                        "--duration-us",
+                        &dur_us.to_string(),
+                        "--clock-hz",
+                        &clock_hz.to_string(),
+                    ]);
+                c
+            } else {
+                Command::new(&zs_bin)
+            };
             cmd.env("ZS_PROGRESS", "1")
                 .env("ZS_STREAM", "1")
                 .stdout(Stdio::piped())
                 .stderr(Stdio::piped());
 
-            let is_stm32 = zs_model_owned.contains("stm32");
-            if is_stm32 {
+            let is_stm32 = external_isa_cmd.is_none() && zs_model_owned.contains("stm32");
+            if external_isa_cmd.is_some() {
+                // 第三方外部 ISA 插件参数已在上方注入
+            } else if is_stm32 {
                 let us_arg = dur_us.to_string();
                 let cycles_upper = (clock_hz / 1_000_000)
                     .max(1)
