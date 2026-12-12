@@ -706,6 +706,10 @@ impl Render for Editor {
         } else {
             None
         };
+        let canvas_keys_active = self.editing_field.is_none()
+            && !self.find_open
+            && self.renaming_net.is_none()
+            && self.ui.focus.is_focused(_window);
         div()
             .size_full()
             .relative()
@@ -713,6 +717,7 @@ impl Render for Editor {
             .flex_col()
             .bg(rgb(t::BG0()))
             .text_color(rgb(t::TEXT()))
+            .when(canvas_keys_active, |d| d.key_context("SchematicEditor"))
             .track_focus(&self.ui.focus)
             .on_mouse_down(
                 MouseButton::Left,

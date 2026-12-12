@@ -236,11 +236,37 @@ pub fn format_time_compact(us: u64) -> String {
 impl Editor {
     /// 返回当前内联编辑文本（带 530ms 闪烁光标，隐藏时用空格占位避免抖动）。
     pub(crate) fn edit_display(&self) -> String {
-        if self.cursor_visible {
+        if self.edit_select_all {
+            format!("[{}]", self.edit_buffer)
+        } else if self.cursor_visible {
             format!("{}│", self.edit_buffer)
         } else {
             format!("{} ", self.edit_buffer)
         }
+    }
+
+    pub(crate) fn edit_undo_text(&mut self, cx: &mut Context<Self>) {
+        if let Some(prev) = self.edit_undo.pop() {
+            self.edit_redo.push(std::mem::replace(&mut self.edit_buffer, prev));
+            self.edit_select_all = false;
+            self.reset_cursor_blink(cx);
+            cx.notify();
+        }
+    }
+
+    pub(crate) fn edit_redo_text(&mut self, cx: &mut Context<Self>) {
+        if let Some(next) = self.edit_redo.pop() {
+            self.edit_undo.push(std::mem::replace(&mut self.edit_buffer, next));
+            self.edit_select_all = false;
+            self.reset_cursor_blink(cx);
+            cx.notify();
+        }
+    }
+
+    pub(crate) fn edit_select_all_text(&mut self, cx: &mut Context<Self>) {
+        self.edit_select_all = true;
+        self.reset_cursor_blink(cx);
+        cx.notify();
     }
 
     /// 重置光标为实心可见并启动 530ms 闪烁循环（离开编辑态或有新按键时旧循环自动退出）。

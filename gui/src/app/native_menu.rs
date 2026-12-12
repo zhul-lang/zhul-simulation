@@ -90,9 +90,33 @@ pub fn install(cx: &mut App) {
     cx.on_action(|_: &ExportBom, cx: &mut App| with_editor(cx, |ed, cx| ed.export_bom(cx)));
     cx.on_action(|_: &ExportWavesHtml, cx: &mut App| with_editor(cx, |ed, cx| ed.export_waves_html(cx)));
     cx.on_action(|_: &RestoreAutosave, cx: &mut App| with_editor(cx, |ed, cx| ed.restore_autosave(cx)));
-    cx.on_action(|_: &UndoSchematic, cx: &mut App| with_editor(cx, |ed, cx| ed.undo(cx)));
-    cx.on_action(|_: &RedoSchematic, cx: &mut App| with_editor(cx, |ed, cx| ed.redo(cx)));
-    cx.on_action(|_: &SelectAllItems, cx: &mut App| with_editor(cx, |ed, cx| ed.select_all(cx)));
+    cx.on_action(|_: &UndoSchematic, cx: &mut App| {
+        with_editor(cx, |ed, cx| {
+            if ed.editing_field.is_some() {
+                ed.edit_undo_text(cx);
+            } else if !ed.find_open && ed.renaming_net.is_none() {
+                ed.undo(cx);
+            }
+        })
+    });
+    cx.on_action(|_: &RedoSchematic, cx: &mut App| {
+        with_editor(cx, |ed, cx| {
+            if ed.editing_field.is_some() {
+                ed.edit_redo_text(cx);
+            } else if !ed.find_open && ed.renaming_net.is_none() {
+                ed.redo(cx);
+            }
+        })
+    });
+    cx.on_action(|_: &SelectAllItems, cx: &mut App| {
+        with_editor(cx, |ed, cx| {
+            if ed.editing_field.is_some() {
+                ed.edit_select_all_text(cx);
+            } else if !ed.find_open && ed.renaming_net.is_none() {
+                ed.select_all(cx);
+            }
+        })
+    });
     cx.on_action(|_: &DeleteSelection, cx: &mut App| with_editor(cx, |ed, cx| ed.delete_selected(cx)));
     cx.on_action(|_: &RotateSelection, cx: &mut App| with_editor(cx, |ed, cx| ed.rotate_selected(cx)));
     cx.on_action(|_: &AutoRouteAll, cx: &mut App| with_editor(cx, |ed, cx| ed.auto_route_all(cx)));
@@ -145,15 +169,15 @@ pub fn install(cx: &mut App) {
     }));
     cx.on_action(|_: &QuitApp, cx: &mut App| cx.quit());
 
-    // 常见 Cmd 组合的菜单快捷键（单键快捷键仍由窗口内 on_key 处理）
+    // 常见 Cmd 组合的菜单快捷键：绑定到 SchematicEditor 上下文，输入框聚焦时绝不抢占 Cmd+Z/A/E 等快捷键
     cx.bind_keys([
-        KeyBinding::new("cmd-s", SaveScene, None),
-        KeyBinding::new("cmd-e", ExportNetlist, None),
-        KeyBinding::new("cmd-z", UndoSchematic, None),
-        KeyBinding::new("cmd-shift-z", RedoSchematic, None),
-        KeyBinding::new("cmd-a", SelectAllItems, None),
-        KeyBinding::new("cmd-alt-r", AutoRouteAll, None),
-        KeyBinding::new("cmd-,", ToggleSettings, None),
+        KeyBinding::new("cmd-s", SaveScene, Some("SchematicEditor")),
+        KeyBinding::new("cmd-e", ExportNetlist, Some("SchematicEditor")),
+        KeyBinding::new("cmd-z", UndoSchematic, Some("SchematicEditor")),
+        KeyBinding::new("cmd-shift-z", RedoSchematic, Some("SchematicEditor")),
+        KeyBinding::new("cmd-a", SelectAllItems, Some("SchematicEditor")),
+        KeyBinding::new("cmd-alt-r", AutoRouteAll, Some("SchematicEditor")),
+        KeyBinding::new("cmd-,", ToggleSettings, Some("SchematicEditor")),
     ]);
 
     let theme_mark = |k: crate::theme::ThemeKind| {
