@@ -268,8 +268,14 @@ impl Editor {
 
     /// 画布区域：背景 Prim + 叠加文本 + 鼠标/滚轮绑定。
     pub fn canvas_area(&mut self, cx: &mut Context<Self>) -> impl IntoElement {
-        // 文本叠加层（相对画布容器；扣掉画布原点；overflow_hidden 裁切边缘文本防挤换行）
-        let mut labels = div().absolute().left(px(0.)).top(px(0.)).size_full().overflow_hidden();
+        // 画布内所有叠加文本/标签/动态表面：裁切到标尺内侧 (left/top >= RULER)，绝不盖住顶部或左侧标尺
+        let mut labels = div()
+            .absolute()
+            .left(px(-t::RULER))
+            .top(px(-t::RULER))
+            .right(px(0.))
+            .bottom(px(0.));
+        let mut ruler_labels = div().absolute().left(px(0.)).top(px(0.)).size_full().overflow_hidden();
         let mut legend = div().absolute().right(px(12.0)).top(px(t::RULER + 6.0)).flex().items_center().gap_3();
         for (label, color) in [("电源", t::POWER()), ("地", t::GROUND()), ("信号", t::SIGNAL()), ("LED", t::LED())] {
             let label = self.t(label);
@@ -331,6 +337,7 @@ impl Editor {
                     .border_1()
                     .border_color(rgb(t::LINE()));
             }
+            let is_ruler_tick = net.is_none() && !chip && (y <= t::RULER - 4.0 || x <= 4.0);
             if let Some(net) = net {
                 let net2 = net.clone();
                 el = el
@@ -359,7 +366,11 @@ impl Editor {
                         }),
                     );
             }
-            labels = labels.child(el);
+            if is_ruler_tick {
+                ruler_labels = ruler_labels.child(el);
+            } else {
+                labels = labels.child(el);
+            }
         }
         // 远程标签接线端口旗标（支持直接拖拽移动、单击选中整网 + 右侧属性实时编辑、按 E 无痕就地编辑）
         if !self.scene.label_nets.is_empty() {
@@ -937,7 +948,17 @@ impl Editor {
                 })
                 .size_full(),
             )
-            .child(labels)
+            .child(
+                div()
+                    .absolute()
+                    .left(px(t::RULER))
+                    .top(px(t::RULER))
+                    .right(px(0.))
+                    .bottom(px(0.))
+                    .overflow_hidden()
+                    .child(labels),
+            )
+            .child(ruler_labels)
             .on_mouse_down(MouseButton::Left, cx.listener(Self::on_down))
             .on_mouse_move(cx.listener(Self::on_move))
             .on_mouse_up(MouseButton::Left, cx.listener(Self::on_up))

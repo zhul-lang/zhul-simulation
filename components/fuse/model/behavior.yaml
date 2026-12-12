@@ -1,0 +1,4 @@
+schema_version: "1.0"
+outputs:
+  b: "pin('a') > 0.01 ? pin('a') : NaN"
+  a: "pin('b') > 0.01 ? pin('b') : NaN"
