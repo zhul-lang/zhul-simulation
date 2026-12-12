@@ -284,6 +284,11 @@ impl Editor {
             samples: Vec<Sample>,
             digital: Vec<(String, u64, bool, bool)>, // (net, t_ns, high, idle_high)
             analog: Vec<(String, u64, f64)>,
+            uart_lines: Vec<(u64, String, String)>, // (t_us, port, text)
+        }
+        // 每次新仿真开始清空 UART 仿真器的旧日志
+        if self.scene.elements.iter().any(|e| e.component == "uart-sim") {
+            self.devices.proto_log.clear();
         }
         let pin_net_bg = pin_net.clone();
         let live: Arc<Mutex<LiveStream>> = Arc::new(Mutex::new(LiveStream::default()));
@@ -525,6 +530,15 @@ impl Editor {
                                                 }
                                             }
                                         }
+                                        "uart_line" => {
+                                            let port = v.get("port").and_then(|x| x.as_str()).unwrap_or("UART0").to_string();
+                                            let text = v.get("text").and_then(|x| x.as_str()).unwrap_or("").to_string();
+                                            if !text.is_empty() {
+                                                if let Ok(mut g) = live_bg.lock() {
+                                                    g.uart_lines.push((t_us, port, text));
+                                                }
+                                            }
+                                        }
                                         _ => {}
                                     }
                                 } else if !line.trim().is_empty() {
@@ -629,6 +643,21 @@ impl Editor {
                 let pts = ed.trace.analog.entry(net).or_default();
                 if pts.last().map(|l| (l.1 - v).abs() > 1e-6).unwrap_or(true) {
                     pts.push((t_ns, v));
+                }
+            }
+            if !g.uart_lines.is_empty() {
+                let has_uart = ed.scene.elements.iter().any(|e| e.component == "uart-sim");
+                if has_uart {
+                    for (t_us, _port, text) in g.uart_lines.drain(..) {
+                        let t_ms = t_us as f64 / 1000.0;
+                        ed.devices.proto_log.push(format!("[{t_ms:>6.1}ms] {text}"));
+                        if ed.devices.proto_log.len() > 120 {
+                            let excess = ed.devices.proto_log.len() - 120;
+                            ed.devices.proto_log.drain(0..excess);
+                        }
+                    }
+                } else {
+                    g.uart_lines.clear();
                 }
             }
         };

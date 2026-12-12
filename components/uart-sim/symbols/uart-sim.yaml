@@ -5,14 +5,14 @@ symbol:
   graphics:
     - shape: "rect"
       layer: "body"
-      at: [-25, -25]
-      size: [50, 50]
+      at: [-30, -25]
+      size: [80, 50]
     - shape: "rect"
       layer: "background"
-      at: [-10, -18]
-      size: [30, 36]
+      at: [-15, -20]
+      size: [60, 40]
   pins:
-    - { id: "tx", at: [-30, -15], rotation: 0, length: 5 }
-    - { id: "rx", at: [-30, -5], rotation: 0, length: 5 }
-    - { id: "vcc", at: [-30, 5], rotation: 0, length: 5 }
-    - { id: "gnd", at: [-30, 15], rotation: 0, length: 5 }
+    - { id: "tx", at: [-35, -15], rotation: 0, length: 5 }
+    - { id: "rx", at: [-35, -5], rotation: 0, length: 5 }
+    - { id: "vcc", at: [-35, 5], rotation: 0, length: 5 }
+    - { id: "gnd", at: [-35, 15], rotation: 0, length: 5 }

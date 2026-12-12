@@ -561,6 +561,60 @@ impl Editor {
                             .child(format!("NFC {uid}"));
                         labels = labels.child(badge);
                     }
+                } else if el.component == "uart-sim" && self.zoom >= 0.35 {
+                    let p0 = self.w2s(el.to_world((-15.0, -20.0), scale));
+                    let p1 = self.w2s(el.to_world((45.0, 20.0), scale));
+                    let lx = p0.0.min(p1.0) - cx0_txt;
+                    let ly = p0.1.min(p1.1) - cy0_txt;
+                    let w = (p1.0 - p0.0).abs().max(24.0);
+                    let h = (p1.1 - p0.1).abs().max(18.0);
+                    let baud = el.params.get("baud").copied().unwrap_or(115200.0).round() as u32;
+                    let mut term = div()
+                        .absolute()
+                        .left(px(lx))
+                        .top(px(ly))
+                        .w(px(w))
+                        .h(px(h))
+                        .rounded(px(3.0 * fz))
+                        .overflow_hidden()
+                        .bg(rgb(0x0b1017))
+                        .border_1()
+                        .border_color(rgb(0x2a3b4c))
+                        .px(px(4.0 * fz))
+                        .py(px(2.5 * fz))
+                        .flex()
+                        .flex_col()
+                        .gap(px(1.0 * fz))
+                        .child(
+                            div()
+                                .text_size(px((7.5 * fz).clamp(6.0, 14.0)))
+                                .text_color(rgb(0x58a6ff))
+                                .whitespace_nowrap()
+                                .child(format!("UART {baud} 8N1")),
+                        );
+                    let lines = &self.devices.proto_log;
+                    if !lines.is_empty() {
+                        let start = lines.len().saturating_sub(6);
+                        for ln in &lines[start..] {
+                            term = term.child(
+                                div()
+                                    .text_size(px((7.0 * fz).clamp(5.5, 13.0)))
+                                    .text_color(rgb(0x3fb950))
+                                    .whitespace_nowrap()
+                                    .overflow_hidden()
+                                    .child(ln.clone()),
+                            );
+                        }
+                    } else {
+                        term = term.child(
+                            div()
+                                .text_size(px((7.0 * fz).clamp(5.5, 13.0)))
+                                .text_color(rgb(0x6e7681))
+                                .whitespace_nowrap()
+                                .child("READY > waiting TX..."),
+                        );
+                    }
+                    labels = labels.child(term);
                 }
             }
         }

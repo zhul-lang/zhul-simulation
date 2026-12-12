@@ -204,6 +204,23 @@
       }
     },
     {
+      "id": "UART1",
+      "component": "uart-sim",
+      "symbol": "instrument.uart_sim",
+      "x": 380,
+      "y": 1840,
+      "rotation": 0,
+      "pins": {
+        "tx": "UART0_RX",
+        "rx": "UART0_TX",
+        "vcc": "V33",
+        "gnd": "GND"
+      },
+      "params": {
+        "baud": 115200.0
+      }
+    },
+    {
       "id": "U1",
       "component": "mcu.esp32s3",
       "symbol": "mcu.box",
@@ -237,6 +254,8 @@
         "GPIO40": "I2S0_SD",
         "GPIO41": "I2S0_SCK",
         "GPIO42": "I2S0_WS",
+        "GPIO43": "UART0_TX",
+        "GPIO44": "UART0_RX",
         "GPIO45": "RELAY_CTRL",
         "GPIO46": "BELL",
         "GPIO47": "SPI_MISO",
@@ -846,6 +865,18 @@
         "bold": true,
         "boxed": true
       }
+    },
+    {
+      "id": "T_UART",
+      "x": 80,
+      "y": 1660,
+      "text": "⑪ UART0 串口调试终端 (GPIO43=TX / GPIO44=RX · 115200 8N1)",
+      "style": {
+        "font_size": 13.0,
+        "color": 1920728,
+        "bold": true,
+        "boxed": true
+      }
     }
   ],
   "io_v": 3.3,
@@ -879,6 +910,8 @@
     "SPI_MISO",
     "SPI_MOSI",
     "SPI_SCK",
+    "UART0_RX",
+    "UART0_TX",
     "V12",
     "V33",
     "V5"

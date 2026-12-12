@@ -229,6 +229,37 @@ pub fn run_image_with_env(
     let mut stream_buf = std::io::BufWriter::new(std::io::stderr());
     let mut last_stream_us = [u64::MAX; 64];
     let mut streamed_count: usize = 0;
+    let mut uart_line_buf: Vec<u8> = Vec::new();
+    let emit_uart_line = |buf: &mut Vec<u8>, t_us: u64, out: &mut std::io::BufWriter<std::io::Stderr>| {
+        if buf.is_empty() {
+            return;
+        }
+        if buf.last() == Some(&b'\r') {
+            buf.pop();
+        }
+        let raw = String::from_utf8_lossy(buf);
+        let mut esc = String::with_capacity(raw.len() + 8);
+        for ch in raw.chars() {
+            match ch {
+                '\\' => esc.push_str("\\\\"),
+                '"' => esc.push_str("\\\""),
+                '\n' => esc.push_str("\\n"),
+                '\r' => esc.push_str("\\r"),
+                '\t' => esc.push_str("\\t"),
+                c if (c as u32) < 0x20 => {}
+                c => esc.push(c),
+            }
+        }
+        buf.clear();
+        if !esc.is_empty() {
+            use std::io::Write;
+            let _ = writeln!(
+                out,
+                "ZS_EV {{\"t_us\":{t_us},\"kind\":\"uart_line\",\"port\":\"UART0\",\"text\":\"{esc}\"}}"
+            );
+            let _ = out.flush();
+        }
+    };
 
     while cpu.steps < cfg.max_steps {
         if let Some(limit) = cfg.max_cycles {
@@ -252,11 +283,19 @@ pub fn run_image_with_env(
             Step::Continue => {}
         }
         for byte in bus.take_uart_tx() {
+            let t_us = now_us(cpu.cycles);
+            if stream_events {
+                if byte == b'\n' {
+                    emit_uart_line(&mut uart_line_buf, t_us, &mut stream_buf);
+                } else {
+                    uart_line_buf.push(byte);
+                    if uart_line_buf.len() >= 128 {
+                        emit_uart_line(&mut uart_line_buf, t_us, &mut stream_buf);
+                    }
+                }
+            }
             if events.len() < cfg.trace_limit {
-                events.push(Event::UartTx {
-                    t_us: now_us(cpu.cycles),
-                    byte,
-                });
+                events.push(Event::UartTx { t_us, byte });
             }
         }
         for change in bus.take_pin_events() {
@@ -295,6 +334,9 @@ pub fn run_image_with_env(
                 bus.set_pin_readback(pin, high);
             }
         }
+    }
+    if stream_events {
+        emit_uart_line(&mut uart_line_buf, now_us(cpu.cycles), &mut stream_buf);
     }
 
     Ok(Report {

@@ -37,8 +37,8 @@ every 250ms {
     cam_pclk.low()
     cam_d4.low()
     i2s_din.low()
-    console.write("[DOOR-01] ESP32-S3 BOOT OK\r\n")
-    console.write("[DOOR-01] RELAY=LOW I2C=0x20/0x30 SPI2=RC522\r\n")
+    console.write("[BOOT] DOOR-01 OK\r\n")
+    console.write("[WIFI] 192.168.1.108\r\n")
     state.booted = 1u8
   }
 
@@ -64,6 +64,16 @@ every 250ms {
       let mosi_hi: bool = (t == 2u8) or (t == 4u8)
       spi_mosi.set(mosi_hi)
 
+      if t == 0u8 {
+        console.write("[POLL] I2C+SPI SCAN\r\n")
+      }
+      if t == 2u8 {
+        console.write("[CAM] OV2640 ON\r\n")
+      }
+      if t == 4u8 {
+        console.write("[RFID] UID 04A23F9C\r\n")
+      }
+
       // 2. 摄像头视频流 (PCLK / D4) 与 I2S1 语音播报活动期 (tick 2..13)
       let media_on: bool = (t >= 2u8) and (t <= 13u8)
       cam_pclk.set(media_on and poll_hi)
@@ -74,11 +84,14 @@ every 250ms {
       // 3. 门禁鉴权通过：吸合继电器 ~1.75s (tick 6..12)
       if t == 6u8 {
         relay.high()
-        console.write("[DOOR-01] AUTH OK -> UNLOCK 1800ms\r\n")
+        console.write("[AUTH] UNLOCK 1.8s\r\n")
+      }
+      if t == 9u8 {
+        console.write("[I2S1] PLAY OPEN\r\n")
       }
       if t == 13u8 {
         relay.low()
-        console.write("[DOOR-01] RELAY OFF -> STANDBY\r\n")
+        console.write("[LOCK] STANDBY\r\n")
       }
 
       state.phase = if ph == 0u8 { 1u8 } else { 0u8 }
