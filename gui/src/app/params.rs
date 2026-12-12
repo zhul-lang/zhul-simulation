@@ -284,6 +284,14 @@ impl Editor {
                 cx.notify();
                 return;
             }
+            crate::app::editor::EditField::WifiUrl => {
+                let next = raw.trim().to_string();
+                if !next.is_empty() {
+                    self.devices.wifi_url = next;
+                }
+                cx.notify();
+                return;
+            }
             crate::app::editor::EditField::NetName(old) => {
                 let next = raw.trim().to_string();
                 if !next.is_empty() && next != old && !self.scene.nets.contains_key(&next) {
@@ -381,7 +389,8 @@ impl Editor {
             | crate::app::editor::EditField::TextContent(_)
             | crate::app::editor::EditField::TextX(_)
             | crate::app::editor::EditField::TextY(_)
-            | crate::app::editor::EditField::NetName(_) => unreachable!(),
+            | crate::app::editor::EditField::NetName(_)
+            | crate::app::editor::EditField::WifiUrl => unreachable!(),
         }
         cx.notify();
     }

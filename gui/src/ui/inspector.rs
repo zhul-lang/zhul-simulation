@@ -12,6 +12,7 @@ impl Editor {
                 let pin_rows: Vec<(String, String)> = el.pins.iter().map(|(p, n)| (p.clone(), n.clone())).collect();
                 let reading = self.elem_values().get(&el.id).copied();
                 let idx = self.selected[0];
+                let comp = el.component.as_str();
                 let lang = self.settings.lang();
                 let comp_display = match self.lib.get(&el.component) {
                     Some(pkg) => pkg.display_name(lang),
@@ -277,6 +278,259 @@ impl Editor {
                         );
                     }
                     body = body.child(fw_box);
+                    if comp == "mcu.esp32s3" {
+                        let url_editing = self.editing_field == Some(crate::app::editor::EditField::WifiUrl);
+                        let url_disp = if url_editing {
+                            format!("{}│", self.edit_buffer)
+                        } else {
+                            self.devices.wifi_url.clone()
+                        };
+                        let url_init = self.devices.wifi_url.clone();
+                        let mut wifi_box = div()
+                            .flex()
+                            .flex_col()
+                            .gap_1()
+                            .mt_1()
+                            .p_2()
+                            .rounded(px(t::R_SM))
+                            .bg(rgb(t::BG2()))
+                            .border_1()
+                            .border_color(rgb(t::LINE()))
+                            .child(div().text_size(px(t::fs(t::FS_SM))).text_color(rgb(t::TEXT())).child(self.t("Wi-Fi / 网络调用")))
+                            .child(
+                                div()
+                                    .w_full()
+                                    .px_2()
+                                    .py(px(4.0))
+                                    .rounded(px(t::R_SM))
+                                    .bg(rgb(t::BG0()))
+                                    .border_1()
+                                    .border_color(rgb(if url_editing { t::ACCENT() } else { t::LINE() }))
+                                    .text_size(px(t::fs(t::FS_XS)))
+                                    .text_color(rgb(t::TEXT()))
+                                    .cursor_text()
+                                    .on_mouse_down(
+                                        MouseButton::Left,
+                                        cx.listener(move |this, _ev: &MouseDownEvent, window, cx| {
+                                            cx.stop_propagation();
+                                            this.begin_field_edit(crate::app::editor::EditField::WifiUrl, url_init.clone(), window, cx);
+                                        }),
+                                    )
+                                    .child(url_disp),
+                            )
+                            .child(
+                                div()
+                                    .flex()
+                                    .flex_wrap()
+                                    .gap_1()
+                                    .child(self.action_button(self.t("GET 状态"), None, cx, |this, cx| {
+                                        this.trigger_wifi_request("GET", None, cx);
+                                    }))
+                                    .child(self.action_button(self.t("POST 呼叫"), None, cx, |this, cx| {
+                                        this.trigger_wifi_request("POST", Some("{\"event\":\"door.ring\",\"device\":\"DOOR-01\"}".into()), cx);
+                                    }))
+                                    .child(self.action_button(self.t("POST 开锁"), None, cx, |this, cx| {
+                                        this.trigger_wifi_request("POST", Some("{\"event\":\"door.unlock\",\"ms\":1800}".into()), cx);
+                                    })),
+                            );
+                        if !self.devices.wifi_status.is_empty() {
+                            wifi_box = wifi_box.child(
+                                div()
+                                    .text_size(px(t::fs(t::FS_XS)))
+                                    .text_color(rgb(t::TEXT2()))
+                                    .child(self.devices.wifi_status.clone()),
+                            );
+                        }
+                        body = body.child(wifi_box);
+                    }
+                } else if comp == "keypad-4x4" {
+                    let mut grid = div().flex().flex_col().gap_1();
+                    for r in 0..4usize {
+                        let mut row_el = div().flex().items_center().gap_1();
+                        for c in 0..4usize {
+                            let k = crate::app::devices::KEYPAD_LAYOUT[r][c];
+                            let active = self.devices.keypad_last.as_ref().map(|(x, _)| x.as_str()) == Some(k);
+                            row_el = row_el.child(
+                                div()
+                                    .w(px(46.0))
+                                    .h(px(28.0))
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .rounded(px(t::R_SM))
+                                    .bg(rgb(if active { t::ACCENT_SOFT() } else { t::BG0() }))
+                                    .border_1()
+                                    .border_color(rgb(if active { t::ACCENT() } else { t::LINE() }))
+                                    .text_size(px(t::fs(t::FS_SM)))
+                                    .text_color(rgb(if active { t::ACCENT() } else { t::TEXT() }))
+                                    .cursor_pointer()
+                                    .hover(|s| s.bg(rgb(t::BG3())))
+                                    .on_mouse_down(
+                                        MouseButton::Left,
+                                        cx.listener(move |this, _ev: &MouseDownEvent, _w, cx| {
+                                            cx.stop_propagation();
+                                            this.press_keypad_key(r, c, cx);
+                                        }),
+                                    )
+                                    .child(k),
+                            );
+                        }
+                        grid = grid.child(row_el);
+                    }
+                    let buf_txt = if self.devices.keypad_buf.is_empty() {
+                        "—".to_string()
+                    } else {
+                        self.devices.keypad_buf.clone()
+                    };
+                    let last_txt = self
+                        .devices
+                        .keypad_last
+                        .as_ref()
+                        .map(|(k, rc)| format!("{k} ({rc})"))
+                        .unwrap_or_else(|| "—".into());
+                    body = body.child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap_1()
+                            .p_2()
+                            .rounded(px(t::R_SM))
+                            .bg(rgb(t::BG2()))
+                            .border_1()
+                            .border_color(rgb(t::LINE()))
+                            .child(div().text_size(px(t::fs(t::FS_SM))).text_color(rgb(t::TEXT())).child(self.t("4×4 矩阵键盘交互")))
+                            .child(grid)
+                            .child(self.kv(&self.t("最近按键"), &last_txt))
+                            .child(self.kv(&self.t("输入缓冲"), &buf_txt))
+                            .child(self.action_button(self.t("清空输入"), None, cx, |this, cx| {
+                                this.devices.keypad_buf.clear();
+                                this.devices.keypad_last = None;
+                                cx.notify();
+                            })),
+                    );
+                } else if comp == "rc522" {
+                    let mut card_list = div().flex().flex_col().gap_1();
+                    for (ci, card) in self.devices.rfid_cards.iter().enumerate() {
+                        let is_act = self.devices.rfid_active.as_ref().map(|(u, _)| u == &card.uid).unwrap_or(false);
+                        card_list = card_list.child(
+                            div()
+                                .flex()
+                                .items_center()
+                                .justify_between()
+                                .px_2()
+                                .py(px(4.0))
+                                .rounded(px(t::R_SM))
+                                .bg(rgb(if is_act { t::ACCENT_SOFT() } else { t::BG0() }))
+                                .border_1()
+                                .border_color(rgb(if is_act { t::ACCENT() } else { t::LINE() }))
+                                .cursor_pointer()
+                                .hover(|s| s.bg(rgb(t::BG3())))
+                                .on_mouse_down(
+                                    MouseButton::Left,
+                                    cx.listener(move |this, _ev: &MouseDownEvent, _w, cx| {
+                                        cx.stop_propagation();
+                                        this.trigger_rfid_card(ci, cx);
+                                    }),
+                                )
+                                .child(
+                                    div()
+                                        .flex()
+                                        .flex_col()
+                                        .child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT())).child(card.uid.clone()))
+                                        .child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT3())).child(card.label.clone())),
+                                )
+                                .child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::ACCENT())).child(self.t("靠近刷卡"))),
+                        );
+                    }
+                    let mut rfid_box = div()
+                        .flex()
+                        .flex_col()
+                        .gap_1()
+                        .p_2()
+                        .rounded(px(t::R_SM))
+                        .bg(rgb(t::BG2()))
+                        .border_1()
+                        .border_color(rgb(t::LINE()))
+                        .child(div().text_size(px(t::fs(t::FS_SM))).text_color(rgb(t::TEXT())).child(self.t("RC522 IC/NFC 卡片测试")))
+                        .child(self.action_button(self.t("从文件加载卡片测试数据…"), None, cx, |this, cx| {
+                            this.pick_rfid_cards_file(cx);
+                        }))
+                        .child(card_list);
+                    if let Some((uid, label)) = &self.devices.rfid_active {
+                        rfid_box = rfid_box.child(
+                            div()
+                                .text_size(px(t::fs(t::FS_XS)))
+                                .text_color(rgb(t::OK()))
+                                .child(format!("UID: {uid} · {label}")),
+                        );
+                    }
+                    body = body.child(rfid_box);
+                } else if comp == "buzzer" {
+                    let on = self.devices.buzzer_enabled;
+                    body = body.child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap_1()
+                            .p_2()
+                            .rounded(px(t::R_SM))
+                            .bg(rgb(t::BG2()))
+                            .border_1()
+                            .border_color(rgb(t::LINE()))
+                            .child(div().text_size(px(t::fs(t::FS_SM))).text_color(rgb(t::TEXT())).child(self.t("蜂鸣器系统发声")))
+                            .child(self.action_button(
+                                if on { self.t("系统声音：已开启") } else { self.t("系统声音：已静音") },
+                                None,
+                                cx,
+                                |this, cx| {
+                                    this.devices.buzzer_enabled = !this.devices.buzzer_enabled;
+                                    cx.notify();
+                                },
+                            ))
+                            .child(self.action_button(self.t("立即鸣响测试 (2.7kHz)"), None, cx, |this, cx| {
+                                this.devices.buzzer_enabled = true;
+                                this.trigger_buzzer_beep(2700.0, 220);
+                                this.status = this.t("蜂鸣器已通过系统音频鸣响");
+                                cx.notify();
+                            })),
+                    );
+                } else if comp == "inmp441" {
+                    let mic_on = self.devices.mic_active;
+                    let lv = self.devices.mic_level_f32();
+                    let bar_w = (lv * 210.0).clamp(2.0, 210.0);
+                    let mut mic_box = div()
+                        .flex()
+                        .flex_col()
+                        .gap_1()
+                        .p_2()
+                        .rounded(px(t::R_SM))
+                        .bg(rgb(t::BG2()))
+                        .border_1()
+                        .border_color(rgb(t::LINE()))
+                        .child(div().text_size(px(t::fs(t::FS_SM))).text_color(rgb(t::TEXT())).child(self.t("系统麦克风采集")))
+                        .child(self.action_button(
+                            if mic_on { self.t("停止系统麦克风") } else { self.t("开启系统麦克风采集") },
+                            None,
+                            cx,
+                            |this, cx| this.toggle_system_mic(cx),
+                        ))
+                        .child(
+                            div()
+                                .w(px(210.0))
+                                .h(px(8.0))
+                                .rounded(px(4.0))
+                                .bg(rgb(t::BG0()))
+                                .child(div().w(px(bar_w)).h(px(8.0)).rounded(px(4.0)).bg(rgb(if mic_on { t::OK() } else { t::LINE2() }))),
+                        );
+                    if !self.devices.mic_status.is_empty() {
+                        mic_box = mic_box.child(
+                            div()
+                                .text_size(px(t::fs(t::FS_XS)))
+                                .text_color(rgb(t::TEXT2()))
+                                .child(self.devices.mic_status.clone()),
+                        );
+                    }
+                    body = body.child(mic_box);
                 }
                 body = body
                     .child(div().h(px(1.0)).bg(rgb(t::LINE())).my_1())

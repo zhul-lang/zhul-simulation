@@ -4,6 +4,7 @@ pub mod align;
 pub mod autosave;
 pub mod commands;
 pub mod context;
+pub mod devices;
 pub mod drag;
 pub mod history;
 pub mod hit_test;

@@ -457,7 +457,8 @@ impl Editor {
                 _ if !cmd => {
                     let typed = ev.keystroke.key_char.as_deref().unwrap_or(k);
                     let accept = match field {
-                        crate::app::editor::EditField::TextContent(_) => {
+                        crate::app::editor::EditField::TextContent(_)
+                        | crate::app::editor::EditField::WifiUrl => {
                             !typed.is_empty() && typed.chars().all(|c| !c.is_control())
                         }
                         crate::app::editor::EditField::NetName(_) => {

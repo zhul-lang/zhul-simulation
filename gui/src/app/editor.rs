@@ -133,6 +133,8 @@ pub struct Editor {
     pub(crate) editing_field: Option<EditField>,
     /// 属性面板输入框缓冲文本
     pub(crate) edit_buffer: String,
+    /// 硬件在环（HIL）交互外设状态（4×4 键盘 / RC522 卡片 / 蜂鸣器发声 / 麦克风采集 / Wi-Fi 网络调用）
+    pub(crate) devices: crate::app::devices::DeviceState,
     /// 用户个性化设置（主题/语言/字号）
     pub(crate) settings: crate::app::settings::Settings,
     /// 共享上下文：焦点/搜索/菜单/事件日志
@@ -151,6 +153,7 @@ pub(crate) enum EditField {
     TextX(usize),
     TextY(usize),
     NetName(String),
+    WifiUrl,
 }
 
 impl gpui_kit::EventEmitter<EditorEvent> for Editor {}
@@ -313,6 +316,7 @@ impl Editor {
             rename_anchor: None,
             editing_field: None,
             edit_buffer: String::new(),
+            devices: crate::app::devices::DeviceState::default(),
             hover_net: None,
             hover_pin: None,
             space_held: false,

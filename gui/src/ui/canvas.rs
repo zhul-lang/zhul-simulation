@@ -462,6 +462,75 @@ impl Editor {
             }
             labels = labels.child(node);
         }
+        // 4×4 矩阵键盘画布交互按键（1-9 / * 0 # / A-D 清晰居中丝印，支持直接点击触发按键）
+        {
+            let scale = self.scene.sheet.scale();
+            let fz = self.zoom.clamp(0.45, 2.5);
+            let last_key = self.devices.keypad_last.as_ref().map(|(k, _)| k.as_str());
+            for el in &self.scene.elements {
+                if el.component == "keypad-4x4" && self.zoom >= 0.4 {
+                    for r in 0..4usize {
+                        for c in 0..4usize {
+                            // 键盘格区：symbol x ∈ [-4, 20]（每格宽 6），y ∈ [-30, 30]（每格高 15）
+                            let sx0 = -4.0 + c as f32 * 6.0;
+                            let sy0 = -30.0 + r as f32 * 15.0;
+                            let p0 = self.w2s(el.to_world((sx0, sy0), scale));
+                            let p1 = self.w2s(el.to_world((sx0 + 6.0, sy0 + 15.0), scale));
+                            let lx = p0.0.min(p1.0) - cx0_txt;
+                            let ly = p0.1.min(p1.1) - cy0_txt;
+                            let w = (p1.0 - p0.0).abs().max(10.0);
+                            let h = (p1.1 - p0.1).abs().max(10.0);
+                            let key_str = crate::app::devices::KEYPAD_LAYOUT[r][c];
+                            let active = last_key == Some(key_str);
+                            let btn = div()
+                                .absolute()
+                                .left(px(lx + 1.0))
+                                .top(px(ly + 1.0))
+                                .w(px((w - 2.0).max(8.0)))
+                                .h(px((h - 2.0).max(8.0)))
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .rounded(px(2.0 * fz))
+                                .bg(rgb(if active { t::ACCENT_SOFT() } else { t::BG0() }))
+                                .border_1()
+                                .border_color(rgb(if active { t::ACCENT() } else { t::LINE() }))
+                                .text_size(px((10.5 * fz).clamp(7.5, 22.0)))
+                                .text_color(rgb(if active { t::ACCENT() } else { t::TEXT() }))
+                                .cursor(gpui_kit::CursorStyle::PointingHand)
+                                .hover(|s| s.bg(rgb(t::BG3())))
+                                .on_mouse_down(
+                                    MouseButton::Left,
+                                    cx.listener(move |this, _ev: &MouseDownEvent, _w, cx| {
+                                        this.press_keypad_key(r, c, cx);
+                                        cx.stop_propagation();
+                                    }),
+                                )
+                                .child(key_str);
+                            labels = labels.child(btn);
+                        }
+                    }
+                } else if el.component == "rc522" && self.zoom >= 0.45 {
+                    if let Some((uid, _)) = &self.devices.rfid_active {
+                        let p = self.w2s(el.to_world((6.0, 0.0), scale));
+                        let badge = div()
+                            .absolute()
+                            .left(px(p.0 - cx0_txt - 36.0 * fz))
+                            .top(px(p.1 - cy0_txt - 8.0 * fz))
+                            .px(px(4.0 * fz))
+                            .py(px(1.5 * fz))
+                            .rounded(px(3.0 * fz))
+                            .bg(rgb(t::ACCENT_SOFT()))
+                            .border_1()
+                            .border_color(rgb(t::ACCENT()))
+                            .text_size(px((8.5 * fz).clamp(7.0, 18.0)))
+                            .text_color(rgb(t::ACCENT()))
+                            .child(format!("NFC {uid}"));
+                        labels = labels.child(badge);
+                    }
+                }
+            }
+        }
         let (rubber, ghost) = self.drag_session.as_ref().and_then(DragSession::as_element).map_or((None, Vec::new()), |d| {
             let widest = self.hover.unwrap_or((0.0, 0.0));
             if d.kind == DragKind::Rubber {
@@ -544,6 +613,42 @@ impl Editor {
                     };
                     let rect = (p0.0.min(p1.0), p0.1.min(p1.1), p0.0.max(p1.0), p0.1.max(p1.1));
                     crate::render::surface::emit_surface(&mut overlay, rect, surface);
+                }
+            }
+        }
+        // 实时系统麦克风 / 蜂鸣器动态音频表面（INMP441 采集电平 / BZ1 鸣响动画）
+        {
+            let scale = self.scene.sheet.scale();
+            let mic_on = self.devices.mic_active;
+            let mic_lv = self.devices.mic_level_f32();
+            let buzz_on = self
+                .sample()
+                .and_then(|s| s.nodes.get("BUZZ_PWM").copied())
+                .map(|v| v > 1.5)
+                .unwrap_or(false);
+            for el in &self.scene.elements {
+                if el.component == "inmp441" && mic_on {
+                    let sym = self.lib.symbol_for(el);
+                    let (x0, y0, x1, y1) = el.body_bbox(&sym, scale);
+                    let p0 = self.w2s((x0 + 6.0, y0 + 6.0));
+                    let p1 = self.w2s((x1 - 6.0, y1 - 6.0));
+                    let rect = (p0.0.min(p1.0), p0.1.min(p1.1), p0.0.max(p1.0), p0.1.max(p1.1));
+                    crate::render::surface::emit_surface(
+                        &mut overlay,
+                        rect,
+                        &crate::model::trace::SurfaceState::Audio { active: true, freq_hz: 16_000.0, level: mic_lv },
+                    );
+                } else if el.component == "buzzer" && buzz_on {
+                    let sym = self.lib.symbol_for(el);
+                    let (x0, y0, x1, y1) = el.body_bbox(&sym, scale);
+                    let p0 = self.w2s((x0 + 4.0, y0 + 4.0));
+                    let p1 = self.w2s((x1 - 4.0, y1 - 4.0));
+                    let rect = (p0.0.min(p1.0), p0.1.min(p1.1), p0.0.max(p1.0), p0.1.max(p1.1));
+                    crate::render::surface::emit_surface(
+                        &mut overlay,
+                        rect,
+                        &crate::model::trace::SurfaceState::Audio { active: true, freq_hz: 2_700.0, level: 0.85 },
+                    );
                 }
             }
         }

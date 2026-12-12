@@ -615,6 +615,9 @@ impl Editor {
                 ed.sample_idx = ed.trace.samples.len().saturating_sub(1);
             }
             for (net, t_ns, high, idle_high) in g.digital.drain(..) {
+                if high && net.to_ascii_uppercase().contains("BUZZ") && ed.scene.elements.iter().any(|e| e.component == "buzzer") {
+                    ed.trigger_buzzer_beep(2700.0, 140);
+                }
                 let edges = ed.trace.digital.entry(net).or_insert_with(|| {
                     if idle_high { vec![(0, true)] } else { Vec::new() }
                 });
