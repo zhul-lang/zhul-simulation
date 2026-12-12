@@ -1,9 +1,15 @@
 schema_version: "1.0"
-id: "instrument.multimeter"
-name: "Digital Multimeter"
-name_zh: "数字万用表 (DMM)"
-category: "instrument"
-symbol: "symbols/multimeter.yaml"
+component:
+  id: "instrument.multimeter"
+  name: "Digital Multimeter"
+  name_zh: "数字万用表 (DMM)"
+  category: "instrument"
+  model_type: "code"
+  version: "0.1.0"
+  license: "MIT"
 pins:
   - { id: "pos", name: "V/Ω+", number: "1" }
   - { id: "com", name: "COM-", number: "2" }
+symbols:
+  - file: "symbols/multimeter.yaml"
+    name: "instrument.multimeter"

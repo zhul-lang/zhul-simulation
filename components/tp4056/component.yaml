@@ -1,9 +1,18 @@
 schema_version: "1.0"
-id: "power.tp4056"
-name: "TP4056 Li-Ion Charger"
-name_zh: "TP4056 锂电池充电管理"
-category: "power"
-symbol: "symbols/tp4056.yaml"
+component:
+  id: "power.tp4056"
+  name: "TP4056 Li-Ion Charger"
+  name_zh: "TP4056 锂电池充电管理"
+  category: "power"
+  model_type: "code"
+  version: "0.1.0"
+  license: "MIT"
+parameters:
+  charge_ma:
+    default: 1000.0
+    unit: "mA"
+    min: 100.0
+    max: 1000.0
 pins:
   - { id: "vcc", name: "5V", number: "1" }
   - { id: "gnd", name: "GND", number: "2" }
@@ -11,9 +20,6 @@ pins:
   - { id: "bat", name: "BAT+", number: "4" }
   - { id: "chrg", name: "CHRG", number: "5" }
   - { id: "stdby", name: "STDBY", number: "6" }
-parameters:
-  charge_ma:
-    default: 1000.0
-    unit: "mA"
-    min: 100.0
-    max: 1000.0
+symbols:
+  - file: "symbols/tp4056.yaml"
+    name: "power.tp4056"

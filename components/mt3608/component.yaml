@@ -1,17 +1,23 @@
 schema_version: "1.0"
-id: "power.mt3608"
-name: "MT3608 DC-DC Boost"
-name_zh: "MT3608 升压模块"
-category: "power"
-symbol: "symbols/mt3608.yaml"
-pins:
-  - { id: "vin", name: "IN+", number: "1" }
-  - { id: "gnd_in", name: "IN-", number: "2" }
-  - { id: "vout", name: "OUT+", number: "3" }
-  - { id: "gnd_out", name: "OUT-", number: "4" }
+component:
+  id: "power.mt3608"
+  name: "MT3608 DC-DC Boost"
+  name_zh: "MT3608 升压模块"
+  category: "power"
+  model_type: "code"
+  version: "0.1.0"
+  license: "MIT"
 parameters:
   vout_v:
     default: 12.0
     unit: "V"
     min: 5.0
     max: 28.0
+pins:
+  - { id: "vin", name: "IN+", number: "1" }
+  - { id: "gnd_in", name: "IN-", number: "2" }
+  - { id: "vout", name: "OUT+", number: "3" }
+  - { id: "gnd_out", name: "OUT-", number: "4" }
+symbols:
+  - file: "symbols/mt3608.yaml"
+    name: "power.mt3608"

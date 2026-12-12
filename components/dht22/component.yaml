@@ -1,13 +1,12 @@
 schema_version: "1.0"
-id: "sensor.dht22"
-name: "DHT22 Temp & Humidity"
-name_zh: "DHT22 温湿度传感器"
-category: "sensor"
-symbol: "symbols/dht22.yaml"
-pins:
-  - { id: "vcc", name: "VCC", number: "1" }
-  - { id: "data", name: "DATA", number: "2" }
-  - { id: "gnd", name: "GND", number: "3" }
+component:
+  id: "sensor.dht22"
+  name: "DHT22 Temp & Humidity"
+  name_zh: "DHT22 温湿度传感器"
+  category: "sensor"
+  model_type: "code"
+  version: "0.1.0"
+  license: "MIT"
 parameters:
   temp_c:
     default: 25.0
@@ -19,3 +18,10 @@ parameters:
     unit: "%"
     min: 0.0
     max: 100.0
+pins:
+  - { id: "vcc", name: "VCC", number: "1" }
+  - { id: "data", name: "DATA", number: "2" }
+  - { id: "gnd", name: "GND", number: "3" }
+symbols:
+  - file: "symbols/dht22.yaml"
+    name: "sensor.dht22"

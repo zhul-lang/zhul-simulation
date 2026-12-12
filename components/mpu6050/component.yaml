@@ -1,9 +1,17 @@
 schema_version: "1.0"
-id: "sensor.mpu6050"
-name: "MPU6050 6-Axis IMU"
-name_zh: "MPU6050 六轴陀螺仪加速度计"
-category: "sensor"
-symbol: "symbols/mpu6050.yaml"
+component:
+  id: "sensor.mpu6050"
+  name: "MPU6050 6-Axis IMU"
+  name_zh: "MPU6050 六轴陀螺仪加速度计"
+  category: "sensor"
+  model_type: "code"
+  version: "0.1.0"
+  license: "MIT"
+parameters:
+  address:
+    default: 104.0
+    min: 104.0
+    max: 105.0
 pins:
   - { id: "vcc", name: "VCC", number: "1" }
   - { id: "gnd", name: "GND", number: "2" }
@@ -11,8 +19,6 @@ pins:
   - { id: "sda", name: "SDA", number: "4" }
   - { id: "ad0", name: "AD0", number: "5" }
   - { id: "int", name: "INT", number: "6" }
-parameters:
-  address:
-    default: 104.0
-    min: 104.0
-    max: 105.0
+symbols:
+  - file: "symbols/mpu6050.yaml"
+    name: "sensor.mpu6050"

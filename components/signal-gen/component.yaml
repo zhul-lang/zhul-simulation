@@ -1,12 +1,12 @@
 schema_version: "1.0"
-id: "instrument.signal_gen"
-name: "Function Signal Generator"
-name_zh: "函数信号发生器"
-category: "instrument"
-symbol: "symbols/signal-gen.yaml"
-pins:
-  - { id: "out", name: "OUT", number: "1" }
-  - { id: "gnd", name: "GND", number: "2" }
+component:
+  id: "instrument.signal_gen"
+  name: "Function Signal Generator"
+  name_zh: "函数信号发生器"
+  category: "instrument"
+  model_type: "code"
+  version: "0.1.0"
+  license: "MIT"
 parameters:
   freq_hz:
     default: 1000.0
@@ -18,3 +18,9 @@ parameters:
     unit: "V"
     min: 0.1
     max: 24.0
+pins:
+  - { id: "out", name: "OUT", number: "1" }
+  - { id: "gnd", name: "GND", number: "2" }
+symbols:
+  - file: "symbols/signal-gen.yaml"
+    name: "instrument.signal_gen"

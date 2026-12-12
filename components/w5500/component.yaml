@@ -1,9 +1,12 @@
 schema_version: "1.0"
-id: "comms.w5500"
-name: "W5500 Ethernet (SPI)"
-name_zh: "W5500 以太网控制器 (SPI)"
-category: "comms"
-symbol: "symbols/w5500.yaml"
+component:
+  id: "comms.w5500"
+  name: "W5500 Ethernet (SPI)"
+  name_zh: "W5500 以太网控制器 (SPI)"
+  category: "comms"
+  model_type: "code"
+  version: "0.1.0"
+  license: "MIT"
 pins:
   - { id: "vcc", name: "3V3", number: "1" }
   - { id: "gnd", name: "GND", number: "2" }
@@ -17,3 +20,6 @@ pins:
   - { id: "txn", name: "TXN", number: "10" }
   - { id: "rxp", name: "RXP", number: "11" }
   - { id: "rxn", name: "RXN", number: "12" }
+symbols:
+  - file: "symbols/w5500.yaml"
+    name: "comms.w5500"

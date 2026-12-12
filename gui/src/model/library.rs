@@ -420,7 +420,7 @@ mod geometry_gate_tests {
     fn all_packages_obey_unit_grid_and_edge_pin_contract() {
         let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..");
         let lib = Library::load(&root);
-        assert!(lib.packages.len() >= 12, "应加载全部 12 个器件包，实际 {}", lib.packages.len());
+        assert!(lib.packages.len() >= 100, "应加载全部 100+ 器件包，实际 {}", lib.packages.len());
         for pkg in &lib.packages {
             let mut bx0 = f32::INFINITY;
             let mut by0 = f32::INFINITY;

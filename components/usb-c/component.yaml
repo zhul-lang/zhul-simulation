@@ -1,9 +1,12 @@
 schema_version: "1.0"
-id: "connector.usb_c"
-name: "USB Type-C Receptacle"
-name_zh: "USB Type-C 接口"
-category: "connector"
-symbol: "symbols/usb-c.yaml"
+component:
+  id: "connector.usb_c"
+  name: "USB Type-C Receptacle"
+  name_zh: "USB Type-C 接口"
+  category: "connector"
+  model_type: "code"
+  version: "0.1.0"
+  license: "MIT"
 pins:
   - { id: "vbus", name: "VBUS", number: "1" }
   - { id: "dp", name: "D+", number: "2" }
@@ -11,3 +14,6 @@ pins:
   - { id: "cc1", name: "CC1", number: "4" }
   - { id: "cc2", name: "CC2", number: "5" }
   - { id: "gnd", name: "GND", number: "6" }
+symbols:
+  - file: "symbols/usb-c.yaml"
+    name: "connector.usb_c"

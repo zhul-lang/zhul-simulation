@@ -1,15 +1,21 @@
 schema_version: "1.0"
-id: "power.battery"
-name: "Li-Ion Battery (3.7V)"
-name_zh: "锂电池 (3.7V / 18650)"
-category: "power"
-symbol: "symbols/battery.yaml"
-pins:
-  - { id: "pos", name: "+", number: "1" }
-  - { id: "neg", name: "-", number: "2" }
+component:
+  id: "power.battery"
+  name: "Li-Ion Battery (3.7V)"
+  name_zh: "锂电池 (3.7V / 18650)"
+  category: "power"
+  model_type: "code"
+  version: "0.1.0"
+  license: "MIT"
 parameters:
   voltage:
     default: 3.7
     unit: "V"
     min: 1.2
     max: 48.0
+pins:
+  - { id: "pos", name: "+", number: "1" }
+  - { id: "neg", name: "-", number: "2" }
+symbols:
+  - file: "symbols/battery.yaml"
+    name: "power.battery"

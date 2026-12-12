@@ -1,9 +1,12 @@
 schema_version: "1.0"
-id: "interface.w25q128"
-name: "W25Q128 16MB SPI Flash"
-name_zh: "W25Q128 16MB SPI Flash"
-category: "interface"
-symbol: "symbols/w25q128.yaml"
+component:
+  id: "interface.w25q128"
+  name: "W25Q128 16MB SPI Flash"
+  name_zh: "W25Q128 16MB SPI Flash"
+  category: "interface"
+  model_type: "code"
+  version: "0.1.0"
+  license: "MIT"
 pins:
   - { id: "cs", name: "CS", number: "1" }
   - { id: "clk", name: "CLK", number: "2" }
@@ -13,3 +16,6 @@ pins:
   - { id: "gnd", name: "GND", number: "6" }
   - { id: "wp", name: "WP", number: "7" }
   - { id: "hold", name: "HOLD", number: "8" }
+symbols:
+  - file: "symbols/w25q128.yaml"
+    name: "interface.w25q128"

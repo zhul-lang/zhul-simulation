@@ -1,9 +1,17 @@
 schema_version: "1.0"
-id: "interface.at24c256"
-name: "AT24C256 256Kb EEPROM (I²C)"
-name_zh: "AT24C256 I²C 存储器"
-category: "interface"
-symbol: "symbols/at24c256.yaml"
+component:
+  id: "interface.at24c256"
+  name: "AT24C256 256Kb EEPROM (I²C)"
+  name_zh: "AT24C256 I²C 存储器"
+  category: "interface"
+  model_type: "code"
+  version: "0.1.0"
+  license: "MIT"
+parameters:
+  address:
+    default: 80.0
+    min: 80.0
+    max: 87.0
 pins:
   - { id: "vcc", name: "VCC", number: "1" }
   - { id: "gnd", name: "GND", number: "2" }
@@ -12,8 +20,6 @@ pins:
   - { id: "a0", name: "A0", number: "5" }
   - { id: "a1", name: "A1", number: "6" }
   - { id: "wp", name: "WP", number: "7" }
-parameters:
-  address:
-    default: 80.0
-    min: 80.0
-    max: 87.0
+symbols:
+  - file: "symbols/at24c256.yaml"
+    name: "interface.at24c256"

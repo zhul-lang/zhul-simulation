@@ -1,9 +1,12 @@
 schema_version: "1.0"
-id: "interface.a4988"
-name: "A4988 Stepper Motor Driver"
-name_zh: "A4988 步进电机驱动器"
-category: "interface"
-symbol: "symbols/a4988.yaml"
+component:
+  id: "interface.a4988"
+  name: "A4988 Stepper Motor Driver"
+  name_zh: "A4988 步进电机驱动器"
+  category: "interface"
+  model_type: "code"
+  version: "0.1.0"
+  license: "MIT"
 pins:
   - { id: "step", name: "STEP", number: "1" }
   - { id: "dir", name: "DIR", number: "2" }
@@ -15,3 +18,6 @@ pins:
   - { id: "a2", name: "1B", number: "8" }
   - { id: "b1", name: "2A", number: "9" }
   - { id: "b2", name: "2B", number: "10" }
+symbols:
+  - file: "symbols/a4988.yaml"
+    name: "interface.a4988"

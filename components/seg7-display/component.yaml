@@ -1,9 +1,12 @@
 schema_version: "1.0"
-id: "display.seg7"
-name: "7-Segment LED Display"
-name_zh: "七段数码管 (共阴)"
-category: "display"
-symbol: "symbols/seg7-display.yaml"
+component:
+  id: "display.seg7"
+  name: "7-Segment LED Display"
+  name_zh: "七段数码管 (共阴)"
+  category: "display"
+  model_type: "code"
+  version: "0.1.0"
+  license: "MIT"
 pins:
   - { id: "a", name: "A", number: "1" }
   - { id: "b", name: "B", number: "2" }
@@ -14,3 +17,6 @@ pins:
   - { id: "f", name: "F", number: "7" }
   - { id: "g", name: "G", number: "8" }
   - { id: "dp", name: "DP", number: "9" }
+symbols:
+  - file: "symbols/seg7-display.yaml"
+    name: "display.seg7"

@@ -1,9 +1,12 @@
 schema_version: "1.0"
-id: "comms.tja1050"
-name: "TJA1050 CAN Transceiver"
-name_zh: "TJA1050 CAN 总线收发器"
-category: "comms"
-symbol: "symbols/tja1050.yaml"
+component:
+  id: "comms.tja1050"
+  name: "TJA1050 CAN Transceiver"
+  name_zh: "TJA1050 CAN 总线收发器"
+  category: "comms"
+  model_type: "code"
+  version: "0.1.0"
+  license: "MIT"
 pins:
   - { id: "txd", name: "TXD", number: "1" }
   - { id: "rxd", name: "RXD", number: "2" }
@@ -12,3 +15,6 @@ pins:
   - { id: "canh", name: "CANH", number: "5" }
   - { id: "canl", name: "CANL", number: "6" }
   - { id: "s", name: "S", number: "7" }
+symbols:
+  - file: "symbols/tja1050.yaml"
+    name: "comms.tja1050"

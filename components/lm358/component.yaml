@@ -1,12 +1,18 @@
 schema_version: "1.0"
-id: "interface.lm358"
-name: "LM358 Dual Op-Amp"
-name_zh: "LM358 双运算放大器"
-category: "interface"
-symbol: "symbols/lm358.yaml"
+component:
+  id: "interface.lm358"
+  name: "LM358 Dual Op-Amp"
+  name_zh: "LM358 双运算放大器"
+  category: "interface"
+  model_type: "code"
+  version: "0.1.0"
+  license: "MIT"
 pins:
   - { id: "inp", name: "IN+", number: "1" }
   - { id: "inn", name: "IN-", number: "2" }
   - { id: "vcc", name: "VCC", number: "3" }
   - { id: "gnd", name: "GND", number: "4" }
   - { id: "out", name: "OUT", number: "5" }
+symbols:
+  - file: "symbols/lm358.yaml"
+    name: "interface.lm358"

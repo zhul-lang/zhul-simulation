@@ -1,9 +1,12 @@
 schema_version: "1.0"
-id: "interface.74hc595"
-name: "74HC595 8-Bit Shift Register"
-name_zh: "74HC595 串转并移位寄存器"
-category: "interface"
-symbol: "symbols/74hc595.yaml"
+component:
+  id: "interface.74hc595"
+  name: "74HC595 8-Bit Shift Register"
+  name_zh: "74HC595 串转并移位寄存器"
+  category: "interface"
+  model_type: "code"
+  version: "0.1.0"
+  license: "MIT"
 pins:
   - { id: "ser", name: "DS", number: "1" }
   - { id: "srclk", name: "SHCP", number: "2" }
@@ -20,3 +23,6 @@ pins:
   - { id: "q5", name: "Q5", number: "13" }
   - { id: "q6", name: "Q6", number: "14" }
   - { id: "q7", name: "Q7", number: "15" }
+symbols:
+  - file: "symbols/74hc595.yaml"
+    name: "interface.74hc595"

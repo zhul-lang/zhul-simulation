@@ -1,9 +1,12 @@
 schema_version: "1.0"
-id: "interface.74hc04"
-name: "74HC04 Hex Inverter"
-name_zh: "74HC04 六路反相器"
-category: "interface"
-symbol: "symbols/74hc04.yaml"
+component:
+  id: "interface.74hc04"
+  name: "74HC04 Hex Inverter"
+  name_zh: "74HC04 六路反相器"
+  category: "interface"
+  model_type: "code"
+  version: "0.1.0"
+  license: "MIT"
 pins:
   - { id: "a1", name: "1A", number: "1" }
   - { id: "a2", name: "2A", number: "2" }
@@ -11,3 +14,6 @@ pins:
   - { id: "gnd", name: "GND", number: "4" }
   - { id: "y1", name: "1Y", number: "5" }
   - { id: "y2", name: "2Y", number: "6" }
+symbols:
+  - file: "symbols/74hc04.yaml"
+    name: "interface.74hc04"

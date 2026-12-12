@@ -1,9 +1,12 @@
 schema_version: "1.0"
-id: "interface.ne555"
-name: "NE555 Precision Timer"
-name_zh: "NE555 经典定时器"
-category: "interface"
-symbol: "symbols/ne555.yaml"
+component:
+  id: "interface.ne555"
+  name: "NE555 Precision Timer"
+  name_zh: "NE555 经典定时器"
+  category: "interface"
+  model_type: "code"
+  version: "0.1.0"
+  license: "MIT"
 pins:
   - { id: "gnd", name: "GND", number: "1" }
   - { id: "trig", name: "TRIG", number: "2" }
@@ -13,3 +16,6 @@ pins:
   - { id: "disch", name: "DISCH", number: "6" }
   - { id: "thres", name: "THRES", number: "7" }
   - { id: "ctrl", name: "CTRL", number: "8" }
+symbols:
+  - file: "symbols/ne555.yaml"
+    name: "interface.ne555"

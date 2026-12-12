@@ -1,12 +1,18 @@
 schema_version: "1.0"
-id: "input.rotary_encoder"
-name: "EC11 Rotary Encoder"
-name_zh: "EC11 旋转编码器"
-category: "input"
-symbol: "symbols/rotary-encoder.yaml"
+component:
+  id: "input.rotary_encoder"
+  name: "EC11 Rotary Encoder"
+  name_zh: "EC11 旋转编码器"
+  category: "input"
+  model_type: "code"
+  version: "0.1.0"
+  license: "MIT"
 pins:
   - { id: "clk", name: "A", number: "1" }
   - { id: "dt", name: "B", number: "2" }
   - { id: "sw", name: "SW", number: "3" }
   - { id: "vcc", name: "VCC", number: "4" }
   - { id: "gnd", name: "GND", number: "5" }
+symbols:
+  - file: "symbols/rotary-encoder.yaml"
+    name: "input.rotary_encoder"

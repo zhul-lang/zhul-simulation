@@ -1,9 +1,12 @@
 schema_version: "1.0"
-id: "comms.cp2102"
-name: "CP2102 USB-to-UART"
-name_zh: "CP2102 USB 转串口芯片"
-category: "comms"
-symbol: "symbols/cp2102.yaml"
+component:
+  id: "comms.cp2102"
+  name: "CP2102 USB-to-UART"
+  name_zh: "CP2102 USB 转串口芯片"
+  category: "comms"
+  model_type: "code"
+  version: "0.1.0"
+  license: "MIT"
 pins:
   - { id: "dp", name: "D+", number: "1" }
   - { id: "dm", name: "D-", number: "2" }
@@ -13,3 +16,6 @@ pins:
   - { id: "rxd", name: "RXD", number: "6" }
   - { id: "v33", name: "3V3", number: "7" }
   - { id: "rst", name: "RST", number: "8" }
+symbols:
+  - file: "symbols/cp2102.yaml"
+    name: "comms.cp2102"

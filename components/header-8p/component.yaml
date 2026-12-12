@@ -1,9 +1,12 @@
 schema_version: "1.0"
-id: "connector.header_8p"
-name: "Pin Header 1x8 (2.54mm)"
-name_zh: "8针排针 (2.54mm)"
-category: "connector"
-symbol: "symbols/header-8p.yaml"
+component:
+  id: "connector.header_8p"
+  name: "Pin Header 1x8 (2.54mm)"
+  name_zh: "8针排针 (2.54mm)"
+  category: "connector"
+  model_type: "code"
+  version: "0.1.0"
+  license: "MIT"
 pins:
   - { id: "p1", name: "1", number: "1" }
   - { id: "p2", name: "2", number: "2" }
@@ -13,3 +16,6 @@ pins:
   - { id: "p6", name: "6", number: "6" }
   - { id: "p7", name: "7", number: "7" }
   - { id: "p8", name: "8", number: "8" }
+symbols:
+  - file: "symbols/header-8p.yaml"
+    name: "connector.header_8p"

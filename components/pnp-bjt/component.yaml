@@ -1,15 +1,21 @@
 schema_version: "1.0"
-id: "semiconductor.pnp_bjt"
-name: "PNP Transistor (S8550)"
-name_zh: "PNP 三极管 (S8550)"
-category: "semiconductor"
-symbol: "symbols/pnp-bjt.yaml"
-pins:
-  - { id: "b", name: "B", number: "1" }
-  - { id: "e", name: "E", number: "2" }
-  - { id: "c", name: "C", number: "3" }
+component:
+  id: "semiconductor.pnp_bjt"
+  name: "PNP Transistor (S8550)"
+  name_zh: "PNP 三极管 (S8550)"
+  category: "semiconductor"
+  model_type: "code"
+  version: "0.1.0"
+  license: "MIT"
 parameters:
   hfe:
     default: 200.0
     min: 20.0
     max: 800.0
+pins:
+  - { id: "b", name: "B", number: "1" }
+  - { id: "e", name: "E", number: "2" }
+  - { id: "c", name: "C", number: "3" }
+symbols:
+  - file: "symbols/pnp-bjt.yaml"
+    name: "semiconductor.pnp_bjt"

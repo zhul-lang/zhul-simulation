@@ -1,9 +1,12 @@
 schema_version: "1.0"
-id: "interface.l298n"
-name: "L298N Dual H-Bridge Driver"
-name_zh: "L298N 双路直流电机驱动"
-category: "interface"
-symbol: "symbols/l298n.yaml"
+component:
+  id: "interface.l298n"
+  name: "L298N Dual H-Bridge Driver"
+  name_zh: "L298N 双路直流电机驱动"
+  category: "interface"
+  model_type: "code"
+  version: "0.1.0"
+  license: "MIT"
 pins:
   - { id: "in1", name: "IN1", number: "1" }
   - { id: "in2", name: "IN2", number: "2" }
@@ -18,3 +21,6 @@ pins:
   - { id: "out2", name: "OUT2", number: "11" }
   - { id: "out3", name: "OUT3", number: "12" }
   - { id: "out4", name: "OUT4", number: "13" }
+symbols:
+  - file: "symbols/l298n.yaml"
+    name: "interface.l298n"

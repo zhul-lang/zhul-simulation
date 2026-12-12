@@ -1,15 +1,21 @@
 schema_version: "1.0"
-id: "passive.crystal"
-name: "Crystal Oscillator"
-name_zh: "晶振"
-category: "passive"
-symbol: "symbols/crystal.yaml"
-pins:
-  - { id: "x1", name: "X1", number: "1" }
-  - { id: "x2", name: "X2", number: "2" }
+component:
+  id: "passive.crystal"
+  name: "Crystal Oscillator"
+  name_zh: "晶振"
+  category: "passive"
+  model_type: "code"
+  version: "0.1.0"
+  license: "MIT"
 parameters:
   frequency_mhz:
     default: 8.0
     unit: "MHz"
     min: 0.032
     max: 200.0
+pins:
+  - { id: "x1", name: "X1", number: "1" }
+  - { id: "x2", name: "X2", number: "2" }
+symbols:
+  - file: "symbols/crystal.yaml"
+    name: "passive.crystal"

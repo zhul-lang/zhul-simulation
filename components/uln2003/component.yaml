@@ -1,9 +1,12 @@
 schema_version: "1.0"
-id: "interface.uln2003"
-name: "ULN2003 7-Ch Darlington"
-name_zh: "ULN2003 达林顿驱动阵列"
-category: "interface"
-symbol: "symbols/uln2003.yaml"
+component:
+  id: "interface.uln2003"
+  name: "ULN2003 7-Ch Darlington"
+  name_zh: "ULN2003 达林顿驱动阵列"
+  category: "interface"
+  model_type: "code"
+  version: "0.1.0"
+  license: "MIT"
 pins:
   - { id: "in1", name: "IN1", number: "1" }
   - { id: "in2", name: "IN2", number: "2" }
@@ -15,3 +18,6 @@ pins:
   - { id: "out3", name: "OUT3", number: "8" }
   - { id: "out4", name: "OUT4", number: "9" }
   - { id: "com", name: "COM", number: "10" }
+symbols:
+  - file: "symbols/uln2003.yaml"
+    name: "interface.uln2003"

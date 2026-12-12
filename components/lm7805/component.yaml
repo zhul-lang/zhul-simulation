@@ -1,16 +1,22 @@
 schema_version: "1.0"
-id: "power.lm7805"
-name: "LM7805 5V Linear Regulator"
-name_zh: "LM7805 5V 稳压芯片"
-category: "power"
-symbol: "symbols/lm7805.yaml"
-pins:
-  - { id: "vin", name: "IN", number: "1" }
-  - { id: "gnd", name: "GND", number: "2" }
-  - { id: "vout", name: "OUT", number: "3" }
+component:
+  id: "power.lm7805"
+  name: "LM7805 5V Linear Regulator"
+  name_zh: "LM7805 5V 稳压芯片"
+  category: "power"
+  model_type: "code"
+  version: "0.1.0"
+  license: "MIT"
 parameters:
   vout_v:
     default: 5.0
     unit: "V"
     min: 5.0
     max: 24.0
+pins:
+  - { id: "vin", name: "IN", number: "1" }
+  - { id: "gnd", name: "GND", number: "2" }
+  - { id: "vout", name: "OUT", number: "3" }
+symbols:
+  - file: "symbols/lm7805.yaml"
+    name: "power.lm7805"

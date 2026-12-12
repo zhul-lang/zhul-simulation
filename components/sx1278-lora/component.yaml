@@ -1,9 +1,18 @@
 schema_version: "1.0"
-id: "comms.sx1278"
-name: "SX1278 LoRa 433MHz"
-name_zh: "SX1278 LoRa 无线模块 (433MHz)"
-category: "comms"
-symbol: "symbols/sx1278-lora.yaml"
+component:
+  id: "comms.sx1278"
+  name: "SX1278 LoRa 433MHz"
+  name_zh: "SX1278 LoRa 无线模块 (433MHz)"
+  category: "comms"
+  model_type: "code"
+  version: "0.1.0"
+  license: "MIT"
+parameters:
+  freq_mhz:
+    default: 433.0
+    unit: "MHz"
+    min: 137.0
+    max: 525.0
 pins:
   - { id: "vcc", name: "3V3", number: "1" }
   - { id: "gnd", name: "GND", number: "2" }
@@ -15,9 +24,6 @@ pins:
   - { id: "dio0", name: "DIO0", number: "8" }
   - { id: "dio1", name: "DIO1", number: "9" }
   - { id: "ant", name: "ANT", number: "10" }
-parameters:
-  freq_mhz:
-    default: 433.0
-    unit: "MHz"
-    min: 137.0
-    max: 525.0
+symbols:
+  - file: "symbols/sx1278-lora.yaml"
+    name: "comms.sx1278"

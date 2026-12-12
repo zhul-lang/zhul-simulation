@@ -1,15 +1,21 @@
 schema_version: "1.0"
-id: "passive.ferrite_bead"
-name: "Ferrite Bead"
-name_zh: "磁珠"
-category: "passive"
-symbol: "symbols/ferrite-bead.yaml"
-pins:
-  - { id: "a", name: "1", number: "1" }
-  - { id: "b", name: "2", number: "2" }
+component:
+  id: "passive.ferrite_bead"
+  name: "Ferrite Bead"
+  name_zh: "磁珠"
+  category: "passive"
+  model_type: "code"
+  version: "0.1.0"
+  license: "MIT"
 parameters:
   impedance_ohm:
     default: 600.0
     unit: "Ω"
     min: 10.0
     max: 10000.0
+pins:
+  - { id: "a", name: "1", number: "1" }
+  - { id: "b", name: "2", number: "2" }
+symbols:
+  - file: "symbols/ferrite-bead.yaml"
+    name: "passive.ferrite_bead"

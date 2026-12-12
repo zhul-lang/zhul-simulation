@@ -1,9 +1,18 @@
 schema_version: "1.0"
-id: "instrument.logic_analyzer"
-name: "8-Ch Logic Analyzer"
-name_zh: "8通道逻辑分析仪"
-category: "instrument"
-symbol: "symbols/logic-analyzer.yaml"
+component:
+  id: "instrument.logic_analyzer"
+  name: "8-Ch Logic Analyzer"
+  name_zh: "8通道逻辑分析仪"
+  category: "instrument"
+  model_type: "code"
+  version: "0.1.0"
+  license: "MIT"
+parameters:
+  sample_mhz:
+    default: 24.0
+    unit: "MHz"
+    min: 1.0
+    max: 400.0
 pins:
   - { id: "d0", name: "D0", number: "1" }
   - { id: "d1", name: "D1", number: "2" }
@@ -14,9 +23,6 @@ pins:
   - { id: "d6", name: "D6", number: "7" }
   - { id: "d7", name: "D7", number: "8" }
   - { id: "gnd", name: "GND", number: "9" }
-parameters:
-  sample_mhz:
-    default: 24.0
-    unit: "MHz"
-    min: 1.0
-    max: 400.0
+symbols:
+  - file: "symbols/logic-analyzer.yaml"
+    name: "instrument.logic_analyzer"

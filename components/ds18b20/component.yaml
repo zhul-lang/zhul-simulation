@@ -1,16 +1,22 @@
 schema_version: "1.0"
-id: "sensor.ds18b20"
-name: "DS18B20 1-Wire Temp"
-name_zh: "DS18B20 单总线温度传感器"
-category: "sensor"
-symbol: "symbols/ds18b20.yaml"
-pins:
-  - { id: "vdd", name: "VDD", number: "1" }
-  - { id: "dq", name: "DQ", number: "2" }
-  - { id: "gnd", name: "GND", number: "3" }
+component:
+  id: "sensor.ds18b20"
+  name: "DS18B20 1-Wire Temp"
+  name_zh: "DS18B20 单总线温度传感器"
+  category: "sensor"
+  model_type: "code"
+  version: "0.1.0"
+  license: "MIT"
 parameters:
   temp_c:
     default: 24.5
     unit: "°C"
     min: -55.0
     max: 125.0
+pins:
+  - { id: "vdd", name: "VDD", number: "1" }
+  - { id: "dq", name: "DQ", number: "2" }
+  - { id: "gnd", name: "GND", number: "3" }
+symbols:
+  - file: "symbols/ds18b20.yaml"
+    name: "sensor.ds18b20"

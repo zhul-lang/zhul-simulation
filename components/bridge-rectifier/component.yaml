@@ -1,17 +1,23 @@
 schema_version: "1.0"
-id: "semiconductor.bridge"
-name: "Bridge Rectifier (MB10S)"
-name_zh: "整流桥 (MB10S)"
-category: "semiconductor"
-symbol: "symbols/bridge-rectifier.yaml"
-pins:
-  - { id: "ac1", name: "AC1", number: "1" }
-  - { id: "ac2", name: "AC2", number: "2" }
-  - { id: "pos", name: "+", number: "3" }
-  - { id: "neg", name: "-", number: "4" }
+component:
+  id: "semiconductor.bridge"
+  name: "Bridge Rectifier (MB10S)"
+  name_zh: "整流桥 (MB10S)"
+  category: "semiconductor"
+  model_type: "code"
+  version: "0.1.0"
+  license: "MIT"
 parameters:
   max_current_a:
     default: 1.0
     unit: "A"
     min: 0.1
     max: 50.0
+pins:
+  - { id: "ac1", name: "AC1", number: "1" }
+  - { id: "ac2", name: "AC2", number: "2" }
+  - { id: "pos", name: "+", number: "3" }
+  - { id: "neg", name: "-", number: "4" }
+symbols:
+  - file: "symbols/bridge-rectifier.yaml"
+    name: "semiconductor.bridge"

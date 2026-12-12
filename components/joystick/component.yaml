@@ -1,12 +1,18 @@
 schema_version: "1.0"
-id: "input.joystick"
-name: "2-Axis Analog Joystick"
-name_zh: "双轴摇杆模块 (XY+SW)"
-category: "input"
-symbol: "symbols/joystick.yaml"
+component:
+  id: "input.joystick"
+  name: "2-Axis Analog Joystick"
+  name_zh: "双轴摇杆模块 (XY+SW)"
+  category: "input"
+  model_type: "code"
+  version: "0.1.0"
+  license: "MIT"
 pins:
   - { id: "vcc", name: "VCC", number: "1" }
   - { id: "gnd", name: "GND", number: "2" }
   - { id: "vrx", name: "VRX", number: "3" }
   - { id: "vry", name: "VRY", number: "4" }
   - { id: "sw", name: "SW", number: "5" }
+symbols:
+  - file: "symbols/joystick.yaml"
+    name: "input.joystick"

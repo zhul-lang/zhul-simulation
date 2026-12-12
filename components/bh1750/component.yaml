@@ -1,18 +1,24 @@
 schema_version: "1.0"
-id: "sensor.bh1750"
-name: "BH1750 Light Sensor (I²C)"
-name_zh: "BH1750 光照强度传感器"
-category: "sensor"
-symbol: "symbols/bh1750.yaml"
-pins:
-  - { id: "vcc", name: "VCC", number: "1" }
-  - { id: "gnd", name: "GND", number: "2" }
-  - { id: "scl", name: "SCL", number: "3" }
-  - { id: "sda", name: "SDA", number: "4" }
-  - { id: "addr", name: "ADDR", number: "5" }
+component:
+  id: "sensor.bh1750"
+  name: "BH1750 Light Sensor (I²C)"
+  name_zh: "BH1750 光照强度传感器"
+  category: "sensor"
+  model_type: "code"
+  version: "0.1.0"
+  license: "MIT"
 parameters:
   lux:
     default: 320.0
     unit: "lx"
     min: 0.0
     max: 65535.0
+pins:
+  - { id: "vcc", name: "VCC", number: "1" }
+  - { id: "gnd", name: "GND", number: "2" }
+  - { id: "scl", name: "SCL", number: "3" }
+  - { id: "sda", name: "SDA", number: "4" }
+  - { id: "addr", name: "ADDR", number: "5" }
+symbols:
+  - file: "symbols/bh1750.yaml"
+    name: "sensor.bh1750"
