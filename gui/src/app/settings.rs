@@ -10,21 +10,61 @@ use crate::theme::ThemeKind;
 pub enum Lang {
     #[default]
     Zh,
+    ZhTw,
     En,
+    Ja,
+    Ko,
+    De,
+    Fr,
+    Es,
 }
 
 #[allow(dead_code)]
 impl Lang {
+    pub const ALL: &'static [Lang] = &[
+        Lang::Zh,
+        Lang::ZhTw,
+        Lang::En,
+        Lang::Ja,
+        Lang::Ko,
+        Lang::De,
+        Lang::Fr,
+        Lang::Es,
+    ];
     pub fn label(self) -> &'static str {
         match self {
-            Lang::Zh => "中文",
+            Lang::Zh => "简体中文",
+            Lang::ZhTw => "繁體中文",
             Lang::En => "English",
+            Lang::Ja => "日本語",
+            Lang::Ko => "한국어",
+            Lang::De => "Deutsch",
+            Lang::Fr => "Français",
+            Lang::Es => "Español",
         }
     }
     pub fn code(self) -> &'static str {
         match self {
             Lang::Zh => "zh",
+            Lang::ZhTw => "zh-TW",
             Lang::En => "en",
+            Lang::Ja => "ja",
+            Lang::Ko => "ko",
+            Lang::De => "de",
+            Lang::Fr => "fr",
+            Lang::Es => "es",
+        }
+    }
+    pub fn from_code(s: &str) -> Self {
+        match s.to_ascii_lowercase().as_str() {
+            "zh-tw" | "zh_tw" | "tw" | "hant" => Lang::ZhTw,
+            "en" | "en-us" | "en-gb" => Lang::En,
+            "ja" | "jp" => Lang::Ja,
+            "ko" | "kr" => Lang::Ko,
+            "de" => Lang::De,
+            "fr" => Lang::Fr,
+            "es" => Lang::Es,
+            _ => Lang::Zh,
         }
     }
 }
@@ -154,7 +194,7 @@ impl Serialize for Lang {
 impl<'de> Deserialize<'de> for Lang {
     fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         let s = String::deserialize(d)?;
-        Ok(if s == "en" { Lang::En } else { Lang::Zh })
+        Ok(Lang::from_code(&s))
     }
 }
 

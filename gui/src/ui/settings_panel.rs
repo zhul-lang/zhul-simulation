@@ -19,7 +19,13 @@ impl Editor {
         };
         let mut col = div().flex().flex_col().gap_1();
         col = col
-            .child(row(self.t("主题"), if lang == crate::app::settings::Lang::En { theme.label_en().to_string() } else { theme.label_zh().to_string() }))
+            .child(row(
+                self.t("主题"),
+                match lang {
+                    crate::app::settings::Lang::Zh | crate::app::settings::Lang::ZhTw => theme.label_zh().to_string(),
+                    _ => theme.label_en().to_string(),
+                },
+            ))
             .child(
                 div()
                     .flex()
@@ -29,14 +35,16 @@ impl Editor {
                     .child(self.action_button(self.t("浅色"), None, cx, |this, cx| this.set_theme(crate::theme::ThemeKind::Light, cx)))
                     .child(self.action_button(self.t("高对比"), None, cx, |this, cx| this.set_theme(crate::theme::ThemeKind::HighContrast, cx))),
             )
-            .child(row(self.t("语言"), self.t(lang.label())))
+            .child(row(self.t("语言"), lang.label().to_string()))
             .child(
                 div()
                     .flex()
+                    .flex_wrap()
                     .gap_1()
                     .px_2()
-                    .child(self.action_button(self.t("中文"), None, cx, |this, cx| this.set_lang(crate::app::settings::Lang::Zh, cx)))
-                    .child(self.action_button("English", None, cx, |this, cx| this.set_lang(crate::app::settings::Lang::En, cx))),
+                    .children(crate::app::settings::Lang::ALL.iter().copied().map(|l| {
+                        self.action_button(l.label(), None, cx, move |this, cx| this.set_lang(l, cx))
+                    })),
             )
             .child(row(self.t("字号"), format!("{:.2}×", scale)))
             .child(

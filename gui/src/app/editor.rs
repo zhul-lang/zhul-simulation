@@ -273,7 +273,7 @@ impl Editor {
                     });
                 }
                 if let Ok(v) = std::env::var("ZS_GUI_LANG") {
-                    s.set_lang(if v == "en" { crate::app::settings::Lang::En } else { crate::app::settings::Lang::Zh });
+                    s.set_lang(crate::app::settings::Lang::from_code(&v));
                 }
                 if let Ok(v) = std::env::var("ZS_GUI_FONT") {
                     if let Ok(f) = v.parse::<f32>() { s.font_scale = f; }

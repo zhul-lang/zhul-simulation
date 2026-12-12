@@ -1120,7 +1120,12 @@ impl Editor {
                         .px_1()
                         .rounded(px(t::R_SM))
                         .child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(color)).child(if issue.severity == "error" { "✗" } else { "!" }))
-                        .child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT2())).child(issue.msg.clone()));
+                        .child(
+                            div()
+                                .text_size(px(t::fs(t::FS_XS)))
+                                .text_color(rgb(t::TEXT2()))
+                                .child(crate::i18n::localize(self.settings.lang(), &issue.msg)),
+                        );
                     if clickable {
                         let at2 = at.clone().unwrap();
                         row = row

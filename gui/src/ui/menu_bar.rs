@@ -119,8 +119,9 @@ impl Editor {
                     .child(self.menu_item(theme_label(this_settings(), crate::theme::ThemeKind::HighContrast, lang), "", cx, |this, cx| this.set_theme(crate::theme::ThemeKind::HighContrast, cx)))
                     .child(div().h(px(1.0)).bg(rgb(t::LINE())).my_1())
                     .child(self.menu_item(t("语言"), "", cx, |_, cx| cx.notify()))
-                    .child(self.menu_item(lang_label(this_settings(), crate::app::settings::Lang::Zh), "", cx, |this, cx| this.set_lang(crate::app::settings::Lang::Zh, cx)))
-                    .child(self.menu_item(lang_label(this_settings(), crate::app::settings::Lang::En), "", cx, |this, cx| this.set_lang(crate::app::settings::Lang::En, cx)))
+                    .children(crate::app::settings::Lang::ALL.iter().copied().map(|l| {
+                        self.menu_item(lang_label(this_settings(), l), "", cx, move |this, cx| this.set_lang(l, cx))
+                    }))
                     .child(div().h(px(1.0)).bg(rgb(t::LINE())).my_1())
                     .child(self.menu_item(t("字号"), "", cx, |_, cx| cx.notify()))
                     .child(self.menu_item(size_label(this_settings(), 0.9, t("小")), "", cx, |this, cx| this.set_font_scale(0.9, cx)))
@@ -201,15 +202,15 @@ fn this_settings() -> crate::app::settings::Settings {
 fn theme_label(_s: crate::app::settings::Settings, k: crate::theme::ThemeKind, lang: crate::app::settings::Lang) -> String {
     let cur = crate::app::settings::load().theme();
     let name = match lang {
-        crate::app::settings::Lang::Zh => k.label_zh(),
-        crate::app::settings::Lang::En => k.label_en(),
+        crate::app::settings::Lang::Zh | crate::app::settings::Lang::ZhTw => k.label_zh(),
+        _ => k.label_en(),
     };
     if cur == k { format!("✓ {name}") } else { format!("   {name}") }
 }
 
 fn lang_label(_s: crate::app::settings::Settings, l: crate::app::settings::Lang) -> String {
     let cur = crate::app::settings::load().lang();
-    let name = crate::i18n::t(cur, l.label());
+    let name = l.label();
     if cur == l { format!("✓ {name}") } else { format!("   {name}") }
 }
 

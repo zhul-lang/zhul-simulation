@@ -142,6 +142,9 @@ static EN: &[(&str, &str)] = &[
     ("接插件", "Connectors"),
     ("协议仿真与仪器", "Simulators & Instruments"),
     ("收起", "Collapse"),
+    ("简体中文", "Simplified Chinese"),
+    ("繁體中文", "Traditional Chinese"),
+    ("日本語", "Japanese"),
     ("实时交互与状态", "Live Controls & State"),
     ("输出引脚", "Output Pins"),
     ("协议仿真终端", "Protocol Simulator Console"),
@@ -199,9 +202,112 @@ static EN: &[(&str, &str)] = &[
     ("8051 基础 LED", "8051 Basic LED"),
 ];
 
+/// 主流多语言核心词典：(简体中文, 繁體中文, 日本語, 한국어, Deutsch, Français, Español)。
+const MULTI: &[(&str, &str, &str, &str, &str, &str, &str)] = &[
+    // 菜单与工具栏
+    ("文件", "檔案", "ファイル", "파일", "Datei", "Fichier", "Archivo"),
+    ("编辑", "編輯", "編集", "편집", "Bearbeiten", "Édition", "Editar"),
+    ("视图", "檢視", "表示", "보기", "Ansicht", "Affichage", "Ver"),
+    ("帮助", "說明", "ヘルプ", "도움말", "Hilfe", "Aide", "Ayuda"),
+    ("选择", "選取", "選択", "선택", "Auswahl", "Sélection", "Seleccionar"),
+    ("放置", "放置", "配置", "배치", "Platzieren", "Placer", "Colocar"),
+    ("连线", "連線", "配線", "배선", "Verdrahten", "Câbler", "Cablear"),
+    ("平移", "平移", "移動", "이동", "Verschieben", "Déplacer", "Mover"),
+    ("文本", "文字", "テキスト", "텍스트", "Text", "Texte", "Texto"),
+    ("撤销", "復原", "元に戻す", "실행 취소", "Rückgängig", "Annuler", "Deshacer"),
+    ("重做", "重做", "やり直し", "다시 실행", "Wiederholen", "Rétablir", "Rehacer"),
+    ("旋转", "旋轉", "回転", "회전", "Drehen", "Pivoter", "Rotar"),
+    ("删除", "刪除", "削除", "삭제", "Löschen", "Supprimer", "Eliminar"),
+    ("保存", "儲存", "保存", "저장", "Speichern", "Enregistrer", "Guardar"),
+    ("导出", "匯出", "エクスポート", "내보내기", "Exportieren", "Exporter", "Exportar"),
+    ("项目", "專案", "プロジェクト", "프로젝트", "Projekt", "Projet", "Proyecto"),
+    ("适合", "適合畫面", "全体表示", "화면 맞춤", "Einpassen", "Ajuster", "Ajustar"),
+    ("器件库", "元件庫", "部品ライブラリ", "부품 라이브러리", "Bauteile", "Composants", "Componentes"),
+    ("属性", "屬性", "プロパティ", "속성", "Eigenschaften", "Propriétés", "Propiedades"),
+    ("属性栏", "屬性欄", "プロパティ", "속성 패널", "Eigenschaften", "Propriétés", "Propiedades"),
+    ("波形", "波形", "波形", "파형", "Wellenform", "Formes d'onde", "Ondas"),
+    ("波形面板", "波形面板", "波形パネル", "파형 패널", "Wellenform-Panel", "Panneau d'ondes", "Panel de ondas"),
+    ("时间轴", "時間軸", "タイムライン", "타임라인", "Zeitleiste", "Chronologie", "Línea de tiempo"),
+    ("专注", "專注", "集中", "집중", "Fokus", "Focus", "Enfoque"),
+    ("专注模式", "專注模式", "集中モード", "집중 모드", "Fokusmodus", "Mode focus", "Modo enfoque"),
+    ("搜索器件…", "搜尋元件…", "部品を検索…", "부품 검색…", "Bauteile suchen…", "Rechercher…", "Buscar piezas…"),
+    ("收起", "收合", "折りたたむ", "접기", "Einklappen", "Réduire", "Contraer"),
+    // 12 大器件库分类
+    ("微控制器 MCU", "微控制器 MCU", "マイコン (MCU)", "마이크로컨트롤러 (MCU)", "Mikrocontroller (MCU)", "Microcontrôleurs (MCU)", "Microcontroladores (MCU)"),
+    ("基础无源器件", "基礎被動元件", "受動部品", "수동 소자", "Passive Bauteile", "Composants passifs", "Componentes pasivos"),
+    ("分立半导体", "分立半導體", "ディスクリート半導体", "개별 반도체", "Halbleiter", "Semi-conducteurs", "Semiconductores"),
+    ("电源管理", "電源管理", "電源管理", "전원 관리", "Stromversorgung", "Alimentation", "Alimentación"),
+    ("显示与视觉", "顯示與視覺", "ディスプレイ・映像", "디스플레이·비전", "Displays & Optik", "Affichage & Vision", "Pantallas y Visión"),
+    ("传感器", "感測器", "センサー", "센서", "Sensoren", "Capteurs", "Sensores"),
+    ("通信与无线", "通訊與無線", "通信・ワイヤレス", "통신·무선", "Kommunikation & Funk", "Communication & Sans fil", "Comunicación e Inalámbrico"),
+    ("逻辑与接口", "邏輯與介面", "ロジック・I/F", "로직·인터페이스", "Logik & Schnittstellen", "Logique & Interfaces", "Lógica e Interfaz"),
+    ("音频外设", "音訊周邊", "オーディオ", "오디오", "Audio", "Audio", "Audio"),
+    ("交互与指示", "互動與指示", "入力・インジケータ", "입력·표시기", "Eingabe & Anzeige", "Entrée & Indicateurs", "Entrada e Indicadores"),
+    ("接插件", "連接器", "コネクタ", "커넥터", "Steckverbinder", "Connecteurs", "Conectores"),
+    ("协议仿真与仪器", "協定模擬與儀器", "プロトコル・計測器", "프로토콜 시뮬레이터", "Protokoll & Messgeräte", "Simulateurs & Instruments", "Simuladores e Instrumentos"),
+    // 属性栏与仿真
+    ("未选中元件", "未選取元件", "部品未選択", "선택된 부품 없음", "Kein Bauteil gewählt", "Aucun composant sélectionné", "Sin selección"),
+    ("元件", "元件", "部品", "부품", "Bauteile", "Composants", "Componentes"),
+    ("网", "網路", "ネット", "네트", "Netze", "Réseaux", "Redes"),
+    ("格式", "格式", "形式", "형식", "Format", "Format", "Formato"),
+    ("场景", "場景", "シート", "시트", "Blatt", "Feuille", "Hoja"),
+    ("网格", "網格", "グリッド", "그리드", "Raster", "Grille", "Cuadrícula"),
+    ("宽度", "寬度", "幅", "너비", "Breite", "Largeur", "Ancho"),
+    ("高度", "高度", "高さ", "높이", "Höhe", "Hauteur", "Alto"),
+    ("参数", "參數", "パラメータ", "파라미터", "Parameter", "Paramètres", "Parámetros"),
+    ("引脚 / 网", "腳位 / 網路", "ピン / ネット", "핀 / 네트", "Pins / Netze", "Broches / Réseaux", "Pines / Redes"),
+    ("无问题", "無問題", "問題なし", "문제 없음", "Keine Probleme", "Aucun problème", "Sin problemas"),
+    ("运行仿真", "執行模擬", "シミュレーション実行", "시뮬레이션 실행", "Simulation starten", "Lancer simulation", "Ejecutar simulación"),
+    ("停止", "停止", "停止", "중지", "Stopp", "Arrêter", "Detener"),
+    ("播放", "播放", "再生", "재생", "Abspielen", "Lire", "Reproducir"),
+    ("暂停", "暫停", "一時停止", "일시정지", "Pause", "Pause", "Pausa"),
+    ("上一步", "上一步", "前へ", "이전", "Zurück", "Précédent", "Anterior"),
+    ("下一步", "下一步", "次へ", "다음", "Weiter", "Suivant", "Siguiente"),
+    ("电源", "電源", "電源", "전원", "Strom", "Alim.", "Alim."),
+    ("地", "地", "GND", "접지", "Masse", "Masse", "Tierra"),
+    ("信号", "訊號", "信号", "신호", "Signal", "Signal", "Señal"),
+    ("设置", "設定", "設定", "설정", "Einstellungen", "Paramètres", "Ajustes"),
+    ("设置…", "設定…", "設定…", "설정…", "Einstellungen…", "Paramètres…", "Ajustes…"),
+    ("主题", "主題", "テーマ", "테마", "Design", "Thème", "Tema"),
+    ("深色", "深色", "ダーク", "다크", "Dunkel", "Sombre", "Oscuro"),
+    ("浅色", "淺色", "ライト", "라이트", "Hell", "Clair", "Claro"),
+    ("高对比", "高對比", "ハイコントラスト", "고대비", "Hoher Kontrast", "Contraste élevé", "Alto contraste"),
+    ("语言", "語言", "言語", "언어", "Sprache", "Langue", "Idioma"),
+    ("字号", "字級", "文字サイズ", "글꼴 크기", "Schriftgröße", "Taille police", "Tamaño fuente"),
+    ("小", "小", "小", "작게", "Klein", "Petit", "Pequeño"),
+    ("标准", "標準", "標準", "보통", "Normal", "Normal", "Normal"),
+    ("大", "大", "大", "크게", "Groß", "Grand", "Grande"),
+    ("实时交互与状态", "即時互動與狀態", "ライブ操作・状態", "실시간 제어 및 상태", "Live-Steuerung & Status", "Contrôles & État", "Controles y Estado"),
+    ("输出引脚", "輸出腳位", "出力ピン", "출력 핀", "Ausgangspins", "Broches de sortie", "Pines de salida"),
+    ("协议仿真终端", "協定模擬終端", "プロトコル端末", "프로토콜 터미널", "Protokoll-Konsole", "Console protocole", "Consola de protocolo"),
+    ("固件与仿真", "韌體與模擬", "ファームウェア・模擬", "펌웨어 및 시뮬레이션", "Firmware & Simulation", "Firmware & Simulation", "Firmware y Simulación"),
+    ("仿真时长", "模擬時長", "模擬時間", "시뮬레이션 시간", "Simulationsdauer", "Durée simulation", "Duración sim."),
+    ("仿真步长", "模擬步長", "ステップ幅", "스텝 간격", "Schrittweite", "Pas de temps", "Paso de sim."),
+    ("固件", "韌體", "ファームウェア", "펌웨어", "Firmware", "Firmware", "Firmware"),
+    ("重置窗口布局", "重設視窗配置", "レイアウトをリセット", "레이아웃 초기화", "Layout zurücksetzen", "Réinitialiser disposition", "Restablecer diseño"),
+    ("设置自动保存到用户配置目录", "設定自動儲存至使用者設定目錄", "設定は自動的に保存されます", "설정은 자동으로 저장됩니다", "Einstellungen werden automatisch gespeichert", "Enregistré automatiquement", "Guardado automáticamente"),
+];
+
 pub fn t(lang: Lang, zh: &str) -> String {
     if lang == Lang::Zh {
         return zh.to_string();
+    }
+    if lang != Lang::En {
+        if let Some(row) = MULTI.iter().find(|r| r.0 == zh) {
+            let s = match lang {
+                Lang::ZhTw => row.1,
+                Lang::Ja => row.2,
+                Lang::Ko => row.3,
+                Lang::De => row.4,
+                Lang::Fr => row.5,
+                Lang::Es => row.6,
+                _ => row.0,
+            };
+            return s.to_string();
+        }
+        if lang == Lang::ZhTw {
+            return zh.to_string();
+        }
     }
     EN.iter().find(|(k, _)| *k == zh).map(|(_, v)| v.to_string()).unwrap_or_else(|| zh.to_string())
 }
@@ -209,9 +315,25 @@ pub fn t(lang: Lang, zh: &str) -> String {
 /// 引脚逻辑电平本地化（求解快照中的 `"high"` / `"low"` / `"unknown"`）。
 pub fn level_label(lang: Lang, level: &str) -> String {
     match (lang, level) {
-        (Lang::Zh, "high") => "高".into(),
-        (Lang::Zh, "low") => "低".into(),
+        (Lang::Zh | Lang::ZhTw, "high") => "高".into(),
+        (Lang::Zh | Lang::ZhTw, "low") => "低".into(),
         (Lang::Zh, "unknown") => "不确定".into(),
+        (Lang::ZhTw, "unknown") => "不確定".into(),
+        (Lang::Ja, "high") => "H".into(),
+        (Lang::Ja, "low") => "L".into(),
+        (Lang::Ja, "unknown") => "不定".into(),
+        (Lang::Ko, "high") => "높음".into(),
+        (Lang::Ko, "low") => "낮음".into(),
+        (Lang::Ko, "unknown") => "미정".into(),
+        (Lang::De, "high") => "HOCH".into(),
+        (Lang::De, "low") => "TIEF".into(),
+        (Lang::De, "unknown") => "unbekannt".into(),
+        (Lang::Fr, "high") => "haut".into(),
+        (Lang::Fr, "low") => "bas".into(),
+        (Lang::Fr, "unknown") => "inconnu".into(),
+        (Lang::Es, "high") => "alto".into(),
+        (Lang::Es, "low") => "bajo".into(),
+        (Lang::Es, "unknown") => "desconocido".into(),
         (Lang::En, "high") => "high".into(),
         (Lang::En, "low") => "low".into(),
         (Lang::En, "unknown") => "unknown".into(),
@@ -219,9 +341,9 @@ pub fn level_label(lang: Lang, level: &str) -> String {
     }
 }
 
-/// 组件名称本地化（优先使用包内 `name_zh`，缺失时按包 ID / 目录名兜底）。
+/// 组件名称本地化（简体/繁体优先使用包内 `name_zh`，其余国际语言使用标准英文器件名）。
 pub fn component_name(lang: Lang, key: &str, name_en: &str, name_zh: Option<&str>) -> String {
-    if lang == Lang::En {
+    if !matches!(lang, Lang::Zh | Lang::ZhTw) {
         return match key {
             "mcu" => "MCU".into(),
             _ => name_en.to_string(),
@@ -263,9 +385,9 @@ pub fn param_label(lang: Lang, key: &str, fallback_desc: &str) -> String {
         ("height", "高度", "Height"),
     ];
     if let Some(&(_, zh, en)) = PARAMS.iter().find(|(k, _, _)| *k == key) {
-        return if lang == Lang::Zh { zh.into() } else { en.into() };
+        return if matches!(lang, Lang::Zh | Lang::ZhTw) { zh.into() } else { en.into() };
     }
-    if lang == Lang::Zh && !fallback_desc.is_empty() {
+    if matches!(lang, Lang::Zh | Lang::ZhTw) && !fallback_desc.is_empty() {
         fallback_desc.to_string()
     } else {
         key.to_string()
@@ -274,7 +396,7 @@ pub fn param_label(lang: Lang, key: &str, fallback_desc: &str) -> String {
 
 /// 常见通用引脚名称本地化（中文模式下保留原始引脚号并附中文含义，MCU 引脚如 `P3.4` 原样保留）。
 pub fn pin_label(lang: Lang, pin_id: &str) -> String {
-    if lang == Lang::En {
+    if !matches!(lang, Lang::Zh | Lang::ZhTw) {
         return pin_id.to_string();
     }
     match pin_id {
@@ -315,13 +437,114 @@ mod tests {
 ///
 /// 这是"状态栏/事件日志"的兜底：业务代码仍写中文文案（单一真源），
 /// 英文模式下在展示层翻译；新增文案记得往 MESSAGES 补一条。
+/// ERC 诊断消息全语种本地化（覆盖全部 6 类 ERC 规则 × 8 种主流语言）。
+fn localize_erc(lang: Lang, text: &str) -> Option<String> {
+    // 1) "{el} 的引脚 {pin} 悬空（未连线）"
+    if let Some(rest) = text.strip_suffix(" 悬空（未连线）") {
+        if let Some((el, pin)) = rest.split_once(" 的引脚 ") {
+            return Some(match lang {
+                Lang::Zh => text.to_string(),
+                Lang::ZhTw => format!("{el} 的腳位 {pin} 懸空（未連線）"),
+                Lang::En => format!("Pin {pin} of {el} is floating (unconnected)"),
+                Lang::Ja => format!("{el} のピン {pin} が未接続（フローティング）です"),
+                Lang::Ko => format!("{el}의 핀 {pin}이(가) 연결되지 않음 (플로팅)"),
+                Lang::De => format!("Pin {pin} von {el} ist unbeschaltet (Floating)"),
+                Lang::Fr => format!("La broche {pin} de {el} est flottante (non connectée)"),
+                Lang::Es => format!("El pin {pin} de {el} está flotante (sin conectar)"),
+            });
+        }
+    }
+    // 2) "{el}：组件包 {pkg} 不能导出网表"
+    if let Some(rest) = text.strip_suffix(" 不能导出网表") {
+        if let Some((el, pkg)) = rest.split_once("：组件包 ") {
+            return Some(match lang {
+                Lang::Zh => text.to_string(),
+                Lang::ZhTw => format!("{el}：元件包 {pkg} 無法匯出網表"),
+                Lang::En => format!("{el}: package {pkg} cannot export netlist"),
+                Lang::Ja => format!("{el}: パッケージ {pkg} はネットリストを出力できません"),
+                Lang::Ko => format!("{el}: 패키지 {pkg}은(는) 넷리스트를 내보낼 수 없음"),
+                Lang::De => format!("{el}: Paket {pkg} kann keine Netzliste exportieren"),
+                Lang::Fr => format!("{el} : le composant {pkg} ne peut pas exporter la netlist"),
+                Lang::Es => format!("{el}: el paquete {pkg} no puede exportar la netlist"),
+            });
+        }
+    }
+    // 3) "网 {name} 只有 {n} 个端点"
+    if let Some(rest) = text.strip_prefix("网 ").and_then(|s| s.strip_suffix(" 个端点")) {
+        if let Some((net, n)) = rest.split_once(" 只有 ") {
+            return Some(match lang {
+                Lang::Zh => text.to_string(),
+                Lang::ZhTw => format!("網路 {net} 只有 {n} 個端點"),
+                Lang::En => format!("Net {net} has only {n} endpoint(s)"),
+                Lang::Ja => format!("ネット {net} の接続端が {n} 個しかありません"),
+                Lang::Ko => format!("네트 {net}에 단자가 {n}개뿐입니다"),
+                Lang::De => format!("Netz {net} hat nur {n} Anschluss"),
+                Lang::Fr => format!("Le réseau {net} n'a que {n} extrémité"),
+                Lang::Es => format!("La red {net} solo tiene {n} extremo(s)"),
+            });
+        }
+    }
+    // 4) "网 {name} 存在多个推挽驱动，可能冲突：{desc}"
+    if let Some(rest) = text.strip_prefix("网 ") {
+        if let Some((net, desc)) = rest.split_once(" 存在多个推挽驱动，可能冲突：") {
+            return Some(match lang {
+                Lang::Zh => text.to_string(),
+                Lang::ZhTw => format!("網路 {net} 存在多個推挽驅動，可能衝突：{desc}"),
+                Lang::En => format!("Net {net} has multiple push-pull drivers (conflict): {desc}"),
+                Lang::Ja => format!("ネット {net} に複数のプッシュプル駆動が競合しています: {desc}"),
+                Lang::Ko => format!("네트 {net}에 푸시풀 드라이버 충돌 가능: {desc}"),
+                Lang::De => format!("Netz {net} hat mehrere Push-Pull-Treiber (Konflikt): {desc}"),
+                Lang::Fr => format!("Conflit de sorties push-pull sur {net} : {desc}"),
+                Lang::Es => format!("Conflicto de drivers push-pull en red {net}: {desc}"),
+            });
+        }
+    }
+    // 5) "总线 {bus} 的成员网 {m} 不存在"
+    if let Some(rest) = text.strip_prefix("总线 ").and_then(|s| s.strip_suffix(" 不存在")) {
+        if let Some((bus, m)) = rest.split_once(" 的成员网 ") {
+            return Some(match lang {
+                Lang::Zh => text.to_string(),
+                Lang::ZhTw => format!("匯流排 {bus} 的成員網路 {m} 不存在"),
+                Lang::En => format!("Bus {bus} member net {m} does not exist"),
+                Lang::Ja => format!("バス {bus} のメンバーネット {m} が存在しません"),
+                Lang::Ko => format!("버스 {bus}의 멤버 네트 {m}이(가) 없습니다"),
+                Lang::De => format!("Bus {bus}: Mitgliedsnetz {m} existiert nicht"),
+                Lang::Fr => format!("Le réseau membre {m} du bus {bus} n'existe pas"),
+                Lang::Es => format!("La red miembro {m} del bus {bus} no existe"),
+            });
+        }
+    }
+    // 6) "网 {name} 引用了不存在的元件 {id}"
+    if let Some(rest) = text.strip_prefix("网 ") {
+        if let Some((net, id)) = rest.split_once(" 引用了不存在的元件 ") {
+            return Some(match lang {
+                Lang::Zh => text.to_string(),
+                Lang::ZhTw => format!("網路 {net} 引用了不存在的元件 {id}"),
+                Lang::En => format!("Net {net} references missing component {id}"),
+                Lang::Ja => format!("ネット {net} が存在しない部品 {id} を参照しています"),
+                Lang::Ko => format!("네트 {net}이(가) 없는 부품 {id}을(를) 참조합니다"),
+                Lang::De => format!("Netz {net} verweist auf fehlendes Bauteil {id}"),
+                Lang::Fr => format!("Le réseau {net} référence un composant absent {id}"),
+                Lang::Es => format!("La red {net} referencia al componente inexistente {id}"),
+            });
+        }
+    }
+    None
+}
+
 pub fn localize(lang: Lang, text: &str) -> String {
     if lang == Lang::Zh {
         return text.to_string();
     }
+    if let Some(erc_msg) = localize_erc(lang, text) {
+        return erc_msg;
+    }
     let exact = t(lang, text);
     if exact != text {
         return exact;
+    }
+    if lang == Lang::ZhTw {
+        return text.to_string();
     }
     let mut out = text.to_string();
     for (zh, en) in MESSAGE_PHRASES {
@@ -344,6 +567,9 @@ pub const MESSAGE_PHRASES: &[(&str, &str)] = &[
     ("（建议另存/保存场景）", " (save the scene to keep it)"),
     ("（请跨元件连线）", " (wire across components)"),
     ("（X 轴）", " (X axis)"),
+    ("简体中文", "Simplified Chinese"),
+    ("繁體中文", "Traditional Chinese"),
+    ("日本語", "Japanese"),
     ("重命名连线：输入新网名，回车确认", "Renaming net: type a name, Enter to confirm"),
     ("同一元件内两引脚相连：暂不支持", "Pins on the same component are not supported"),
     ("没有 circuit-trace：先跑 `zs test <case> --circuit-trace <file>`", "No circuit-trace: run `zs test <case> --circuit-trace <file>` first"),
@@ -654,5 +880,25 @@ mod localize_tests {
         assert_eq!(pin_label(Lang::Zh, "anode"), "anode（阳极）");
         assert_eq!(pin_label(Lang::En, "anode"), "anode");
         assert_eq!(pin_label(Lang::Zh, "P3.4"), "P3.4");
+    }
+
+    #[test]
+    fn erc_messages_localized_for_all_8_languages() {
+        let samples = [
+            "U1 的引脚 PA0 悬空（未连线）",
+            "F1：组件包 custom_part 不能导出网表",
+            "网 N1 只有 1 个端点",
+            "网 V33 存在多个推挽驱动，可能冲突：U1.PA0(pushpull_high), U2.PB1(pushpull_low)",
+            "总线 D[0..3] 的成员网 D2 不存在",
+            "网 N2 引用了不存在的元件 U9",
+        ];
+        for lang in Lang::ALL.iter().copied() {
+            for s in samples {
+                let out = localize(lang, s);
+                if lang != Lang::Zh {
+                    assert_ne!(out, s, "语种 {:?} 缺少 ERC 翻译：{s}", lang);
+                }
+            }
+        }
     }
 }

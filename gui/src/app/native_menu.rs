@@ -42,7 +42,13 @@ actions!(schematic, [
     ThemeLight,
     ThemeHighContrast,
     LangZh,
+    LangZhTw,
     LangEn,
+    LangJa,
+    LangKo,
+    LangDe,
+    LangFr,
+    LangEs,
     ParentSheet,
     QuitApp,
     About,
@@ -159,8 +165,26 @@ pub fn install(cx: &mut App) {
     cx.on_action(|_: &LangZh, cx: &mut App| {
         with_editor(cx, |ed, cx| ed.set_lang(crate::app::settings::Lang::Zh, cx))
     });
+    cx.on_action(|_: &LangZhTw, cx: &mut App| {
+        with_editor(cx, |ed, cx| ed.set_lang(crate::app::settings::Lang::ZhTw, cx))
+    });
     cx.on_action(|_: &LangEn, cx: &mut App| {
         with_editor(cx, |ed, cx| ed.set_lang(crate::app::settings::Lang::En, cx))
+    });
+    cx.on_action(|_: &LangJa, cx: &mut App| {
+        with_editor(cx, |ed, cx| ed.set_lang(crate::app::settings::Lang::Ja, cx))
+    });
+    cx.on_action(|_: &LangKo, cx: &mut App| {
+        with_editor(cx, |ed, cx| ed.set_lang(crate::app::settings::Lang::Ko, cx))
+    });
+    cx.on_action(|_: &LangDe, cx: &mut App| {
+        with_editor(cx, |ed, cx| ed.set_lang(crate::app::settings::Lang::De, cx))
+    });
+    cx.on_action(|_: &LangFr, cx: &mut App| {
+        with_editor(cx, |ed, cx| ed.set_lang(crate::app::settings::Lang::Fr, cx))
+    });
+    cx.on_action(|_: &LangEs, cx: &mut App| {
+        with_editor(cx, |ed, cx| ed.set_lang(crate::app::settings::Lang::Es, cx))
     });
     cx.on_action(|_: &ParentSheet, cx: &mut App| with_editor(cx, |ed, cx| ed.back_to_parent(cx)));
     cx.on_action(|_: &About, cx: &mut App| with_editor(cx, |ed, cx| {
@@ -240,8 +264,14 @@ pub fn install(cx: &mut App) {
                 MenuItem::action(format!("{}{}", theme_mark(crate::theme::ThemeKind::HighContrast), t("高对比")), ThemeHighContrast),
             ])),
             MenuItem::submenu(Menu::new(t("语言")).items([
-                MenuItem::action(format!("{}{}", lang_mark(crate::app::settings::Lang::Zh), t("中文")), LangZh),
+                MenuItem::action(format!("{}简体中文", lang_mark(crate::app::settings::Lang::Zh)), LangZh),
+                MenuItem::action(format!("{}繁體中文", lang_mark(crate::app::settings::Lang::ZhTw)), LangZhTw),
                 MenuItem::action(format!("{}English", lang_mark(crate::app::settings::Lang::En)), LangEn),
+                MenuItem::action(format!("{}日本語", lang_mark(crate::app::settings::Lang::Ja)), LangJa),
+                MenuItem::action(format!("{}한국어", lang_mark(crate::app::settings::Lang::Ko)), LangKo),
+                MenuItem::action(format!("{}Deutsch", lang_mark(crate::app::settings::Lang::De)), LangDe),
+                MenuItem::action(format!("{}Français", lang_mark(crate::app::settings::Lang::Fr)), LangFr),
+                MenuItem::action(format!("{}Español", lang_mark(crate::app::settings::Lang::Es)), LangEs),
             ])),
             MenuItem::separator(),
             MenuItem::action(t("设置…"), ToggleSettings),
