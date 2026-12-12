@@ -52,8 +52,8 @@ pub struct DeviceState {
     pub mic_status: String,
     /// 摄像头系统采集是否开启（OV2640）
     pub cam_active: bool,
-    /// 摄像头最新一帧位图行（32×20 `#`/`.` 亮度网格，供画布 Framebuffer 实时渲染）
-    pub cam_rows: Arc<std::sync::Mutex<Vec<String>>>,
+    /// 摄像头最新一帧真彩色 PNG 路径（供 `gpui::img` 在画布与属性面板实时渲染真彩画面）
+    pub cam_frame_path: Arc<std::sync::Mutex<Option<std::path::PathBuf>>>,
     /// 摄像头采集停止信号
     pub cam_stop: Option<Arc<AtomicBool>>,
     /// 摄像头状态文本
@@ -85,7 +85,7 @@ impl Default for DeviceState {
             mic_stop: None,
             mic_status: String::new(),
             cam_active: false,
-            cam_rows: Arc::new(std::sync::Mutex::new(Vec::new())),
+            cam_frame_path: Arc::new(std::sync::Mutex::new(None)),
             cam_stop: None,
             cam_status: String::new(),
             wifi_url: "http://127.0.0.1:8090/api/status".into(),
@@ -254,40 +254,48 @@ do {
 }
 "#;
 
-/// macOS `AVCaptureSession` 实时系统摄像头采集脚本（输出 `CAM_FRAME <row0>|<row1>|...`，32×20 灰度二值帧）。
+/// macOS `AVCaptureSession` 实时真彩色系统摄像头采集脚本（输出 160×120 真彩色 PNG 帧路径）。
 const MACOS_CAM_SWIFT: &str = r##"
 import Foundation
 import AVFoundation
-import CoreVideo
+import CoreImage
+import ImageIO
+import UniformTypeIdentifiers
+
+let outDir = CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : "/tmp/zs-gui-sim"
+let ciCtx = CIContext()
 
 class CamGrabber: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     var lastTs: TimeInterval = 0
+    var seq: Int = 0
     func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
         let now = Date().timeIntervalSince1970
-        if now - lastTs < 0.22 { return }
+        if now - lastTs < 0.14 { return }
         lastTs = now
         guard let pb = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
-        CVPixelBufferLockBaseAddress(pb, .readOnly)
-        defer { CVPixelBufferUnlockBaseAddress(pb, .readOnly) }
-        let w = CVPixelBufferGetWidthOfPlane(pb, 0)
-        let h = CVPixelBufferGetHeightOfPlane(pb, 0)
-        let bpr = CVPixelBufferGetBytesPerRowOfPlane(pb, 0)
-        guard let base = CVPixelBufferGetBaseAddressOfPlane(pb, 0) else { return }
-        let ptr = base.assumingMemoryBound(to: UInt8.self)
-        let cols = 32, rows = 20
-        var outRows: [String] = []
-        for r in 0..<rows {
-            let sy = min(h - 1, r * h / rows)
-            var line = ""
-            for c in 0..<cols {
-                let sx = min(w - 1, c * w / cols)
-                let y = ptr[sy * bpr + sx]
-                line.append(y > 115 ? "#" : ".")
+        let ci = CIImage(cvPixelBuffer: pb)
+        let w = ci.extent.width
+        let h = ci.extent.height
+        if w <= 0 || h <= 0 { return }
+        let scale = 200.0 / w
+        let scaled = ci.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
+        guard let cg = ciCtx.createCGImage(scaled, from: scaled.extent) else { return }
+        seq += 1
+        let path = "\(outDir)/cam_frame_\(seq).png"
+        let tmp = "\(outDir)/cam_frame_\(seq).tmp.png"
+        let url = URL(fileURLWithPath: tmp)
+        if let dest = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil) {
+            CGImageDestinationAddImage(dest, cg, nil)
+            if CGImageDestinationFinalize(dest) {
+                try? FileManager.default.moveItem(atPath: tmp, toPath: path)
+                print("CAM_PNG \(path)")
+                fflush(stdout)
+                if seq > 3 {
+                    let old = "\(outDir)/cam_frame_\(seq - 3).png"
+                    try? FileManager.default.removeItem(atPath: old)
+                }
             }
-            outRows.append(line)
         }
-        print("CAM_FRAME " + outRows.joined(separator: "|"))
-        fflush(stdout)
     }
 }
 
@@ -301,7 +309,7 @@ guard let dev = AVCaptureDevice.default(for: .video),
 }
 session.addInput(input)
 let output = AVCaptureVideoDataOutput()
-output.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange]
+output.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
 let grabber = CamGrabber()
 let q = DispatchQueue(label: "zs.cam")
 output.setSampleBufferDelegate(grabber, queue: q)
@@ -505,15 +513,15 @@ impl Editor {
         .detach();
     }
 
-    /// 开启/关闭系统摄像头实时采集（供 OV2640 获取真实视频帧并渲染在画布上）。
+    /// 开启/关闭系统摄像头实时采集（供 OV2640 获取真实彩色视频帧并渲染在画布与属性面板）。
     pub(crate) fn toggle_system_cam(&mut self, cx: &mut Context<Self>) {
         if self.devices.cam_active {
             if let Some(stop) = self.devices.cam_stop.take() {
                 stop.store(true, Ordering::Relaxed);
             }
             self.devices.cam_active = false;
-            if let Ok(mut g) = self.devices.cam_rows.lock() {
-                g.clear();
+            if let Ok(mut g) = self.devices.cam_frame_path.lock() {
+                *g = None;
             }
             self.devices.cam_status = "摄像头采集已停止".into();
             cx.notify();
@@ -522,13 +530,13 @@ impl Editor {
 
         let stop = Arc::new(AtomicBool::new(false));
         let stop_bg = stop.clone();
-        let rows_bg = self.devices.cam_rows.clone();
+        let path_bg = self.devices.cam_frame_path.clone();
         self.devices.cam_stop = Some(stop);
         self.devices.cam_active = true;
         self.devices.cam_status = "正在启动系统摄像头…".into();
         cx.notify();
 
-        let dir = std::env::temp_dir().join("zs-gui-sim");
+        let dir = std::env::temp_dir().join("zs-gui-sim/cam");
         let _ = std::fs::create_dir_all(&dir);
         let swift_path = dir.join("cam_capture.swift");
         let _ = std::fs::write(&swift_path, MACOS_CAM_SWIFT);
@@ -537,6 +545,7 @@ impl Editor {
             use std::io::{BufRead, BufReader};
             let Ok(mut child) = Command::new("swift")
                 .arg(&swift_path)
+                .arg(&dir)
                 .stdout(Stdio::piped())
                 .stderr(Stdio::piped())
                 .spawn()
@@ -549,10 +558,10 @@ impl Editor {
                     if stop_bg.load(Ordering::Relaxed) {
                         break;
                     }
-                    if let Some(rest) = line.strip_prefix("CAM_FRAME ") {
-                        let parsed: Vec<String> = rest.split('|').map(str::to_string).collect();
-                        if let Ok(mut g) = rows_bg.lock() {
-                            *g = parsed;
+                    if let Some(rest) = line.strip_prefix("CAM_PNG ") {
+                        let p = std::path::PathBuf::from(rest.trim());
+                        if let Ok(mut g) = path_bg.lock() {
+                            *g = Some(p);
                         }
                     }
                 }
@@ -563,15 +572,15 @@ impl Editor {
 
         cx.spawn(async move |this, cx| {
             loop {
-                cx.background_executor().timer(std::time::Duration::from_millis(180)).await;
+                cx.background_executor().timer(std::time::Duration::from_millis(140)).await;
                 let keep = this
                     .update(cx, |ed, cx| {
                         if !ed.devices.cam_active {
                             return false;
                         }
-                        let has_frame = ed.devices.cam_rows.lock().map(|g| !g.is_empty()).unwrap_or(false);
+                        let has_frame = ed.devices.cam_frame_path.lock().map(|g| g.is_some()).unwrap_or(false);
                         if has_frame {
-                            ed.devices.cam_status = "系统摄像头实时推流中 (32×20 预览)".into();
+                            ed.devices.cam_status = "系统摄像头真彩实时推流中".into();
                         }
                         cx.notify();
                         true

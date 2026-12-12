@@ -549,6 +549,26 @@ impl Editor {
                             cx,
                             |this, cx| this.toggle_system_cam(cx),
                         ));
+                    if cam_on {
+                        if let Some(frame_path) = self.devices.cam_frame_path.lock().ok().and_then(|g| g.clone()) {
+                            cam_box = cam_box.child(
+                                div()
+                                    .w(px(212.0))
+                                    .h(px(158.0))
+                                    .rounded(px(t::R_SM))
+                                    .overflow_hidden()
+                                    .bg(rgb(0x090d14))
+                                    .border_1()
+                                    .border_color(rgb(t::ACCENT()))
+                                    .child(
+                                        gpui_kit::gpui::img(frame_path)
+                                            .w(px(212.0))
+                                            .h(px(158.0))
+                                            .object_fit(gpui_kit::gpui::ObjectFit::Cover),
+                                    ),
+                            );
+                        }
+                    }
                     if !self.devices.cam_status.is_empty() {
                         cam_box = cam_box.child(
                             div()

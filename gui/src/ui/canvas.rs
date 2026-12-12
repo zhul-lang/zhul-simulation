@@ -510,6 +510,36 @@ impl Editor {
                             labels = labels.child(btn);
                         }
                     }
+                } else if el.component == "ov2640" && self.devices.cam_active {
+                    if let Some(frame_path) = self.devices.cam_frame_path.lock().ok().and_then(|g| g.clone()) {
+                        let sym = self.lib.symbol_for(el);
+                        let (x0, y0, x1, y1) = el.body_bbox(&sym, scale);
+                        // 居中 4:3 真彩取景框，避开左右两侧引脚丝印
+                        let p0 = self.w2s((x0 + 52.0, (y0 + y1) * 0.5 - 52.0));
+                        let p1 = self.w2s((x1 - 52.0, (y0 + y1) * 0.5 + 52.0));
+                        let lx = p0.0.min(p1.0) - cx0_txt;
+                        let ly = p0.1.min(p1.1) - cy0_txt;
+                        let w = (p1.0 - p0.0).abs().max(24.0);
+                        let h = (p1.1 - p0.1).abs().max(18.0);
+                        let preview = div()
+                            .absolute()
+                            .left(px(lx))
+                            .top(px(ly))
+                            .w(px(w))
+                            .h(px(h))
+                            .rounded(px(4.0 * fz))
+                            .overflow_hidden()
+                            .bg(rgb(0x090d14))
+                            .border_1()
+                            .border_color(rgb(t::ACCENT()))
+                            .child(
+                                gpui_kit::gpui::img(frame_path)
+                                    .w(px(w))
+                                    .h(px(h))
+                                    .object_fit(gpui_kit::gpui::ObjectFit::Cover),
+                            );
+                        labels = labels.child(preview);
+                    }
                 } else if el.component == "rc522" && self.zoom >= 0.45 {
                     if let Some((uid, _)) = &self.devices.rfid_active {
                         let p = self.w2s(el.to_world((6.0, 0.0), scale));
@@ -637,24 +667,6 @@ impl Editor {
                         &mut overlay,
                         rect,
                         &crate::model::trace::SurfaceState::Audio { active: true, freq_hz: 16_000.0, level: mic_lv },
-                    );
-                } else if el.component == "ov2640" && self.devices.cam_active {
-                    let rows = self.devices.cam_rows.lock().map(|g| g.clone()).unwrap_or_default();
-                    let sym = self.lib.symbol_for(el);
-                    let (x0, y0, x1, y1) = el.body_bbox(&sym, scale);
-                    let p0 = self.w2s((x0 + 36.0, y0 + 80.0));
-                    let p1 = self.w2s((x1 - 36.0, y1 - 80.0));
-                    let rect = (p0.0.min(p1.0), p0.1.min(p1.1), p0.0.max(p1.0), p0.1.max(p1.1));
-                    crate::render::surface::emit_surface(
-                        &mut overlay,
-                        rect,
-                        &crate::model::trace::SurfaceState::Framebuffer {
-                            width: 32,
-                            height: 20,
-                            power_on: true,
-                            text: if rows.is_empty() { Some("CAM...".into()) } else { None },
-                            rows,
-                        },
                     );
                 } else if el.component == "buzzer" && buzz_on {
                     let sym = self.lib.symbol_for(el);

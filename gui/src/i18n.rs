@@ -128,7 +128,7 @@ static EN: &[(&str, &str)] = &[
     ("开启系统摄像头采集", "Start System Camera"),
     ("摄像头采集已停止", "Camera capture stopped"),
     ("正在启动系统摄像头…", "Starting system camera…"),
-    ("系统摄像头实时推流中 (32×20 预览)", "System camera streaming (32×20 preview)"),
+    ("系统摄像头真彩实时推流中", "System camera streaming (true color)"),
     ("双击", "double-click"), ("放置总线", "Place bus"), ("删除总线", "Delete bus"),
     ("原理图画布", "Schematic canvas"), ("查找位号 / 网名", "Find refdes / net"), ("探针", "Probe"),
     ("时间轴", "Timeline"), ("滚轮缩放 · Shift+滚轮平移", "Wheel to zoom · Shift+wheel to pan"),
