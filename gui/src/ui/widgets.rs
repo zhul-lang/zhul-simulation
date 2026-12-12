@@ -200,7 +200,7 @@ impl Editor {
         let f_minus = f.clone();
         let is_editing = self.editing_field.as_ref() == Some(&field);
         let display_txt = if is_editing {
-            format!("{}│", self.edit_buffer)
+            self.edit_display()
         } else {
             value.clone()
         };

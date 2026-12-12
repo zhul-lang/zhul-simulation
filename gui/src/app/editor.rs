@@ -133,6 +133,10 @@ pub struct Editor {
     pub(crate) editing_field: Option<EditField>,
     /// 属性面板输入框缓冲文本
     pub(crate) edit_buffer: String,
+    /// 内联输入光标闪烁可见性（530ms 周期）
+    pub(crate) cursor_visible: bool,
+    /// 光标闪烁代数（每次进入编辑或按键时递增，自动终止旧闪烁循环）
+    pub(crate) cursor_blink_gen: u64,
     /// 硬件在环（HIL）交互外设状态（4×4 键盘 / RC522 卡片 / 蜂鸣器发声 / 麦克风采集 / Wi-Fi 网络调用）
     pub(crate) devices: crate::app::devices::DeviceState,
     /// 左侧器件库已折叠的分组键集合
@@ -318,6 +322,8 @@ impl Editor {
             rename_anchor: None,
             editing_field: None,
             edit_buffer: String::new(),
+            cursor_visible: true,
+            cursor_blink_gen: 0,
             devices: crate::app::devices::DeviceState::default(),
             lib_collapsed: std::collections::BTreeSet::new(),
             hover_net: None,
@@ -700,6 +706,21 @@ impl Render for Editor {
             .bg(rgb(t::BG0()))
             .text_color(rgb(t::TEXT()))
             .track_focus(&self.ui.focus)
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|this, _ev: &MouseDownEvent, window, cx| {
+                    if this.editing_field.is_some() {
+                        this.commit_field_edit(cx);
+                    }
+                    if this.renaming_net.is_some() {
+                        this.apply_rename(window, cx);
+                    }
+                    if !this.ui.focus.is_focused(window) {
+                        window.focus(&this.ui.focus, cx);
+                        cx.notify();
+                    }
+                }),
+            )
             .on_key_down(cx.listener(Self::on_key))
             .on_key_up(cx.listener(Self::on_key_up))
             .on_mouse_move(cx.listener(|this, ev: &MouseMoveEvent, _w, cx| {

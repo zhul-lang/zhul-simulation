@@ -372,7 +372,7 @@ impl Editor {
                 let sx = sp.0 - cx0_rp;
                 let sy = sp.1 - cy0_rp;
                 let editing = self.editing_field.as_ref() == Some(&crate::app::editor::EditField::NetName(net.clone()));
-                let disp = if editing { format!("{}│", self.edit_buffer) } else { net.clone() };
+                let disp = if editing { self.edit_display() } else { net.clone() };
                 let fw = (disp.chars().count() as f32 * 6.2 + 12.0).max(26.0) * fz;
                 let fh = 13.0 * fz;
                 let pt = 5.5 * fz;
@@ -439,7 +439,7 @@ impl Editor {
             let ly = sp.1 - cy0_txt;
             let selected = self.selected_text == Some(ti);
             let editing = self.editing_field == Some(crate::app::editor::EditField::TextContent(ti));
-            let disp = if editing { format!("{}│", self.edit_buffer) } else { item.text.clone() };
+            let disp = if editing { self.edit_display() } else { item.text.clone() };
             let z_txt = self.zoom.clamp(0.15, 4.0);
             let fz = (item.style.font_size * z_txt).clamp(3.0, 96.0);
             let col = item.style.color.unwrap_or_else(t::TEXT);

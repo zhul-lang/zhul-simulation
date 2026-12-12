@@ -95,7 +95,7 @@ impl Editor {
                     let sim_running = self.sim_running;
                     let dur_init = crate::app::params::format_time_compact(self.sim_duration_ms * 1000);
                     let dur_editing = self.editing_field.as_ref() == Some(&crate::app::editor::EditField::SimDuration);
-                    let dur_disp = if dur_editing { format!("{}│", self.edit_buffer) } else { dur_init.clone() };
+                    let dur_disp = if dur_editing { self.edit_display() } else { dur_init.clone() };
                     let dur_input = div()
                         .w(px(110.0))
                         .h(px(24.0))
@@ -121,7 +121,7 @@ impl Editor {
 
                     let step_init = crate::app::params::format_time_compact(self.sim_step_us);
                     let step_editing = self.editing_field.as_ref() == Some(&crate::app::editor::EditField::SimStep);
-                    let step_disp = if step_editing { format!("{}│", self.edit_buffer) } else { step_init.clone() };
+                    let step_disp = if step_editing { self.edit_display() } else { step_init.clone() };
                     let step_input = div()
                         .w(px(110.0))
                         .h(px(24.0))
@@ -281,7 +281,7 @@ impl Editor {
                     if comp == "mcu.esp32s3" {
                         let url_editing = self.editing_field == Some(crate::app::editor::EditField::WifiUrl);
                         let url_disp = if url_editing {
-                            format!("{}│", self.edit_buffer)
+                            self.edit_display()
                         } else {
                             self.devices.wifi_url.clone()
                         };
@@ -640,7 +640,7 @@ impl Editor {
                         let field_id = crate::app::editor::EditField::Param(idx, key.clone());
                         let is_editing = self.editing_field.as_ref() == Some(&field_id);
                         let display_txt = if is_editing {
-                            format!("{}│", self.edit_buffer)
+                            self.edit_display()
                         } else {
                             value.clone()
                         };
@@ -783,7 +783,7 @@ impl Editor {
                 let ti = self.selected_text.unwrap();
                 let item = self.scene.texts[ti].clone();
                 let editing = self.editing_field == Some(crate::app::editor::EditField::TextContent(ti));
-                let txt_disp = if editing { format!("{}│", self.edit_buffer) } else { item.text.clone() };
+                let txt_disp = if editing { self.edit_display() } else { item.text.clone() };
                 let init_txt = item.text.clone();
                 let mut sz_row = div().flex().flex_wrap().gap_1();
                 for sz in [10.0_f32, 12.0, 14.0, 18.0, 24.0] {
@@ -938,7 +938,7 @@ impl Editor {
             None if self.selected.is_empty() && self.selected_nets.len() == 1 => {
                 let net = self.selected_nets[0].clone();
                 let editing = self.editing_field.as_ref() == Some(&crate::app::editor::EditField::NetName(net.clone()));
-                let disp_name = if editing { format!("{}│", self.edit_buffer) } else { net.clone() };
+                let disp_name = if editing { self.edit_display() } else { net.clone() };
                 let is_remote = self.scene.label_nets.contains(&net);
                 let probed = self.probes.iter().any(|p| p == &net);
                 let refs = self.scene.nets.get(&net).cloned().unwrap_or_default();

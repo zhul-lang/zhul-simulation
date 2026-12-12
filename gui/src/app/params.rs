@@ -234,6 +234,41 @@ pub fn format_time_compact(us: u64) -> String {
 }
 
 impl Editor {
+    /// 返回当前内联编辑文本（带 530ms 闪烁光标，隐藏时用空格占位避免抖动）。
+    pub(crate) fn edit_display(&self) -> String {
+        if self.cursor_visible {
+            format!("{}│", self.edit_buffer)
+        } else {
+            format!("{} ", self.edit_buffer)
+        }
+    }
+
+    /// 重置光标为实心可见并启动 530ms 闪烁循环（离开编辑态或有新按键时旧循环自动退出）。
+    pub(crate) fn reset_cursor_blink(&mut self, cx: &mut Context<Self>) {
+        self.cursor_visible = true;
+        self.cursor_blink_gen = self.cursor_blink_gen.wrapping_add(1);
+        let gen = self.cursor_blink_gen;
+        cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor().timer(std::time::Duration::from_millis(530)).await;
+                let keep = this
+                    .update(cx, |ed, cx| {
+                        if ed.editing_field.is_none() || ed.cursor_blink_gen != gen {
+                            return false;
+                        }
+                        ed.cursor_visible = !ed.cursor_visible;
+                        cx.notify();
+                        true
+                    })
+                    .unwrap_or(false);
+                if !keep {
+                    break;
+                }
+            }
+        })
+        .detach();
+    }
+
     /// 开始内联编辑属性面板字段（X / Y / 参数），同时把窗口焦点拉回编辑画布接收键盘输入。
     pub(crate) fn begin_field_edit(&mut self, field: crate::app::editor::EditField, initial: String, window: &mut Window, cx: &mut Context<Self>) {
         if self.editing_field.as_ref() == Some(&field) {
@@ -244,6 +279,7 @@ impl Editor {
         }
         self.editing_field = Some(field);
         self.edit_buffer = initial;
+        self.reset_cursor_blink(cx);
         window.focus(&self.ui.focus, cx);
         cx.notify();
     }

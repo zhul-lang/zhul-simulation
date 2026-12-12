@@ -381,6 +381,15 @@ impl Editor {
                         .bg(rgb(t::BG0()))
                         .border_1()
                         .border_color(rgb(t::LINE()))
+                        .on_mouse_down(
+                            MouseButton::Left,
+                            cx.listener(|this, _ev: &MouseDownEvent, _w, cx| {
+                                if this.editing_field.is_some() {
+                                    this.commit_field_edit(cx);
+                                }
+                                cx.stop_propagation();
+                            }),
+                        )
                         .child(self.icon(gpui_kit::assets::IconName::Search, 13.0))
                         .child(div().flex_1().child(gpui_kit::base::input::Input::new(&self.ui.search))),
                 ),

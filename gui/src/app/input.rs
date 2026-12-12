@@ -7,6 +7,12 @@ use crate::prelude::*;
 impl Editor {
     pub(crate) fn on_down(&mut self, ev: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         window.focus(&self.ui.focus, cx);
+        if self.editing_field.is_some() {
+            self.commit_field_edit(cx);
+        }
+        if self.renaming_net.is_some() {
+            self.apply_rename(window, cx);
+        }
         self.ui.menu = None;
         self.examples_open = false;
         self.export_open = false;
@@ -452,6 +458,7 @@ impl Editor {
                 "escape" => self.cancel_field_edit(cx),
                 "backspace" => {
                     self.edit_buffer.pop();
+                    self.reset_cursor_blink(cx);
                     cx.notify();
                 }
                 _ if !cmd => {
@@ -472,6 +479,7 @@ impl Editor {
                     };
                     if accept {
                         self.edit_buffer.push_str(typed);
+                        self.reset_cursor_blink(cx);
                         cx.notify();
                     }
                 }
