@@ -52,8 +52,8 @@ pub struct DeviceState {
     pub mic_status: String,
     /// 摄像头系统采集是否开启（OV2640）
     pub cam_active: bool,
-    /// 摄像头最新一帧真彩色 PNG 路径（供 `gpui::img` 在画布与属性面板实时渲染真彩画面）
-    pub cam_frame_path: Arc<std::sync::Mutex<Option<std::path::PathBuf>>>,
+    /// 摄像头最新一帧已解码的 GPUI 内存帧（BGRA RenderImage，零异步加载延迟、彻底消除闪烁）
+    pub cam_image: Arc<std::sync::Mutex<Option<Arc<gpui_kit::gpui::RenderImage>>>>,
     /// 摄像头采集停止信号
     pub cam_stop: Option<Arc<AtomicBool>>,
     /// 摄像头状态文本
@@ -85,7 +85,7 @@ impl Default for DeviceState {
             mic_stop: None,
             mic_status: String::new(),
             cam_active: false,
-            cam_frame_path: Arc::new(std::sync::Mutex::new(None)),
+            cam_image: Arc::new(std::sync::Mutex::new(None)),
             cam_stop: None,
             cam_status: String::new(),
             wifi_url: "http://127.0.0.1:8090/api/status".into(),
@@ -254,48 +254,50 @@ do {
 }
 "#;
 
-/// macOS `AVCaptureSession` 实时真彩色系统摄像头采集脚本（输出 160×120 真彩色 PNG 帧路径）。
+/// macOS `AVCaptureSession` 零落盘实时二进制视频隧道（stdout 直接输出 `ZCAM` + u16 w + u16 h + 原始 BGRA 像素流）。
 const MACOS_CAM_SWIFT: &str = r##"
 import Foundation
 import AVFoundation
-import CoreImage
-import ImageIO
-import UniformTypeIdentifiers
-
-let outDir = CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : "/tmp/zs-gui-sim"
-let ciCtx = CIContext()
+import CoreVideo
 
 class CamGrabber: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     var lastTs: TimeInterval = 0
-    var seq: Int = 0
+    let dstW = 160
+    let dstH = 120
+    let out = FileHandle.standardOutput
     func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
         let now = Date().timeIntervalSince1970
-        if now - lastTs < 0.14 { return }
+        if now - lastTs < 0.066 { return }
         lastTs = now
         guard let pb = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
-        let ci = CIImage(cvPixelBuffer: pb)
-        let w = ci.extent.width
-        let h = ci.extent.height
-        if w <= 0 || h <= 0 { return }
-        let scale = 200.0 / w
-        let scaled = ci.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
-        guard let cg = ciCtx.createCGImage(scaled, from: scaled.extent) else { return }
-        seq += 1
-        let path = "\(outDir)/cam_frame_\(seq).png"
-        let tmp = "\(outDir)/cam_frame_\(seq).tmp.png"
-        let url = URL(fileURLWithPath: tmp)
-        if let dest = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil) {
-            CGImageDestinationAddImage(dest, cg, nil)
-            if CGImageDestinationFinalize(dest) {
-                try? FileManager.default.moveItem(atPath: tmp, toPath: path)
-                print("CAM_PNG \(path)")
-                fflush(stdout)
-                if seq > 3 {
-                    let old = "\(outDir)/cam_frame_\(seq - 3).png"
-                    try? FileManager.default.removeItem(atPath: old)
-                }
+        CVPixelBufferLockBaseAddress(pb, .readOnly)
+        defer { CVPixelBufferUnlockBaseAddress(pb, .readOnly) }
+        let srcW = CVPixelBufferGetWidth(pb)
+        let srcH = CVPixelBufferGetHeight(pb)
+        let bpr = CVPixelBufferGetBytesPerRow(pb)
+        guard srcW > 0, srcH > 0, let base = CVPixelBufferGetBaseAddress(pb) else { return }
+        let src = base.assumingMemoryBound(to: UInt8.self)
+        var packet = Data(capacity: 8 + dstW * dstH * 4)
+        packet.append(contentsOf: [0x5A, 0x43, 0x41, 0x4D]) // "ZCAM"
+        var wLE = UInt16(dstW).littleEndian
+        var hLE = UInt16(dstH).littleEndian
+        withUnsafeBytes(of: &wLE) { packet.append(contentsOf: $0) }
+        withUnsafeBytes(of: &hLE) { packet.append(contentsOf: $0) }
+        var rowBuf = [UInt8](repeating: 255, count: dstW * 4)
+        for y in 0..<dstH {
+            let sy = y * srcH / dstH
+            let rowPtr = src.advanced(by: sy * bpr)
+            for x in 0..<dstW {
+                let sx = (x * srcW / dstW) * 4
+                let dx = x * 4
+                rowBuf[dx]     = rowPtr[sx]
+                rowBuf[dx + 1] = rowPtr[sx + 1]
+                rowBuf[dx + 2] = rowPtr[sx + 2]
+                rowBuf[dx + 3] = 255
             }
+            packet.append(contentsOf: rowBuf)
         }
+        out.write(packet)
     }
 }
 
@@ -317,8 +319,6 @@ if session.canAddOutput(output) {
     session.addOutput(output)
 }
 session.startRunning()
-print("CAM_READY")
-fflush(stdout)
 RunLoop.main.run()
 "##;
 
@@ -513,14 +513,14 @@ impl Editor {
         .detach();
     }
 
-    /// 开启/关闭系统摄像头实时采集（供 OV2640 获取真实彩色视频帧并渲染在画布与属性面板）。
+    /// 开启/关闭系统摄像头实时采集（后台直接解码成内存 RenderImage，零闪烁渲染在画布与属性面板）。
     pub(crate) fn toggle_system_cam(&mut self, cx: &mut Context<Self>) {
         if self.devices.cam_active {
             if let Some(stop) = self.devices.cam_stop.take() {
                 stop.store(true, Ordering::Relaxed);
             }
             self.devices.cam_active = false;
-            if let Ok(mut g) = self.devices.cam_frame_path.lock() {
+            if let Ok(mut g) = self.devices.cam_image.lock() {
                 *g = None;
             }
             self.devices.cam_status = "摄像头采集已停止".into();
@@ -530,7 +530,7 @@ impl Editor {
 
         let stop = Arc::new(AtomicBool::new(false));
         let stop_bg = stop.clone();
-        let path_bg = self.devices.cam_frame_path.clone();
+        let img_bg = self.devices.cam_image.clone();
         self.devices.cam_stop = Some(stop);
         self.devices.cam_active = true;
         self.devices.cam_status = "正在启动系统摄像头…".into();
@@ -542,26 +542,39 @@ impl Editor {
         let _ = std::fs::write(&swift_path, MACOS_CAM_SWIFT);
 
         std::thread::spawn(move || {
-            use std::io::{BufRead, BufReader};
+            use std::io::Read;
             let Ok(mut child) = Command::new("swift")
                 .arg(&swift_path)
-                .arg(&dir)
                 .stdout(Stdio::piped())
                 .stderr(Stdio::piped())
                 .spawn()
             else {
                 return;
             };
-            if let Some(so) = child.stdout.take() {
-                let reader = BufReader::new(so);
-                for line in reader.lines().map_while(Result::ok) {
-                    if stop_bg.load(Ordering::Relaxed) {
+            if let Some(mut so) = child.stdout.take() {
+                let mut hdr = [0u8; 8];
+                while !stop_bg.load(Ordering::Relaxed) {
+                    if so.read_exact(&mut hdr).is_err() {
                         break;
                     }
-                    if let Some(rest) = line.strip_prefix("CAM_PNG ") {
-                        let p = std::path::PathBuf::from(rest.trim());
-                        if let Ok(mut g) = path_bg.lock() {
-                            *g = Some(p);
+                    if &hdr[0..4] != b"ZCAM" {
+                        break;
+                    }
+                    let w = u16::from_le_bytes([hdr[4], hdr[5]]) as u32;
+                    let h = u16::from_le_bytes([hdr[6], hdr[7]]) as u32;
+                    let bytes_len = (w as usize) * (h as usize) * 4;
+                    if w == 0 || h == 0 || bytes_len > 2 * 1024 * 1024 {
+                        break;
+                    }
+                    let mut buf = vec![0u8; bytes_len];
+                    if so.read_exact(&mut buf).is_err() {
+                        break;
+                    }
+                    // 原始流已是 BGRA，与 GPUI Metal RenderImage 通道顺序完全一致，零转换零落盘
+                    if let Some(bgra) = image::RgbaImage::from_raw(w, h, buf) {
+                        let render = Arc::new(gpui_kit::gpui::RenderImage::new(vec![image::Frame::new(bgra)]));
+                        if let Ok(mut g) = img_bg.lock() {
+                            *g = Some(render);
                         }
                     }
                 }
@@ -572,13 +585,13 @@ impl Editor {
 
         cx.spawn(async move |this, cx| {
             loop {
-                cx.background_executor().timer(std::time::Duration::from_millis(140)).await;
+                cx.background_executor().timer(std::time::Duration::from_millis(66)).await;
                 let keep = this
                     .update(cx, |ed, cx| {
                         if !ed.devices.cam_active {
                             return false;
                         }
-                        let has_frame = ed.devices.cam_frame_path.lock().map(|g| g.is_some()).unwrap_or(false);
+                        let has_frame = ed.devices.cam_image.lock().map(|g| g.is_some()).unwrap_or(false);
                         if has_frame {
                             ed.devices.cam_status = "系统摄像头真彩实时推流中".into();
                         }

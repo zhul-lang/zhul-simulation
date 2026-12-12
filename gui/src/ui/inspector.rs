@@ -550,7 +550,7 @@ impl Editor {
                             |this, cx| this.toggle_system_cam(cx),
                         ));
                     if cam_on {
-                        if let Some(frame_path) = self.devices.cam_frame_path.lock().ok().and_then(|g| g.clone()) {
+                        if let Some(frame_img) = self.devices.cam_image.lock().ok().and_then(|g| g.clone()) {
                             cam_box = cam_box.child(
                                 div()
                                     .w(px(212.0))
@@ -561,7 +561,7 @@ impl Editor {
                                     .border_1()
                                     .border_color(rgb(t::ACCENT()))
                                     .child(
-                                        gpui_kit::gpui::img(frame_path)
+                                        gpui_kit::gpui::img(frame_img)
                                             .w(px(212.0))
                                             .h(px(158.0))
                                             .object_fit(gpui_kit::gpui::ObjectFit::Cover),

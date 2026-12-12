@@ -511,7 +511,7 @@ impl Editor {
                         }
                     }
                 } else if el.component == "ov2640" && self.devices.cam_active {
-                    if let Some(frame_path) = self.devices.cam_frame_path.lock().ok().and_then(|g| g.clone()) {
+                    if let Some(frame_img) = self.devices.cam_image.lock().ok().and_then(|g| g.clone()) {
                         let sym = self.lib.symbol_for(el);
                         let (x0, y0, x1, y1) = el.body_bbox(&sym, scale);
                         // 居中 4:3 真彩取景框，避开左右两侧引脚丝印
@@ -533,7 +533,7 @@ impl Editor {
                             .border_1()
                             .border_color(rgb(t::ACCENT()))
                             .child(
-                                gpui_kit::gpui::img(frame_path)
+                                gpui_kit::gpui::img(frame_img)
                                     .w(px(w))
                                     .h(px(h))
                                     .object_fit(gpui_kit::gpui::ObjectFit::Cover),
