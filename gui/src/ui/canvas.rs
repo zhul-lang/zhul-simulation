@@ -268,8 +268,8 @@ impl Editor {
 
     /// 画布区域：背景 Prim + 叠加文本 + 鼠标/滚轮绑定。
     pub fn canvas_area(&mut self, cx: &mut Context<Self>) -> impl IntoElement {
-        // 文本叠加层（相对画布容器；扣掉画布原点）
-        let mut labels = div().absolute().left(px(0.)).top(px(0.)).size_full();
+        // 文本叠加层（相对画布容器；扣掉画布原点；overflow_hidden 裁切边缘文本防挤换行）
+        let mut labels = div().absolute().left(px(0.)).top(px(0.)).size_full().overflow_hidden();
         let mut legend = div().absolute().right(px(12.0)).top(px(t::RULER + 6.0)).flex().items_center().gap_3();
         for (label, color) in [("电源", t::POWER()), ("地", t::GROUND()), ("信号", t::SIGNAL()), ("LED", t::LED())] {
             let label = self.t(label);
@@ -318,6 +318,7 @@ impl Editor {
                 .absolute()
                 .left(px(x))
                 .top(px(y))
+                .whitespace_nowrap()
                 .text_size(px(size))
                 .text_color(rgb(color))
                 .child(txt);
@@ -398,6 +399,7 @@ impl Editor {
                     .left(px(tx - 2.0))
                     .top(px(ty - 1.0))
                     .px(px(2.0))
+                    .whitespace_nowrap()
                     .text_size(px(font_sz))
                     .text_color(rgb(color))
                     .when(editing, |d| d.bg(rgb(t::BG0())).border_1().border_color(rgb(t::ACCENT())).rounded(px(3.0)))
@@ -447,6 +449,7 @@ impl Editor {
                 .px(px(if item.style.boxed || selected { 6.0 } else { 2.0 }))
                 .py(px(if item.style.boxed || selected { 3.0 } else { 1.0 }))
                 .rounded(px(t::R_SM))
+                .whitespace_nowrap()
                 .text_size(px(fz))
                 .text_color(rgb(col))
                 .when(item.style.bold, |d| d.font_weight(gpui_kit::FontWeight::BOLD))
