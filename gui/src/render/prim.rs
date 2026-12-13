@@ -346,8 +346,8 @@ pub fn build_base_prims(inp: &PrimsInput<'_>) -> Vec<Prim> {
             });
         }
     }
-    // 标准工程图框与标题栏（Title Block）双线外框 + 右下角信息框
-    if scene.title_block.is_some() {
+    // 标准工程图框与标题栏（Title Block）双线外框 + 右下角信息框（同步用于画布与 SVG/PDF 导出）
+    if let Some(ref tb) = scene.title_block {
         let m = 24.0f32;
         let w = scene.sheet.w;
         let h = scene.sheet.h;
@@ -368,6 +368,23 @@ pub fn build_base_prims(inp: &PrimsInput<'_>) -> Vec<Prim> {
             color: border_col,
             dashed: false,
             closed: false,
+        });
+        let tp1 = w2s((tx0 + 14.0, ty0 + 30.0));
+        let tp2 = w2s((tx0 + 14.0, ty0 + 78.0));
+        let z_tb = zoom.clamp(0.15, 4.0);
+        out.push(Prim::Text {
+            x: tp1.0,
+            y: tp1.1,
+            size: (15.0 * z_tb).clamp(4.0, 40.0),
+            color: rgb(t::TEXT()),
+            text: tb.title.clone(),
+        });
+        out.push(Prim::Text {
+            x: tp2.0,
+            y: tp2.1,
+            size: (11.0 * z_tb).clamp(3.0, 28.0),
+            color: rgb(t::TEXT2()),
+            text: format!("Rev: {} · {} · {}", tb.rev, tb.paper, tb.date),
         });
     }
     out

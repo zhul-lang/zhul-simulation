@@ -40,6 +40,33 @@ impl Editor {
                             .child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT3())).child(format!("{}×{}", (x1 - x0).round(), (y1 - y0).round()))),
                     )
                     .child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT3())).child(format!("{comp_display} · {}", el.component)))
+                    .child({
+                        let pkg = self.lib.get(&el.component);
+                        let (badge_lbl, badge_col) = if crate::model::mcu_catalog::is_mcu_component(&el.component) {
+                            (self.t("MCU 指令内核"), t::ACCENT())
+                        } else if pkg.and_then(|p| p.behavior.as_ref()).and_then(|b| b.wasm_module.as_ref()).is_some() {
+                            (self.t("L2 WASM 沙箱"), t::LED())
+                        } else if pkg.and_then(|p| p.behavior.as_ref()).is_some() {
+                            (self.t("L1 编译模型"), t::OK())
+                        } else {
+                            (self.t("模拟基元"), t::TEXT3())
+                        };
+                        div()
+                            .flex()
+                            .items_center()
+                            .child(
+                                div()
+                                    .px_2()
+                                    .py(px(1.5))
+                                    .rounded(px(999.0))
+                                    .bg(rgb(t::BG2()))
+                                    .border_1()
+                                    .border_color(rgb(badge_col))
+                                    .text_size(px(t::fs(t::FS_XS)))
+                                    .text_color(rgb(badge_col))
+                                    .child(badge_lbl),
+                            )
+                    })
                     .child(self.editable_stepper(
                         "X",
                         format!("{x:.0}"),
@@ -1432,6 +1459,19 @@ impl Editor {
                         cx,
                         |this, cx| this.toggle_all_nets_label_mode(cx),
                     ))
+                    .child(
+                        div()
+                            .flex()
+                            .flex_wrap()
+                            .gap_1()
+                            .child(self.action_button(
+                                if self.scene.title_block.is_some() { self.t("工程图框 ✓") } else { self.t("工程图框") },
+                                None,
+                                cx,
+                                |this, cx| this.toggle_title_block(cx),
+                            ))
+                            .child(self.action_button(self.t("自动重编号"), None, cx, |this, cx| this.annotate_schematic(cx))),
+                    )
                     .child(div().h(px(1.0)).bg(rgb(t::LINE())).my_1())
                     .child(
                         div()

@@ -349,6 +349,52 @@ impl Editor {
         cx.notify();
     }
 
+    /// 自动检测并加载与当前场景同名的 `.scenario.json`（若存在）。
+    pub(crate) fn autoload_scenario_if_present(&mut self) {
+        let path = self.scene_path.with_extension("scenario.json");
+        if path.is_file() {
+            if let Ok(src) = std::fs::read_to_string(&path) {
+                if let Ok(steps) = serde_json::from_str::<Vec<ScenarioStep>>(&src) {
+                    self.scenario.steps = steps;
+                }
+            }
+        }
+    }
+
+    /// 打开文件选择框加载 `.scenario.json` 仿真交互剧本。
+    pub(crate) fn pick_scenario_json(&mut self, cx: &mut Context<Self>) {
+        let rx = cx.prompt_for_paths(gpui_kit::PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: false,
+            prompt: None,
+        });
+        cx.spawn(async move |this, cx| {
+            let Ok(Ok(Some(paths))) = rx.await else { return };
+            let Some(chosen) = paths.into_iter().next() else { return };
+            let _ = this.update(cx, |ed, cx| {
+                match std::fs::read_to_string(&chosen).and_then(|s| {
+                    serde_json::from_str::<Vec<ScenarioStep>>(&s)
+                        .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))
+                }) {
+                    Ok(steps) => {
+                        let n = steps.len();
+                        ed.scenario.steps = steps;
+                        let msg = format!("{} ({n})", ed.t("已加载仿真剧本"));
+                        ed.status = msg.clone();
+                        ed.show_toast(msg, t::OK(), cx);
+                    }
+                    Err(e) => {
+                        let msg = format!("{}: {e}", ed.t("加载剧本失败"));
+                        ed.show_toast(msg, t::POWER(), cx);
+                    }
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
     pub(crate) fn apply_scenario_action(&mut self, action: &ScenarioAction, cx: &mut Context<Self>) {
         match action {
             ScenarioAction::SetControl { el_id, ctrl_id, value } => {

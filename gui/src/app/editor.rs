@@ -517,6 +517,7 @@ impl Editor {
             cx.notify();
         })
         .detach();
+        ed.autoload_scenario_if_present();
         ed.start_firmware_watcher(cx);
         ed
     }

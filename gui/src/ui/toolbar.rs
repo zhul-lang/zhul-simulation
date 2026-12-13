@@ -66,6 +66,7 @@ impl Editor {
                                 cx,
                                 |this, cx| this.replay_scenario(cx),
                             ))
+                            .child(self.action_button(self.t("加载剧本"), None, cx, |this, cx| this.pick_scenario_json(cx)))
                             .when(!self.scenario.steps.is_empty(), |d2| {
                                 d2.child(self.action_button(self.t("保存剧本"), None, cx, |this, cx| this.save_scenario_json(cx)))
                             })
