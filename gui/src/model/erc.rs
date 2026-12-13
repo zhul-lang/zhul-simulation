@@ -98,6 +98,24 @@ pub fn erc(scene: &Scene, lib: &Library) -> Vec<Issue> {
             }
         }
     }
+    // 子图端口校验：端口未绑定网络或绑定网络不存在
+    for sub in &scene.subsheets {
+        for p in &sub.ports {
+            if p.net.trim().is_empty() {
+                out.push(Issue {
+                    severity: "warn",
+                    msg: format!("子图 {} 的端口 {} 未绑定父图网络", sub.id, p.name),
+                    at: Some(sub.id.clone()),
+                });
+            } else if !scene.nets.contains_key(&p.net) {
+                out.push(Issue {
+                    severity: "warn",
+                    msg: format!("子图 {} 的端口 {} 绑定了不存在的网络 {}", sub.id, p.name, p.net),
+                    at: Some(sub.id.clone()),
+                });
+            }
+        }
+    }
     // 引用了不存在的元件
     for (name, refs) in &scene.nets {
         for r in refs {

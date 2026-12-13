@@ -1,0 +1,12 @@
+schema_version: "1.0"
+surface:
+  - kind: "rect"
+    rect: [0.20, 0.22, 0.60, 0.56]
+    color: "#0f2419"
+    border: "#22c55e"
+  - kind: "text"
+    x: 0.26
+    y: 0.44
+    size: 0.18
+    color: "#86efac"
+    text: "TB2"

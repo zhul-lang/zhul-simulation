@@ -1,0 +1,29 @@
+schema_version: "1.0"
+controls:
+  - id: "ring"
+    label: "来电/短信中断"
+    kind: "toggle"
+    default: 0.0
+outputs:
+  ring: "(high('vcc') && ctrl('ring') > 0.5) ? 0.0 : 3.3"
+  net: "high('vcc') ? 3.3 : 0.0"
+  txd: "high('vcc') ? 3.3 : 0.0"
+surface:
+  - kind: "rect"
+    rect: [0.14, 0.16, 0.72, 0.68]
+    color: "#220b10"
+    border: "#ef4444"
+  - kind: "led"
+    cx: 0.78
+    cy: 0.28
+    r: 0.06
+    r_expr: "0.2"
+    g_expr: "0.95"
+    b_expr: "0.4"
+    on_expr: "high('vcc')"
+  - kind: "text"
+    x: 0.18
+    y: 0.42
+    size: 0.20
+    color: "#fca5a5"
+    text: "SIM800L GSM"

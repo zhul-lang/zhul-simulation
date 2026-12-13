@@ -18,19 +18,22 @@ impl Bus {
         Self { name: name.into(), members: Vec::new(), points: vec![a, b] }
     }
 
-    /// 展开成员网名：`NAME[i]` / `NAME0..NAME3` 约定；无成员时按名字本身。
+    /// 展开成员网名：支持 `D[0..3]`、`D[7..0]`、`D[7:0]`、`D[0:7]`、`D[0,2]`；无成员时按名字本身。
     pub fn expand(&self) -> Vec<String> {
         if !self.members.is_empty() {
             return self.members.clone();
         }
-        // 解析 "D[0..3]" 或 "D[0,2]" 形式
         let Some(open) = self.name.find('[') else { return vec![self.name.clone()] };
         let Some(close) = self.name.find(']') else { return vec![self.name.clone()] };
         let base = &self.name[..open];
         let inner = &self.name[open + 1..close];
-        if let Some((lo, hi)) = inner.split_once("..") {
-            if let (Ok(lo), Ok(hi)) = (lo.trim().parse::<i32>(), hi.trim().parse::<i32>()) {
-                return (lo..=hi).map(|i| format!("{base}{i}")).collect();
+        if let Some((a, b)) = inner.split_once("..").or_else(|| inner.split_once(':')) {
+            if let (Ok(lo), Ok(hi)) = (a.trim().parse::<i32>(), b.trim().parse::<i32>()) {
+                if lo <= hi {
+                    return (lo..=hi).map(|i| format!("{base}{i}")).collect();
+                } else {
+                    return (hi..=lo).rev().map(|i| format!("{base}{i}")).collect();
+                }
             }
         }
         let members: Vec<String> = inner

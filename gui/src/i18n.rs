@@ -596,6 +596,7 @@ const COMPONENT_NAMES: &[CompRow] = &[
     ("wch.ch32v307vct6", "mcu.ch32v307vct6", "CH32V307VCT6 微控制器", "CH32V307VCT6 微控制器", "CH32V307VCT6 MCU", "CH32V307VCT6 マイコン", "CH32V307VCT6 마이크로컨트롤러", "CH32V307VCT6 Mikrocontroller", "CH32V307VCT6 Microcontrôleur", "CH32V307VCT6 Microcontrolador"),
     ("microchip.attiny85", "mcu.attiny85", "ATtiny85 微控制器", "ATtiny85 微控制器", "ATtiny85 MCU", "ATtiny85 マイコン", "ATtiny85 마이크로컨트롤러", "ATtiny85 Mikrocontroller", "ATtiny85 Microcontrôleur", "ATtiny85 Microcontrolador"),
     ("plugin.wasm_comparator", "wasm-plugin-template", "WASM 电压比较器", "WASM 電壓比較器", "WASM Voltage Comparator", "WASM 電圧コンパレータ", "WASM 전압 비교기", "WASM-Spannungskomparator", "Comparateur de tension WASM", "Comparador de voltaje WASM"),
+    ("plugin.wasm_comparator", "wasm-comparator", "WASM 电压比较器", "WASM 電壓比較器", "WASM Voltage Comparator", "WASM 電圧コンパレータ", "WASM 전압 비교기", "WASM-Spannungskomparator", "Comparateur de tension WASM", "Comparador de voltaje WASM"),
 ];
 
 /// 组件名称全 8 语种本地化：覆盖全部 93 个组件包 + 14 个内置 MCU + WASM 示例插件。

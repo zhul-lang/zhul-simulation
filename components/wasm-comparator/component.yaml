@@ -1,0 +1,37 @@
+schema_version: "1.0"
+component:
+  id: "plugin.wasm_comparator"
+  name: "WASM Voltage Comparator"
+  name_zh: "WASM 电压比较器"
+  category: "logic"
+  model_type: "behavioral"
+  version: "0.1.0"
+  license: "MIT"
+  summary: "Example L2 WASM plugin comparator (vout = vin >= threshold_v ? 3.3V : 0V)"
+model:
+  kind: "wasm"
+  file: "model/model.wasm"
+parameters:
+  threshold_v:
+    type: "quantity"
+    unit: "V"
+    default: 2.5
+    min: 0.0
+    max: 12.0
+    description: "Comparator threshold voltage (V)"
+pins:
+  - id: "vin"
+    number: "1"
+    name: "VIN"
+    electrical_type: "input"
+  - id: "gnd"
+    number: "2"
+    name: "GND"
+    electrical_type: "power_in"
+  - id: "vout"
+    number: "3"
+    name: "VOUT"
+    electrical_type: "output"
+symbols:
+  - file: "symbols/wasm-comparator.yaml"
+    name: "plugin.wasm_comparator"

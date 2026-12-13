@@ -1,0 +1,14 @@
+schema_version: "1.0"
+outputs:
+  b: "pin('a')"
+surface:
+  - kind: "rect"
+    rect: [0.18, 0.28, 0.64, 0.44]
+    color: "#111827"
+    border: "#60a5fa"
+  - kind: "text"
+    x: 0.22
+    y: 0.44
+    size: 0.20
+    color: "#93c5fd"
+    text: "{param('inductance') * 1e6:.0f}uH"

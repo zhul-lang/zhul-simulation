@@ -6,7 +6,6 @@
 pub mod canvas;
 pub mod find_panel;
 pub mod inspector;
-pub mod lib_menu_placeholder;
 pub mod library;
 pub mod menu_bar;
 pub mod overlays;

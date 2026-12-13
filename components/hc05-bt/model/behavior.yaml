@@ -1,0 +1,28 @@
+schema_version: "1.0"
+controls:
+  - id: "paired"
+    label: "蓝牙已连接"
+    kind: "toggle"
+    default: 1.0
+outputs:
+  state: "(high('vcc') && ctrl('paired') > 0.5) ? 3.3 : 0.0"
+  txd: "high('vcc') ? 3.3 : 0.0"
+surface:
+  - kind: "rect"
+    rect: [0.14, 0.16, 0.72, 0.68]
+    color: "#0c192c"
+    border: "#3b82f6"
+  - kind: "led"
+    cx: 0.78
+    cy: 0.28
+    r: 0.06
+    r_expr: "0.2"
+    g_expr: "0.55"
+    b_expr: "1.0"
+    on_expr: "high('vcc') && ctrl('paired') > 0.5"
+  - kind: "text"
+    x: 0.18
+    y: 0.42
+    size: 0.20
+    color: "#93c5fd"
+    text: "HC-05 BT"

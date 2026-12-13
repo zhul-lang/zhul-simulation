@@ -1,0 +1,28 @@
+schema_version: "1.0"
+controls:
+  - id: "link_up"
+    label: "网口链路 Up"
+    kind: "toggle"
+    default: 1.0
+outputs:
+  int: "(high('vcc') && ctrl('link_up') > 0.5) ? 3.3 : 0.0"
+  miso: "(high('vcc') && low('cs')) ? 3.3 : 0.0"
+surface:
+  - kind: "rect"
+    rect: [0.14, 0.16, 0.72, 0.68]
+    color: "#0b1724"
+    border: "#10b981"
+  - kind: "led"
+    cx: 0.78
+    cy: 0.28
+    r: 0.06
+    r_expr: "0.1"
+    g_expr: "0.95"
+    b_expr: "0.45"
+    on_expr: "high('vcc') && ctrl('link_up') > 0.5"
+  - kind: "text"
+    x: 0.18
+    y: 0.42
+    size: 0.20
+    color: "#6ee7b7"
+    text: "W5500 ETH"

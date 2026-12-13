@@ -1,0 +1,12 @@
+schema_version: "1.0"
+surface:
+  - kind: "rect"
+    rect: [0.22, 0.16, 0.56, 0.68]
+    color: "#111827"
+    border: "#64748b"
+  - kind: "text"
+    x: 0.28
+    y: 0.44
+    size: 0.18
+    color: "#cbd5e1"
+    text: "1x4"

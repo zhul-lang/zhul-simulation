@@ -349,13 +349,22 @@ impl Editor {
         cx.notify();
     }
 
-    /// 自动检测并加载与当前场景同名的 `.scenario.json`（若存在）。
+    /// 自动检测并加载与当前场景同名的 `.scenario.json`（兼容 `foo.zsch.scenario.json` 与 `foo.scenario.json`）。
     pub(crate) fn autoload_scenario_if_present(&mut self) {
-        let path = self.scene_path.with_extension("scenario.json");
-        if path.is_file() {
-            if let Ok(src) = std::fs::read_to_string(&path) {
-                if let Ok(steps) = serde_json::from_str::<Vec<ScenarioStep>>(&src) {
-                    self.scenario.steps = steps;
+        let primary = self.scene_path.with_extension("scenario.json");
+        let alt = self
+            .scene_path
+            .file_name()
+            .and_then(|s| s.to_str())
+            .and_then(|name| name.strip_suffix(".zsch.json"))
+            .map(|stem| self.scene_path.with_file_name(format!("{stem}.scenario.json")));
+        for path in std::iter::once(primary).chain(alt) {
+            if path.is_file() {
+                if let Ok(src) = std::fs::read_to_string(&path) {
+                    if let Ok(steps) = serde_json::from_str::<Vec<ScenarioStep>>(&src) {
+                        self.scenario.steps = steps;
+                        return;
+                    }
                 }
             }
         }

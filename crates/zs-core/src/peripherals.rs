@@ -32,11 +32,21 @@ use std::collections::BTreeMap;
 
 /// 已建模外设的地址区间（闭区间）。
 const RCC: (u32, u32) = (0x4002_1000, 0x4002_13FF);
+const RCC_F4: (u32, u32) = (0x4002_3800, 0x4002_3BFF);
+const RCC_H7: (u32, u32) = (0x5802_4400, 0x5802_47FF);
 const FLASH: (u32, u32) = (0x4002_2000, 0x4002_23FF);
 const GPIOA: (u32, u32) = (0x4001_0800, 0x4001_0BFF);
 const GPIOB: (u32, u32) = (0x4001_0C00, 0x4001_0FFF);
 const GPIOC: (u32, u32) = (0x4001_1000, 0x4001_13FF);
 const GPIOD: (u32, u32) = (0x4001_1400, 0x4001_17FF);
+/// STM32F4 (AHB1 `0x4002_0000`) / STM32H7 (AHB4 `0x5802_0000`) / STM32G0 (IOPORT `0x5000_0000`) 新式 GPIO（MODER/IDR/ODR/BSRR/BRR）。
+const GPIO_F4: (u32, u32) = (0x4002_0000, 0x4002_0FFF);
+const GPIO_H7: (u32, u32) = (0x5802_0000, 0x5802_0FFF);
+const GPIO_G0_BASES: [u32; 3] = [0x5000_0000, 0x5000_0400, 0x5000_0C00];
+/// RP2040 SIO 单周期 GPIO 寄存器窗口（`0xD000_0000..=0xD000_003F`）。
+const RP2040_SIO: (u32, u32) = (0xD000_0000, 0xD000_003F);
+/// nRF52840 P0 GPIO 寄存器窗口（`0x5000_0500..=0x5000_05FF`：OUT/OUTSET/OUTCLR/IN/DIR）。
+const NRF52_P0: (u32, u32) = (0x5000_0500, 0x5000_05FF);
 const SYSTICK: (u32, u32) = (0xE000_E010, 0xE000_E01F);
 /// 通用定时器（TIM2/TIM3/TIM4 寄存器映射相同，基址连续）。
 ///
@@ -1011,6 +1021,45 @@ impl PeripheralSet {
                 0x10 | 0x14 => 0,
                 _ => self.get(base + off),
             },
+            // STM32F4 / H7 / G0 GPIO：IDR=0x10, ODR=0x14, BSRR=0x18(只写), BRR=0x28(只写)
+            Device::GpioV2 => match off {
+                0x10 => {
+                    let port = port_of_base(base) as usize;
+                    let odr = self.get(base + 0x14);
+                    let mask = self.idr_external_mask[port.min(3)] as u32;
+                    (odr & !mask) | (self.idr_external[port.min(3)] as u32 & mask)
+                }
+                0x18 | 0x28 => 0,
+                _ => self.get(base + off),
+            },
+            // RP2040 SIO：GPIO_IN=0x04 反映外部输入与 GPIO_OUT(0x10)；SET/CLR/XOR 只写返回 0
+            Device::Rp2040Sio => match off {
+                0x04 => {
+                    let out = self.get(base + 0x10);
+                    let mask0 = self.idr_external_mask[0] as u32;
+                    let mask1 = (self.idr_external_mask[1] as u32) << 16;
+                    let ext0 = self.idr_external[0] as u32;
+                    let ext1 = (self.idr_external[1] as u32) << 16;
+                    let mask = mask0 | mask1;
+                    (out & !mask) | ((ext0 | ext1) & mask)
+                }
+                0x14 | 0x18 | 0x1C | 0x24 | 0x28 | 0x2C => 0,
+                _ => self.get(base + off),
+            },
+            // nRF52840 P0：IN=0x10 反映外部输入与 OUT(0x04)
+            Device::NrfGpio => match off {
+                0x10 => {
+                    let out = self.get(base + 0x04);
+                    let mask0 = self.idr_external_mask[0] as u32;
+                    let mask1 = (self.idr_external_mask[1] as u32) << 16;
+                    let ext0 = self.idr_external[0] as u32;
+                    let ext1 = (self.idr_external[1] as u32) << 16;
+                    let mask = mask0 | mask1;
+                    (out & !mask) | ((ext0 | ext1) & mask)
+                }
+                0x08 | 0x0C | 0x18 | 0x1C => 0,
+                _ => self.get(base + off),
+            },
             // SysTick：VAL 是当前计数值；CTRL 的 COUNTFLAG 反映真实到期，且**读后清零**。
             // ADC1：`SR.EOC` 恒置位（转换总是"已完成"）、`CR2.CAL` 自清（校准瞬时完成）、
             // `DR` 返回**脚本注入**的模拟量。这三条都是刻意的简化（见模块头的诚实边界），
@@ -1455,6 +1504,107 @@ impl PeripheralSet {
                     self.regs.insert(base + off, value);
                 }
             },
+            // STM32F4 / H7 / G0 GPIO：MODER=0x00, ODR=0x14, BSRR=0x18, BRR=0x28
+            Device::GpioV2 => match off {
+                0x18 => {
+                    let odr = self.get(base + 0x14);
+                    let set = value & 0xFFFF;
+                    let clear = (value >> 16) & 0xFFFF;
+                    let new = (odr & !clear) | set;
+                    self.regs.insert(base + 0x14, new);
+                    self.record_odr_change(base, odr, new);
+                }
+                0x28 => {
+                    let odr = self.get(base + 0x14);
+                    let new = odr & !(value & 0xFFFF);
+                    self.regs.insert(base + 0x14, new);
+                    self.record_odr_change(base, odr, new);
+                }
+                0x14 => {
+                    let odr = self.get(base + 0x14);
+                    let new = value & 0xFFFF;
+                    self.regs.insert(base + 0x14, new);
+                    self.record_odr_change(base, odr, new);
+                }
+                0x00 => {
+                    let old = self.get(base);
+                    self.regs.insert(base, value);
+                    let odr = self.get(base + 0x14);
+                    let port = port_of_base(base);
+                    for pin in 0..16u8 {
+                        let o = (old >> (pin * 2)) & 0x3;
+                        let n = (value >> (pin * 2)) & 0x3;
+                        let was_out = o == 1 || o == 2;
+                        let is_out = n == 1 || n == 2;
+                        if was_out != is_out {
+                            self.pin_modes.push(PinModeChange {
+                                port,
+                                pin,
+                                output: is_out,
+                                open_drain: false,
+                                high: (odr >> pin) & 1 == 1,
+                            });
+                        }
+                    }
+                }
+                _ => {
+                    self.regs.insert(base + off, value);
+                }
+            },
+            // RP2040 SIO GPIO：OUT(0x10) / SET(0x14) / CLR(0x18) / XOR(0x1C), OE(0x20..0x2C)
+            Device::Rp2040Sio => match off {
+                0x10 | 0x14 | 0x18 | 0x1C => {
+                    let old = self.get(base + 0x10);
+                    let new = match off {
+                        0x10 => value,
+                        0x14 => old | value,
+                        0x18 => old & !value,
+                        _ => old ^ value,
+                    };
+                    self.regs.insert(base + 0x10, new);
+                    self.record_odr_change(GPIOA.0, old & 0xFFFF, new & 0xFFFF);
+                    self.record_odr_change(GPIOB.0, (old >> 16) & 0xFFFF, (new >> 16) & 0xFFFF);
+                }
+                0x20 | 0x24 | 0x28 | 0x2C => {
+                    let old = self.get(base + 0x20);
+                    let new = match off {
+                        0x20 => value,
+                        0x24 => old | value,
+                        0x28 => old & !value,
+                        _ => old ^ value,
+                    };
+                    self.regs.insert(base + 0x20, new);
+                }
+                _ => {
+                    self.regs.insert(base + off, value);
+                }
+            },
+            // nRF52840 P0 GPIO：OUT(0x04) / OUTSET(0x08) / OUTCLR(0x0C), DIR(0x14..0x1C)
+            Device::NrfGpio => match off {
+                0x04 | 0x08 | 0x0C => {
+                    let old = self.get(base + 0x04);
+                    let new = match off {
+                        0x04 => value,
+                        0x08 => old | value,
+                        _ => old & !value,
+                    };
+                    self.regs.insert(base + 0x04, new);
+                    self.record_odr_change(GPIOA.0, old & 0xFFFF, new & 0xFFFF);
+                    self.record_odr_change(GPIOB.0, (old >> 16) & 0xFFFF, (new >> 16) & 0xFFFF);
+                }
+                0x14 | 0x18 | 0x1C => {
+                    let old = self.get(base + 0x14);
+                    let new = match off {
+                        0x14 => value,
+                        0x18 => old | value,
+                        _ => old & !value,
+                    };
+                    self.regs.insert(base + 0x14, new);
+                }
+                _ => {
+                    self.regs.insert(base + off, value);
+                }
+            },
             // SysTick：写 VAL 清零；写 LOAD 只改重装值（不动当前值）；写 CTRL 清 COUNTFLAG。
             // `CCRx` 的写入被记成 PWM 占空比事件，便于测试断言。
             // NVIC：`ISER`/`ISPR` 写 1 置位、`ICER`/`ICPR` 写 1 清零；
@@ -1551,6 +1701,9 @@ enum Device {
     Rcc,
     Flash,
     Gpio,
+    GpioV2,
+    Rp2040Sio,
+    NrfGpio,
     SysTick,
     Tim,
     Scb,
@@ -1602,7 +1755,13 @@ fn port_of_base(base: u32) -> Port {
         b if b == GPIOA.0 => 0,
         b if b == GPIOB.0 => 1,
         b if b == GPIOC.0 => 2,
-        _ => 3,
+        b if b == GPIOD.0 => 3,
+        b if b >= GPIO_F4.0 && b <= GPIO_F4.1 => ((b - GPIO_F4.0) / 0x400) as Port,
+        b if b >= GPIO_H7.0 && b <= GPIO_H7.1 => ((b - GPIO_H7.0) / 0x400) as Port,
+        0x5000_0000 => 0,
+        0x5000_0400 => 1,
+        0x5000_0C00 => 3,
+        _ => 0,
     }
 }
 
@@ -1612,6 +1771,12 @@ fn device_of(addr: u32) -> Option<(Device, u32)> {
     if in_range(RCC) {
         return Some((Device::Rcc, RCC.0));
     }
+    if in_range(RCC_F4) {
+        return Some((Device::Rcc, RCC_F4.0));
+    }
+    if in_range(RCC_H7) {
+        return Some((Device::Rcc, RCC_H7.0));
+    }
     if in_range(FLASH) {
         return Some((Device::Flash, FLASH.0));
     }
@@ -1619,6 +1784,25 @@ fn device_of(addr: u32) -> Option<(Device, u32)> {
         if addr >= base && addr <= base + 0x3FF {
             return Some((Device::Gpio, base));
         }
+    }
+    if in_range(GPIO_F4) {
+        let base = GPIO_F4.0 + ((addr - GPIO_F4.0) / 0x400) * 0x400;
+        return Some((Device::GpioV2, base));
+    }
+    if in_range(GPIO_H7) {
+        let base = GPIO_H7.0 + ((addr - GPIO_H7.0) / 0x400) * 0x400;
+        return Some((Device::GpioV2, base));
+    }
+    for base in GPIO_G0_BASES {
+        if addr >= base && addr <= base + 0x3F {
+            return Some((Device::GpioV2, base));
+        }
+    }
+    if in_range(NRF52_P0) {
+        return Some((Device::NrfGpio, NRF52_P0.0));
+    }
+    if in_range(RP2040_SIO) {
+        return Some((Device::Rp2040Sio, RP2040_SIO.0));
     }
     if in_range(SYSTICK) {
         return Some((Device::SysTick, SYSTICK.0));
@@ -2173,5 +2357,33 @@ mod gpio_mode_tests {
         assert_eq!(per.read(dr), Some(b'D' as u32));
         assert_eq!(per.read(dr), Some(b'E' as u32));
         assert_eq!(per.read(sr).unwrap() & (1 << 5), 0);
+    }
+
+    #[test]
+    fn stm32f4_h7_g0_rp2040_and_nrf52_gpio_registers_work() {
+        let mut per = PeripheralSet::stm32f103c8t6();
+        // STM32F4 GPIOB BSRR (0x4002_0418) -> ODR (0x4002_0414) & IDR (0x4002_0410)
+        per.write(0x4002_0418, 1 << 7).unwrap();
+        assert_eq!(per.read(0x4002_0414), Some(1 << 7));
+        assert_eq!(per.read(0x4002_0410), Some(1 << 7));
+        // STM32H7 GPIOA BSRR (0x5802_0018)
+        per.write(0x5802_0018, 1 << 3).unwrap();
+        assert_eq!(per.read(0x5802_0014), Some(1 << 3));
+        // STM32G0 GPIOA BSRR (0x5000_0018) + BRR (0x5000_0028)
+        per.write(0x5000_0018, 1 << 5).unwrap();
+        assert_eq!(per.read(0x5000_0014), Some(1 << 5));
+        per.write(0x5000_0028, 1 << 5).unwrap();
+        assert_eq!(per.read(0x5000_0014), Some(0));
+        // RP2040 SIO GPIO_OUT_SET / XOR / CLR
+        per.write(0xD000_0014, 1 << 25).unwrap(); // GP25 LED on Pico
+        assert_eq!(per.read(0xD000_0004), Some(1 << 25));
+        per.write(0xD000_001C, 1 << 25).unwrap();
+        assert_eq!(per.read(0xD000_0004), Some(0));
+        // nRF52840 P0 OUTSET / OUTCLR
+        per.write(0x5000_0508, 1 << 13).unwrap();
+        assert_eq!(per.read(0x5000_0510), Some(1 << 13));
+        per.write(0x5000_050C, 1 << 13).unwrap();
+        assert_eq!(per.read(0x5000_0510), Some(0));
+        assert!(per.transitions.len() >= 6);
     }
 }

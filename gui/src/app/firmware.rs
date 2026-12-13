@@ -363,7 +363,9 @@ impl Editor {
         let pin_net_bg = pin_net.clone();
         let live: Arc<Mutex<LiveStream>> = Arc::new(Mutex::new(LiveStream::default()));
         let live_bg = live.clone();
-        let scene_bg = self.scene.clone();
+        let scene_base = self.scene_path.parent().unwrap_or_else(|| std::path::Path::new("."));
+        let scene_bg = crate::model::sheet::flatten_hierarchy(&self.scene, scene_base)
+            .unwrap_or_else(|_| self.scene.clone());
         let lib_bg = self.lib.clone();
         let zs_bin_solve = zs_bin.clone();
         let init_snap_bg = init_snap;

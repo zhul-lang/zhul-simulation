@@ -1,0 +1,14 @@
+schema_version: "1.0"
+outputs:
+  x2: "pin('x1')"
+surface:
+  - kind: "rect"
+    rect: [0.18, 0.26, 0.64, 0.48]
+    color: "#0f172a"
+    border: "#94a3b8"
+  - kind: "text"
+    x: 0.22
+    y: 0.44
+    size: 0.20
+    color: "#e2e8f0"
+    text: "{param('frequency_mhz'):.0f}MHz"

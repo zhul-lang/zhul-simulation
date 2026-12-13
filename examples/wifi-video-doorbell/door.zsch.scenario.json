@@ -1,0 +1,51 @@
+[
+  {
+    "t_ms": 200,
+    "action": {
+      "kind": "set_control",
+      "el_id": "SW1",
+      "ctrl_id": "pressed",
+      "value": 1.0
+    }
+  },
+  {
+    "t_ms": 700,
+    "action": {
+      "kind": "set_control",
+      "el_id": "SW1",
+      "ctrl_id": "pressed",
+      "value": 0.0
+    }
+  },
+  {
+    "t_ms": 1200,
+    "action": {
+      "kind": "keypad_press",
+      "row": 0,
+      "col": 0
+    }
+  },
+  {
+    "t_ms": 1500,
+    "action": {
+      "kind": "keypad_press",
+      "row": 0,
+      "col": 1
+    }
+  },
+  {
+    "t_ms": 2000,
+    "action": {
+      "kind": "rfid_card",
+      "card_idx": 0
+    }
+  },
+  {
+    "t_ms": 2600,
+    "action": {
+      "kind": "uart_send",
+      "el_id": "UART1",
+      "cmd": "status"
+    }
+  }
+]

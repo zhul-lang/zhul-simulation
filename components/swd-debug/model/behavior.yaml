@@ -1,0 +1,20 @@
+schema_version: "1.0"
+surface:
+  - kind: "rect"
+    rect: [0.18, 0.18, 0.64, 0.64]
+    color: "#0f172a"
+    border: "#38bdf8"
+  - kind: "led"
+    cx: 0.74
+    cy: 0.30
+    r: 0.06
+    r_expr: "0.2"
+    g_expr: "0.9"
+    b_expr: "0.5"
+    on_expr: "high('vcc')"
+  - kind: "text"
+    x: 0.22
+    y: 0.46
+    size: 0.18
+    color: "#7dd3fc"
+    text: "SWD"

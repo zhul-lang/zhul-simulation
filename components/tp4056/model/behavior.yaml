@@ -1,0 +1,43 @@
+schema_version: "1.0"
+controls:
+  - id: "full"
+    label: "充满模拟"
+    kind: "toggle"
+    default: 0.0
+outputs:
+  bat: "pin('vcc') >= 4.2 ? (ctrl('full') > 0.5 ? 4.20 : 3.85) : 3.70"
+  chrg: "(pin('vcc') >= 4.2 && ctrl('full') <= 0.5) ? 0.0 : 3.3"
+  stdby: "(pin('vcc') >= 4.2 && ctrl('full') > 0.5) ? 0.0 : 3.3"
+surface:
+  - kind: "rect"
+    rect: [0.14, 0.16, 0.72, 0.68]
+    color: "#0b1017"
+    border: "#334155"
+  - kind: "led"
+    cx: 0.76
+    cy: 0.28
+    r: 0.06
+    r_expr: "1.0"
+    g_expr: "0.2"
+    b_expr: "0.2"
+    on_expr: "pin('vcc') >= 4.2 && ctrl('full') <= 0.5"
+  - kind: "led"
+    cx: 0.76
+    cy: 0.46
+    r: 0.06
+    r_expr: "0.1"
+    g_expr: "0.95"
+    b_expr: "0.4"
+    on_expr: "pin('vcc') >= 4.2 && ctrl('full') > 0.5"
+  - kind: "text"
+    x: 0.18
+    y: 0.36
+    size: 0.20
+    color: "#38bdf8"
+    text: "BAT {pin('bat'):.2f}V"
+  - kind: "text"
+    x: 0.18
+    y: 0.62
+    size: 0.16
+    color: "#94a3b8"
+    text: "{param('charge_ma'):.0f}mA"

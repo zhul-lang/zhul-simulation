@@ -1,0 +1,29 @@
+schema_version: "1.0"
+controls:
+  - id: "rx_irq"
+    label: "LoRa 接收中断"
+    kind: "toggle"
+    default: 0.0
+outputs:
+  dio0: "(high('vcc') && ctrl('rx_irq') > 0.5) ? 3.3 : 0.0"
+  dio1: "0.0"
+  miso: "(high('vcc') && low('nss')) ? 3.3 : 0.0"
+surface:
+  - kind: "rect"
+    rect: [0.14, 0.16, 0.72, 0.68]
+    color: "#0b1420"
+    border: "#06b6d4"
+  - kind: "led"
+    cx: 0.78
+    cy: 0.28
+    r: 0.06
+    r_expr: "0.1"
+    g_expr: "0.9"
+    b_expr: "1.0"
+    on_expr: "high('vcc') && ctrl('rx_irq') > 0.5"
+  - kind: "text"
+    x: 0.18
+    y: 0.40
+    size: 0.18
+    color: "#67e8f9"
+    text: "LoRa {param('freq_mhz'):.0f}M"

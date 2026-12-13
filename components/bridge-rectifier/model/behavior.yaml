@@ -1,0 +1,15 @@
+schema_version: "1.0"
+outputs:
+  pos: "max(0.0, abs(pin('ac1') - pin('ac2')) - 1.4)"
+  neg: "0.0"
+surface:
+  - kind: "rect"
+    rect: [0.16, 0.24, 0.68, 0.52]
+    color: "#0b1017"
+    border: "#334155"
+  - kind: "text"
+    x: 0.20
+    y: 0.42
+    size: 0.20
+    color: "#f59e0b"
+    text: "{pin('pos'):.1f}V DC"

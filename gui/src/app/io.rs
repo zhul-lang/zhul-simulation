@@ -306,11 +306,13 @@ impl Editor {
         });
     }
 
-    /// 导出为 SPICE 网表（`.cir`，系统「另存为」对话框）。
+    /// 导出为 SPICE 网表（`.cir`，系统「另存为」对话框；若含子图自动展平）。
     pub(crate) fn export_spice(&mut self, cx: &mut Context<Self>) {
         let default_out = self.export_path_with_suffix(".cir");
         self.prompt_export_path(default_out, cx, |ed, out, cx| {
-            let text = crate::model::eda_export::export_spice_netlist(&ed.scene, &ed.lib);
+            let base = ed.scene_path.parent().unwrap_or_else(|| std::path::Path::new("."));
+            let scene = crate::model::sheet::flatten_hierarchy(&ed.scene, base).unwrap_or_else(|_| ed.scene.clone());
+            let text = crate::model::eda_export::export_spice_netlist(&scene, &ed.lib);
             match std::fs::write(&out, text) {
                 Ok(()) => {
                     ed.status = format!("已导出 SPICE {}", out.display());
@@ -322,11 +324,13 @@ impl Editor {
         });
     }
 
-    /// 导出为 BOM 物料清单（`.bom.csv`，系统「另存为」对话框）。
+    /// 导出为 BOM 物料清单（`.bom.csv`，系统「另存为」对话框；若含子图自动展平）。
     pub(crate) fn export_bom(&mut self, cx: &mut Context<Self>) {
         let default_out = self.export_path_with_suffix(".bom.csv");
         self.prompt_export_path(default_out, cx, |ed, out, cx| {
-            let text = crate::model::eda_export::export_bom_csv(&ed.scene, &ed.lib);
+            let base = ed.scene_path.parent().unwrap_or_else(|| std::path::Path::new("."));
+            let scene = crate::model::sheet::flatten_hierarchy(&ed.scene, base).unwrap_or_else(|_| ed.scene.clone());
+            let text = crate::model::eda_export::export_bom_csv(&scene, &ed.lib);
             match std::fs::write(&out, text) {
                 Ok(()) => {
                     ed.status = format!("已导出 BOM {}", out.display());
