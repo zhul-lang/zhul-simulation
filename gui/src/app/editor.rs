@@ -218,6 +218,8 @@ pub(crate) enum EditField {
     TextY(usize),
     NetName(String),
     WifiUrl,
+    ElemFootprint(usize),
+    ElemLcsc(usize),
 }
 
 impl gpui_kit::EventEmitter<EditorEvent> for Editor {}

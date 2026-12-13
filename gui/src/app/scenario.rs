@@ -323,6 +323,32 @@ impl Editor {
         .detach();
     }
 
+    /// 将已录制的仿真剧本保存为 `<scene>.scenario.json`（便于分享或 CI 回归）。
+    pub(crate) fn save_scenario_json(&mut self, cx: &mut Context<Self>) {
+        if self.scenario.steps.is_empty() {
+            self.show_toast(self.t("暂无可回放的仿真剧本"), t::WARN(), cx);
+            return;
+        }
+        let path = self.scene_path.with_extension("scenario.json");
+        match serde_json::to_string_pretty(&self.scenario.steps) {
+            Ok(json) => {
+                if let Err(e) = std::fs::write(&path, format!("{json}\n")) {
+                    let msg = format!("{}: {e}", self.t("保存剧本失败"));
+                    self.show_toast(msg, t::POWER(), cx);
+                } else {
+                    let msg = format!("{} {}", self.t("已保存仿真剧本"), path.file_name().and_then(|s| s.to_str()).unwrap_or("scenario.json"));
+                    self.status = msg.clone();
+                    self.show_toast(msg, t::OK(), cx);
+                }
+            }
+            Err(e) => {
+                let msg = format!("{}: {e}", self.t("序列化剧本失败"));
+                self.show_toast(msg, t::POWER(), cx);
+            }
+        }
+        cx.notify();
+    }
+
     pub(crate) fn apply_scenario_action(&mut self, action: &ScenarioAction, cx: &mut Context<Self>) {
         match action {
             ScenarioAction::SetControl { el_id, ctrl_id, value } => {

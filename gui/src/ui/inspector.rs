@@ -777,10 +777,20 @@ impl Editor {
                                                     .gap_1()
                                                     .child(self.action_button("-", None, cx, move |this, cx| {
                                                         this.runtime.set_control(&eid, &cid, v_dn);
+                                                        this.record_scenario_action(crate::app::scenario::ScenarioAction::SetControl {
+                                                            el_id: eid.clone(),
+                                                            ctrl_id: cid.clone(),
+                                                            value: v_dn,
+                                                        });
                                                         cx.notify();
                                                     }))
                                                     .child(self.action_button("+", None, cx, move |this, cx| {
                                                         this.runtime.set_control(&eid2, &cid2, v_up);
+                                                        this.record_scenario_action(crate::app::scenario::ScenarioAction::SetControl {
+                                                            el_id: eid2.clone(),
+                                                            ctrl_id: cid2.clone(),
+                                                            value: v_up,
+                                                        });
                                                         cx.notify();
                                                     })),
                                             ),
@@ -808,6 +818,83 @@ impl Editor {
                         }
                         body = body.child(div().h(px(1.0)).bg(rgb(t::LINE())).my_1()).child(rt_box);
                     }
+                }
+                // PCB 封装与立创料号（BOM / KiCad / 立创贴片衔接）
+                {
+                    let fp_init = self.scene.elements[idx].footprint.clone().unwrap_or_default();
+                    let lcsc_init = self.scene.elements[idx].lcsc.clone().unwrap_or_default();
+                    let fp_editing = self.editing_field == Some(crate::app::editor::EditField::ElemFootprint(idx));
+                    let lcsc_editing = self.editing_field == Some(crate::app::editor::EditField::ElemLcsc(idx));
+                    let fp_disp = if fp_editing {
+                        self.edit_display()
+                    } else if fp_init.is_empty() {
+                        "—".into()
+                    } else {
+                        fp_init.clone()
+                    };
+                    let lcsc_disp = if lcsc_editing {
+                        self.edit_display()
+                    } else if lcsc_init.is_empty() {
+                        "—".into()
+                    } else {
+                        lcsc_init.clone()
+                    };
+                    let fp_init_c = fp_init.clone();
+                    let lcsc_init_c = lcsc_init.clone();
+                    body = body
+                        .child(div().h(px(1.0)).bg(rgb(t::LINE())).my_1())
+                        .child(
+                            div()
+                                .flex()
+                                .items_center()
+                                .justify_between()
+                                .gap_2()
+                                .child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT2())).child(self.t("封装")))
+                                .child(
+                                    div()
+                                        .w(px(120.0))
+                                        .px_2()
+                                        .py(px(2.0))
+                                        .rounded(px(t::R_SM))
+                                        .bg(rgb(t::BG0()))
+                                        .border_1()
+                                        .border_color(rgb(if fp_editing { t::ACCENT() } else { t::LINE() }))
+                                        .text_size(px(t::fs(t::FS_XS)))
+                                        .text_color(rgb(if fp_init.is_empty() && !fp_editing { t::TEXT3() } else { t::TEXT() }))
+                                        .cursor(gpui_kit::CursorStyle::IBeam)
+                                        .on_mouse_down(MouseButton::Left, cx.listener(move |this, _ev: &MouseDownEvent, window, cx| {
+                                            cx.stop_propagation();
+                                            this.begin_field_edit(crate::app::editor::EditField::ElemFootprint(idx), fp_init_c.clone(), window, cx);
+                                        }))
+                                        .child(fp_disp),
+                                ),
+                        )
+                        .child(
+                            div()
+                                .flex()
+                                .items_center()
+                                .justify_between()
+                                .gap_2()
+                                .child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT2())).child(self.t("料号 (LCSC)")))
+                                .child(
+                                    div()
+                                        .w(px(120.0))
+                                        .px_2()
+                                        .py(px(2.0))
+                                        .rounded(px(t::R_SM))
+                                        .bg(rgb(t::BG0()))
+                                        .border_1()
+                                        .border_color(rgb(if lcsc_editing { t::ACCENT() } else { t::LINE() }))
+                                        .text_size(px(t::fs(t::FS_XS)))
+                                        .text_color(rgb(if lcsc_init.is_empty() && !lcsc_editing { t::TEXT3() } else { t::TEXT() }))
+                                        .cursor(gpui_kit::CursorStyle::IBeam)
+                                        .on_mouse_down(MouseButton::Left, cx.listener(move |this, _ev: &MouseDownEvent, window, cx| {
+                                            cx.stop_propagation();
+                                            this.begin_field_edit(crate::app::editor::EditField::ElemLcsc(idx), lcsc_init_c.clone(), window, cx);
+                                        }))
+                                        .child(lcsc_disp),
+                                ),
+                        );
                 }
                 body = body
                     .child(div().h(px(1.0)).bg(rgb(t::LINE())).my_1())

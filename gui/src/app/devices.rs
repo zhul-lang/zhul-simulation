@@ -683,6 +683,10 @@ impl Editor {
         if trimmed.is_empty() {
             return;
         }
+        self.record_scenario_action(crate::app::scenario::ScenarioAction::UartSend {
+            el_id: el_id.to_string(),
+            cmd: trimmed.to_string(),
+        });
         let bytes = if cmd.ends_with('\n') {
             cmd.as_bytes().to_vec()
         } else {

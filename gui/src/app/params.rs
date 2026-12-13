@@ -414,6 +414,30 @@ impl Editor {
                 cx.notify();
                 return;
             }
+            crate::app::editor::EditField::ElemFootprint(idx) => {
+                if idx < self.scene.elements.len() {
+                    let before = self.scene.clone();
+                    let t = raw.trim().to_string();
+                    self.scene.elements[idx].footprint = if t.is_empty() { None } else { Some(t) };
+                    self.push_undo(UndoCmd::SceneSnapshot { before: Box::new(before), after: Box::new(self.scene.clone()) });
+                    self.dirty = true;
+                    cx.emit(crate::app::events::EditorEvent::SceneEdited);
+                }
+                cx.notify();
+                return;
+            }
+            crate::app::editor::EditField::ElemLcsc(idx) => {
+                if idx < self.scene.elements.len() {
+                    let before = self.scene.clone();
+                    let t = raw.trim().to_string();
+                    self.scene.elements[idx].lcsc = if t.is_empty() { None } else { Some(t) };
+                    self.push_undo(UndoCmd::SceneSnapshot { before: Box::new(before), after: Box::new(self.scene.clone()) });
+                    self.dirty = true;
+                    cx.emit(crate::app::events::EditorEvent::SceneEdited);
+                }
+                cx.notify();
+                return;
+            }
             _ => {}
         }
         let Some(val) = parse_engineering_value(&raw) else {
@@ -458,7 +482,9 @@ impl Editor {
             | crate::app::editor::EditField::TextX(_)
             | crate::app::editor::EditField::TextY(_)
             | crate::app::editor::EditField::NetName(_)
-            | crate::app::editor::EditField::WifiUrl => unreachable!(),
+            | crate::app::editor::EditField::WifiUrl
+            | crate::app::editor::EditField::ElemFootprint(_)
+            | crate::app::editor::EditField::ElemLcsc(_) => unreachable!(),
         }
         cx.notify();
     }

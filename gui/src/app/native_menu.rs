@@ -56,6 +56,12 @@ actions!(schematic, [
     LangFr,
     LangEs,
     ParentSheet,
+    ModeSchematic,
+    ModeSimulation,
+    AnnotateSchematic,
+    ToggleNoConnect,
+    ToggleTitleBlock,
+    ToggleNetFocus,
     QuitApp,
     About,
 ]);
@@ -211,6 +217,16 @@ pub fn install(cx: &mut App) {
         with_editor(cx, |ed, cx| ed.set_lang(crate::app::settings::Lang::Es, cx))
     });
     cx.on_action(|_: &ParentSheet, cx: &mut App| with_editor(cx, |ed, cx| ed.back_to_parent(cx)));
+    cx.on_action(|_: &ModeSchematic, cx: &mut App| {
+        with_editor(cx, |ed, cx| ed.set_view_mode(crate::app::editor::WorkspaceMode::Schematic, cx))
+    });
+    cx.on_action(|_: &ModeSimulation, cx: &mut App| {
+        with_editor(cx, |ed, cx| ed.set_view_mode(crate::app::editor::WorkspaceMode::Simulation, cx))
+    });
+    cx.on_action(|_: &AnnotateSchematic, cx: &mut App| with_editor(cx, |ed, cx| ed.annotate_schematic(cx)));
+    cx.on_action(|_: &ToggleNoConnect, cx: &mut App| with_editor(cx, |ed, cx| ed.toggle_no_connect_at_cursor(cx)));
+    cx.on_action(|_: &ToggleTitleBlock, cx: &mut App| with_editor(cx, |ed, cx| ed.toggle_title_block(cx)));
+    cx.on_action(|_: &ToggleNetFocus, cx: &mut App| with_editor(cx, |ed, cx| ed.toggle_net_focus(cx)));
     cx.on_action(|_: &About, cx: &mut App| with_editor(cx, |ed, cx| {
         ed.status = "zhul-simulation · GPUI 原理图编辑器 · ZSCH/1".into();
         cx.notify();
@@ -276,15 +292,22 @@ pub fn install(cx: &mut App) {
             MenuItem::action(t("旋转 90°"), RotateSelection),
             MenuItem::separator(),
             MenuItem::action(t("自动布线（A*）"), AutoRouteAll),
+            MenuItem::action(t("自动重编号"), AnnotateSchematic),
+            MenuItem::action(t("不连接标记 ×"), ToggleNoConnect),
             MenuItem::separator(),
             MenuItem::action(t("返回上级图纸"), ParentSheet),
         ]),
         Menu::new(t("视图")).items([
+            MenuItem::action(t("原理图"), ModeSchematic),
+            MenuItem::action(t("仿真"), ModeSimulation),
+            MenuItem::separator(),
             MenuItem::action(t("适合窗口"), FitView),
             MenuItem::action(t("放大"), ZoomIn),
             MenuItem::action(t("缩小"), ZoomOut),
             MenuItem::separator(),
             MenuItem::action(t("显示网格"), ToggleGrid),
+            MenuItem::action(t("工程图框"), ToggleTitleBlock),
+            MenuItem::action(t("整网高亮查线"), ToggleNetFocus),
             MenuItem::action(t("器件库"), ToggleLibrary),
             MenuItem::action(t("属性栏"), ToggleInspector),
             MenuItem::action(t("波形面板"), ToggleWaves),

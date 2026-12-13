@@ -803,6 +803,11 @@ impl Editor {
                                             MouseButton::Left,
                                             cx.listener(move |this, _ev: &MouseDownEvent, _w, cx| {
                                                 this.runtime.set_control(&el_id, &cid, next_v);
+                                                this.record_scenario_action(crate::app::scenario::ScenarioAction::SetControl {
+                                                    el_id: el_id.clone(),
+                                                    ctrl_id: cid.clone(),
+                                                    value: next_v,
+                                                });
                                                 cx.stop_propagation();
                                                 cx.notify();
                                             }),
