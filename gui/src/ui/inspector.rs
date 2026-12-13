@@ -1338,6 +1338,60 @@ impl Editor {
                                 }),
                             );
                     }
+                    let can_nc = at
+                        .as_deref()
+                        .map(|s| s.contains('.') && (issue.msg.contains("悬空") || issue.msg.contains("floating") || issue.msg.contains("unconnected")))
+                        .unwrap_or(false);
+                    let nc_pin = if can_nc { at.clone() } else { None };
+                    let mut actions = div().flex().items_center().gap_1();
+                    if let Some(pin_ref) = nc_pin {
+                        actions = actions.child(
+                            div()
+                                .px_1()
+                                .rounded(px(t::R_SM))
+                                .text_size(px(t::fs(t::FS_XS)))
+                                .text_color(rgb(t::WARN()))
+                                .cursor_pointer()
+                                .hover(|s| s.bg(rgb(t::BG3())).text_color(rgb(t::TEXT())))
+                                .on_mouse_down(
+                                    MouseButton::Left,
+                                    cx.listener(move |this, _ev: &MouseDownEvent, _w, cx| {
+                                        cx.stop_propagation();
+                                        let before = this.scene.clone();
+                                        this.scene.no_connects.insert(pin_ref.clone());
+                                        this.push_undo(UndoCmd::SceneSnapshot {
+                                            before: Box::new(before),
+                                            after: Box::new(this.scene.clone()),
+                                        });
+                                        this.dirty = true;
+                                        let msg = format!("{} {pin_ref}", this.t("已标记不连接 ×"));
+                                        this.status = msg.clone();
+                                        this.show_toast(msg, t::ACCENT(), cx);
+                                        cx.emit(crate::app::events::EditorEvent::SceneEdited);
+                                        cx.notify();
+                                    }),
+                                )
+                                .child(self.t("标 ×")),
+                        );
+                    }
+                    actions = actions.child(
+                        div()
+                            .px_1()
+                            .rounded(px(t::R_SM))
+                            .text_size(px(t::fs(t::FS_XS)))
+                            .text_color(rgb(t::TEXT3()))
+                            .cursor_pointer()
+                            .hover(|s| s.bg(rgb(t::BG3())).text_color(rgb(t::TEXT())))
+                            .on_mouse_down(
+                                MouseButton::Left,
+                                cx.listener(move |this, _ev: &MouseDownEvent, _w, cx| {
+                                    cx.stop_propagation();
+                                    this.erc_ignored.insert(issue_key.clone());
+                                    cx.notify();
+                                }),
+                            )
+                            .child(self.t("忽略")),
+                    );
                     let row = div()
                         .flex()
                         .items_center()
@@ -1346,24 +1400,7 @@ impl Editor {
                         .px_1()
                         .rounded(px(t::R_SM))
                         .child(left)
-                        .child(
-                            div()
-                                .px_1()
-                                .rounded(px(t::R_SM))
-                                .text_size(px(t::fs(t::FS_XS)))
-                                .text_color(rgb(t::TEXT3()))
-                                .cursor_pointer()
-                                .hover(|s| s.bg(rgb(t::BG3())).text_color(rgb(t::TEXT())))
-                                .on_mouse_down(
-                                    MouseButton::Left,
-                                    cx.listener(move |this, _ev: &MouseDownEvent, _w, cx| {
-                                        cx.stop_propagation();
-                                        this.erc_ignored.insert(issue_key.clone());
-                                        cx.notify();
-                                    }),
-                                )
-                                .child(self.t("忽略")),
-                        );
+                        .child(actions);
                     erc_col = erc_col.child(row);
                 }
                 if issues.is_empty() {
@@ -1431,6 +1468,67 @@ impl Editor {
                 }
                 body = body
                     .child(div().text_size(px(t::fs(t::FS_SM))).text_color(rgb(t::TEXT3())).child(if n > 1 { format!("{} {n}", self.t("已选中")) } else { self.t("未选中元件") }))
+                    .when(n > 1, |d| {
+                        use crate::app::align::{Align, Distribute};
+                        let align_btn = |lbl: String, a: Align| {
+                            div()
+                                .px(px(6.0))
+                                .py(px(2.0))
+                                .rounded(px(t::R_SM))
+                                .bg(rgb(t::BG0()))
+                                .border_1()
+                                .border_color(rgb(t::LINE()))
+                                .text_size(px(t::fs(t::FS_XS)))
+                                .text_color(rgb(t::TEXT2()))
+                                .cursor_pointer()
+                                .hover(|s| s.bg(rgb(t::BG3())).text_color(rgb(t::TEXT())))
+                                .on_mouse_down(
+                                    MouseButton::Left,
+                                    cx.listener(move |this, _ev: &MouseDownEvent, _w, cx| {
+                                        cx.stop_propagation();
+                                        this.align_selected(a, cx);
+                                    }),
+                                )
+                                .child(lbl)
+                        };
+                        let dist_btn = |lbl: String, dist: Distribute| {
+                            div()
+                                .px(px(6.0))
+                                .py(px(2.0))
+                                .rounded(px(t::R_SM))
+                                .bg(rgb(t::BG0()))
+                                .border_1()
+                                .border_color(rgb(t::LINE()))
+                                .text_size(px(t::fs(t::FS_XS)))
+                                .text_color(rgb(t::TEXT2()))
+                                .cursor_pointer()
+                                .hover(|s| s.bg(rgb(t::BG3())).text_color(rgb(t::TEXT())))
+                                .on_mouse_down(
+                                    MouseButton::Left,
+                                    cx.listener(move |this, _ev: &MouseDownEvent, _w, cx| {
+                                        cx.stop_propagation();
+                                        this.distribute_selected(dist, cx);
+                                    }),
+                                )
+                                .child(lbl)
+                        };
+                        d.child(
+                            div()
+                                .flex()
+                                .flex_wrap()
+                                .gap_1()
+                                .child(align_btn(self.t("左对齐"), Align::Left))
+                                .child(align_btn(self.t("水平居中"), Align::CenterX))
+                                .child(align_btn(self.t("右对齐"), Align::Right))
+                                .child(align_btn(self.t("顶对齐"), Align::Top))
+                                .child(align_btn(self.t("垂直居中"), Align::CenterY))
+                                .child(align_btn(self.t("底对齐"), Align::Bottom))
+                                .when(n >= 3, |row| {
+                                    row.child(dist_btn(self.t("水平等距"), Distribute::Horizontal))
+                                        .child(dist_btn(self.t("垂直等距"), Distribute::Vertical))
+                                }),
+                        )
+                    })
                     .child(div().h(px(1.0)).bg(rgb(t::LINE())).my_1())
                     .child(self.kv(&self.t("元件"), &format!("{}", self.scene.elements.len())))
                     .child(self.kv(&self.t("网"), &format!("{}", self.scene.nets.len())))

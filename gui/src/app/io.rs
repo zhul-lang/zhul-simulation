@@ -342,6 +342,31 @@ impl Editor {
         });
     }
 
+    /// 导出探针波形为 CSV（`.wave.csv`，系统「另存为」对话框）。
+    pub(crate) fn export_waves_csv(&mut self, cx: &mut Context<Self>) {
+        let series = self.probe_series();
+        if series.is_empty() {
+            self.status = self.t("还没有探针：右键网络 → 添加仿真探针");
+            cx.notify();
+            return;
+        }
+        let times: Vec<f64> = self.trace.samples.iter().map(|s| s.t_us as f64).collect();
+        let csv = crate::app::wave_export::render_csv(&times, &series);
+        let default_out = self.export_path_with_suffix(".wave.csv");
+        self.prompt_export_path(default_out, cx, move |ed, out, cx| {
+            match std::fs::write(&out, &csv) {
+                Ok(()) => {
+                    let msg = format!("{} {}", ed.t("已导出波形 CSV"), out.display());
+                    ed.status = msg.clone();
+                    ed.show_toast(msg, t::OK(), cx);
+                    cx.emit(EditorEvent::Exported(out.display().to_string()));
+                }
+                Err(e) => ed.status = format!("写 {} 失败：{e}", out.display()),
+            }
+            cx.notify();
+        });
+    }
+
     /// 导出探针波形为自包含 HTML（内嵌 ECharts，系统「另存为」对话框）。
     pub(crate) fn export_waves_html(&mut self, cx: &mut Context<Self>) {
         let series = self.probe_series();

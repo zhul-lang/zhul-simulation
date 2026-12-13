@@ -212,6 +212,32 @@ impl Editor {
                         ed.wave_view = if (n.1 - end).abs() < 1.0 { None } else { Some(n) };
                     }))
                     .child(self.wave_btn("fit", self.t("适合"), cx, |ed| ed.wave_view = None))
+                    .child(
+                        div()
+                            .id("wave-btn-export-csv")
+                            .role(Role::Button)
+                            .aria_label(self.t("导出 CSV"))
+                            .px_2()
+                            .h(px(20.0))
+                            .rounded(px(t::R_SM))
+                            .flex()
+                            .items_center()
+                            .text_size(px(t::fs(t::FS_XS)))
+                            .text_color(rgb(t::TEXT2()))
+                            .bg(rgb(t::BG2()))
+                            .border_1()
+                            .border_color(rgb(t::LINE()))
+                            .cursor_pointer()
+                            .hover(|s| s.bg(rgb(t::BG3())).text_color(rgb(t::TEXT())))
+                            .on_mouse_down(
+                                MouseButton::Left,
+                                cx.listener(|this, _ev: &MouseDownEvent, _w, cx| {
+                                    cx.stop_propagation();
+                                    this.export_waves_csv(cx);
+                                }),
+                            )
+                            .child(self.t("导出 CSV")),
+                    )
                     .child(self.wave_btn("close", "×".into(), cx, |ed| {
                         ed.wave_panel = false;
                         ed.save_layout_settings();
@@ -260,13 +286,40 @@ impl Editor {
                     .flex()
                     .items_center()
                     .gap_2()
-                    .child(
+                    .child({
+                        let net_rm = net.clone();
                         div()
-                            .w(px(96.0))
-                            .text_size(px(t::fs(t::FS_XS)))
-                            .text_color(rgb(t::SIGNAL()))
-                            .child(format!("● {net_label}")),
-                    )
+                            .w(px(112.0))
+                            .flex()
+                            .items_center()
+                            .justify_between()
+                            .gap_1()
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .overflow_hidden()
+                                    .text_size(px(t::fs(t::FS_XS)))
+                                    .text_color(rgb(t::SIGNAL()))
+                                    .child(format!("● {net_label}")),
+                            )
+                            .child(
+                                div()
+                                    .px(px(4.0))
+                                    .rounded(px(t::R_SM))
+                                    .text_size(px(t::fs(t::FS_XS)))
+                                    .text_color(rgb(t::TEXT3()))
+                                    .cursor_pointer()
+                                    .hover(|s| s.bg(rgb(t::BG3())).text_color(rgb(t::POWER())))
+                                    .on_mouse_down(
+                                        MouseButton::Left,
+                                        cx.listener(move |this, _ev: &MouseDownEvent, _w, cx| {
+                                            cx.stop_propagation();
+                                            this.toggle_probe(&net_rm, cx);
+                                        }),
+                                    )
+                                    .child("×"),
+                            )
+                    })
                     .child(
                         div()
                             .flex_1()

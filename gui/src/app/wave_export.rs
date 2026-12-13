@@ -38,6 +38,26 @@ chart.setOption({option}); window.addEventListener('resize', () => chart.resize(
     )
 }
 
+/// 生成标准 CSV 波形数据（`time_us,<probe1_v>,...`），便于 Excel / Python / MATLAB 二次分析。
+pub fn render_csv(times: &[f64], series: &[(String, Vec<f64>)]) -> String {
+    let mut out = String::from("time_us");
+    for (name, _) in series {
+        out.push(',');
+        out.push_str(&name.replace(',', "_"));
+    }
+    out.push('\n');
+    for (i, &t) in times.iter().enumerate() {
+        out.push_str(&format!("{t:.3}"));
+        for (_, vals) in series {
+            out.push(',');
+            let v = vals.get(i).copied().unwrap_or(0.0);
+            out.push_str(&format!("{v:.6}"));
+        }
+        out.push('\n');
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -55,5 +75,17 @@ mod tests {
         assert!(html.contains("V33") && html.contains("LED_K"));
         assert!(html.contains("\"t (µs)\""));
         assert!(html.contains("chart.setOption"));
+    }
+
+    #[test]
+    fn csv_exports_time_and_probe_columns() {
+        let times = vec![0.0, 100.0];
+        let series = vec![
+            ("V33".to_string(), vec![3.3, 3.3]),
+            ("SDA".to_string(), vec![0.0, 3.3]),
+        ];
+        let csv = render_csv(&times, &series);
+        assert!(csv.starts_with("time_us,V33,SDA\n"));
+        assert!(csv.contains("100.000,3.300000,3.300000\n"));
     }
 }
