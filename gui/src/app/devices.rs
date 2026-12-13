@@ -5,12 +5,19 @@
 //! - INMP441 麦克风调用系统麦克风实时采集（macOS `AVAudioEngine` Swift 采集流 → 实时 RMS/峰值）
 //! - ESP32-S3 Wi-Fi HTTP 网络调用测试
 
+use std::collections::BTreeMap;
+use std::io::Write;
 use std::path::Path;
-use std::process::{Command, Stdio};
+use std::process::{ChildStdin, Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
+use crate::model::mcu_catalog::is_mcu_component;
 use crate::prelude::*;
+use crate::runtime::protocol::{
+    decode_can_frame, decode_i2c_event, decode_rs485_bytes, decode_spi_event, decode_uart_line,
+    fmt_hex, parse_hex_bytes, BusProtocol, DecodedFrame, FrameDir, ProtocolTopology,
+};
 
 pub const KEYPAD_LAYOUT: [[&str; 4]; 4] = [
     ["1", "2", "3", "A"],
@@ -65,6 +72,17 @@ pub struct DeviceState {
     pub wifi_busy: bool,
     /// 协议仿真器（UART / RS-485 / RS-232 / CAN / I²C / SPI）收发帧日志
     pub proto_log: Vec<String>,
+    /// UART1 实时滚动终端行（MCU TX + UART1 TX）
+    pub uart_terminal_lines: Vec<String>,
+    /// UART1 可编辑命令输入缓冲（如 `UNLOCK` / `STATUS`）
+    #[allow(dead_code)]
+    pub uart_cmd_input: String,
+    /// 离线模式下待注入 MCU UART0 RX FIFO 的字节队列
+    pub uart_rx_queue: Vec<u8>,
+    /// 正在运行的 `zs` 子进程标准输入管道（`ZS_UART_STDIN=1`）
+    pub sim_stdin: Arc<Mutex<Option<ChildStdin>>>,
+    /// 按元件 ID / 协议标签索引的已解码总线帧
+    pub decoded_bus_frames: BTreeMap<String, Vec<DecodedFrame>>,
 }
 
 impl Default for DeviceState {
@@ -94,6 +112,11 @@ impl Default for DeviceState {
             wifi_status: String::new(),
             wifi_busy: false,
             proto_log: Vec::new(),
+            uart_terminal_lines: Vec::new(),
+            uart_cmd_input: "UNLOCK".into(),
+            uart_rx_queue: Vec::new(),
+            sim_stdin: Arc::new(Mutex::new(None)),
+            decoded_bus_frames: BTreeMap::new(),
         }
     }
 }
@@ -106,6 +129,47 @@ impl DeviceState {
     #[allow(dead_code)]
     pub fn mic_peak_f32(&self) -> f32 {
         f32::from_bits(self.mic_peak.load(Ordering::Relaxed)).clamp(0.0, 1.0)
+    }
+
+    pub fn push_uart_line(&mut self, t_us: u64, port: &str, text: &str) {
+        let t_ms = t_us as f64 / 1000.0;
+        let line = format!("[{t_ms:>6.1}ms] [{port}] {text}");
+        self.uart_terminal_lines.push(line.clone());
+        if self.uart_terminal_lines.len() > 120 {
+            let excess = self.uart_terminal_lines.len() - 120;
+            self.uart_terminal_lines.drain(0..excess);
+        }
+        self.proto_log.push(line);
+        if self.proto_log.len() > 120 {
+            let excess = self.proto_log.len() - 120;
+            self.proto_log.drain(0..excess);
+        }
+    }
+
+    pub fn push_decoded_frame(&mut self, key: &str, frame: DecodedFrame) {
+        let log_line = format!(
+            "[{} {}] {}",
+            frame.protocol.tag(),
+            frame.dir.as_str(),
+            frame.summary
+        );
+        let list = self.decoded_bus_frames.entry(key.to_string()).or_default();
+        list.push(frame);
+        if list.len() > 120 {
+            let excess = list.len() - 120;
+            list.drain(0..excess);
+        }
+        self.proto_log.push(log_line);
+        if self.proto_log.len() > 120 {
+            let excess = self.proto_log.len() - 120;
+            self.proto_log.drain(0..excess);
+        }
+    }
+
+    pub fn clear_sim_stdin(&self) {
+        if let Ok(mut g) = self.sim_stdin.lock() {
+            *g = None;
+        }
     }
 }
 
@@ -610,13 +674,216 @@ impl Editor {
         .detach();
     }
 
-    /// 协议仿真器（UART / RS-485 / RS-232 / CAN）注入测试帧并记录收发日志。
+    /// UART1 命令发送（如 `UNLOCK` / `STATUS`）→ 实时注入 MCU `UART0 RX FIFO` 并记录双向终端日志。
+    #[allow(dead_code)]
+    pub(crate) fn send_uart_command(&mut self, el_id: &str, cmd: &str, cx: &mut Context<Self>) {
+        let trimmed = cmd.trim_end_matches(['\r', '\n']);
+        if trimmed.is_empty() {
+            return;
+        }
+        let bytes = if cmd.ends_with('\n') {
+            cmd.as_bytes().to_vec()
+        } else {
+            format!("{trimmed}\r\n").into_bytes()
+        };
+        let log_line = format!("[UART1 -> UART0] {trimmed}");
+        self.devices.uart_terminal_lines.push(log_line.clone());
+        if self.devices.uart_terminal_lines.len() > 120 {
+            let excess = self.devices.uart_terminal_lines.len() - 120;
+            self.devices.uart_terminal_lines.drain(0..excess);
+        }
+        self.devices.proto_log.push(log_line);
+        if self.devices.proto_log.len() > 120 {
+            let excess = self.devices.proto_log.len() - 120;
+            self.devices.proto_log.drain(0..excess);
+        }
+
+        let target_key = if el_id.is_empty() { "UART1" } else { el_id };
+        let frame = DecodedFrame {
+            t_us: 0,
+            protocol: BusProtocol::Uart,
+            dir: FrameDir::Tx,
+            summary: format!("[UART1 TX] {trimmed}"),
+            raw_hex: fmt_hex(&bytes),
+        };
+        let list = self.devices.decoded_bus_frames.entry(target_key.to_string()).or_default();
+        list.push(frame);
+        if list.len() > 120 {
+            let excess = list.len() - 120;
+            list.drain(0..excess);
+        }
+
+        let tail: Vec<String> = self
+            .devices
+            .uart_terminal_lines
+            .iter()
+            .rev()
+            .take(5)
+            .cloned()
+            .collect::<Vec<_>>()
+            .into_iter()
+            .rev()
+            .collect();
+        if !el_id.is_empty() {
+            self.runtime.set_terminal_lines(el_id, tail.clone());
+        }
+        for e in &self.scene.elements {
+            if e.component == "uart-sim" && e.id != el_id {
+                self.runtime.set_terminal_lines(&e.id, tail.clone());
+            }
+        }
+
+        if self.sim_running {
+            let mut wrote = false;
+            if let Ok(mut guard) = self.devices.sim_stdin.lock() {
+                if let Some(ref mut stdin) = *guard {
+                    if stdin.write_all(&bytes).is_ok() && stdin.flush().is_ok() {
+                        wrote = true;
+                    } else {
+                        *guard = None;
+                    }
+                }
+            }
+            if !wrote {
+                self.devices.uart_rx_queue.extend_from_slice(&bytes);
+            }
+            self.status = format!("[UART1 -> UART0] {trimmed}");
+            cx.notify();
+            return;
+        }
+
+        self.devices.uart_rx_queue.extend_from_slice(&bytes);
+        let topo = ProtocolTopology::from_scene(&self.scene);
+        let preferred_mcu = topo
+            .uart_links
+            .iter()
+            .find(|l| el_id.is_empty() || l.el_id == el_id)
+            .and_then(|l| l.mcu_ids.first().cloned());
+        let mcu_idx = preferred_mcu
+            .and_then(|mid| {
+                self.scene
+                    .elements
+                    .iter()
+                    .position(|e| e.id == mid && e.firmware.as_deref().is_some_and(|s| !s.is_empty()))
+            })
+            .or_else(|| {
+                self.scene.elements.iter().position(|e| {
+                    is_mcu_component(&e.component)
+                        && e.firmware.as_deref().is_some_and(|s| !s.is_empty())
+                })
+            });
+
+        if let Some(idx) = mcu_idx {
+            let rx_bytes = std::mem::take(&mut self.devices.uart_rx_queue);
+            self.run_mcu_firmware_with_rx(idx, rx_bytes, cx);
+        } else {
+            self.status = format!("[UART1] Queued: {trimmed}");
+            cx.notify();
+        }
+    }
+
+    /// 协议仿真器（UART / RS-485 / RS-232 / CAN / I²C / SPI）注入测试帧并记录收发日志、解码帧与联动注入。
     pub(crate) fn send_proto_frame(&mut self, proto: &str, frame: &str, cx: &mut Context<Self>) {
         let entry = format!("[{proto} TX] {frame}");
-        self.devices.proto_log.push(entry.clone());
-        if self.devices.proto_log.len() > 24 {
-            self.devices.proto_log.remove(0);
+        let topo = ProtocolTopology::from_scene(&self.scene);
+        let mut rx_to_inject: Option<Vec<u8>> = None;
+
+        let (decoded, matching_comp) = match proto {
+            "RS485" => {
+                let bytes = parse_hex_bytes(frame);
+                let payload = if bytes.is_empty() { frame.as_bytes().to_vec() } else { bytes };
+                if !topo.rs485_links.is_empty() {
+                    rx_to_inject = Some(payload.clone());
+                }
+                (decode_rs485_bytes(0, &payload, true), "rs485-sim")
+            }
+            "CAN" => {
+                let mut id = 0x123u32;
+                let data_part = if let Some(idx) = frame.find('[') {
+                    let head = &frame[..idx];
+                    if let Some(hex_s) = head.split("0x").nth(1).or_else(|| head.split("0X").nth(1)) {
+                        let tok = hex_s.split_whitespace().next().unwrap_or("");
+                        if let Ok(v) = u32::from_str_radix(tok, 16) {
+                            id = v;
+                        }
+                    }
+                    &frame[idx..]
+                } else {
+                    frame
+                };
+                let bytes = parse_hex_bytes(data_part);
+                (decode_can_frame(0, id, &bytes), "can-sim")
+            }
+            "I2C" => {
+                let is_read = frame.contains(" R ") || frame.ends_with(" R");
+                let bytes = parse_hex_bytes(frame);
+                let addr = bytes.first().copied().unwrap_or(0x3C);
+                let byte = bytes.get(1).copied().unwrap_or(0x00);
+                (decode_i2c_event(0, addr, byte, true, is_read), "i2c-analyzer")
+            }
+            "SPI" => {
+                let bytes = parse_hex_bytes(frame);
+                let is_rx = frame.contains("RX");
+                let df = if is_rx {
+                    decode_spi_event(0, true, &[], &bytes)
+                } else {
+                    decode_spi_event(0, true, &bytes, &[])
+                };
+                (df, "spi-analyzer")
+            }
+            "RS232" => {
+                let mut df = decode_uart_line(0, "RS232", frame);
+                df.protocol = BusProtocol::Rs232;
+                df.dir = FrameDir::Tx;
+                if !topo.rs232_links.is_empty() {
+                    rx_to_inject = Some(frame.as_bytes().to_vec());
+                }
+                (df, "rs232-sim")
+            }
+            _ => {
+                let mut df = decode_uart_line(0, "UART1", frame);
+                df.dir = FrameDir::Tx;
+                df.summary = format!("[UART1 TX] {frame}");
+                self.devices.uart_terminal_lines.push(entry.clone());
+                if self.devices.uart_terminal_lines.len() > 120 {
+                    let excess = self.devices.uart_terminal_lines.len() - 120;
+                    self.devices.uart_terminal_lines.drain(0..excess);
+                }
+                rx_to_inject = Some(frame.as_bytes().to_vec());
+                (df, "uart-sim")
+            }
+        };
+
+        self.devices.push_decoded_frame(proto, decoded.clone());
+        let mut matched_any = false;
+        for el in &self.scene.elements {
+            if el.component == matching_comp {
+                matched_any = true;
+                let list = self.devices.decoded_bus_frames.entry(el.id.clone()).or_default();
+                list.push(decoded.clone());
+                if list.len() > 120 {
+                    let excess = list.len() - 120;
+                    list.drain(0..excess);
+                }
+                let lines: Vec<String> = list.iter().rev().take(4).rev().map(|f| f.summary.clone()).collect();
+                self.runtime.set_terminal_lines(&el.id, lines);
+            }
         }
+        let _ = matched_any;
+
+        if let Some(rx_bytes) = rx_to_inject {
+            if self.sim_running {
+                if let Ok(mut guard) = self.devices.sim_stdin.lock() {
+                    if let Some(ref mut stdin) = *guard {
+                        let _ = stdin.write_all(&rx_bytes);
+                        let _ = stdin.flush();
+                    }
+                }
+            } else {
+                self.devices.uart_rx_queue.extend_from_slice(&rx_bytes);
+            }
+        }
+
         self.status = format!("协议仿真器已发送：{entry}");
         cx.notify();
     }

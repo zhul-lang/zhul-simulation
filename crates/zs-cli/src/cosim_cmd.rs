@@ -681,3 +681,68 @@ impl zs_mcs51::PinEnv for CircuitEnv {
         self.solve_count()
     }
 }
+
+/// **RISC-V（ESP32-C3 / CH32V307）引脚 → 电路**：支持 `GPIO{n}` 与 `P{A..E}{n}` 两种网表引脚口径。
+impl zs_riscv::PinEnv for CircuitEnv {
+    fn drive(&mut self, port: u8, pin: u8, high: bool) {
+        let gpio_name = format!("GPIO{pin}");
+        let p_name = format!("P{}{pin}", (b'A' + port) as char);
+        let name = if self.index.contains_key(&gpio_name) {
+            gpio_name
+        } else if self.index.contains_key(&p_name) {
+            p_name
+        } else {
+            return;
+        };
+        if let Some(i) = self.index.get(&name).copied() {
+            let drive = if high {
+                Drive::PushPullHigh
+            } else {
+                Drive::PushPullLow
+            };
+            let level_changed = self.driven.insert(name, high) != Some(high);
+            if self.netlist.pins[i].drive != drive || level_changed {
+                self.netlist.pins[i].drive = drive;
+                self.dirty = true;
+            }
+            if self.dirty {
+                self.solve();
+                self.dirty = false;
+            }
+        }
+    }
+
+    fn poll(&mut self, t_us: u64) -> Vec<(u8, u8, bool)> {
+        if self.last.is_none() || self.dirty {
+            self.solve();
+            self.dirty = false;
+        }
+        self.record_sample(t_us);
+        let Some(sol) = self.last.as_ref() else {
+            return Vec::new();
+        };
+        let mut out = Vec::new();
+        for (name, i) in self.index.clone() {
+            if !matches!(
+                self.netlist.pins[i].drive,
+                Drive::InputPullUp | Drive::InputPullDown | Drive::HighZ | Drive::Analog
+            ) {
+                continue;
+            }
+            if let Some(pin) = name.strip_prefix("GPIO").and_then(|s| s.parse::<u8>().ok()) {
+                if let Some(p) = sol.pins.iter().find(|p| p.id == name) {
+                    out.push((0, pin, p.level == zs_net::Level::High));
+                }
+            } else if let Some((port, pin)) = parse_pin_name(&name) {
+                if let Some(p) = sol.pins.iter().find(|p| p.id == name) {
+                    out.push((port, pin, p.level == zs_net::Level::High));
+                }
+            }
+        }
+        out
+    }
+
+    fn solves(&self) -> u64 {
+        self.solve_count()
+    }
+}

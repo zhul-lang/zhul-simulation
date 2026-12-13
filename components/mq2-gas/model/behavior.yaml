@@ -1,0 +1,30 @@
+schema_version: "1.0"
+controls:
+  - id: "ppm"
+    label: "气体浓度 (ppm)"
+    kind: "slider"
+    default: 300.0
+    min: 0.0
+    max: 10000.0
+outputs:
+  ao: "high('vcc') ? clamp(ctrl('ppm') / 10000.0, 0.0, 1.0) * pin('vcc') : 0.0"
+  do: "high('vcc') ? (ctrl('ppm') >= 1000.0 ? 0.0 : pin('vcc')) : 0.0"
+surface:
+  - kind: "rect"
+    rect: [0.16, 0.16, 0.68, 0.68]
+    color: "#0b1017"
+    border: "#2a3b4c"
+  - kind: "led"
+    cx: 0.74
+    cy: 0.30
+    r: 0.08
+    r_expr: "1.0"
+    g_expr: "0.25"
+    b_expr: "0.2"
+    on_expr: "high('vcc') && ctrl('ppm') >= 1000.0"
+  - kind: "text"
+    x: 0.20
+    y: 0.44
+    size: 0.20
+    color: "#f0883e"
+    text: "{ctrl('ppm'):.0f}ppm"

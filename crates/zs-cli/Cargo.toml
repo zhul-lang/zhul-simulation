@@ -17,6 +17,7 @@ zs-net.workspace = true
 zs-mcs51.workspace = true
 zs-avr.workspace = true
 zs-xtensa.workspace = true
+zs-riscv.workspace = true
 
 [lints]
 workspace = true

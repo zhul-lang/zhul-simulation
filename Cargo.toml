@@ -12,6 +12,7 @@ members = [
   "crates/zs-mcs51",
   "crates/zs-avr",
   "crates/zs-xtensa",
+  "crates/zs-riscv",
   "crates/zs-cli",
 ]
 
@@ -29,6 +30,7 @@ zs-net = { path = "crates/zs-net" }
 zs-mcs51 = { path = "crates/zs-mcs51" }
 zs-avr = { path = "crates/zs-avr" }
 zs-xtensa = { path = "crates/zs-xtensa" }
+zs-riscv = { path = "crates/zs-riscv" }
 
 # 工作区级 lint 纪律。刻意保守：只保留「会真的抓出 bug」的那几条，
 # 不引入风格类 lint（风格交给 rustfmt），否则每个 crate 都要花时间调噪音。

@@ -1,0 +1,21 @@
+schema_version: "1.0"
+outputs:
+  out: "high('vcc') ? clamp((pin('inp') - pin('inn')) * 1000.0 + pin('vcc') * 0.5, 0.0, max(pin('vcc') - 1.2, 0.0)) : 0.0"
+surface:
+  - kind: "rect"
+    rect: [0.16, 0.16, 0.68, 0.68]
+    color: "#0b1017"
+    border: "#2a3b4c"
+  - kind: "bar"
+    rect: [0.20, 0.56, 0.60, 0.16]
+    value_expr: "pin('out')"
+    min: 0.0
+    max: 5.0
+    color: "#3fb950"
+    bg: "#161b22"
+  - kind: "text"
+    x: 0.20
+    y: 0.24
+    size: 0.18
+    color: "#3fb950"
+    text: "{pin('out'):.2f}V"

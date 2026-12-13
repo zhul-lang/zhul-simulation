@@ -707,12 +707,61 @@ pub fn run_image_snap(
     // 让 GUI 零前摇实时演示，命令行批跑时不开启、零开销。
     let emit_progress = std::env::var_os("ZS_PROGRESS").is_some();
     let stream_events = std::env::var_os("ZS_STREAM").is_some();
+    let uart_stdin_enabled = std::env::var_os("ZS_UART_STDIN")
+        .is_some_and(|v| !v.is_empty() && v != "0");
+    let stdin_rx: Option<
+        std::sync::Arc<(
+            std::sync::atomic::AtomicBool,
+            std::sync::Mutex<std::collections::VecDeque<u8>>,
+        )>,
+    > = if uart_stdin_enabled {
+        let shared = std::sync::Arc::new((
+            std::sync::atomic::AtomicBool::new(false),
+            std::sync::Mutex::new(std::collections::VecDeque::new()),
+        ));
+        let bg = std::sync::Arc::clone(&shared);
+        // Detached stdin reader: never joined on exit because stdin::read may block until EOF.
+        let _ = std::thread::Builder::new()
+            .name("zs-uart-stdin-arm".to_string())
+            .spawn(move || {
+                use std::io::Read;
+                let mut stdin = std::io::stdin();
+                let mut buf = [0u8; 256];
+                loop {
+                    match stdin.read(&mut buf) {
+                        Ok(0) | Err(_) => break,
+                        Ok(n) => {
+                            if let Ok(mut q) = bg.1.lock() {
+                                q.extend(&buf[..n]);
+                                bg.0.store(true, std::sync::atomic::Ordering::Release);
+                            }
+                        }
+                    }
+                }
+            });
+        Some(shared)
+    } else {
+        None
+    };
     let mut streamed_idx = trace.len();
     let mut stream_buf = std::io::BufWriter::new(std::io::stderr());
 
     #[allow(unused_assignments)]
     let mut outcome = RunOutcome::Budget;
     loop {
+        if let Some(ref rx) = stdin_rx {
+            if rx.0.load(std::sync::atomic::Ordering::Acquire) {
+                if let Ok(mut q) = rx.1.lock() {
+                    if !q.is_empty() {
+                        let bytes: Vec<u8> = q.drain(..).collect();
+                        if let Some(p) = mem.peripherals_mut() {
+                            p.push_uart_rx(1, &bytes);
+                        }
+                    }
+                    rx.0.store(false, std::sync::atomic::Ordering::Release);
+                }
+            }
+        }
         if cpu.instructions >= cfg.budget {
             outcome = RunOutcome::Budget;
             break;
@@ -879,8 +928,15 @@ pub fn run_image_snap(
         record_pin_modes(&mut trace, &mem, mode_before, vt.now_us());
         if stream_events && trace.len() > streamed_idx {
             use std::io::Write;
+            let mut saw_uart = false;
             for ev in &trace[streamed_idx..] {
+                if matches!(ev, TraceEvent::UartLine { .. }) {
+                    saw_uart = true;
+                }
                 let _ = writeln!(stream_buf, "ZS_EV {}", ev.to_json());
+            }
+            if saw_uart || (trace.len() - streamed_idx) >= 16 {
+                let _ = stream_buf.flush();
             }
             streamed_idx = trace.len();
         }
@@ -916,6 +972,13 @@ pub fn run_image_snap(
         p.flush_uart_partial();
     }
     record_uart(&mut trace, &mem, tail_from, vt.now_us());
+    if stream_events && trace.len() > streamed_idx {
+        use std::io::Write;
+        for ev in &trace[streamed_idx..] {
+            let _ = writeln!(stream_buf, "ZS_EV {}", ev.to_json());
+        }
+        let _ = stream_buf.flush();
+    }
 
     trace.push(TraceEvent::RunStop {
         t_us: vt.now_us(),
@@ -1089,7 +1152,7 @@ fn record_pin_modes(trace: &mut Vec<TraceEvent>, mem: &Memory, from: usize, t_us
         for m in &p.pin_modes()[from.min(p.pin_modes().len())..] {
             trace.push(TraceEvent::PinMode {
                 t_us,
-                port: m.port as u8,
+                port: m.port,
                 pin: m.pin,
                 output: m.output,
                 open_drain: m.open_drain,

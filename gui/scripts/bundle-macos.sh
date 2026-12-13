@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
-# 把 zs-gui 打成 macOS .app（本地验证/分发用；不含签名证书，默认 ad-hoc 签名）。
+# 把 zs-gui 打成 macOS .app 与 .dmg（本地验证/分发用；不含签名证书，默认 ad-hoc 签名）。
 set -euo pipefail
 cd "$(dirname "$0")/.."
-export CARGO_HOME="${CARGO_HOME:-/tmp/zs-cargo-home}"
+export CARGO_HOME="${CARGO_HOME:-$HOME/.cargo}"
 
 VERSION="${ZS_GUI_VERSION:-0.6.0}"
-cargo build --release
+ARCH="${ZS_MACOS_ARCH:-$(uname -m)}"
+cargo build --release --offline
 BIN=target/release/zs-gui
 APP="target/dist/Zhul Schematic.app"
+DMG="target/dist/zhul-schematic-${VERSION}-macos-${ARCH}.dmg"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$APP/Contents/Frameworks"
 
@@ -55,4 +57,13 @@ if command -v codesign >/dev/null 2>&1; then
   codesign --force --deep --sign - "$APP" >/dev/null 2>&1 || true
 fi
 echo "已生成：$APP"
+
+if [ "${ZS_SKIP_DMG:-0}" != "1" ] && command -v hdiutil >/dev/null 2>&1; then
+  rm -f "$DMG"
+  hdiutil create -volname "Zhul Schematic" -srcfolder "$APP" -ov -format UDZO "$DMG"
+  echo "已生成：$DMG"
+else
+  echo "已跳过 DMG 生成（ZS_SKIP_DMG=${ZS_SKIP_DMG:-0}）"
+fi
+
 echo "启动：open \"$APP\" --args scenes/led.zsch.json"

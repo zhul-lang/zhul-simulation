@@ -1,0 +1,15 @@
+schema_version: "1.0"
+surface:
+  - kind: "bar"
+    rect: [0.10, 0.14, 0.80, 0.24]
+    value_expr: "abs(pin('pos') - pin('neg'))"
+    min: 0.0
+    max: 12.0
+    color: "#58a6ff"
+    bg: "#161b22"
+  - kind: "text"
+    x: 0.12
+    y: 0.50
+    size: 0.24
+    color: "#3fb950"
+    text: "{pin('pos') - pin('neg'):.2f}V"

@@ -1,0 +1,29 @@
+schema_version: "1.0"
+outputs:
+  "no": "(pin('coil_p') - pin('coil_n')) >= 3.5 ? pin('com') : NaN"
+  nc: "(pin('coil_p') - pin('coil_n')) >= 3.5 ? NaN : pin('com')"
+surface:
+  - kind: "rect"
+    rect: [0.15, 0.18, 0.70, 0.64]
+    color: "#0b1017"
+    border: "#2a3b4c"
+  - kind: "led"
+    cx: 0.72
+    cy: 0.34
+    r: 0.09
+    r_expr: "0.2"
+    g_expr: "0.95"
+    b_expr: "0.4"
+    on_expr: "(pin('coil_p') - pin('coil_n')) >= 3.5"
+  - kind: "text"
+    x: 0.20
+    y: 0.28
+    size: 0.18
+    color: "#e3b341"
+    text: "RLY 5V"
+  - kind: "text"
+    x: 0.20
+    y: 0.54
+    size: 0.16
+    color: "#3fb950"
+    text: "{pin('coil_p') - pin('coil_n'):.1f}V"

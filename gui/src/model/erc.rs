@@ -14,6 +14,12 @@ pub struct Issue {
     pub at: Option<String>,
 }
 
+impl Issue {
+    pub fn key(&self) -> String {
+        format!("{}|{}|{}", self.severity, self.at.as_deref().unwrap_or(""), self.msg)
+    }
+}
+
 pub fn erc(scene: &Scene, lib: &Library) -> Vec<Issue> {
     let mut out = Vec::new();
     // 网表里的节点集合

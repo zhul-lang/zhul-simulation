@@ -20,9 +20,28 @@ pub enum PanelResize {
     Wave,
 }
 
+/// 右侧 ERC 面板过滤条件。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) enum ErcFilter {
+    #[default]
+    All,
+    Error,
+    Warning,
+}
+
+/// 工作区视图模式：原理图设计稿（纯净工程符号） vs 仿真交互视图（动态看板/波形/时间轴）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum WorkspaceMode {
+    #[default]
+    Schematic,
+    Simulation,
+}
+
 pub struct Editor {
     pub(crate) lib: Library,
     pub(crate) roots: PathBuf,
+    /// 用户导入的额外元器件包目录（热重载时一并加载）。
+    pub(crate) custom_pkg_dirs: Vec<PathBuf>,
     pub(crate) scene: Scene,
     pub(crate) scene_path: PathBuf,
     pub(crate) cam: (f32, f32),
@@ -32,6 +51,8 @@ pub struct Editor {
     pub(crate) drag_session: Option<crate::app::types::DragSession>,
     pub(crate) selected: Vec<usize>,
     pub(crate) tool: Tool,
+    /// 当前视图模式：原理图视图（纯净设计稿）或仿真视图（动态看板、波形、时间轴）
+    pub(crate) view_mode: WorkspaceMode,
     /// 布线模式（正交 / 45°）
     pub(crate) wire_style: crate::app::types::WireStyle,
     pub(crate) hover: Option<(f32, f32)>,
@@ -152,6 +173,26 @@ pub struct Editor {
     pub(crate) lib_thumb_cache: std::collections::HashMap<(String, u8), std::sync::Arc<Vec<crate::render::Prim>>>,
     /// 用户个性化设置（主题/语言/字号）
     pub(crate) settings: crate::app::settings::Settings,
+    /// 右侧 ERC 面板状态：展开全部 / 过滤 / 单项忽略集合
+    pub(crate) erc_expanded: bool,
+    pub(crate) erc_filter: ErcFilter,
+    pub(crate) erc_ignored: std::collections::BTreeSet<String>,
+    /// 跨项目 JSON 剪贴板缓存（无系统剪贴板环境下仍可测试/粘贴）
+    pub(crate) clipboard_json_cache: Option<String>,
+    /// 波形面板双游标测量状态
+    pub(crate) wave_cursors_on: bool,
+    pub(crate) wave_cursor_a_ns: Option<f64>,
+    pub(crate) wave_cursor_b_ns: Option<f64>,
+    pub(crate) wave_active_cursor: u8,
+    /// UART1 命令输入框正在内联编辑的元件 ID
+    pub(crate) uart_cmd_editing: Option<String>,
+    /// 平滑相机过渡动画代数（用户拖拽/滚轮或新过渡时递增自动取消旧动画）
+    pub(crate) cam_anim_gen: u64,
+    /// 切到仿真视图前记录原理图视图下器件库的显隐状态，切回时自动恢复
+    pub(crate) sch_show_library: bool,
+    /// 浮动轻提示 Toast：(文案, 强调色, 代数)
+    pub(crate) toast: Option<(String, u32, u64)>,
+    pub(crate) toast_gen: u64,
     /// 共享上下文：焦点/搜索/菜单/事件日志
     pub(crate) ui: EditorContext,
 }
@@ -244,6 +285,7 @@ impl Editor {
         let mut ed = Self {
             lib,
             roots,
+            custom_pkg_dirs: Vec::new(),
             scene,
             scene_path,
             cam: (0.0, 0.0),
@@ -251,6 +293,7 @@ impl Editor {
             drag_session: None,
             selected,
             tool: Tool::Select,
+            view_mode: WorkspaceMode::Schematic,
             wire_style: if std::env::var("ZS_GUI_STYLE").map(|v| v == "45").unwrap_or(false) {
                 crate::app::types::WireStyle::FortyFive
             } else {
@@ -340,6 +383,19 @@ impl Editor {
             runtime: crate::runtime::ComponentRuntime::default(),
             lib_expanded: std::collections::BTreeSet::new(),
             lib_thumb_cache: std::collections::HashMap::new(),
+            erc_expanded: false,
+            erc_filter: ErcFilter::All,
+            erc_ignored: std::collections::BTreeSet::new(),
+            clipboard_json_cache: None,
+            wave_cursors_on: false,
+            wave_cursor_a_ns: None,
+            wave_cursor_b_ns: None,
+            wave_active_cursor: 0,
+            uart_cmd_editing: None,
+            cam_anim_gen: 0,
+            sch_show_library: true,
+            toast: None,
+            toast_gen: 0,
             hover_net: None,
             hover_pin: None,
             space_held: false,
@@ -596,15 +652,619 @@ impl Editor {
         }
         cx.notify();
     }
+
+    /// 过滤并排除已忽略的 ERC 问题列表（不改变 `erc_issues()` / `erc_markers()`）。
+    pub(crate) fn filtered_erc_issues(&self) -> Vec<crate::model::Issue> {
+        self.erc_issues()
+            .into_iter()
+            .filter(|i| !self.erc_ignored.contains(&i.key()))
+            .filter(|i| match self.erc_filter {
+                ErcFilter::All => true,
+                ErcFilter::Error => i.severity == "error",
+                ErcFilter::Warning => i.severity != "error",
+            })
+            .collect()
+    }
+
+    /// 在右键位置放置电源/地全局网络符号（`VCC` / `3V3` / `5V` / `GND`）；
+    /// 若命中已有引脚或网络则自动并入该电源轨（同步更新 `scene.nets` 与 `Element::pins`），支持一步撤销。
+    pub(crate) fn place_power_symbol(&mut self, rail: &str, world_at: (f32, f32), cx: &mut Context<Self>) {
+        let rail_name = rail.trim();
+        if rail_name.is_empty() {
+            return;
+        }
+        let snapped = (self.snap(world_at.0), self.snap(world_at.1));
+        let hit_pin = self.pin_at(world_at, 14.0).or_else(|| self.pin_at(snapped, 14.0));
+        let hit_net = if hit_pin.is_none() {
+            self.net_at_world(world_at, 8.0).or_else(|| self.net_at_world(snapped, 8.0))
+        } else {
+            None
+        };
+
+        let merge_existing_net = |ed: &mut Self, existing_net: &str, cmds: &mut Vec<UndoCmd>| {
+            if existing_net == rail_name {
+                return;
+            }
+            let old_refs = ed.scene.nets.remove(existing_net).unwrap_or_default();
+            let target = ed.scene.nets.entry(rail_name.to_string()).or_default();
+            for r in &old_refs {
+                if !target.contains(r) {
+                    target.push(r.clone());
+                }
+            }
+            if !ed.scene.net_routes.contains_key(rail_name) {
+                if let Some(r) = ed.scene.net_routes.remove(existing_net) {
+                    ed.scene.net_routes.insert(rail_name.to_string(), r);
+                }
+            } else {
+                ed.scene.net_routes.remove(existing_net);
+            }
+            if ed.scene.wire_45.remove(existing_net) {
+                ed.scene.wire_45.insert(rail_name.to_string());
+            }
+            ed.scene.net_trunks.remove(existing_net);
+            if ed.scene.label_nets.remove(existing_net) {
+                ed.scene.label_nets.insert(rail_name.to_string());
+            }
+            for l in ed.scene.net_labels.iter_mut() {
+                if l.net == existing_net {
+                    l.net = rail_name.to_string();
+                }
+            }
+            for idx in 0..ed.scene.elements.len() {
+                let mut changed = false;
+                let old_el = ed.scene.elements[idx].clone();
+                for val in ed.scene.elements[idx].pins.values_mut() {
+                    if val == existing_net {
+                        *val = rail_name.to_string();
+                        changed = true;
+                    }
+                }
+                for r in &old_refs {
+                    if let Some((eid, pid)) = r.split_once('.') {
+                        if ed.scene.elements[idx].id == eid
+                            && ed.scene.elements[idx].pins.get(pid).map(String::as_str) != Some(rail_name)
+                        {
+                            ed.scene.elements[idx].pins.insert(pid.to_string(), rail_name.to_string());
+                            changed = true;
+                        }
+                    }
+                }
+                if changed {
+                    let new_el = ed.scene.elements[idx].clone();
+                    cmds.push(UndoCmd::Delete { idx, elem: old_el });
+                    cmds.push(UndoCmd::Add { idx, elem: new_el });
+                }
+            }
+        };
+
+        if let Some((el_idx, pin_id, pin_pos)) = hit_pin {
+            let before_wiring = self.wiring();
+            let before_labels = self.scene.net_labels.clone();
+            let mut cmds = Vec::new();
+            let pin_ref = format!("{}.{}", self.scene.elements[el_idx].id, pin_id);
+            let existing_net = self
+                .scene
+                .nets
+                .iter()
+                .find(|(_, refs)| refs.iter().any(|r| r == &pin_ref))
+                .map(|(n, _)| n.clone());
+
+            if let Some(ex) = existing_net {
+                merge_existing_net(self, &ex, &mut cmds);
+            } else {
+                let target = self.scene.nets.entry(rail_name.to_string()).or_default();
+                if !target.contains(&pin_ref) {
+                    target.push(pin_ref);
+                }
+                let old_el = self.scene.elements[el_idx].clone();
+                if old_el.pins.get(&pin_id).map(String::as_str) != Some(rail_name) {
+                    self.scene.elements[el_idx]
+                        .pins
+                        .insert(pin_id, rail_name.to_string());
+                    let new_el = self.scene.elements[el_idx].clone();
+                    cmds.push(UndoCmd::Delete { idx: el_idx, elem: old_el });
+                    cmds.push(UndoCmd::Add { idx: el_idx, elem: new_el });
+                }
+            }
+            self.scene.net_labels.push(crate::model::NetLabel {
+                net: rail_name.to_string(),
+                text: rail_name.to_string(),
+                kind: crate::model::LabelKind::Global,
+                x: pin_pos.0,
+                y: pin_pos.1,
+            });
+            let after_wiring = self.wiring();
+            let after_labels = self.scene.net_labels.clone();
+            let mut group = vec![
+                UndoCmd::Wiring { before: before_wiring, after: after_wiring },
+                UndoCmd::Labels { before: before_labels, after: after_labels },
+            ];
+            group.extend(cmds);
+            self.push_undo(UndoCmd::Group(group));
+        } else if let Some(existing_net) = hit_net {
+            let before_wiring = self.wiring();
+            let before_labels = self.scene.net_labels.clone();
+            let mut cmds = Vec::new();
+            merge_existing_net(self, &existing_net, &mut cmds);
+            self.scene.net_labels.push(crate::model::NetLabel {
+                net: rail_name.to_string(),
+                text: rail_name.to_string(),
+                kind: crate::model::LabelKind::Global,
+                x: snapped.0,
+                y: snapped.1,
+            });
+            let after_wiring = self.wiring();
+            let after_labels = self.scene.net_labels.clone();
+            let mut group = vec![
+                UndoCmd::Wiring { before: before_wiring, after: after_wiring },
+                UndoCmd::Labels { before: before_labels, after: after_labels },
+            ];
+            group.extend(cmds);
+            self.push_undo(UndoCmd::Group(group));
+        } else {
+            let before = self.scene.net_labels.clone();
+            self.scene.net_labels.push(crate::model::NetLabel {
+                net: rail_name.to_string(),
+                text: rail_name.to_string(),
+                kind: crate::model::LabelKind::Global,
+                x: snapped.0,
+                y: snapped.1,
+            });
+            let after = self.scene.net_labels.clone();
+            self.push_undo(UndoCmd::Labels { before, after });
+        }
+
+        self.dirty = true;
+        self.status = format!("{} {rail_name}", self.t("已放置电源/地"));
+        cx.emit(EditorEvent::SceneEdited);
+        cx.notify();
+    }
+
+    /// 把当前选中元件（及完全闭合于选集内部的连线/走线）导出为跨项目 JSON 剪贴板（`zhul-clipboard/1`）。
+    pub(crate) fn copy_selected_json(&mut self, cx: &mut Context<Self>) -> Option<String> {
+        let mut indices: Vec<usize> = self
+            .selected
+            .iter()
+            .copied()
+            .filter(|i| *i < self.scene.elements.len())
+            .collect();
+        indices.sort_unstable();
+        indices.dedup();
+
+        let texts: Vec<crate::model::TextItem> = if indices.is_empty() {
+            if let Some(ti) = self.selected_text.filter(|&i| i < self.scene.texts.len()) {
+                vec![self.scene.texts[ti].clone()]
+            } else {
+                self.status = self.t("请先选中要复制的元件");
+                cx.notify();
+                return None;
+            }
+        } else {
+            Vec::new()
+        };
+
+        let sel_ids: std::collections::BTreeSet<String> = indices
+            .iter()
+            .map(|&i| self.scene.elements[i].id.clone())
+            .collect();
+
+        let mut internal_nets: std::collections::BTreeMap<String, Vec<String>> = Default::default();
+        for (net, refs) in &self.scene.nets {
+            if !refs.is_empty()
+                && refs
+                    .iter()
+                    .all(|r| r.split('.').next().is_some_and(|id| sel_ids.contains(id)))
+            {
+                internal_nets.insert(net.clone(), refs.clone());
+            }
+        }
+
+        let mut internal_routes: std::collections::BTreeMap<String, Vec<(f32, f32)>> = Default::default();
+        for net in internal_nets.keys() {
+            if let Some(pts) = self.scene.net_routes.get(net) {
+                internal_routes.insert(net.clone(), pts.clone());
+            }
+        }
+
+        let elements: Vec<crate::model::Element> = indices
+            .iter()
+            .map(|&i| {
+                let mut el = self.scene.elements[i].clone();
+                // 剥离未一起复制的外部网络映射，只保留完全闭合于选集内的网
+                el.pins.retain(|_, net| internal_nets.contains_key(net));
+                el
+            })
+            .collect();
+
+        let payload = serde_json::json!({
+            "format": "zhul-clipboard/1",
+            "elements": elements,
+            "nets": internal_nets,
+            "net_routes": internal_routes,
+            "texts": texts,
+        });
+        let json = serde_json::to_string_pretty(&payload).ok()?;
+        cx.write_to_clipboard(gpui_kit::gpui::ClipboardItem::new_string(json.clone()));
+        self.clipboard_json_cache = Some(json.clone());
+        self.status = self.t_fmt("已复制 {} 个元件到剪贴板", &[&elements.len().to_string()]);
+        cx.notify();
+        Some(json)
+    }
+
+    /// 从 `zhul-clipboard/1` JSON 粘贴元件与内部连线：重分配不冲突位号与网名，同步更新 `Element::pins`，一步可撤销。
+    pub(crate) fn paste_from_json(&mut self, json: &str, offset: (f32, f32), cx: &mut Context<Self>) -> Result<usize, String> {
+        #[derive(serde::Deserialize)]
+        struct ClipboardDoc {
+            format: String,
+            #[serde(default)]
+            elements: Vec<crate::model::Element>,
+            #[serde(default)]
+            nets: std::collections::BTreeMap<String, Vec<String>>,
+            #[serde(default)]
+            net_routes: std::collections::BTreeMap<String, Vec<(f32, f32)>>,
+            #[serde(default)]
+            texts: Vec<crate::model::TextItem>,
+        }
+        let doc: ClipboardDoc =
+            serde_json::from_str(json).map_err(|e| format!("剪贴板 JSON 解析失败：{e}"))?;
+        if doc.format != "zhul-clipboard/1" {
+            return Err(format!("不支持的剪贴板格式：{}", doc.format));
+        }
+        if doc.elements.is_empty() && doc.texts.is_empty() {
+            return Ok(0);
+        }
+
+        let mut existing_ids: Vec<String> = self.scene.elements.iter().map(|e| e.id.clone()).collect();
+        let mut id_map: std::collections::BTreeMap<String, String> = Default::default();
+        for el in &doc.elements {
+            let prefix = crate::model::prefix_for(&el.component);
+            let new_id = crate::model::next_refdes(existing_ids.iter().map(String::as_str), prefix);
+            existing_ids.push(new_id.clone());
+            id_map.insert(el.id.clone(), new_id);
+        }
+
+        let mut used_nets: std::collections::BTreeSet<String> = self.scene.nets.keys().cloned().collect();
+        let mut net_map: std::collections::BTreeMap<String, String> = Default::default();
+        let mut auto_k = 1usize;
+        for old_net in doc.nets.keys() {
+            let new_net = if !used_nets.contains(old_net) {
+                old_net.clone()
+            } else {
+                loop {
+                    let cand = if old_net.starts_with('N') && old_net[1..].chars().all(|c| c.is_ascii_digit()) {
+                        let c = format!("N{auto_k}");
+                        auto_k += 1;
+                        c
+                    } else {
+                        let c = format!("{old_net}_{auto_k}");
+                        auto_k += 1;
+                        c
+                    };
+                    if !used_nets.contains(&cand) {
+                        break cand;
+                    }
+                }
+            };
+            used_nets.insert(new_net.clone());
+            net_map.insert(old_net.clone(), new_net);
+        }
+
+        let dx = self.snap(offset.0);
+        let dy = self.snap(offset.1);
+        let before_wiring = self.wiring();
+        let before_texts = self.scene.texts.clone();
+
+        let mut cmds: Vec<UndoCmd> = Vec::new();
+        let mut pasted_indices: Vec<usize> = Vec::new();
+
+        for mut el in doc.elements {
+            let Some(new_id) = id_map.get(&el.id).cloned() else { continue };
+            el.id = new_id;
+            el.x = self.snap(el.x + dx);
+            el.y = self.snap(el.y + dy);
+            let mut remapped_pins = std::collections::BTreeMap::new();
+            for (pin_id, old_net) in &el.pins {
+                if let Some(new_net) = net_map.get(old_net) {
+                    remapped_pins.insert(pin_id.clone(), new_net.clone());
+                }
+            }
+            el.pins = remapped_pins;
+            let idx = self.scene.elements.len();
+            self.scene.elements.push(el.clone());
+            cmds.push(UndoCmd::Add { idx, elem: el });
+            pasted_indices.push(idx);
+        }
+
+        for (old_net, refs) in &doc.nets {
+            let Some(new_net) = net_map.get(old_net) else { continue };
+            let mut new_refs = Vec::new();
+            for r in refs {
+                if let Some((oid, pin)) = r.split_once('.') {
+                    if let Some(nid) = id_map.get(oid) {
+                        new_refs.push(format!("{nid}.{pin}"));
+                        if let Some(el) = self.scene.elements.iter_mut().find(|e| e.id == *nid) {
+                            el.pins.insert(pin.to_string(), new_net.clone());
+                            // 同步刷新前面刚推入的 Add 快照里的 Element::pins
+                            if let Some(UndoCmd::Add { elem, .. }) = cmds.iter_mut().find(|c| matches!(c, UndoCmd::Add { elem, .. } if elem.id == *nid)) {
+                                elem.pins.insert(pin.to_string(), new_net.clone());
+                            }
+                        }
+                    }
+                }
+            }
+            if !new_refs.is_empty() {
+                self.scene.nets.insert(new_net.clone(), new_refs);
+            }
+        }
+
+        for (old_net, pts) in &doc.net_routes {
+            if let Some(new_net) = net_map.get(old_net) {
+                let shifted: Vec<(f32, f32)> = pts.iter().map(|(x, y)| (x + dx, y + dy)).collect();
+                self.scene.net_routes.insert(new_net.clone(), shifted);
+            }
+        }
+
+        for mut txt in doc.texts {
+            let mut n = self.scene.texts.len() + 1;
+            txt.id = loop {
+                let cand = format!("T{n}");
+                if !self.scene.texts.iter().any(|t| t.id == cand) {
+                    break cand;
+                }
+                n += 1;
+            };
+            txt.x += dx;
+            txt.y += dy;
+            self.scene.texts.push(txt);
+        }
+
+        let after_wiring = self.wiring();
+        if after_wiring != before_wiring {
+            cmds.push(UndoCmd::Wiring { before: before_wiring, after: after_wiring });
+        }
+        let after_texts = self.scene.texts.clone();
+        if after_texts != before_texts {
+            cmds.push(UndoCmd::Texts { before: before_texts, after: after_texts });
+        }
+
+        let count = pasted_indices.len();
+        if !cmds.is_empty() {
+            self.push_undo(UndoCmd::Group(cmds));
+            self.selected = pasted_indices;
+            self.selected_nets.clear();
+            self.selected_seg = None;
+            self.dirty = true;
+            self.status = self.t_fmt("已粘贴 {} 个元件", &[&count.to_string()]);
+            cx.emit(EditorEvent::SceneEdited);
+        }
+        cx.notify();
+        Ok(count)
+    }
+
+    /// 从系统剪贴板（或编辑器 JSON 缓存）粘贴元件。
+    pub(crate) fn paste_clipboard(&mut self, cx: &mut Context<Self>) {
+        let json = cx
+            .read_from_clipboard()
+            .and_then(|c| c.text())
+            .filter(|s| s.contains("zhul-clipboard/1"))
+            .or_else(|| self.clipboard_json_cache.clone());
+        let Some(json) = json else {
+            self.status = self.t("剪贴板中没有可粘贴的元件数据");
+            cx.notify();
+            return;
+        };
+        let off = self.grid();
+        if let Err(e) = self.paste_from_json(&json, (off, off), cx) {
+            self.status = format!("{}: {e}", self.t("粘贴失败"));
+            cx.notify();
+        }
+    }
+
+    /// 进入 UART1 命令内联编辑模式。
+    pub(crate) fn begin_uart_cmd_edit(&mut self, el_id: &str, window: &mut Window, cx: &mut Context<Self>) {
+        if self.editing_field.is_some() {
+            self.commit_field_edit(cx);
+        }
+        self.uart_cmd_editing = Some(el_id.to_string());
+        self.edit_buffer = self.devices.uart_cmd_input.clone();
+        self.edit_undo.clear();
+        self.edit_redo.clear();
+        self.edit_select_all = false;
+        self.cursor_visible = true;
+        window.focus(&self.ui.focus, cx);
+        cx.notify();
+    }
+
+    /// 提交 UART1 命令输入（`send == true` 时立即发送到 MCU UART0 RX FIFO）。
+    pub(crate) fn commit_uart_cmd_edit(&mut self, send: bool, cx: &mut Context<Self>) {
+        let Some(el_id) = self.uart_cmd_editing.take() else { return };
+        let raw = std::mem::take(&mut self.edit_buffer);
+        self.edit_undo.clear();
+        self.edit_redo.clear();
+        self.edit_select_all = false;
+        let trimmed = raw.trim().to_string();
+        if !trimmed.is_empty() {
+            self.devices.uart_cmd_input = trimmed.clone();
+        }
+        if send && !trimmed.is_empty() {
+            self.send_uart_command(&el_id, &trimmed, cx);
+        } else {
+            cx.notify();
+        }
+    }
+
+    /// 平滑相机缩放与平移过渡（180ms 三次缓出；测试或开启“减少动态效果”时立即跳转）。
+    pub(crate) fn animate_view_to(&mut self, target_cam: (f32, f32), target_zoom: f32, cx: &mut Context<Self>) {
+        self.cam_anim_gen = self.cam_anim_gen.wrapping_add(1);
+        let tz = target_zoom.clamp(0.2, 6.0);
+        if cfg!(test) || self.settings.reduced_motion {
+            self.cam = target_cam;
+            self.zoom = tz;
+            cx.notify();
+            return;
+        }
+        let start_cam = self.cam;
+        let start_zoom = self.zoom;
+        let gen = self.cam_anim_gen;
+        cx.spawn(async move |this, cx| {
+            const STEPS: u32 = 12;
+            for step in 1..=STEPS {
+                cx.background_executor().timer(std::time::Duration::from_millis(15)).await;
+                let t = step as f32 / STEPS as f32;
+                let ease = 1.0 - (1.0 - t).powi(3);
+                let keep = this
+                    .update(cx, |ed, cx| {
+                        if ed.cam_anim_gen != gen {
+                            return false;
+                        }
+                        ed.cam = (
+                            start_cam.0 + (target_cam.0 - start_cam.0) * ease,
+                            start_cam.1 + (target_cam.1 - start_cam.1) * ease,
+                        );
+                        ed.zoom = start_zoom + (tz - start_zoom) * ease;
+                        cx.notify();
+                        true
+                    })
+                    .unwrap_or(false);
+                if !keep {
+                    break;
+                }
+            }
+        })
+        .detach();
+    }
+
+    /// 取消当前正在进行的平滑相机过渡（用户手动拖拽或滚轮时调用）。
+    pub(crate) fn cancel_camera_anim(&mut self) {
+        self.cam_anim_gen = self.cam_anim_gen.wrapping_add(1);
+    }
+
+    /// 底部轻提示 Toast（2.2s 自动消失，提升操作确认感）。
+    pub(crate) fn show_toast(&mut self, msg: impl Into<String>, color: u32, cx: &mut Context<Self>) {
+        let text = msg.into();
+        self.toast_gen = self.toast_gen.wrapping_add(1);
+        let gen = self.toast_gen;
+        self.toast = Some((text, color, gen));
+        cx.notify();
+        if cfg!(test) {
+            return;
+        }
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(std::time::Duration::from_millis(2200)).await;
+            let _ = this.update(cx, |ed, cx| {
+                if ed.toast_gen == gen {
+                    ed.toast = None;
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+    }
+
+    /// 无障碍/纯键盘习惯：Tab / Shift+Tab 在原理图元件间循环聚焦并平滑居中。
+    pub(crate) fn focus_cycle_element(&mut self, reverse: bool, cx: &mut Context<Self>) {
+        let n = self.scene.elements.len();
+        if n == 0 {
+            return;
+        }
+        let next = match self.selected.first().copied() {
+            Some(cur) if !reverse => (cur + 1) % n,
+            Some(cur) => (cur + n - 1) % n,
+            None if !reverse => 0,
+            None => n - 1,
+        };
+        self.selected = vec![next];
+        self.selected_nets.clear();
+        self.selected_seg = None;
+        self.selected_text = None;
+        self.selected_bus = None;
+        if let Some(el) = self.scene.elements.get(next) {
+            let cw = t::canvas_w() - t::RULER * 2.0;
+            let ch = t::canvas_h() - t::RULER * 2.0;
+            let z = self.zoom;
+            let target_cam = (el.x - cw / (2.0 * z), el.y - ch / (2.0 * z));
+            self.status = format!("{} {} · {}", self.t("选中"), el.id, el.component);
+            self.animate_view_to(target_cam, z, cx);
+        }
+        cx.notify();
+    }
+
+    /// 切换“减少动态效果”无障碍开关并持久化。
+    pub(crate) fn toggle_reduced_motion(&mut self, cx: &mut Context<Self>) {
+        self.settings.reduced_motion = !self.settings.reduced_motion;
+        crate::app::settings::save(&self.settings);
+        let msg = if self.settings.reduced_motion {
+            self.t("已开启减少动态效果")
+        } else {
+            self.t("已恢复平滑过渡动画")
+        };
+        self.status = msg.clone();
+        self.show_toast(msg, t::ACCENT(), cx);
+    }
+
+    /// 切换“增强焦点高亮”无障碍开关并持久化。
+    pub(crate) fn toggle_focus_ring(&mut self, cx: &mut Context<Self>) {
+        self.settings.focus_ring = !self.settings.focus_ring;
+        crate::app::settings::save(&self.settings);
+        let msg = if self.settings.focus_ring {
+            self.t("已开启增强焦点高亮")
+        } else {
+            self.t("已关闭增强焦点高亮")
+        };
+        self.status = msg.clone();
+        self.show_toast(msg, t::ACCENT(), cx);
+    }
+
+    /// 切换原理图视图 / 仿真视图（原理图模式自动隐藏仿真看板、波形与时间轴，回归纯净设计稿）。
+    pub(crate) fn set_view_mode(&mut self, mode: WorkspaceMode, cx: &mut Context<Self>) {
+        if self.view_mode == mode {
+            return;
+        }
+        self.view_mode = mode;
+        match mode {
+            WorkspaceMode::Schematic => {
+                self.wave_panel = false;
+                self.show_timeline = false;
+                self.show_library = self.sch_show_library;
+                let msg = self.t("已切换到原理图视图");
+                self.status = msg.clone();
+                self.show_toast(msg, t::ACCENT(), cx);
+            }
+            WorkspaceMode::Simulation => {
+                self.sch_show_library = self.show_library;
+                self.show_library = false;
+                self.show_timeline = true;
+                self.wave_panel = true;
+                let msg = self.t("已切换到仿真视图");
+                self.status = msg.clone();
+                self.show_toast(msg, t::OK(), cx);
+            }
+        }
+        cx.notify();
+    }
+
+    /// 取消 UART1 命令输入编辑。
+    pub(crate) fn cancel_uart_cmd_edit(&mut self, cx: &mut Context<Self>) {
+        self.uart_cmd_editing = None;
+        self.edit_buffer.clear();
+        self.edit_undo.clear();
+        self.edit_redo.clear();
+        self.edit_select_all = false;
+        cx.notify();
+    }
 }
 
 impl Render for Editor {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let (base_nodes, t_us) = self
-            .sample()
-            .map(|s| (s.nodes.clone(), s.t_us))
-            .unwrap_or_default();
-        self.runtime.evaluate_scene(&self.scene, &self.lib, &base_nodes, t_us);
+        let sim_mode = self.view_mode == WorkspaceMode::Simulation;
+        if sim_mode {
+            let (base_nodes, t_us) = self
+                .sample()
+                .map(|s| (s.nodes.clone(), s.t_us))
+                .unwrap_or_default();
+            self.runtime.evaluate_scene(&self.scene, &self.lib, &base_nodes, t_us);
+        }
         if !cfg!(test) {
             t::set_canvas_x(if self.show_library { self.left_w } else { 0.0 });
         }
@@ -613,9 +1273,9 @@ impl Render for Editor {
         let library = if self.show_library { Some(self.library(cx)) } else { None };
         let canvas = self.canvas_area(cx);
         let inspector = if self.show_inspector { Some(self.inspector(cx)) } else { None };
-        let waves = if self.wave_panel { Some(self.wave_panel(cx)) } else { None };
-        let timeline = if self.show_timeline { Some(self.timeline(cx)) } else { None };
-        let status = self.status_bar();
+        let waves = if (sim_mode || cfg!(test)) && self.wave_panel { Some(self.wave_panel(cx)) } else { None };
+        let timeline = if (sim_mode || cfg!(test)) && self.show_timeline { Some(self.timeline(cx)) } else { None };
+        let status = self.status_bar(cx);
         let dropdown = if self.ui.menu.is_some() { Some(self.menu_dropdown(cx)) } else { None };
         let context = if self.context_menu.is_some() { Some(self.context_menu(cx)) } else { None };
         let help = if self.help_open { Some(self.help_panel(cx)) } else { None };
@@ -718,6 +1378,7 @@ impl Render for Editor {
             None
         };
         let canvas_keys_active = self.editing_field.is_none()
+            && self.uart_cmd_editing.is_none()
             && !self.find_open
             && self.renaming_net.is_none()
             && self.ui.focus.is_focused(_window);
@@ -728,6 +1389,9 @@ impl Render for Editor {
             .flex_col()
             .bg(rgb(t::BG0()))
             .text_color(rgb(t::TEXT()))
+            .when(self.settings.focus_ring && self.ui.focus.is_focused(_window), |d| {
+                d.border_2().border_color(rgb(t::ACCENT()))
+            })
             .when(canvas_keys_active, |d| d.key_context("SchematicEditor"))
             .track_focus(&self.ui.focus)
             .on_mouse_down(
@@ -735,6 +1399,9 @@ impl Render for Editor {
                 cx.listener(|this, ev: &MouseDownEvent, window, cx| {
                     if ev.click_count == 1 && this.editing_field.is_some() {
                         this.commit_field_edit(cx);
+                    }
+                    if ev.click_count == 1 && this.uart_cmd_editing.is_some() {
+                        this.commit_uart_cmd_edit(false, cx);
                     }
                     if !this.ui.focus.is_focused(window) {
                         window.focus(&this.ui.focus, cx);
@@ -805,5 +1472,33 @@ impl Render for Editor {
             .children(settings)
             .children(examples)
             .children(export_menu)
+            .children(self.toast.as_ref().map(|(msg, col, _)| {
+                let text = crate::i18n::localize(self.settings.lang(), msg);
+                div()
+                    .absolute()
+                    .bottom(px(t::STATUS_H + 14.0))
+                    .left(px(0.0))
+                    .right(px(0.0))
+                    .flex()
+                    .justify_center()
+                    .child(
+                        div()
+                            .id("toast-status")
+                            .role(Role::Status)
+                            .aria_label(text.clone())
+                            .px_3()
+                            .py(px(6.0))
+                            .rounded(px(999.0))
+                            .bg(rgb(t::BG1()))
+                            .border_1()
+                            .border_color(rgb(*col))
+                            .shadow_md()
+                            .flex()
+                            .items_center()
+                            .gap_2()
+                            .child(div().w(px(7.0)).h(px(7.0)).rounded(px(4.0)).bg(rgb(*col)))
+                            .child(div().text_size(px(t::fs(t::FS_SM))).text_color(rgb(t::TEXT())).child(text)),
+                    )
+            }))
     }
 }

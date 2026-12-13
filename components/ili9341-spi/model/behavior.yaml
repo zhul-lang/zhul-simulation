@@ -1,0 +1,26 @@
+schema_version: "1.0"
+surface:
+  - kind: "rect"
+    rect: [0.16, 0.16, 0.68, 0.68]
+    color: "#091926"
+    border: "#38bdf8"
+  - kind: "led"
+    cx: 0.74
+    cy: 0.28
+    r: 0.07
+    r_expr: "0.2"
+    g_expr: "0.8"
+    b_expr: "1.0"
+    on_expr: "(pin('led_p') - pin('led_n')) >= 2.0"
+  - kind: "text"
+    x: 0.20
+    y: 0.34
+    size: 0.16
+    color: "#7dd3fc"
+    text: "TFT"
+  - kind: "text"
+    x: 0.20
+    y: 0.56
+    size: 0.14
+    color: "#3fb950"
+    text: "{param('width'):.0f}x{param('height'):.0f}"

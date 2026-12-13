@@ -1,0 +1,43 @@
+schema_version: "1.0"
+controls:
+  - id: "x"
+    label: "X 轴"
+    kind: "slider"
+    default: 0.5
+    min: 0.0
+    max: 1.0
+  - id: "y"
+    label: "Y 轴"
+    kind: "slider"
+    default: 0.5
+    min: 0.0
+    max: 1.0
+  - id: "sw"
+    label: "摇杆按键"
+    kind: "button"
+    default: 0.0
+    min: 0.0
+    max: 1.0
+outputs:
+  vrx: "pin('vcc') * clamp(ctrl('x'), 0.0, 1.0)"
+  vry: "pin('vcc') * clamp(ctrl('y'), 0.0, 1.0)"
+  sw: "ctrl('sw') > 0.5 ? 0.0 : pin('vcc')"
+surface:
+  - kind: "rect"
+    rect: [0.14, 0.14, 0.72, 0.72]
+    color: "#0b1017"
+    border: "#2a3b4c"
+  - kind: "bar"
+    rect: [0.20, 0.26, 0.60, 0.18]
+    value_expr: "ctrl('x')"
+    min: 0.0
+    max: 1.0
+    color: "#58a6ff"
+    bg: "#161b22"
+  - kind: "bar"
+    rect: [0.20, 0.56, 0.60, 0.18]
+    value_expr: "ctrl('y')"
+    min: 0.0
+    max: 1.0
+    color: "#3fb950"
+    bg: "#161b22"

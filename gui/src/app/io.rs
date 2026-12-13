@@ -375,4 +375,142 @@ impl Editor {
             cx.notify();
         });
     }
+
+    /// 热重载器件库（包含 `roots/components/*` 及用户通过 GUI 导入的 `custom_pkg_dirs`）。
+    pub(crate) fn reload_component_library(&mut self, cx: &mut Context<Self>) {
+        self.lib = crate::model::Library::load_with_extras(&self.roots, &self.custom_pkg_dirs);
+        self.lib_thumb_cache.clear();
+        self.runtime.instances.clear();
+        self.prim_cache = crate::app::render_cache::PrimsCache::new();
+        self.seg_cache.borrow_mut().take();
+        self.seg_index_cache.borrow_mut().take();
+        self.pin_cache.borrow_mut().take();
+        self.status = format!("{} ({})", self.t("已重新加载器件库"), self.lib.packages.len());
+        cx.emit(EditorEvent::SceneEdited);
+        cx.notify();
+    }
+
+    /// 校验并导入第三方/本地元器件包目录，立即热重载器件库并展开其所在分类。
+    pub(crate) fn import_component_package(&mut self, pkg_dir: std::path::PathBuf, cx: &mut Context<Self>) -> Result<(), String> {
+        let pkg = crate::model::Library::validate_package_dir(&pkg_dir)?;
+        if !self.custom_pkg_dirs.contains(&pkg_dir) {
+            self.custom_pkg_dirs.push(pkg_dir);
+        }
+        self.reload_component_library(cx);
+        let group_key = crate::ui::library::library_group_of(&pkg.category, &pkg.id, &pkg.dir);
+        self.lib_expanded.insert(group_key);
+        let disp = pkg.display_name(self.settings.lang());
+        self.status = format!("{} {disp}", self.t("已导入元器件包"));
+        cx.notify();
+        Ok(())
+    }
+
+    /// 弹出目录选择器导入自定义元器件包。
+    pub(crate) fn pick_and_import_component_package(&mut self, cx: &mut Context<Self>) {
+        let rx = cx.prompt_for_paths(gpui_kit::PathPromptOptions {
+            files: false,
+            directories: true,
+            multiple: false,
+            prompt: None,
+        });
+        cx.spawn(async move |this, cx| {
+            let Ok(Ok(Some(paths))) = rx.await else { return };
+            let Some(chosen) = paths.into_iter().next() else { return };
+            let _ = this.update(cx, |ed, cx| {
+                if let Err(e) = ed.import_component_package(chosen, cx) {
+                    ed.status = format!("{}: {e}", ed.t("导入元器件包失败"));
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+    }
+
+    fn apply_imported_scene(&mut self, scene: crate::model::Scene, label: &str, status_prefix: &'static str, cx: &mut Context<Self>) {
+        self.scene = scene;
+        self.selected.clear();
+        self.selected_nets.clear();
+        self.selected_seg = None;
+        self.selected_bus = None;
+        self.selected_text = None;
+        self.undo.clear();
+        self.redo.clear();
+        self.probes.clear();
+        self.firmware_summaries.clear();
+        self.sim_running = false;
+        self.playing = false;
+        self.trace = crate::model::CircuitTrace::default();
+        self.sample_idx = 0;
+        self.dirty = true;
+        self.prim_cache = crate::app::render_cache::PrimsCache::new();
+        self.seg_cache.borrow_mut().take();
+        self.seg_index_cache.borrow_mut().take();
+        self.pin_cache.borrow_mut().take();
+        self.fit_view(cx);
+        self.status = format!("{} {label}", self.t(status_prefix));
+        cx.emit(EditorEvent::SceneEdited);
+        cx.notify();
+    }
+
+    /// 从文本导入 KiCad `.kicad_sch` 原理图到当前编辑器。
+    pub(crate) fn import_kicad_str(&mut self, src: &str, label: &str, cx: &mut Context<Self>) -> Result<(), String> {
+        let scene = crate::model::eda_import::import_kicad_sch(src, &self.lib)?;
+        self.apply_imported_scene(scene, label, "已导入 KiCad", cx);
+        Ok(())
+    }
+
+    /// 从文本导入立创EDA `.easyeda.json` 原理图到当前编辑器。
+    pub(crate) fn import_easyeda_str(&mut self, src: &str, label: &str, cx: &mut Context<Self>) -> Result<(), String> {
+        let scene = crate::model::eda_import::import_easyeda_json(src, &self.lib)?;
+        self.apply_imported_scene(scene, label, "已导入立创EDA", cx);
+        Ok(())
+    }
+
+    /// 弹出文件选择框导入 KiCad `.kicad_sch` 原理图。
+    pub(crate) fn pick_and_import_kicad(&mut self, cx: &mut Context<Self>) {
+        let rx = cx.prompt_for_paths(gpui_kit::PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: false,
+            prompt: None,
+        });
+        cx.spawn(async move |this, cx| {
+            let Ok(Ok(Some(paths))) = rx.await else { return };
+            let Some(chosen) = paths.into_iter().next() else { return };
+            let name = chosen.file_name().and_then(|s| s.to_str()).unwrap_or("kicad_sch").to_string();
+            let res = std::fs::read_to_string(&chosen).map_err(|e| format!("读取失败：{e}"));
+            let _ = this.update(cx, |ed, cx| match res.and_then(|s| ed.import_kicad_str(&s, &name, cx)) {
+                Ok(()) => {}
+                Err(e) => {
+                    ed.status = format!("{}: {e}", ed.t("导入 KiCad 失败"));
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+    }
+
+    /// 弹出文件选择框导入立创EDA `.easyeda.json` 原理图。
+    pub(crate) fn pick_and_import_easyeda(&mut self, cx: &mut Context<Self>) {
+        let rx = cx.prompt_for_paths(gpui_kit::PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: false,
+            prompt: None,
+        });
+        cx.spawn(async move |this, cx| {
+            let Ok(Ok(Some(paths))) = rx.await else { return };
+            let Some(chosen) = paths.into_iter().next() else { return };
+            let name = chosen.file_name().and_then(|s| s.to_str()).unwrap_or("easyeda.json").to_string();
+            let res = std::fs::read_to_string(&chosen).map_err(|e| format!("读取失败：{e}"));
+            let _ = this.update(cx, |ed, cx| match res.and_then(|s| ed.import_easyeda_str(&s, &name, cx)) {
+                Ok(()) => {}
+                Err(e) => {
+                    ed.status = format!("{}: {e}", ed.t("导入立创EDA 失败"));
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+    }
 }

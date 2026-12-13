@@ -1,0 +1,19 @@
+schema_version: "1.0"
+surface:
+  - kind: "rect"
+    rect: [0.14, 0.16, 0.72, 0.68]
+    color: "#0b1017"
+    border: "#2a3b4c"
+  - kind: "bar"
+    rect: [0.20, 0.56, 0.60, 0.18]
+    value_expr: "abs(pin('p') - pin('n'))"
+    min: 0.0
+    max: 5.0
+    color: "#3fb950"
+    bg: "#161b22"
+  - kind: "text"
+    x: 0.22
+    y: 0.24
+    size: 0.22
+    color: "#58a6ff"
+    text: "SPK"

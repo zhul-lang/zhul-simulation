@@ -1,0 +1,28 @@
+schema_version: "1.0"
+controls:
+  - id: "dac_norm"
+    label: "DAC 输出比例"
+    kind: "slider"
+    default: 0.5
+    min: 0.0
+    max: 1.0
+outputs:
+  vout: "high('vdd') ? clamp(ctrl('dac_norm'), 0.0, 1.0) * pin('vdd') : 0.0"
+surface:
+  - kind: "rect"
+    rect: [0.16, 0.16, 0.68, 0.68]
+    color: "#0b1017"
+    border: "#2a3b4c"
+  - kind: "bar"
+    rect: [0.20, 0.58, 0.60, 0.16]
+    value_expr: "ctrl('dac_norm')"
+    min: 0.0
+    max: 1.0
+    color: "#58a6ff"
+    bg: "#161b22"
+  - kind: "text"
+    x: 0.20
+    y: 0.24
+    size: 0.18
+    color: "#3fb950"
+    text: "{pin('vout'):.2f}V"

@@ -59,13 +59,21 @@ pub(crate) fn is_behavioral_module(component: &str) -> bool {
     component.starts_with("ssd1306")
         || component.starts_with("st7789")
         || component.starts_with("ili9341")
+        || component.starts_with("plugin.")
         || matches!(
             component,
             "fuse"
                 | "diode"
+                | "schottky-diode"
+                | "zener-diode"
                 | "mosfet-n"
+                | "mosfet-p"
                 | "npn-bjt"
+                | "pnp-bjt"
                 | "tps563201"
+                | "ams1117-3v3"
+                | "lm7805"
+                | "mt3608"
                 | "ov2640"
                 | "inmp441"
                 | "max98357a"
@@ -85,6 +93,36 @@ pub(crate) fn is_behavioral_module(component: &str) -> bool {
                 | "i2c-analyzer"
                 | "spi-analyzer"
                 | "oscilloscope"
+                | "max485"
+                | "tja1050"
+                | "ch340g"
+                | "cp2102"
+                | "at24c256"
+                | "w25q128"
+                | "ds3231"
+                | "ads1115"
+                | "mcp4725"
+                | "mpu6050"
+                | "bmp280"
+                | "hc-sr04"
+                | "bh1750"
+                | "ds18b20"
+                | "mq2-gas"
+                | "ldr"
+                | "ntc-thermistor"
+                | "l298n"
+                | "a4988"
+                | "uln2003"
+                | "lm358"
+                | "74hc595"
+                | "74hc00"
+                | "74hc04"
+                | "rotary-encoder"
+                | "joystick"
+                | "dip-switch-4"
+                | "logic-analyzer"
+                | "signal-gen"
+                | "wasm-plugin-template"
         )
 }
 

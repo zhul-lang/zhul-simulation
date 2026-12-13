@@ -1,0 +1,82 @@
+schema_version: "1.0"
+surface:
+  - kind: "rect"
+    rect: [0.14, 0.10, 0.72, 0.80]
+    color: "#0b1017"
+    border: "#2a3b4c"
+  - kind: "led"
+    cx: 0.28
+    cy: 0.20
+    r: 0.05
+    r_expr: "0.2"
+    g_expr: "0.95"
+    b_expr: "0.4"
+    on_expr: "high('d0')"
+  - kind: "led"
+    cx: 0.44
+    cy: 0.20
+    r: 0.05
+    r_expr: "0.2"
+    g_expr: "0.95"
+    b_expr: "0.4"
+    on_expr: "high('d1')"
+  - kind: "led"
+    cx: 0.60
+    cy: 0.20
+    r: 0.05
+    r_expr: "0.2"
+    g_expr: "0.95"
+    b_expr: "0.4"
+    on_expr: "high('d2')"
+  - kind: "led"
+    cx: 0.76
+    cy: 0.20
+    r: 0.05
+    r_expr: "0.2"
+    g_expr: "0.95"
+    b_expr: "0.4"
+    on_expr: "high('d3')"
+  - kind: "led"
+    cx: 0.28
+    cy: 0.38
+    r: 0.05
+    r_expr: "0.2"
+    g_expr: "0.8"
+    b_expr: "1.0"
+    on_expr: "high('d4')"
+  - kind: "led"
+    cx: 0.44
+    cy: 0.38
+    r: 0.05
+    r_expr: "0.2"
+    g_expr: "0.8"
+    b_expr: "1.0"
+    on_expr: "high('d5')"
+  - kind: "led"
+    cx: 0.60
+    cy: 0.38
+    r: 0.05
+    r_expr: "0.2"
+    g_expr: "0.8"
+    b_expr: "1.0"
+    on_expr: "high('d6')"
+  - kind: "led"
+    cx: 0.76
+    cy: 0.38
+    r: 0.05
+    r_expr: "0.2"
+    g_expr: "0.8"
+    b_expr: "1.0"
+    on_expr: "high('d7')"
+  - kind: "text"
+    x: 0.20
+    y: 0.54
+    size: 0.12
+    color: "#58a6ff"
+    text: "LA {param('sample_mhz'):.0f}M"
+  - kind: "text"
+    x: 0.20
+    y: 0.70
+    size: 0.14
+    color: "#3fb950"
+    text: "D:{high('d0')+2*high('d1')+4*high('d2')+8*high('d3')+16*high('d4')+32*high('d5')+64*high('d6')+128*high('d7'):.0f}"

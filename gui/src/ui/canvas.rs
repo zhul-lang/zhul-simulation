@@ -67,6 +67,7 @@ impl Editor {
                 let v_half = val_txt.chars().count() as f32 * 3.1 * fz;
                 push_lbl((pc.0 - v_half, pc.1 - 7.0 * fz, val_txt, t::TEXT2(), t::FS_XS * fz, false, None), true);
             }
+            if self.view_mode == crate::app::editor::WorkspaceMode::Simulation {
             if let Some(v) = values.get(&el.id) {
                 let active = v.1.abs() > 1e-5 || v.2.unwrap_or(0.0) > 0.01;
                 let dot = if active { "● " } else { "○ " };
@@ -83,6 +84,7 @@ impl Editor {
                 let v_half = txt.chars().count() as f32 * 3.1 * fz;
                 push_lbl((pb.0 - v_half, pb.1 + 10.0 * fz, txt, color, t::FS_XS * fz, true, None), false);
             }
+            }
             // MCU 引脚名称与实时电平（缩放 ≥ 55% 时按左右两侧精准对齐在芯片内侧，缩放过小时自动隐藏防堆叠）
             if crate::model::mcu_catalog::is_mcu_component(&el.component) && z >= 0.55 {
                 let lang = self.settings.lang();
@@ -90,7 +92,11 @@ impl Editor {
                 let body_r = rel(self.w2s(el.to_world((30.0, 0.0), scale))).0;
                 for pin in &sym.pins {
                     let p = rel(self.w2s(el.to_world(pin.at, scale)));
-                    let reading = self.sample().and_then(|s| s.pins.get(&pin.id));
+                    let reading = if self.view_mode == crate::app::editor::WorkspaceMode::Simulation {
+                        self.sample().and_then(|s| s.pins.get(&pin.id))
+                    } else {
+                        None
+                    };
                     let connected = el.pins.contains_key(&pin.id) || reading.is_some();
                     let label = match reading {
                         Some((v, level)) => {
@@ -220,10 +226,31 @@ impl Editor {
                 continue;
             }
             if let Some(p) = Some(rel(self.w2s((l.x, l.y)))) {
-                let txt = if l.kind.is_global() { format!("◈ {}", l.text) } else { l.text.clone() };
+                let is_gnd = l.kind.is_global() && l.text.eq_ignore_ascii_case("GND");
+                let is_pwr = l.kind.is_global()
+                    && matches!(l.text.to_ascii_uppercase().as_str(), "VCC" | "3V3" | "5V" | "+3V3" | "+5V");
+                let txt = if is_gnd {
+                    format!("⏚ {}", l.text)
+                } else if is_pwr {
+                    format!("⊤ {}", l.text)
+                } else if l.kind.is_global() {
+                    format!("◈ {}", l.text)
+                } else {
+                    l.text.clone()
+                };
                 // 联动高亮：标签所属网被选中 → 强调色 + 加粗（与波形行共用 net_highlighted 判定）
                 let hl = self.net_highlighted(&l.net);
-                let color = if hl || l.kind.is_global() { t::ACCENT() } else { t::SIGNAL() };
+                let color = if hl {
+                    t::ACCENT()
+                } else if is_gnd {
+                    t::GROUND()
+                } else if is_pwr {
+                    t::POWER()
+                } else if l.kind.is_global() {
+                    t::ACCENT()
+                } else {
+                    t::SIGNAL()
+                };
                 push_lbl((p.0, p.1 - 10.0, txt, color, t::FS_XS, hl || l.kind.is_global(), None), true);
             }
         }
@@ -482,7 +509,11 @@ impl Editor {
             let scale = self.scene.sheet.scale();
             let fz = self.zoom.clamp(0.15, 4.0);
             let last_key = self.devices.keypad_last.as_ref().map(|(k, _)| k.as_str());
+            let sim_mode = self.view_mode == crate::app::editor::WorkspaceMode::Simulation;
             for el in &self.scene.elements {
+                if !sim_mode {
+                    break;
+                }
                 if el.component == "keypad-4x4" && self.zoom >= 0.4 {
                     for r in 0..4usize {
                         for c in 0..4usize {
@@ -555,7 +586,7 @@ impl Editor {
                             );
                         labels = labels.child(preview);
                     }
-                } else if el.component == "rc522" && self.zoom >= 0.45 {
+                } else if el.component == "rc522" && self.zoom >= 0.45 && self.devices.rfid_active.is_some() {
                     if let Some((uid, _)) = &self.devices.rfid_active {
                         let p = self.w2s(el.to_world((6.0, 0.0), scale));
                         let badge = div()
@@ -604,7 +635,7 @@ impl Editor {
                                 .whitespace_nowrap()
                                 .child(format!("UART {baud} 8N1")),
                         );
-                    let lines = &self.devices.proto_log;
+                    let lines = uart_terminal_display_lines(&self.devices);
                     if !lines.is_empty() {
                         let start = lines.len().saturating_sub(6);
                         for ln in &lines[start..] {
@@ -628,9 +659,13 @@ impl Editor {
                     }
                     labels = labels.child(term);
                 } else if self.zoom >= 0.20 {
+                    // 叠加优先级：若当前仿真快照已有 SurfaceState（如 MCU 写入 SSD1306 帧缓冲），则跳过 L1 behavior.yaml 静态覆盖层
+                    let has_sample_surface = self
+                        .sample()
+                        .is_some_and(|s| s.surfaces.contains_key(&el.id));
                     // 通用元器件可执行模型动态表面（归一化 [0..1] 映射到元件 body_bbox）与画布交互控件
-                    if let Some(inst) = self.runtime.instances.get(&el.id) {
-                        if !inst.surface.is_empty() {
+                    if should_render_behavior_surface(has_sample_surface) {
+                        if let Some(inst) = self.runtime.instances.get(&el.id) {
                             let sym = self.lib.symbol_for(el);
                             let (bx0, by0, bx1, by1) = el.body_bbox(&sym, scale);
                             let p0 = self.w2s((bx0, by0));
@@ -672,6 +707,7 @@ impl Editor {
                                     crate::runtime::SurfacePrim::Bar { rect, ratio, color, bg } => {
                                         let bw = (rect[2] * sw).max(4.0);
                                         let bh = (rect[3] * sh).max(3.0);
+                                        let ratio = clamp_bar_ratio(*ratio);
                                         let bar = div()
                                             .absolute()
                                             .left(px(sx0 + rect[0] * sw))
@@ -681,7 +717,7 @@ impl Editor {
                                             .rounded(px((2.0 * fz).clamp(1.0, 4.0)))
                                             .overflow_hidden()
                                             .bg(rgb(*bg))
-                                            .child(div().h_full().w(px(bw * ratio.clamp(0.0, 1.0))).bg(rgb(*color)));
+                                            .child(div().h_full().w(px(bw * ratio)).bg(rgb(*color)));
                                         labels = labels.child(bar);
                                     }
                                     crate::runtime::SurfacePrim::Text { x, y, size, color, text } => {
@@ -790,6 +826,7 @@ impl Editor {
         let (pins, nodes) = self.sample().map(|s| (s.pins.clone(), s.nodes.clone())).unwrap_or_default();
         let segs_cached = self.segs_shared();
         let seg_index = self.seg_index_shared();
+        let sim_mode_prims = self.view_mode == crate::app::editor::WorkspaceMode::Simulation;
         let inp = crate::render::prim::PrimsInput {
             lib: &self.lib,
             scene: &self.scene,
@@ -799,7 +836,7 @@ impl Editor {
             rubber,
             ghost: &ghost,
             wire_preview: wire_preview.as_deref(),
-            values: Some(&values),
+            values: if sim_mode_prims { Some(&values) } else { None },
             pins: &pins,
             nodes: &nodes,
             selected_nets: &self.selected_nets,
@@ -820,7 +857,7 @@ impl Editor {
             crate::app::render_cache::scene_signature(&self.scene),
             self.cam,
             self.zoom,
-            (u64::from(self.show_grid) | ((self.sample_idx as u64) << 1))
+            (u64::from(self.show_grid) | (u64::from(sim_mode_prims) << 62) | ((self.sample_idx as u64) << 1))
                 ^ crate::app::render_cache::style_flags(self.settings.theme(), self.settings.font_scale).rotate_left(17)
                 ^ vp_hash,
         );
@@ -1035,5 +1072,60 @@ pub(crate) fn format_si(v: f64, unit: &str) -> String {
         format!("{:.0} {prefix}{unit}", scaled)
     } else {
         format!("{:.1} {prefix}{unit}", scaled)
+    }
+}
+
+#[inline]
+pub(crate) fn clamp_bar_ratio(ratio: f32) -> f32 {
+    if ratio.is_finite() {
+        ratio.clamp(0.0, 1.0)
+    } else {
+        0.0
+    }
+}
+
+#[inline]
+pub(crate) fn should_render_behavior_surface(has_sample_surface: bool) -> bool {
+    !has_sample_surface
+}
+
+#[inline]
+pub(crate) fn uart_terminal_display_lines(devices: &crate::app::devices::DeviceState) -> &[String] {
+    if !devices.uart_terminal_lines.is_empty() {
+        &devices.uart_terminal_lines
+    } else {
+        &devices.proto_log
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sample_surface_takes_precedence_over_behavior_surface() {
+        assert!(!should_render_behavior_surface(true));
+        assert!(should_render_behavior_surface(false));
+    }
+
+    #[test]
+    fn uart_terminal_prefers_uart_terminal_lines_over_proto_log() {
+        let mut dev = crate::app::devices::DeviceState::default();
+        dev.proto_log.push("legacy".into());
+        assert_eq!(uart_terminal_display_lines(&dev), &["legacy".to_string()]);
+        dev.uart_terminal_lines.push("[0.0ms] [UART0] BOOT OK".into());
+        assert_eq!(
+            uart_terminal_display_lines(&dev),
+            &["[0.0ms] [UART0] BOOT OK".to_string()]
+        );
+    }
+
+    #[test]
+    fn bar_ratio_guards_non_finite_values() {
+        assert_eq!(clamp_bar_ratio(f32::NAN), 0.0);
+        assert_eq!(clamp_bar_ratio(f32::INFINITY), 0.0);
+        assert_eq!(clamp_bar_ratio(-0.5), 0.0);
+        assert_eq!(clamp_bar_ratio(1.5), 1.0);
+        assert!((clamp_bar_ratio(0.42) - 0.42).abs() < 1e-6);
     }
 }

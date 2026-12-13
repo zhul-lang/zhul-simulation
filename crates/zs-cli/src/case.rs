@@ -988,6 +988,7 @@ impl RunFacts {
             b'B' => 1,
             b'C' => 2,
             b'D' => 3,
+            b'E' => 4,
             _ => return None,
         };
         let pin: u8 = s[2..].parse().ok()?;

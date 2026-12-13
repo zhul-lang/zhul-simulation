@@ -21,6 +21,25 @@ pub(crate) fn fmt_time_ns(ns: f64) -> String {
     }
 }
 
+/// 双游标测量：返回 `(Δt_ns, freq_hz)`；当 `Δt == 0` 时频率返回 `None`。
+pub(crate) fn dual_cursor_metrics(a_ns: f64, b_ns: f64) -> (f64, Option<f64>) {
+    let dt_ns = (b_ns - a_ns).abs();
+    let freq_hz = (dt_ns > 0.0).then(|| 1_000_000_000.0 / dt_ns);
+    (dt_ns, freq_hz)
+}
+
+/// 把频率格式化成人类可读单位（Hz / kHz / MHz）。
+pub(crate) fn fmt_freq_hz(hz: f64) -> String {
+    let a = hz.abs();
+    if a >= 1_000_000.0 {
+        format!("{:.3} MHz", hz / 1_000_000.0)
+    } else if a >= 1_000.0 {
+        format!("{:.3} kHz", hz / 1_000.0)
+    } else {
+        format!("{hz:.2} Hz")
+    }
+}
+
 /// 按鼠标锚点缩放 / 平移时间视窗（纯函数，便于单测）。
 ///
 /// * `view`：(起点 ns, 跨度 ns)；`end`：仿真窗口总长 ns；
@@ -105,10 +124,30 @@ impl Editor {
         let io_v = self.scene.io_v.unwrap_or(3.3);
         let lang = self.settings.lang();
         let mut col = div().flex().flex_col().gap_1().px_3().py_1();
+        let cursors_on = self.wave_cursors_on;
+        let cursor_a_ns = self.wave_cursor_a_ns;
+        let cursor_b_ns = self.wave_cursor_b_ns;
 
         if !series.is_empty() {
             let range = format!("{} ~ {}", fmt_time_ns(v0), fmt_time_ns(v0 + span));
             let hint = self.t("滚轮缩放 · Shift+滚轮平移");
+            let dual_lbl = self.t("双游标");
+            let active_lbl = if self.wave_active_cursor == 0 {
+                self.t("游标A")
+            } else {
+                self.t("游标B")
+            };
+            let measure_txt = if cursors_on {
+                if let (Some(a), Some(b)) = (cursor_a_ns, cursor_b_ns) {
+                    let (dt_ns, freq_hz) = dual_cursor_metrics(a, b);
+                    let f_txt = freq_hz.map(fmt_freq_hz).unwrap_or_else(|| "—".into());
+                    format!("A:{}  B:{}  Δt:{}  f:{f_txt}", fmt_time_ns(a), fmt_time_ns(b), fmt_time_ns(dt_ns))
+                } else {
+                    String::new()
+                }
+            } else {
+                String::new()
+            };
             col = col.child(
                 div()
                     .flex()
@@ -116,8 +155,53 @@ impl Editor {
                     .gap_2()
                     .h(px(22.0))
                     .child(div().w(px(96.0)).text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT2())).child(self.t("时间轴")))
-                    .child(div().flex_1().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT2())).child(range))
+                    .child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT2())).child(range))
+                    .when(cursors_on && !measure_txt.is_empty(), |d| {
+                        d.child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::ACCENT())).child(measure_txt))
+                    })
+                    .child(div().flex_1())
                     .child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT3())).child(hint))
+                    .child(
+                        div()
+                            .id("wave-btn-dual-cursor")
+                            .role(Role::Button)
+                            .aria_label(dual_lbl.clone())
+                            .px_2()
+                            .h(px(20.0))
+                            .rounded(px(t::R_SM))
+                            .flex()
+                            .items_center()
+                            .text_size(px(t::fs(t::FS_XS)))
+                            .text_color(rgb(if cursors_on { t::TEXT() } else { t::TEXT2() }))
+                            .bg(rgb(if cursors_on { t::ACCENT_SOFT() } else { t::BG2() }))
+                            .border_1()
+                            .border_color(rgb(if cursors_on { t::ACCENT() } else { t::LINE() }))
+                            .cursor_pointer()
+                            .hover(|s| s.bg(rgb(t::BG3())).text_color(rgb(t::TEXT())))
+                            .on_mouse_down(
+                                MouseButton::Left,
+                                cx.listener(move |this, _ev: &MouseDownEvent, _w, cx| {
+                                    cx.stop_propagation();
+                                    this.wave_cursors_on = !this.wave_cursors_on;
+                                    if this.wave_cursors_on {
+                                        let (cur_v0, cur_span) = this.wave_view_now();
+                                        if this.wave_cursor_a_ns.is_none() {
+                                            this.wave_cursor_a_ns = Some(cur_v0 + cur_span * 0.25);
+                                        }
+                                        if this.wave_cursor_b_ns.is_none() {
+                                            this.wave_cursor_b_ns = Some(cur_v0 + cur_span * 0.75);
+                                        }
+                                    }
+                                    cx.notify();
+                                }),
+                            )
+                            .child(dual_lbl),
+                    )
+                    .when(cursors_on, |d| {
+                        d.child(self.wave_btn("active-cursor", active_lbl, cx, |ed| {
+                            ed.wave_active_cursor = if ed.wave_active_cursor == 0 { 1 } else { 0 };
+                        }))
+                    })
                     .child(self.wave_btn("in", self.t("放大"), cx, move |ed| {
                         let v = ed.wave_view_now();
                         ed.wave_view = Some(zoom_view(v, end, 0.5, 4.0, 0.0));
@@ -184,7 +268,32 @@ impl Editor {
                             .child(format!("● {net_label}")),
                     )
                     .child(
-                        div().flex_1().h(px(38.0)).rounded(px(t::R_SM)).bg(rgb(t::BG0())).child(
+                        div()
+                            .flex_1()
+                            .h(px(38.0))
+                            .rounded(px(t::R_SM))
+                            .bg(rgb(t::BG0()))
+                            .on_mouse_down(
+                                MouseButton::Left,
+                                cx.listener(move |this, ev: &MouseDownEvent, _w, cx| {
+                                    if this.wave_cursors_on {
+                                        let (ox, w) = this.wave_bounds.get();
+                                        if w > 4.0 {
+                                            let (cv0, cspan) = this.wave_view_now();
+                                            let frac = ((f32::from(ev.position.x) - ox) / w).clamp(0.0, 1.0) as f64;
+                                            let t_ns = cv0 + frac * cspan;
+                                            if ev.modifiers.shift || this.wave_active_cursor == 1 {
+                                                this.wave_cursor_b_ns = Some(t_ns);
+                                            } else {
+                                                this.wave_cursor_a_ns = Some(t_ns);
+                                            }
+                                            cx.stop_propagation();
+                                            cx.notify();
+                                        }
+                                    }
+                                }),
+                            )
+                            .child(
                             canvas(
                                 |_, _, _| {},
                                 move |bounds, _, window, _| {
@@ -285,6 +394,22 @@ impl Editor {
                                             }
                                         }
                                     }
+                                    // 双游标 A / B 测量竖线
+                                    if cursors_on {
+                                        for (opt_t, col) in [(cursor_a_ns, t::ACCENT()), (cursor_b_ns, t::WARN())] {
+                                            if let Some(tc) = opt_t {
+                                                let x = xf(tc);
+                                                if x >= ox && x <= ox + w {
+                                                    let mut pb = gpui_kit::PathBuilder::stroke(px(1.5));
+                                                    pb.move_to(point(px(x), px(oy + 1.0)));
+                                                    pb.line_to(point(px(x), px(oy + h - 1.0)));
+                                                    if let Ok(path) = pb.build() {
+                                                        window.paint_path(path, rgb(col));
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
                                 },
                             )
                             .size_full(),
@@ -341,5 +466,16 @@ mod tests {
         assert_eq!(fmt_time_ns(2_500.0), "2.50 µs");
         assert_eq!(fmt_time_ns(32_968_000.0), "32.968 ms");
         assert_eq!(fmt_time_ns(5e9), "5.000 s");
+    }
+
+    #[test]
+    fn dual_cursor_metrics_and_frequency_formatting() {
+        assert_eq!(dual_cursor_metrics(1000.0, 1000.0), (0.0, None));
+        let (dt, f) = dual_cursor_metrics(250.0, 1250.0);
+        assert!((dt - 1000.0).abs() < 1e-6);
+        assert!((f.unwrap() - 1_000_000.0).abs() < 1e-3);
+        assert_eq!(fmt_freq_hz(50.0), "50.00 Hz");
+        assert_eq!(fmt_freq_hz(2_500.0), "2.500 kHz");
+        assert_eq!(fmt_freq_hz(1_000_000.0), "1.000 MHz");
     }
 }

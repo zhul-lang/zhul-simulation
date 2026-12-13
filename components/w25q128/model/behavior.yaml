@@ -1,0 +1,22 @@
+schema_version: "1.0"
+outputs:
+  do: "(high('vcc') && low('cs') && high('hold')) ? (high('di') ? pin('vcc') : 0.0) : NaN"
+surface:
+  - kind: "rect"
+    rect: [0.16, 0.16, 0.68, 0.68]
+    color: "#0b1017"
+    border: "#2a3b4c"
+  - kind: "led"
+    cx: 0.74
+    cy: 0.30
+    r: 0.08
+    r_expr: "0.2"
+    g_expr: "0.95"
+    b_expr: "0.4"
+    on_expr: "high('vcc') && low('cs')"
+  - kind: "text"
+    x: 0.20
+    y: 0.48
+    size: 0.18
+    color: "#58a6ff"
+    text: "128Mb"

@@ -10,6 +10,9 @@ impl Editor {
         if self.editing_field.is_some() {
             self.commit_field_edit(cx);
         }
+        if self.uart_cmd_editing.is_some() {
+            self.commit_uart_cmd_edit(false, cx);
+        }
         if self.renaming_net.is_some() {
             self.apply_rename(window, cx);
         }
@@ -410,6 +413,7 @@ impl Editor {
     }
 
     pub(crate) fn on_wheel(&mut self, ev: &ScrollEvent, _window: &mut Window, cx: &mut Context<Self>) {
+        self.cancel_camera_anim();
         let dy = match ev.delta {
             ScrollDelta::Pixels(p) => f32::from(p.y),
             ScrollDelta::Lines(p) => p.y * 24.0,
@@ -449,6 +453,96 @@ impl Editor {
                 _ => {}
             }
             cx.notify();
+            return;
+        }
+        // UART1 命令内联输入模式（ASCII + 回车发送到 MCU UART0 RX FIFO）
+        if self.uart_cmd_editing.is_some() {
+            cx.stop_propagation();
+            let push_undo = |ed: &mut Self| {
+                if ed.edit_undo.last() != Some(&ed.edit_buffer) {
+                    ed.edit_undo.push(ed.edit_buffer.clone());
+                    if ed.edit_undo.len() > 64 {
+                        ed.edit_undo.remove(0);
+                    }
+                }
+                ed.edit_redo.clear();
+            };
+            if cmd {
+                match k {
+                    "a" => {
+                        self.edit_select_all = true;
+                        cx.notify();
+                    }
+                    "c" => {
+                        cx.write_to_clipboard(gpui_kit::gpui::ClipboardItem::new_string(self.edit_buffer.clone()));
+                    }
+                    "x" => {
+                        cx.write_to_clipboard(gpui_kit::gpui::ClipboardItem::new_string(self.edit_buffer.clone()));
+                        push_undo(self);
+                        self.edit_buffer.clear();
+                        self.edit_select_all = false;
+                        cx.notify();
+                    }
+                    "v" => {
+                        if let Some(item) = cx.read_from_clipboard() {
+                            if let Some(text) = item.text() {
+                                let clean: String = text.chars().filter(|c| c.is_ascii() && !c.is_control()).collect();
+                                if !clean.is_empty() {
+                                    push_undo(self);
+                                    if self.edit_select_all {
+                                        self.edit_buffer.clear();
+                                        self.edit_select_all = false;
+                                    }
+                                    self.edit_buffer.push_str(&clean);
+                                    cx.notify();
+                                }
+                            }
+                        }
+                    }
+                    "z" if m.shift => {
+                        if let Some(next) = self.edit_redo.pop() {
+                            self.edit_undo.push(std::mem::replace(&mut self.edit_buffer, next));
+                            self.edit_select_all = false;
+                            cx.notify();
+                        }
+                    }
+                    "z" => {
+                        if let Some(prev) = self.edit_undo.pop() {
+                            self.edit_redo.push(std::mem::replace(&mut self.edit_buffer, prev));
+                            self.edit_select_all = false;
+                            cx.notify();
+                        }
+                    }
+                    _ => {}
+                }
+                return;
+            }
+            match k {
+                "enter" => self.commit_uart_cmd_edit(true, cx),
+                "escape" => self.cancel_uart_cmd_edit(cx),
+                "backspace" => {
+                    push_undo(self);
+                    if self.edit_select_all {
+                        self.edit_buffer.clear();
+                        self.edit_select_all = false;
+                    } else {
+                        self.edit_buffer.pop();
+                    }
+                    cx.notify();
+                }
+                _ => {
+                    let typed = ev.keystroke.key_char.as_deref().unwrap_or(k);
+                    if !typed.is_empty() && typed.chars().all(|c| c.is_ascii() && !c.is_control()) {
+                        push_undo(self);
+                        if self.edit_select_all {
+                            self.edit_buffer.clear();
+                            self.edit_select_all = false;
+                        }
+                        self.edit_buffer.push_str(typed);
+                        cx.notify();
+                    }
+                }
+            }
             return;
         }
         // 无痕内联输入模式（数值 / 文本 / 网络名）：自管输入缓冲与文本快捷键（Cmd+Z/A/C/V/X），绝不透传给画布
@@ -597,12 +691,30 @@ impl Editor {
             self.undo(cx);
         } else if cmd && k == "a" {
             self.select_all(cx);
+        } else if cmd && k == "c" {
+            self.copy_selected_json(cx);
+        } else if cmd && k == "v" {
+            self.paste_clipboard(cx);
         } else if cmd && k == "b" {
             self.toggle_library(cx);
         } else if cmd && k == "i" {
             self.toggle_inspector(cx);
         } else if cmd && k == "j" {
             self.toggle_waves(cx);
+        } else if cmd && k == "1" {
+            self.set_view_mode(crate::app::editor::WorkspaceMode::Schematic, cx);
+        } else if cmd && k == "2" {
+            self.set_view_mode(crate::app::editor::WorkspaceMode::Simulation, cx);
+        } else if cmd && k == "0" {
+            self.fit_view(cx);
+        } else if cmd && (k == "=" || k == "+") {
+            let target_z = (self.zoom * 1.25).min(6.0);
+            self.animate_view_to(self.cam, target_z, cx);
+        } else if cmd && k == "-" {
+            let target_z = (self.zoom / 1.25).max(0.2);
+            self.animate_view_to(self.cam, target_z, cx);
+        } else if k == "tab" && !cmd {
+            self.focus_cycle_element(m.shift, cx);
         } else if cmd && k == "\\" {
             self.toggle_zen(cx);
         } else if k == "delete" || k == "backspace" {

@@ -1,0 +1,26 @@
+schema_version: "1.0"
+surface:
+  - kind: "rect"
+    rect: [0.14, 0.16, 0.72, 0.68]
+    color: "#0b1017"
+    border: "#2a3b4c"
+  - kind: "led"
+    cx: 0.76
+    cy: 0.32
+    r: 0.09
+    r_expr: "0.2"
+    g_expr: "0.95"
+    b_expr: "0.4"
+    on_expr: "(pin('p') - pin('n')) >= 6.0"
+  - kind: "text"
+    x: 0.18
+    y: 0.32
+    size: 0.22
+    color: "#e3b341"
+    text: "LOCK"
+  - kind: "text"
+    x: 0.18
+    y: 0.58
+    size: 0.18
+    color: "#3fb950"
+    text: "{pin('p') - pin('n'):.1f}V"

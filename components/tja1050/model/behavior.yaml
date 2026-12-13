@@ -1,0 +1,24 @@
+schema_version: "1.0"
+outputs:
+  canh: "(high('vcc') && low('s') && low('txd')) ? 3.5 : 2.5"
+  canl: "(high('vcc') && low('s') && low('txd')) ? 1.5 : 2.5"
+  rxd: "high('vcc') ? ((pin('canh') - pin('canl')) > 0.9 ? 0.0 : pin('vcc')) : 0.0"
+surface:
+  - kind: "rect"
+    rect: [0.16, 0.16, 0.68, 0.68]
+    color: "#0b1017"
+    border: "#2a3b4c"
+  - kind: "led"
+    cx: 0.72
+    cy: 0.30
+    r: 0.08
+    r_expr: "0.95"
+    g_expr: "0.5"
+    b_expr: "0.1"
+    on_expr: "(pin('canh') - pin('canl')) > 0.9"
+  - kind: "text"
+    x: 0.20
+    y: 0.48
+    size: 0.16
+    color: "#58a6ff"
+    text: "TJA1050"

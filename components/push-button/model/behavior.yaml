@@ -1,0 +1,14 @@
+schema_version: "1.0"
+controls:
+  - id: "press"
+    label: "按键"
+    kind: "button"
+    default: 0.0
+    rect: [0.15, 0.15, 0.70, 0.70]
+outputs:
+  b: "ctrl('press') > 0.5 ? pin('a') : NaN"
+surface:
+  - kind: "rect"
+    rect: [0.10, 0.10, 0.80, 0.80]
+    color: "#161b22"
+    border: "#30363d"

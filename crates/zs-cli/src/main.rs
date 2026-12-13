@@ -38,6 +38,8 @@ zs —— zhul-simulation MCUTest 仿真运行时
   zs image <文件> [选项]     装载镜像并回显事实（不执行）
   zs check <文件> [选项]     装载 + 落位校验，报告结论（不执行）
   zs run   <文件> [选项]     运行镜像并输出 trace（Y1：无外设模型）
+  zs riscv <文件> [--chip esp32c3|ch32v307] [选项]
+                             运行 RISC-V（ESP32-C3 / CH32V307）镜像并输出 trace
   zs test [用例…] [--json] [--trace-dir <目录>]
                              执行 tests/e2e/*/case.yaml 并给出通过/失败
   zs report [用例…] [--json] 渲染仿真测试报告（含失败证据）
@@ -113,6 +115,7 @@ fn main() -> ExitCode {
         "mcs51" => cmd_mcs51(&args[1..]),
         "avr" => cmd_avr(&args[1..]),
         "xtensa" => cmd_xtensa(&args[1..]),
+        "riscv" => cmd_riscv(&args[1..]),
         "check" => cmd_load(&args[1..], Mode::Check),
         "test" => test_cmd::cmd_test_run(&args[1..]),
         "report" => test_cmd::cmd_report(&args[1..]),
@@ -493,6 +496,146 @@ fn cmd_xtensa(args: &[String]) -> ExitCode {
             report.steps,
             report.clock_cycles,
             report.virtual_us(clock_hz),
+            stop
+        );
+    }
+    ExitCode::SUCCESS
+}
+
+/// **`zs riscv <file>`**：RISC-V（RV32IMC：ESP32-C3 / CH32V307）核的运行入口。
+///
+/// stdout 是 trace JSONL（`uart_line` / `gpio` / `pin` / `run_stop` / `summary`）。
+fn cmd_riscv(args: &[String]) -> ExitCode {
+    let mut file: Option<String> = None;
+    let mut chip = zs_riscv::ChipProfile::Esp32C3;
+    let mut json = false;
+    let mut steps: u64 = 5_000_000;
+    let mut cycles: Option<u64> = None;
+    let mut clock_hz: Option<u32> = None;
+    let mut trace_out: Option<String> = None;
+    let mut entry: Option<u32> = None;
+    let mut uart_rx: Vec<u8> = Vec::new();
+    let mut i = 0;
+    while i < args.len() {
+        let a = args[i].as_str();
+        let mut take = |what: &str| -> Option<String> {
+            i += 1;
+            args.get(i).cloned().or_else(|| {
+                eprintln!("error: {what} 需要一个值");
+                None
+            })
+        };
+        match a {
+            "--json" => json = true,
+            "--chip" => match take("--chip") {
+                Some(v) => match v.to_ascii_lowercase().as_str() {
+                    "esp32c3" | "esp32-c3" => chip = zs_riscv::ChipProfile::Esp32C3,
+                    "ch32v307" | "ch32v307vct6" => chip = zs_riscv::ChipProfile::Ch32V307,
+                    other => {
+                        eprintln!("error: 未知 RISC-V 芯片型号 `{other}`（支持 esp32c3 / ch32v307）");
+                        return ExitCode::from(2);
+                    }
+                },
+                None => return ExitCode::from(2),
+            },
+            "--steps" => match take("--steps").and_then(|v| v.parse().ok()) {
+                Some(n) => steps = n,
+                None => return ExitCode::from(2),
+            },
+            "--cycles" => match take("--cycles").and_then(|v| v.parse().ok()) {
+                Some(n) => cycles = Some(n),
+                None => return ExitCode::from(2),
+            },
+            "--clock-hz" => match take("--clock-hz").and_then(|v| v.parse().ok()) {
+                Some(n) => clock_hz = Some(n),
+                None => return ExitCode::from(2),
+            },
+            "--entry" => match take("--entry").and_then(|v| parse_addr(&v).ok()) {
+                Some(n) => entry = Some(n),
+                None => return ExitCode::from(2),
+            },
+            "--uart-rx" => match take("--uart-rx") {
+                Some(s) => uart_rx = s.into_bytes(),
+                None => return ExitCode::from(2),
+            },
+            "--trace-out" => match take("--trace-out") {
+                Some(p) => trace_out = Some(p),
+                None => return ExitCode::from(2),
+            },
+            _ if a.starts_with("--") => {
+                eprintln!("error: 未知选项：{a}");
+                return ExitCode::from(2);
+            }
+            _ => {
+                if file.is_none() {
+                    file = Some(a.to_string());
+                } else {
+                    eprintln!("error: 多余的位置参数：{a}");
+                    return ExitCode::from(2);
+                }
+            }
+        }
+        i += 1;
+    }
+    let Some(file) = file else {
+        eprintln!("error: `zs riscv` 需要镜像文件参数（.hex/.bin/.elf）");
+        return ExitCode::from(2);
+    };
+    let bytes = match std::fs::read(&file) {
+        Ok(b) => b,
+        Err(e) => {
+            eprintln!("error: 读不到镜像 {file}: {e}");
+            return ExitCode::from(1);
+        }
+    };
+    let hz = clock_hz.unwrap_or_else(|| chip.default_clock_hz());
+    let cfg = zs_riscv::Config {
+        profile: chip,
+        max_steps: steps,
+        max_cycles: cycles,
+        clock_hz: hz,
+        entry,
+        uart_rx,
+        ..zs_riscv::Config::default()
+    };
+    let report = match zs_riscv::run_hex(&file, &bytes, &cfg) {
+        Ok(r) => r,
+        Err(fault) => {
+            eprintln!("{}", fault.render_text());
+            return ExitCode::from(1);
+        }
+    };
+    let trace = report.trace_events(hz);
+    let lines: Vec<String> = trace.iter().map(|e| e.to_json()).collect();
+    let text = lines.join("\n");
+    if let Some(path) = trace_out {
+        if let Err(e) = std::fs::write(&path, format!("{text}\n")) {
+            eprintln!("error: 写 trace 失败 {path}: {e}");
+            return ExitCode::from(1);
+        }
+    }
+    let stop = match report.stop {
+        zs_riscv::StopReason::Halted => "halted",
+        zs_riscv::StopReason::StepBudget => "step_budget",
+        zs_riscv::StopReason::CycleBudget => "cycle_budget",
+    };
+    if json {
+        println!(
+            "{{\"ok\":true,\"core\":\"riscv\",\"file\":\"{}\",\"instructions\":{},\"cycles\":{},\"virtual_us\":{},\"stop\":\"{}\",\"faults\":0,\"trace\":[{}]}}",
+            escape(&file),
+            report.steps,
+            report.clock_cycles,
+            report.virtual_us(hz),
+            stop,
+            lines.join(",")
+        );
+    } else {
+        println!("{text}");
+        eprintln!(
+            "riscv: {} 步 / {} 周期 / {} µs / stop={}",
+            report.steps,
+            report.clock_cycles,
+            report.virtual_us(hz),
             stop
         );
     }

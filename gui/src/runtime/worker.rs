@@ -20,6 +20,7 @@ pub struct WorkerResponse {
     #[serde(default)]
     pub pins_out: BTreeMap<String, f64>,
     #[serde(default)]
+    #[allow(dead_code)]
     pub next_wakeup_us: Option<u64>,
 }
 

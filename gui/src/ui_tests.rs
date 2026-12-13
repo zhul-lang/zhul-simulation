@@ -958,3 +958,263 @@ fn dragging_wire_segment_moves_selected_seg_highlight(cx: &mut TestAppContext) {
         "selected_seg 应跟随拖动到新 Y，不能滞留在旧位置 old_y={old_y}：({sa:?}, {sb:?})"
     );
 }
+
+#[gpui_kit::test]
+fn import_and_reload_component_package_updates_library_and_expands_group(cx: &mut TestAppContext) {
+    let (editor, mut vcx) = open(cx);
+    let tpl = PathBuf::from("../examples/wasm-plugin-template");
+    let res = editor.update(&mut vcx, |e, cx| e.import_component_package(tpl.clone(), cx));
+    assert!(res.is_ok(), "导入 wasm-plugin-template 应成功：{res:?}");
+    let (has_pkg, has_wasm, expanded) = editor.read_with(&vcx, |e, _| {
+        let pkg = e.lib.get("wasm-plugin-template");
+        let wasm = pkg.and_then(|p| p.behavior.as_ref()).and_then(|b| b.wasm_module.as_ref()).is_some();
+        (pkg.is_some(), wasm, e.lib_expanded.contains("逻辑与接口"))
+    });
+    assert!(has_pkg && has_wasm, "导入后器件库应包含带 WASM 模型的包");
+    assert!(expanded, "导入后应自动展开所属分类");
+
+    editor.update(&mut vcx, |e, cx| e.reload_component_library(cx));
+    assert!(
+        editor.read_with(&vcx, |e, _| e.lib.get("wasm-plugin-template").is_some()),
+        "热重载应保留 custom_pkg_dirs 中的包"
+    );
+
+    let bad = editor.update(&mut vcx, |e, cx| e.import_component_package(PathBuf::from("../nonexistent-pkg"), cx));
+    assert!(bad.is_err(), "不存在的目录应校验失败");
+}
+
+#[gpui_kit::test]
+fn erc_panel_expand_filter_ignore_and_restore(cx: &mut TestAppContext) {
+    let (editor, mut vcx) = open(cx);
+    // 制造 1 个 error（未知组件）与多个 warn（悬空引脚）
+    editor.update(&mut vcx, |e, _| {
+        e.scene.nets.clear();
+        e.scene.elements.push(crate::model::Element {
+            id: "X99".into(),
+            component: "unknown.fake_part".into(),
+            symbol: "unknown".into(),
+            x: 100.0,
+            y: 100.0,
+            rotation: 0,
+            mirror: false,
+            pins: Default::default(),
+            params: Default::default(),
+            pin_drives: Default::default(),
+            firmware: None,
+        });
+    });
+
+    let all = editor.read_with(&vcx, |e, _| e.erc_issues());
+    let markers_before = editor.read_with(&vcx, |e, _| e.erc_markers().len());
+    assert!(all.iter().any(|i| i.severity == "error"));
+    assert!(all.iter().any(|i| i.severity == "warn"));
+
+    editor.update(&mut vcx, |e, _| {
+        e.erc_filter = crate::app::editor::ErcFilter::Error;
+    });
+    assert!(
+        editor.read_with(&vcx, |e, _| e.filtered_erc_issues().iter().all(|i| i.severity == "error")),
+        "仅错误过滤应只保留 error"
+    );
+
+    editor.update(&mut vcx, |e, _| {
+        e.erc_filter = crate::app::editor::ErcFilter::Warning;
+    });
+    assert!(
+        editor.read_with(&vcx, |e, _| e.filtered_erc_issues().iter().all(|i| i.severity != "error")),
+        "仅警告过滤应排除 error"
+    );
+
+    editor.update(&mut vcx, |e, _| {
+        e.erc_filter = crate::app::editor::ErcFilter::All;
+        e.erc_expanded = true;
+    });
+    let first_key = all[0].key();
+    editor.update(&mut vcx, |e, _| {
+        e.erc_ignored.insert(first_key.clone());
+    });
+    let filtered = editor.read_with(&vcx, |e, _| e.filtered_erc_issues());
+    assert_eq!(filtered.len(), all.len() - 1, "忽略单项应减少 filtered_erc_issues");
+    assert_eq!(editor.read_with(&vcx, |e, _| e.erc_issues().len()), all.len(), "erc_issues() 必须保持不变");
+    assert_eq!(editor.read_with(&vcx, |e, _| e.erc_markers().len()), markers_before, "erc_markers() 必须保持不变");
+
+    editor.update(&mut vcx, |e, _| e.erc_ignored.clear());
+    assert_eq!(editor.read_with(&vcx, |e, _| e.filtered_erc_issues().len()), all.len(), "恢复已忽略应还原全部问题");
+}
+
+#[gpui_kit::test]
+fn kicad_and_easyeda_reverse_import_into_editor(cx: &mut TestAppContext) {
+    let (editor, mut vcx) = open(cx);
+    let (kicad_src, easyeda_src, orig_len) = editor.read_with(&vcx, |e, _| {
+        (
+            crate::model::eda_export::export_kicad_sch(&e.scene, &e.lib),
+            crate::model::eda_export::export_easyeda_json(&e.scene, &e.lib).unwrap(),
+            e.scene.elements.len(),
+        )
+    });
+
+    editor.update(&mut vcx, |e, cx| {
+        e.import_kicad_str(&kicad_src, "test.kicad_sch", cx).expect("import kicad");
+    });
+    assert_eq!(editor.read_with(&vcx, |e, _| e.scene.elements.len()), orig_len);
+    assert!(editor.read_with(&vcx, |e, _| e.scene.nets.contains_key("V33")));
+
+    editor.update(&mut vcx, |e, cx| {
+        e.import_easyeda_str(&easyeda_src, "test.easyeda.json", cx).expect("import easyeda");
+    });
+    assert_eq!(editor.read_with(&vcx, |e, _| e.scene.elements.len()), orig_len);
+    assert!(editor.read_with(&vcx, |e, _| e.scene.nets.contains_key("LED_A")));
+}
+
+#[gpui_kit::test]
+fn context_menu_power_ground_placement_connects_pin_and_undoes(cx: &mut TestAppContext) {
+    let (editor, mut vcx) = open(cx);
+    // 放一个新电阻到空位 (200, 500)，然后把 GND 电源符号放到它的引脚 b 上
+    let pin_b = editor.update(&mut vcx, |e, cx| {
+        e.add_package("resistor", (200.0, 500.0), cx);
+        let el = e.scene.elements.last().unwrap();
+        let sym = e.lib.symbol_for(el);
+        el.pin_world(&sym, "b", e.scene.sheet.scale()).unwrap()
+    });
+    let r_id = editor.read_with(&vcx, |e, _| e.scene.elements.last().unwrap().id.clone());
+    editor.update(&mut vcx, |e, cx| {
+        e.place_power_symbol("GND", pin_b, cx);
+        e.place_power_symbol("3V3", (120.0, 400.0), cx);
+    });
+    let (gnd_refs, pin_val, has_3v3_lbl) = editor.read_with(&vcx, |e, _| {
+        let refs = e.scene.nets.get("GND").cloned().unwrap_or_default();
+        let el = e.scene.elements.iter().find(|x| x.id == r_id).unwrap();
+        let pv = el.pins.get("b").cloned();
+        let has_lbl = e.scene.net_labels.iter().any(|l| l.text == "3V3" && l.kind.is_global());
+        (refs, pv, has_lbl)
+    });
+    assert!(gnd_refs.contains(&format!("{r_id}.b")), "GND 网应包含 {r_id}.b：{gnd_refs:?}");
+    assert_eq!(pin_val.as_deref(), Some("GND"), "Element::pins 应同步为 GND");
+    assert!(has_3v3_lbl, "空处放置应创建全局 3V3 标签");
+
+    // 撤销 3V3 与 GND
+    vcx.simulate_keystrokes("cmd-z");
+    assert!(!editor.read_with(&vcx, |e, _| e.scene.net_labels.iter().any(|l| l.text == "3V3")));
+    vcx.simulate_keystrokes("cmd-z");
+    let (gnd_after, pin_after) = editor.read_with(&vcx, |e, _| {
+        let refs = e.scene.nets.get("GND").cloned().unwrap_or_default();
+        let el = e.scene.elements.iter().find(|x| x.id == r_id).unwrap();
+        (refs, el.pins.get("b").cloned())
+    });
+    assert!(!gnd_after.contains(&format!("{r_id}.b")), "撤销后 GND 网应移除 {r_id}.b");
+    assert!(pin_after.is_none(), "撤销后 Element::pins 应还原：{pin_after:?}");
+}
+
+#[gpui_kit::test]
+fn json_clipboard_cross_project_copy_paste_remaps_and_undoes(cx: &mut TestAppContext) {
+    let (editor, mut vcx) = open(cx);
+    // 选中 R1 (idx 1) 与 D1 (idx 2)，它们共用内部网 LED_A，而 R1.a=V33 / D1.cathode=LED_K 为外部网
+    let json = editor.update(&mut vcx, |e, cx| {
+        let r1 = e.scene.elements.iter().position(|x| x.id == "R1").unwrap();
+        let d1 = e.scene.elements.iter().position(|x| x.id == "D1").unwrap();
+        e.selected = vec![r1, d1];
+        e.copy_selected_json(cx).expect("应导出剪贴板 JSON")
+    });
+    let parsed: serde_json::Value = serde_json::from_str(&json).unwrap();
+    assert_eq!(parsed["format"], "zhul-clipboard/1");
+    assert!(parsed["nets"].get("LED_A").is_some(), "内部网 LED_A 应保留");
+    assert!(parsed["nets"].get("V33").is_none(), "外部网 V33 不应包含");
+    assert!(parsed["nets"].get("LED_K").is_none(), "外部网 LED_K 不应包含");
+    for el in parsed["elements"].as_array().unwrap() {
+        let pins = el["pins"].as_object().unwrap();
+        for v in pins.values() {
+            assert_eq!(v.as_str(), Some("LED_A"), "外部网应已从 Element::pins 剥离：{pins:?}");
+        }
+    }
+
+    // 同场景粘贴：分配新位号 R2/D2 及新网名（避免与已有 LED_A 冲突）
+    let before_count = editor.read_with(&vcx, |e, _| e.scene.elements.len());
+    let pasted = editor.update(&mut vcx, |e, cx| e.paste_from_json(&json, (40.0, 40.0), cx).unwrap());
+    assert_eq!(pasted, 2);
+    let (after_count, sel, r2_pin, d2_pin, new_net_refs) = editor.read_with(&vcx, |e, _| {
+        let r2 = e.scene.elements.iter().find(|x| x.id == "R2").expect("R2");
+        let d2 = e.scene.elements.iter().find(|x| x.id == "D2").expect("D2");
+        let r2_b = r2.pins.get("b").cloned().unwrap_or_default();
+        let d2_a = d2.pins.get("anode").cloned().unwrap_or_default();
+        let refs = e.scene.nets.get(&r2_b).cloned().unwrap_or_default();
+        (e.scene.elements.len(), e.selected.clone(), r2_b, d2_a, refs)
+    });
+    assert_eq!(after_count, before_count + 2);
+    assert_eq!(sel.len(), 2);
+    assert_ne!(r2_pin, "LED_A", "冲突时应重新分配新网名");
+    assert_eq!(r2_pin, d2_pin);
+    assert!(new_net_refs.contains(&"R2.b".to_string()) && new_net_refs.contains(&"D2.anode".to_string()));
+
+    // 一步撤销
+    vcx.simulate_keystrokes("cmd-z");
+    assert_eq!(editor.read_with(&vcx, |e, _| e.scene.elements.len()), before_count);
+    assert!(!editor.read_with(&vcx, |e, _| e.scene.nets.contains_key(&r2_pin)));
+
+    // 跨项目粘贴到空白新场景
+    let dir = std::env::temp_dir().join("zs-gui-clipboard-dest");
+    std::fs::create_dir_all(&dir).unwrap();
+    let dest_path = dir.join("empty.zsch.json");
+    std::fs::write(
+        &dest_path,
+        serde_json::json!({"format":"zsch/1","sheet":{"w":800.0,"h":600.0,"grid":20.0},"elements":[],"nets":{}})
+            .to_string(),
+    )
+    .unwrap();
+    let (ed2, mut vcx2) = open_scene(cx, dest_path);
+    ed2.update(&mut vcx2, |e, cx| {
+        assert_eq!(e.paste_from_json(&json, (0.0, 0.0), cx).unwrap(), 2);
+    });
+    assert!(ed2.read_with(&vcx2, |e, _| e.scene.nets.contains_key("LED_A")));
+}
+
+#[gpui_kit::test]
+fn wave_dual_cursor_measures_dt_and_frequency(cx: &mut TestAppContext) {
+    let (editor, mut vcx) = open(cx);
+    editor.update(&mut vcx, |e, cx| {
+        e.toggle_probe("V33", cx);
+        e.wave_cursors_on = true;
+        e.wave_cursor_a_ns = Some(2_000.0);
+        e.wave_cursor_b_ns = Some(6_000.0);
+    });
+    let (a, b) = editor.read_with(&vcx, |e, _| (e.wave_cursor_a_ns.unwrap(), e.wave_cursor_b_ns.unwrap()));
+    let (dt_ns, freq_hz) = crate::ui::wave_panel::dual_cursor_metrics(a, b);
+    assert!((dt_ns - 4_000.0).abs() < 1e-6);
+    assert!((freq_hz.unwrap() - 250_000.0).abs() < 1e-3);
+    assert_eq!(crate::ui::wave_panel::fmt_freq_hz(freq_hz.unwrap()), "250.000 kHz");
+}
+
+#[gpui_kit::test]
+fn uart_cmd_inline_edit_accepts_ascii_and_submits_on_enter(cx: &mut TestAppContext) {
+    let dir = std::env::temp_dir().join("zs-gui-uart-cmd-test");
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("uart.zsch.json");
+    let scene = serde_json::json!({
+        "format": "zsch/1",
+        "sheet": {"w": 600.0, "h": 400.0, "grid": 20.0, "symbol_scale": 4.0},
+        "elements": [
+            {"id": "UART1", "component": "uart-sim", "symbol": "uart-sim", "x": 200.0, "y": 200.0}
+        ],
+        "nets": {}
+    });
+    std::fs::write(&path, serde_json::to_string_pretty(&scene).unwrap()).unwrap();
+    let (editor, mut vcx) = open_scene(cx, path);
+    editor.update(&mut vcx, |e, cx| {
+        e.uart_cmd_editing = Some("UART1".into());
+        e.edit_buffer = "STAT".into();
+        cx.notify();
+    });
+    vcx.simulate_keystrokes("u");
+    vcx.simulate_keystrokes("s");
+    assert_eq!(editor.read_with(&vcx, |e, _| e.edit_buffer.clone()), "STATus");
+    vcx.simulate_keystrokes("enter");
+    let (editing, term_lines, has_frame) = editor.read_with(&vcx, |e, _| {
+        (
+            e.uart_cmd_editing.clone(),
+            e.devices.uart_terminal_lines.clone(),
+            e.devices.decoded_bus_frames.get("UART1").is_some_and(|v| !v.is_empty()),
+        )
+    });
+    assert!(editing.is_none(), "回车提交后应退出内联编辑");
+    assert!(term_lines.iter().any(|l| l.contains("STATus")), "终端行应记录发送命令：{term_lines:?}");
+    assert!(has_frame, "decoded_bus_frames 应记录 UART TX 帧");
+}

@@ -240,10 +240,87 @@ pub fn run_image_with_env(
 
     let emit_progress = std::env::var_os("ZS_PROGRESS").is_some();
     let stream_events = std::env::var_os("ZS_STREAM").is_some();
+    let uart_stdin_enabled = std::env::var_os("ZS_UART_STDIN")
+        .is_some_and(|v| !v.is_empty() && v != "0");
+    let stdin_rx: Option<
+        std::sync::Arc<(
+            std::sync::atomic::AtomicBool,
+            std::sync::Mutex<std::collections::VecDeque<u8>>,
+        )>,
+    > = if uart_stdin_enabled {
+        let shared = std::sync::Arc::new((
+            std::sync::atomic::AtomicBool::new(false),
+            std::sync::Mutex::new(std::collections::VecDeque::new()),
+        ));
+        let bg = std::sync::Arc::clone(&shared);
+        let _ = std::thread::Builder::new()
+            .name("zs-uart-stdin-avr".to_string())
+            .spawn(move || {
+                use std::io::Read;
+                let mut stdin = std::io::stdin();
+                let mut buf = [0u8; 256];
+                loop {
+                    match stdin.read(&mut buf) {
+                        Ok(0) | Err(_) => break,
+                        Ok(n) => {
+                            if let Ok(mut q) = bg.1.lock() {
+                                q.extend(&buf[..n]);
+                                bg.0.store(true, std::sync::atomic::Ordering::Release);
+                            }
+                        }
+                    }
+                }
+            });
+        Some(shared)
+    } else {
+        None
+    };
     let limit_us = cfg.max_cycles.map(&now_us).unwrap_or(0);
     let mut stream_buf = std::io::BufWriter::new(std::io::stderr());
+    let mut uart_line_buf: Vec<u8> = Vec::new();
+    let emit_uart_line = |buf: &mut Vec<u8>, t_us: u64, out: &mut std::io::BufWriter<std::io::Stderr>| {
+        if buf.is_empty() {
+            return;
+        }
+        if buf.last() == Some(&b'\r') {
+            buf.pop();
+        }
+        let raw = String::from_utf8_lossy(buf);
+        let mut esc = String::with_capacity(raw.len() + 8);
+        for ch in raw.chars() {
+            match ch {
+                '\\' => esc.push_str("\\\\"),
+                '"' => esc.push_str("\\\""),
+                '\n' => esc.push_str("\\n"),
+                '\r' => esc.push_str("\\r"),
+                '\t' => esc.push_str("\\t"),
+                c if (c as u32) < 0x20 => {}
+                c => esc.push(c),
+            }
+        }
+        buf.clear();
+        if !esc.is_empty() {
+            use std::io::Write;
+            let _ = writeln!(
+                out,
+                "ZS_EV {{\"t_us\":{t_us},\"kind\":\"uart_line\",\"port\":\"USART0\",\"text\":\"{esc}\"}}"
+            );
+            let _ = out.flush();
+        }
+    };
 
     while cpu.steps < cfg.max_steps {
+        if let Some(ref rx) = stdin_rx {
+            if rx.0.load(std::sync::atomic::Ordering::Acquire) {
+                if let Ok(mut q) = rx.1.lock() {
+                    if !q.is_empty() {
+                        let bytes: Vec<u8> = q.drain(..).collect();
+                        bus.push_rx(&bytes);
+                    }
+                    rx.0.store(false, std::sync::atomic::Ordering::Release);
+                }
+            }
+        }
         if let Some(limit) = cfg.max_cycles {
             if cpu.cycles >= limit {
                 stop = StopReason::CycleBudget;
@@ -306,13 +383,24 @@ pub fn run_image_with_env(
             }
         }
         for byte in bus.take_uart_tx() {
+            let t_us = now_us(cpu.cycles);
+            if stream_events {
+                if byte == b'\n' {
+                    emit_uart_line(&mut uart_line_buf, t_us, &mut stream_buf);
+                } else {
+                    uart_line_buf.push(byte);
+                    if uart_line_buf.len() >= 128 {
+                        emit_uart_line(&mut uart_line_buf, t_us, &mut stream_buf);
+                    }
+                }
+            }
             if events.len() < cfg.trace_limit {
-                events.push(Event::UartTx {
-                    t_us: now_us(cpu.cycles),
-                    byte,
-                });
+                events.push(Event::UartTx { t_us, byte });
             }
         }
+    }
+    if stream_events {
+        emit_uart_line(&mut uart_line_buf, now_us(cpu.cycles), &mut stream_buf);
     }
     if emit_progress || stream_events {
         use std::io::Write;

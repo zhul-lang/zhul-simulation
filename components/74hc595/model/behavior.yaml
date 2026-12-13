@@ -1,0 +1,42 @@
+schema_version: "1.0"
+controls:
+  - id: "q_mask"
+    label: "输出位掩码 (0-255)"
+    kind: "slider"
+    default: 0.0
+    min: 0.0
+    max: 255.0
+outputs:
+  q0: "(high('vcc') && low('oe') && high('srclr')) ? (((floor(ctrl('q_mask')) % 2.0) >= 1.0 || high('ser')) ? pin('vcc') : 0.0) : NaN"
+  q1: "(high('vcc') && low('oe') && high('srclr')) ? ((floor(floor(ctrl('q_mask')) / 2.0) % 2.0) >= 1.0 ? pin('vcc') : 0.0) : NaN"
+  q2: "(high('vcc') && low('oe') && high('srclr')) ? ((floor(floor(ctrl('q_mask')) / 4.0) % 2.0) >= 1.0 ? pin('vcc') : 0.0) : NaN"
+  q3: "(high('vcc') && low('oe') && high('srclr')) ? ((floor(floor(ctrl('q_mask')) / 8.0) % 2.0) >= 1.0 ? pin('vcc') : 0.0) : NaN"
+  q4: "(high('vcc') && low('oe') && high('srclr')) ? ((floor(floor(ctrl('q_mask')) / 16.0) % 2.0) >= 1.0 ? pin('vcc') : 0.0) : NaN"
+  q5: "(high('vcc') && low('oe') && high('srclr')) ? ((floor(floor(ctrl('q_mask')) / 32.0) % 2.0) >= 1.0 ? pin('vcc') : 0.0) : NaN"
+  q6: "(high('vcc') && low('oe') && high('srclr')) ? ((floor(floor(ctrl('q_mask')) / 64.0) % 2.0) >= 1.0 ? pin('vcc') : 0.0) : NaN"
+  q7: "(high('vcc') && low('oe') && high('srclr')) ? ((floor(floor(ctrl('q_mask')) / 128.0) % 2.0) >= 1.0 ? pin('vcc') : 0.0) : NaN"
+surface:
+  - kind: "rect"
+    rect: [0.16, 0.16, 0.68, 0.68]
+    color: "#0b1017"
+    border: "#2a3b4c"
+  - kind: "led"
+    cx: 0.72
+    cy: 0.28
+    r: 0.07
+    r_expr: "0.2"
+    g_expr: "0.95"
+    b_expr: "0.4"
+    on_expr: "high('vcc') && low('oe') && high('srclr')"
+  - kind: "text"
+    x: 0.20
+    y: 0.34
+    size: 0.14
+    color: "#58a6ff"
+    text: "595"
+  - kind: "text"
+    x: 0.20
+    y: 0.56
+    size: 0.13
+    color: "#3fb950"
+    text: "M:{ctrl('q_mask'):.0f}"

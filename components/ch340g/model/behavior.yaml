@@ -1,0 +1,40 @@
+schema_version: "1.0"
+outputs:
+  txd: "high('vcc') ? (high('ud_p') ? pin('vcc') : 0.0) : 0.0"
+  dtr: "high('vcc') ? pin('vcc') : 0.0"
+  rts: "high('vcc') ? pin('vcc') : 0.0"
+surface:
+  - kind: "rect"
+    rect: [0.16, 0.16, 0.68, 0.68]
+    color: "#0b1017"
+    border: "#2a3b4c"
+  - kind: "led"
+    cx: 0.28
+    cy: 0.30
+    r: 0.06
+    r_expr: "0.2"
+    g_expr: "0.95"
+    b_expr: "0.4"
+    on_expr: "high('vcc')"
+  - kind: "led"
+    cx: 0.50
+    cy: 0.30
+    r: 0.06
+    r_expr: "0.95"
+    g_expr: "0.6"
+    b_expr: "0.1"
+    on_expr: "high('vcc') && high('txd')"
+  - kind: "led"
+    cx: 0.72
+    cy: 0.30
+    r: 0.06
+    r_expr: "0.2"
+    g_expr: "0.8"
+    b_expr: "1.0"
+    on_expr: "high('vcc') && high('rxd')"
+  - kind: "text"
+    x: 0.20
+    y: 0.52
+    size: 0.16
+    color: "#58a6ff"
+    text: "CH340G"

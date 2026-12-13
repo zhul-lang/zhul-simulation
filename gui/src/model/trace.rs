@@ -21,6 +21,8 @@ pub enum SurfaceState {
     Scope { channels: Vec<Vec<f32>> },
     /// `audio.output` / `audio.input`：扬声器/麦克风实时电平与频率。
     Audio { active: bool, freq_hz: f32, level: f32 },
+    /// 协议终端/总线分析仪动态滚动表面（UART / RS-485 / CAN / I²C / SPI）。
+    Terminal { title: String, lines: Vec<String> },
 }
 
 // ── 电路求解快照（`zs test --circuit-trace` JSONL）──────────────────
@@ -60,7 +62,11 @@ pub fn digital_edges_from_run_trace(
 ) -> BTreeMap<String, Vec<(u64, bool)>> {
     let mut out: BTreeMap<String, Vec<(u64, bool)>> = BTreeMap::new();
     for line in text.lines() {
-        if !line.contains("\"i2c_line\"") && !line.contains("\"gpio\"") && !line.contains("\"gpio_mode\"") {
+        if !line.contains("\"i2c_line\"")
+            && !line.contains("\"gpio\"")
+            && !line.contains("\"gpio_mode\"")
+            && !line.contains("\"pin\"")
+        {
             continue;
         }
         let Ok(v) = serde_json::from_str::<serde_json::Value>(line) else { continue };
@@ -83,9 +89,24 @@ pub fn digital_edges_from_run_trace(
             }
             Some("gpio") => {
                 let port = v.get("port").and_then(|x| x.as_str()).unwrap_or("");
-                let Some(n) = v.get("pin").and_then(|x| x.as_u64()) else { continue };
+                let pin = match (port, v.get("pin").and_then(|x| x.as_u64())) {
+                    (p, Some(n)) if !p.is_empty() => format!("P{p}{n}"),
+                    _ => match v.get("pin").and_then(|x| x.as_str()) {
+                        Some(s) if !s.is_empty() => s.to_string(),
+                        _ => continue,
+                    },
+                };
                 let t_ns = v.get("t_us").and_then(|x| x.as_u64()).unwrap_or(0) * 1000;
-                (format!("P{port}{n}"), t_ns, false)
+                (pin, t_ns, false)
+            }
+            Some("pin") => {
+                let port = v.get("port").and_then(|x| x.as_u64()).unwrap_or(0);
+                let Some(n) = v.get("pin").and_then(|x| x.as_u64()) else { continue };
+                let gpio_name = format!("GPIO{n}");
+                let p_name = format!("P{port}.{n}");
+                let pin = if pin_net.contains_key(&gpio_name) { gpio_name } else { p_name };
+                let t_ns = v.get("t_us").and_then(|x| x.as_u64()).unwrap_or(0) * 1000;
+                (pin, t_ns, false)
             }
             // 配置成输出的瞬间开始驱动 ODR 电平（切回输入不再是确定的数字电平，忽略）
             Some("gpio_mode") if v.get("mode").and_then(|x| x.as_str()) != Some("input") => {

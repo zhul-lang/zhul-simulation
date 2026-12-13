@@ -225,6 +225,41 @@ pub fn run_image_with_env(
 
     let emit_progress = std::env::var_os("ZS_PROGRESS").is_some();
     let stream_events = std::env::var_os("ZS_STREAM").is_some();
+    let uart_stdin_enabled = std::env::var_os("ZS_UART_STDIN")
+        .is_some_and(|v| !v.is_empty() && v != "0");
+    let stdin_rx: Option<
+        std::sync::Arc<(
+            std::sync::atomic::AtomicBool,
+            std::sync::Mutex<std::collections::VecDeque<u8>>,
+        )>,
+    > = if uart_stdin_enabled {
+        let shared = std::sync::Arc::new((
+            std::sync::atomic::AtomicBool::new(false),
+            std::sync::Mutex::new(std::collections::VecDeque::new()),
+        ));
+        let bg = std::sync::Arc::clone(&shared);
+        let _ = std::thread::Builder::new()
+            .name("zs-uart-stdin-xtensa".to_string())
+            .spawn(move || {
+                use std::io::Read;
+                let mut stdin = std::io::stdin();
+                let mut buf = [0u8; 256];
+                loop {
+                    match stdin.read(&mut buf) {
+                        Ok(0) | Err(_) => break,
+                        Ok(n) => {
+                            if let Ok(mut q) = bg.1.lock() {
+                                q.extend(&buf[..n]);
+                                bg.0.store(true, std::sync::atomic::Ordering::Release);
+                            }
+                        }
+                    }
+                }
+            });
+        Some(shared)
+    } else {
+        None
+    };
     let limit_us = cfg.max_cycles.map(&now_us).unwrap_or(0);
     let mut stream_buf = std::io::BufWriter::new(std::io::stderr());
     let mut last_stream_us = [u64::MAX; 64];
@@ -262,6 +297,16 @@ pub fn run_image_with_env(
     };
 
     while cpu.steps < cfg.max_steps {
+        if let Some(ref rx) = stdin_rx {
+            if rx.0.load(std::sync::atomic::Ordering::Acquire) {
+                if let Ok(mut q) = rx.1.lock() {
+                    if !q.is_empty() {
+                        bus.rx_fifo.extend(q.drain(..));
+                    }
+                    rx.0.store(false, std::sync::atomic::Ordering::Release);
+                }
+            }
+        }
         if let Some(limit) = cfg.max_cycles {
             if cpu.cycles >= limit {
                 stop = StopReason::CycleBudget;

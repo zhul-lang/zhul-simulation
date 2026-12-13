@@ -13,6 +13,10 @@ impl Editor {
             Menu::File => {
                 col = col
                     .child(self.menu_item(t("保存"), "Cmd+S", cx, |this, cx| this.save(cx)))
+                    .child(self.menu_item(t("导入 KiCad…"), "", cx, |this, cx| this.pick_and_import_kicad(cx)))
+                    .child(self.menu_item(t("导入立创EDA…"), "", cx, |this, cx| this.pick_and_import_easyeda(cx)))
+                    .child(self.menu_item(t("导入元器件包…"), "", cx, |this, cx| this.pick_and_import_component_package(cx)))
+                    .child(self.menu_item(t("重新加载器件库"), "", cx, |this, cx| this.reload_component_library(cx)))
                     .child(self.menu_item(t("导出网表"), "znet/1", cx, |this, cx| this.export(cx)))
                     .child(self.menu_item(t("适合窗口"), "F", cx, |this, cx| this.fit_view(cx)))
                     .child(self.menu_item(t("恢复自动保存"), "", cx, |this, cx| this.restore_autosave(cx)))
@@ -35,6 +39,8 @@ impl Editor {
                 col = col
                     .child(self.menu_item(t("撤销"), "Cmd+Z", cx, |this, cx| this.undo(cx)))
                     .child(self.menu_item(t("重做"), "Cmd+Shift+Z", cx, |this, cx| this.redo(cx)))
+                    .child(self.menu_item(t("复制 (JSON)"), "Cmd+C", cx, |this, cx| { this.copy_selected_json(cx); }))
+                    .child(self.menu_item(t("粘贴"), "Cmd+V", cx, |this, cx| this.paste_clipboard(cx)))
                     .child(self.menu_item(t("全选"), "Cmd+A", cx, |this, cx| this.select_all(cx)))
                     .child(self.menu_item(t("删除"), "Del", cx, |this, cx| this.delete_selected(cx)))
                     .child(self.menu_item(t("旋转 90°"), "R", cx, |this, cx| this.rotate_selected(cx)))

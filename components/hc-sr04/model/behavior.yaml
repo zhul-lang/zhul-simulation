@@ -1,0 +1,28 @@
+schema_version: "1.0"
+controls:
+  - id: "distance_cm"
+    label: "测距 (cm)"
+    kind: "slider"
+    default: 50.0
+    min: 2.0
+    max: 400.0
+outputs:
+  echo: "(high('vcc') && high('trig')) ? pin('vcc') : ((high('vcc') && ctrl('distance_cm') < 30.0) ? pin('vcc') : 0.0)"
+surface:
+  - kind: "rect"
+    rect: [0.16, 0.16, 0.68, 0.68]
+    color: "#0b1017"
+    border: "#2a3b4c"
+  - kind: "bar"
+    rect: [0.20, 0.56, 0.60, 0.16]
+    value_expr: "ctrl('distance_cm')"
+    min: 2.0
+    max: 400.0
+    color: "#58a6ff"
+    bg: "#161b22"
+  - kind: "text"
+    x: 0.20
+    y: 0.24
+    size: 0.18
+    color: "#3fb950"
+    text: "{ctrl('distance_cm'):.0f}cm"

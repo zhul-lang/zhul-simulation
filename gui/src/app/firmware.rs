@@ -4,7 +4,7 @@
 //! 画布上的每一帧电压、电流、LED 亮度与 OLED 表面状态，全部来自当前固件在 `zs` 里的真实执行事件。
 
 use std::collections::BTreeMap;
-use std::io::{BufRead, BufReader, Read};
+use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -13,6 +13,12 @@ use std::sync::{Arc, Mutex};
 use crate::model::mcu_catalog::{is_mcu_component, mcu_spec_for};
 use crate::model::trace::{CircuitTrace, Sample, SurfaceState};
 use crate::prelude::*;
+use crate::runtime::protocol::{BusSniffer, DecodedFrame};
+
+static SIM_RUN_SEQ: AtomicU64 = AtomicU64::new(1);
+
+type SimResultSlot = Arc<Mutex<Option<(Option<String>, Option<String>, u64)>>>;
+type TraceSamples = (Vec<Sample>, BTreeMap<String, Vec<(u64, f64)>>);
 
 impl Editor {
     /// 切换选中 MCU 的芯片型号（同步调整场景 `io_v`）。
@@ -116,6 +122,7 @@ impl Editor {
         if let Some(flag) = self.sim_cancel.take() {
             flag.store(true, Ordering::Relaxed);
         }
+        self.devices.clear_sim_stdin();
         self.sim_running = false;
         self.sim_progress = None;
         self.status = "已停止仿真".into();
@@ -124,9 +131,23 @@ impl Editor {
 
     /// 真实执行选中 MCU 上加载的 `.hex`/`.bin`/`.elf` 固件，并把真实 trace 事件驱动到电路求解与外设表面。
     pub(crate) fn run_mcu_firmware(&mut self, idx: usize, cx: &mut Context<Self>) {
+        let queued = std::mem::take(&mut self.devices.uart_rx_queue);
+        self.run_mcu_firmware_with_rx(idx, queued, cx);
+    }
+
+    /// 带初始 UART RX 字节注入的固件仿真入口（供 `UART1` 离线命令注入使用）。
+    pub(crate) fn run_mcu_firmware_with_rx(
+        &mut self,
+        idx: usize,
+        rx_bytes: Vec<u8>,
+        cx: &mut Context<Self>,
+    ) {
         if self.sim_running {
             return;
         }
+        // 运行仿真时自动切入仿真视图，显示实时看板、UART 终端、波形与时间轴
+        self.set_view_mode(crate::app::editor::WorkspaceMode::Simulation, cx);
+        self.devices.clear_sim_stdin();
         let Some(el) = self.scene.elements.get(idx).cloned() else { return };
         if !is_mcu_component(&el.component) {
             return;
@@ -170,10 +191,15 @@ impl Editor {
         };
         let zs_bin = self.find_zs_binary();
 
-        let tmp = std::env::temp_dir().join("zs-gui-sim");
+        let seq = SIM_RUN_SEQ.fetch_add(1, Ordering::Relaxed);
+        let tmp = std::env::temp_dir().join(format!("zs-gui-sim-{}-{}", std::process::id(), seq));
         let _ = std::fs::create_dir_all(&tmp);
         let is_stm32_main = zs_model.contains("stm32");
         let is_avr_main = zs_model.contains("atmega") || zs_model.starts_with("microchip/");
+        let is_riscv_main = isa.as_ref().is_some_and(|d| d.arch_id == "riscv")
+            || zs_model.contains("esp32c3")
+            || zs_model.contains("ch32v307")
+            || zs_model.contains("riscv");
         let trace_file = if is_stm32_main {
             tmp.join("run.trace.jsonl")
         } else {
@@ -189,34 +215,53 @@ impl Editor {
 
         // AVR 核：先对当前原理图做一次直流求解，把 PC0..PC5 (ADC0..ADC5) 上的真实分压电压换算成
         // 10-bit ADC 原始码注入固件——用户修改 R1/R2 电阻值后，固件读到的 ADC 码会真实随之变化。
-        let mut avr_inject_yaml = String::new();
+        let mut extra_case_yaml = String::new();
         if is_avr_main && znet_ok {
             let empty_oled = Ssd1306Decoder::default();
             let dc = self.solve_snapshot(&zs_bin, 0, &BTreeMap::new(), &empty_oled, None, io_v, true);
             let mut raws = [0u16; 6];
             let mut any_adc = false;
-            for ch in 0..6usize {
+            for (ch, slot) in raws.iter_mut().enumerate() {
                 let pin_id = format!("PC{ch}");
                 if let Some(net) = el.pins.get(&pin_id) {
                     if let Some(&v) = dc.nodes.get(net) {
                         // ATmega328P 数据手册 §24.7：ADC = round(Vin * 1024 / Vref)，上限 1023
-                        raws[ch] = ((v / io_v.max(0.1)) * 1024.0).round().clamp(0.0, 1023.0) as u16;
+                        *slot = ((v / io_v.max(0.1)) * 1024.0).round().clamp(0.0, 1023.0) as u16;
                         any_adc = true;
                     }
                 }
             }
             if any_adc {
                 let list: Vec<String> = raws.iter().map(|r| r.to_string()).collect();
-                avr_inject_yaml = format!(
+                extra_case_yaml = format!(
                     "inject:\n  - kind: \"adc.value\"\n    series: [{}]\n",
                     list.join(", ")
                 );
             }
         }
 
+        let mut stm32_rx_arg: Option<String> = None;
+        let mut rx_via_stdin = false;
+        let mut run_extra_yaml = String::new();
+        if !rx_bytes.is_empty() {
+            if is_stm32_main {
+                stm32_rx_arg = Some(String::from_utf8_lossy(&rx_bytes).into_owned());
+            } else if is_riscv_main {
+                let esc = escape_case_text(&rx_bytes);
+                extra_case_yaml.push_str(&format!(
+                    "inject:\n  - kind: \"uart.rx\"\n    port: 1\n    text: \"{esc}\"\n"
+                ));
+            } else if !rx_bytes.iter().any(|&b| matches!(b, b'\r' | b'\n' | b'"' | b'\\')) {
+                let s = String::from_utf8_lossy(&rx_bytes);
+                run_extra_yaml.push_str(&format!("  uart_rx: \"{s}\"\n"));
+            } else {
+                rx_via_stdin = true;
+            }
+        }
+
         let dur_ms = self.sim_duration_ms.max(1);
         let dur_us = dur_ms * 1000;
-        let dur_label = if dur_ms >= 1000 && dur_ms % 1000 == 0 {
+        let dur_label = if dur_ms >= 1000 && dur_ms.is_multiple_of(1000) {
             format!("{} s", dur_ms / 1000)
         } else {
             format!("{dur_ms} ms")
@@ -233,14 +278,15 @@ impl Editor {
         let _ = std::fs::write(&dummy_net, "project: \"gui-run\"\nnets: []\nelements: []\n");
         let _ = std::fs::write(&dummy_assert, "schema_version: \"1.0\"\nassertions: []\n");
         let case_yaml = format!(
-            "schema_version: \"1.0\"\ncase:\n  id: \"gui.mcu.run\"\n  class: \"boot\"\nfirmware:\n  image: \"{}\"\ncircuit:\n  netlist: \"circuit.net.yaml\"\n  config:\n    mcu:\n      model: \"{}\"\n      clock_hz: {}\n    circuit:\n      supply: {{ vcc: {}, ground_net: \"GND\" }}\n      capabilities:\n        trace.output:\n          provider: \"headless\"\n          path: \"{}\"\n          format: \"jsonl\"\n{}run:\n  virtual_time_limit: \"{}ms\"\n  seed: 1\nexpect:\n  assert: \"assert.zs.yaml\"\n",
+            "schema_version: \"1.0\"\ncase:\n  id: \"gui.mcu.run\"\n  class: \"boot\"\nfirmware:\n  image: \"{}\"\ncircuit:\n  netlist: \"circuit.net.yaml\"\n  config:\n    mcu:\n      model: \"{}\"\n      clock_hz: {}\n    circuit:\n      supply: {{ vcc: {}, ground_net: \"GND\" }}\n      capabilities:\n        trace.output:\n          provider: \"headless\"\n          path: \"{}\"\n          format: \"jsonl\"\n{}run:\n  virtual_time_limit: \"{}ms\"\n  seed: 1\n{}expect:\n  assert: \"assert.zs.yaml\"\n",
             fw_path.display(),
             zs_model,
             clock_hz,
             io_v,
             trace_file.display(),
-            avr_inject_yaml,
+            extra_case_yaml,
             dur_ms,
+            run_extra_yaml,
         );
         let _ = std::fs::write(&case_path, case_yaml);
 
@@ -250,7 +296,7 @@ impl Editor {
         let done_us_atom = Arc::new(AtomicU64::new(0));
         let insns_atom = Arc::new(AtomicU64::new(0));
         let finished_atom = Arc::new(AtomicBool::new(false));
-        let result_slot: Arc<Mutex<Option<(Option<String>, Option<String>, u64)>>> = Arc::new(Mutex::new(None));
+        let result_slot: SimResultSlot = Arc::new(Mutex::new(None));
 
         // 实时演示模式（零前摇）：点击运行立即以 t=0 开跑，每经过一个步长把当前帧实时推上画布与波形面板
         let user_step = self.scene.sim_step_us.unwrap_or(self.settings.sim_step_us).max(1);
@@ -302,10 +348,17 @@ impl Editor {
             digital: Vec<(String, u64, bool, bool)>, // (net, t_ns, high, idle_high)
             analog: Vec<(String, u64, f64)>,
             uart_lines: Vec<(u64, String, String)>, // (t_us, port, text)
+            bus_frames: Vec<(String, DecodedFrame)>, // (el_id_or_proto, decoded)
         }
-        // 每次新仿真开始清空 UART 仿真器的旧日志
-        if self.scene.elements.iter().any(|e| e.component == "uart-sim") {
+        let has_uart_bridge = self
+            .scene
+            .elements
+            .iter()
+            .any(|e| matches!(e.component.as_str(), "uart-sim" | "rs232-sim" | "rs485-sim"));
+        // 每次新仿真开始清空 UART/协议仿真器的旧日志（若无离线注入指令）
+        if has_uart_bridge && rx_bytes.is_empty() {
             self.devices.proto_log.clear();
+            self.devices.uart_terminal_lines.clear();
         }
         let pin_net_bg = pin_net.clone();
         let live: Arc<Mutex<LiveStream>> = Arc::new(Mutex::new(LiveStream::default()));
@@ -340,6 +393,9 @@ impl Editor {
         let insns_bg = insns_atom.clone();
         let finished_bg = finished_atom.clone();
         let result_bg = result_slot.clone();
+        let sim_stdin_bg = self.devices.sim_stdin.clone();
+        let pipe_stdin = has_uart_bridge || !rx_bytes.is_empty();
+        let rx_bytes_bg = if rx_via_stdin { rx_bytes } else { Vec::new() };
 
         std::thread::spawn(move || {
             let mut summary: Option<String> = None;
@@ -366,6 +422,11 @@ impl Editor {
                 .env("ZS_STREAM", "1")
                 .stdout(Stdio::piped())
                 .stderr(Stdio::piped());
+            if pipe_stdin {
+                cmd.env("ZS_UART_STDIN", "1").stdin(Stdio::piped());
+            } else {
+                cmd.stdin(Stdio::null());
+            }
 
             let is_stm32 = external_isa_cmd.is_none() && zs_model_owned.contains("stm32");
             if external_isa_cmd.is_some() {
@@ -391,12 +452,24 @@ impl Editor {
                 if let Some(ref spec) = i2c_slave_spec {
                     cmd.args(["--inject-i2c-slave", spec]);
                 }
+                if let Some(ref rx_arg) = stm32_rx_arg {
+                    cmd.args(["--inject-uart-rx", rx_arg, "--inject-at", "0ms"]);
+                }
             } else {
                 cmd.args(["test", &case_path.to_string_lossy(), "--trace-dir", &tmp.to_string_lossy(), "--json"]);
             }
 
             match cmd.spawn() {
                 Ok(mut child) => {
+                    if let Some(mut stdin) = child.stdin.take() {
+                        if !rx_bytes_bg.is_empty() {
+                            let _ = stdin.write_all(&rx_bytes_bg);
+                            let _ = stdin.flush();
+                        }
+                        if let Ok(mut g) = sim_stdin_bg.lock() {
+                            *g = Some(stdin);
+                        }
+                    }
                     let stderr = child.stderr.take();
                     let stdout = child.stdout.take();
                     let done_r = done_bg.clone();
@@ -408,6 +481,7 @@ impl Editor {
                         let mut pin_drives: BTreeMap<String, String> = BTreeMap::new();
                         let mut open_drain: BTreeMap<String, bool> = BTreeMap::new();
                         let mut oled = Ssd1306Decoder::default();
+                        let mut sniffer = BusSniffer::new(&scene_bg);
                         let mut net_cache: std::collections::HashMap<BTreeMap<String, String>, Sample> =
                             std::collections::HashMap::new();
                         net_cache.insert(BTreeMap::new(), init_snap_bg);
@@ -497,16 +571,27 @@ impl Editor {
                                         .to_string()
                                     };
                                     match kind {
-                                        "gpio" | "gpio_mode" => {
-                                            let port = v.get("port").and_then(|x| x.as_str()).unwrap_or("");
-                                            let pin = match (port, v.get("pin").and_then(|x| x.as_u64())) {
-                                                (p, Some(n)) if !p.is_empty() => format!("P{p}{n}"),
-                                                _ => v.get("pin").and_then(|x| x.as_str()).unwrap_or("").to_string(),
+                                        "gpio" | "pin" | "gpio_mode" => {
+                                            let port_str = v.get("port").and_then(|x| x.as_str()).unwrap_or("");
+                                            let pin = if kind == "pin" {
+                                                let port_n = v.get("port").and_then(|x| x.as_u64()).unwrap_or(0);
+                                                let Some(n) = v.get("pin").and_then(|x| x.as_u64()) else { continue };
+                                                let gpio_name = format!("GPIO{n}");
+                                                if pin_net_bg.contains_key(&gpio_name) {
+                                                    gpio_name
+                                                } else {
+                                                    format!("P{port_n}.{n}")
+                                                }
+                                            } else {
+                                                match (port_str, v.get("pin").and_then(|x| x.as_u64())) {
+                                                    (p, Some(n)) if !p.is_empty() => format!("P{p}{n}"),
+                                                    _ => v.get("pin").and_then(|x| x.as_str()).unwrap_or("").to_string(),
+                                                }
                                             };
                                             if pin.is_empty() {
                                                 continue;
                                             }
-                                            let drv = if kind == "gpio" {
+                                            let drv = if kind == "gpio" || kind == "pin" {
                                                 let od = open_drain.get(&pin).copied().unwrap_or(false);
                                                 drive_of(od, high)
                                             } else {
@@ -522,6 +607,11 @@ impl Editor {
                                                     _ => "highz".to_string(),
                                                 }
                                             };
+                                            let sniffed = if drv != "highz" {
+                                                sniffer.on_gpio_edge(t_us, &pin, high)
+                                            } else {
+                                                Vec::new()
+                                            };
                                             if pin_drives.get(&pin) != Some(&drv) {
                                                 pin_drives.insert(pin.clone(), drv.clone());
                                                 let solved = solve_cached(&pin_drives, t_us);
@@ -534,22 +624,34 @@ impl Editor {
                                                             g.digital.push((net.clone(), t_us * 1000, high, false));
                                                         }
                                                     }
+                                                    g.bus_frames.extend(sniffed);
+                                                }
+                                            } else if !sniffed.is_empty() {
+                                                if let Ok(mut g) = live_bg.lock() {
+                                                    g.bus_frames.extend(sniffed);
                                                 }
                                             }
                                         }
                                         "i2c" => {
-                                            if v.get("ack").and_then(|x| x.as_bool()).unwrap_or(false) {
-                                                let addr = parse_hex_u8(v.get("addr").and_then(|x| x.as_str()).unwrap_or("0x3C"))
-                                                    .unwrap_or(oled_addr);
-                                                let byte = parse_hex_u8(v.get("byte").and_then(|x| x.as_str()).unwrap_or("0x00"))
-                                                    .unwrap_or(0);
-                                                if addr == oled_addr {
-                                                    oled.feed(byte, byte == (oled_addr << 1));
+                                            let ack = v.get("ack").and_then(|x| x.as_bool()).unwrap_or(false);
+                                            let is_read = v.get("dir").and_then(|x| x.as_str()) == Some("read");
+                                            let port = v.get("port").and_then(|x| x.as_u64()).unwrap_or(1) as u8;
+                                            let addr = parse_hex_u8(v.get("addr").and_then(|x| x.as_str()).unwrap_or("0x3C"))
+                                                .unwrap_or(oled_addr);
+                                            let byte = parse_hex_u8(v.get("byte").and_then(|x| x.as_str()).unwrap_or("0x00"))
+                                                .unwrap_or(0);
+                                            if ack && addr == oled_addr {
+                                                oled.feed(byte, byte == (oled_addr << 1));
+                                            }
+                                            let sniffed = sniffer.on_i2c_xfer(t_us, port, addr, byte, ack, is_read);
+                                            if !sniffed.is_empty() {
+                                                if let Ok(mut g) = live_bg.lock() {
+                                                    g.bus_frames.extend(sniffed);
                                                 }
                                             }
                                         }
                                         "i2c_line" => {
-                                            let port = v.get("port").and_then(|x| x.as_u64()).unwrap_or(1);
+                                            let port = v.get("port").and_then(|x| x.as_u64()).unwrap_or(1) as u8;
                                             let scl = v.get("line").and_then(|x| x.as_str()) == Some("scl");
                                             let pin = match (port, scl) {
                                                 (2, true) => "PB10",
@@ -557,10 +659,25 @@ impl Editor {
                                                 (_, true) => "PB6",
                                                 (_, false) => "PB7",
                                             };
-                                            if let Some(net) = pin_net_bg.get(pin) {
-                                                let t_ns = v.get("t_ns").and_then(|x| x.as_u64()).unwrap_or(t_us * 1000);
-                                                if let Ok(mut g) = live_bg.lock() {
+                                            let sniffed = sniffer.on_i2c_line(t_us, port, scl, high);
+                                            if let Ok(mut g) = live_bg.lock() {
+                                                if let Some(net) = pin_net_bg.get(pin) {
+                                                    let t_ns = v.get("t_ns").and_then(|x| x.as_u64()).unwrap_or(t_us * 1000);
                                                     g.digital.push((net.clone(), t_ns, high, true));
+                                                }
+                                                g.bus_frames.extend(sniffed);
+                                            }
+                                        }
+                                        "spi" => {
+                                            let port = v.get("port").and_then(|x| x.as_u64()).unwrap_or(1) as u8;
+                                            let mosi = parse_hex_u8(v.get("mosi").and_then(|x| x.as_str()).unwrap_or("0x00"))
+                                                .unwrap_or(0);
+                                            let miso = parse_hex_u8(v.get("miso").and_then(|x| x.as_str()).unwrap_or("0x00"))
+                                                .unwrap_or(0);
+                                            let sniffed = sniffer.on_spi_xfer(t_us, port, mosi, miso);
+                                            if !sniffed.is_empty() {
+                                                if let Ok(mut g) = live_bg.lock() {
+                                                    g.bus_frames.extend(sniffed);
                                                 }
                                             }
                                         }
@@ -568,8 +685,10 @@ impl Editor {
                                             let port = v.get("port").and_then(|x| x.as_str()).unwrap_or("UART0").to_string();
                                             let text = v.get("text").and_then(|x| x.as_str()).unwrap_or("").to_string();
                                             if !text.is_empty() {
+                                                let sniffed = sniffer.on_uart_line(t_us, &port, &text);
                                                 if let Ok(mut g) = live_bg.lock() {
                                                     g.uart_lines.push((t_us, port, text));
+                                                    g.bus_frames.extend(sniffed);
                                                 }
                                             }
                                         }
@@ -659,7 +778,7 @@ impl Editor {
         let drain_live = |ed: &mut Editor, live: &Arc<Mutex<LiveStream>>| {
             let Ok(mut g) = live.lock() else { return };
             if !g.samples.is_empty() {
-                ed.trace.samples.extend(g.samples.drain(..));
+                ed.trace.samples.append(&mut g.samples);
                 ed.sample_idx = ed.trace.samples.len().saturating_sub(1);
             }
             for (net, t_ns, high, idle_high) in g.digital.drain(..) {
@@ -680,18 +799,50 @@ impl Editor {
                 }
             }
             if !g.uart_lines.is_empty() {
-                let has_uart = ed.scene.elements.iter().any(|e| e.component == "uart-sim");
-                if has_uart {
-                    for (t_us, _port, text) in g.uart_lines.drain(..) {
-                        let t_ms = t_us as f64 / 1000.0;
-                        ed.devices.proto_log.push(format!("[{t_ms:>6.1}ms] {text}"));
-                        if ed.devices.proto_log.len() > 120 {
-                            let excess = ed.devices.proto_log.len() - 120;
-                            ed.devices.proto_log.drain(0..excess);
+                for (t_us, port, text) in g.uart_lines.drain(..) {
+                    ed.devices.push_uart_line(t_us, &port, &text);
+                }
+                let tail: Vec<String> = ed
+                    .devices
+                    .uart_terminal_lines
+                    .iter()
+                    .rev()
+                    .take(5)
+                    .cloned()
+                    .collect::<Vec<_>>()
+                    .into_iter()
+                    .rev()
+                    .collect();
+                for e in &ed.scene.elements {
+                    if e.component == "uart-sim" {
+                        ed.runtime.set_terminal_lines(&e.id, tail.clone());
+                    }
+                }
+            }
+            if !g.bus_frames.is_empty() {
+                let mut touched = std::collections::BTreeSet::new();
+                for (key, frame) in g.bus_frames.drain(..) {
+                    ed.devices.push_decoded_frame(&key, frame);
+                    touched.insert(key);
+                }
+                for key in touched {
+                    if let Some(list) = ed.devices.decoded_bus_frames.get(&key) {
+                        let lines: Vec<String> = list.iter().rev().take(4).rev().map(|f| f.summary.clone()).collect();
+                        ed.runtime.set_terminal_lines(&key, lines.clone());
+                        if let Some(last) = ed.trace.samples.last_mut() {
+                            if let Some(el) = ed.scene.elements.iter().find(|e| e.id == key) {
+                                if matches!(el.component.as_str(), "rs485-sim" | "can-sim" | "i2c-analyzer" | "spi-analyzer") {
+                                    last.surfaces.insert(
+                                        key.clone(),
+                                        SurfaceState::Terminal {
+                                            title: el.component.to_uppercase(),
+                                            lines,
+                                        },
+                                    );
+                                }
+                            }
                         }
                     }
-                } else {
-                    g.uart_lines.clear();
                 }
             }
         };
@@ -725,6 +876,7 @@ impl Editor {
                 if is_canceled {
                     let _ = this.update(cx, |ed, cx| {
                         drain_live(ed, &live);
+                        ed.devices.clear_sim_stdin();
                         ed.sim_running = false;
                         ed.sim_progress = None;
                         ed.sim_cancel = None;
@@ -744,14 +896,19 @@ impl Editor {
 
                 let _ = this.update(cx, |ed, cx| {
                     drain_live(ed, &live);
+                    ed.devices.clear_sim_stdin();
                     ed.sim_running = false;
                     ed.sim_progress = None;
                     ed.sim_cancel = None;
+                    let run_text = if trace_file.exists() {
+                        std::fs::read_to_string(&trace_file).unwrap_or_default()
+                    } else {
+                        String::new()
+                    };
                     // 若该芯片核尚未支持流式事件（例如 STC8/ESP32），则回退读取 trace 文件
-                    if ed.trace.samples.len() <= 1 && trace_file.exists() {
+                    if ed.trace.samples.len() <= 1 && !run_text.is_empty() {
                         let zs_bin = ed.find_zs_binary();
                         let (real_samples, analog) = ed.build_samples_from_real_trace(&zs_bin, &trace_file, io_v, virtual_us_end, znet_ok);
-                        let run_text = std::fs::read_to_string(&trace_file).unwrap_or_default();
                         let digital = crate::model::trace::digital_edges_from_run_trace(&run_text, &pin_net);
                         let end_ns = real_samples.last().map(|s| s.t_us).unwrap_or(virtual_us_end).max(virtual_us_end) * 1000;
                         ed.trace = CircuitTrace {
@@ -764,6 +921,58 @@ impl Editor {
                     } else {
                         let end_us = ed.trace.samples.last().map(|s| s.t_us).unwrap_or(virtual_us_end).max(virtual_us_end);
                         ed.trace.end_ns = end_us.saturating_mul(1000);
+                    }
+                    // 对未节流的完整 trace 文件跑一次协议总线嗅探，补齐高速 bit-banged I²C/SPI/RS485/CAN 帧
+                    if !run_text.is_empty() {
+                        let mut post_sniffer = BusSniffer::new(&ed.scene);
+                        let decoded = post_sniffer.feed_trace_jsonl(&run_text);
+                        if !decoded.is_empty() {
+                            let mut by_key: BTreeMap<String, Vec<DecodedFrame>> = BTreeMap::new();
+                            for (key, frame) in decoded {
+                                by_key.entry(key).or_default().push(frame);
+                            }
+                            let had_uart = !ed.devices.uart_terminal_lines.is_empty();
+                            for (key, frames) in by_key {
+                                let is_uart_elem = ed
+                                    .scene
+                                    .elements
+                                    .iter()
+                                    .any(|e| e.id == key && e.component == "uart-sim");
+                                if is_uart_elem && had_uart {
+                                    continue;
+                                }
+                                if !had_uart && is_uart_elem {
+                                    for f in &frames {
+                                        ed.devices.push_uart_line(f.t_us, "UART1", &f.summary);
+                                    }
+                                }
+                                let entry = ed.devices.decoded_bus_frames.entry(key.clone()).or_default();
+                                for f in frames {
+                                    if !entry.iter().any(|e| e.t_us == f.t_us && e.summary == f.summary) {
+                                        entry.push(f);
+                                    }
+                                }
+                                if entry.len() > 120 {
+                                    let excess = entry.len() - 120;
+                                    entry.drain(0..excess);
+                                }
+                                let lines: Vec<String> = entry.iter().rev().take(4).rev().map(|f| f.summary.clone()).collect();
+                                ed.runtime.set_terminal_lines(&key, lines.clone());
+                                if let Some(last) = ed.trace.samples.last_mut() {
+                                    if let Some(el) = ed.scene.elements.iter().find(|e| e.id == key) {
+                                        if matches!(el.component.as_str(), "rs485-sim" | "can-sim" | "i2c-analyzer" | "spi-analyzer") {
+                                            last.surfaces.insert(
+                                                key.clone(),
+                                                SurfaceState::Terminal {
+                                                    title: el.component.to_uppercase(),
+                                                    lines,
+                                                },
+                                            );
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                     ed.sample_idx = ed.trace.samples.len().saturating_sub(1);
                     ed.playing = false;
@@ -794,7 +1003,7 @@ impl Editor {
         io_v: f64,
         virtual_us_end: u64,
         znet_ok: bool,
-    ) -> (Vec<Sample>, BTreeMap<String, Vec<(u64, f64)>>) {
+    ) -> TraceSamples {
         let text = std::fs::read_to_string(trace_file).unwrap_or_default();
         let mut pin_drives: BTreeMap<String, String> = BTreeMap::new();
         let mut oled = Ssd1306Decoder::default();
@@ -997,6 +1206,7 @@ impl Editor {
         (samples, analog)
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn solve_snapshot(
         &self,
         zs_bin: &Path,
@@ -1046,13 +1256,18 @@ fn solve_snapshot_standalone(
                 }
             }
         }
-        let tmp = std::env::temp_dir().join("zs-gui-sim/step.znet.json");
+        let tmp = std::env::temp_dir().join(format!(
+            "zs-gui-sim-step-{}-{}.znet.json",
+            std::process::id(),
+            SIM_RUN_SEQ.fetch_add(1, Ordering::Relaxed)
+        ));
         if let Ok(json) = crate::model::znet::export_znet_json(&scene, lib, io_v) {
             if std::fs::write(&tmp, json).is_ok() {
                 if let Ok(out) = Command::new(zs_bin)
                     .args(["net", &tmp.to_string_lossy(), "--json"])
                     .output()
                 {
+                    let _ = std::fs::remove_file(&tmp);
                     if out.status.success() {
                         if let Ok(v) = serde_json::from_slice::<serde_json::Value>(&out.stdout) {
                             if let Some(final_obj) = v
@@ -1134,6 +1349,23 @@ fn solve_snapshot_standalone(
         }
     }
     s
+}
+
+fn escape_case_text(bytes: &[u8]) -> String {
+    let raw = String::from_utf8_lossy(bytes);
+    let mut out = String::with_capacity(raw.len() + 8);
+    for ch in raw.chars() {
+        match ch {
+            '\\' => out.push_str("\\\\"),
+            '"' => out.push_str("\\\""),
+            '\r' => out.push_str("\\r"),
+            '\n' => out.push_str("\\n"),
+            '\t' => out.push_str("\\t"),
+            c if (c as u32) < 0x20 => {}
+            c => out.push(c),
+        }
+    }
+    out
 }
 
 fn parse_hex_u8(s: &str) -> Option<u8> {
@@ -1270,5 +1502,319 @@ impl Ssd1306Decoder {
             rows.push(line);
         }
         rows
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use gpui_kit::{AppContext as _, TestAppContext, VisualTestContext};
+
+    fn i_type(imm: i32, rs1: u32, funct3: u32, rd: u32, opcode: u32) -> u32 {
+        (((imm as u32) & 0xFFF) << 20) | (rs1 << 15) | (funct3 << 12) | (rd << 7) | opcode
+    }
+    fn s_type(imm: i32, rs2: u32, rs1: u32, funct3: u32, opcode: u32) -> u32 {
+        let u = imm as u32;
+        (((u >> 5) & 0x7F) << 25) | (rs2 << 20) | (rs1 << 15) | (funct3 << 12) | ((u & 0x1F) << 7) | opcode
+    }
+    fn b_type(imm: i32, rs2: u32, rs1: u32, funct3: u32) -> u32 {
+        let u = imm as u32;
+        (((u >> 12) & 1) << 31)
+            | (((u >> 5) & 0x3F) << 25)
+            | (rs2 << 20)
+            | (rs1 << 15)
+            | (funct3 << 12)
+            | (((u >> 1) & 0xF) << 8)
+            | (((u >> 11) & 1) << 7)
+            | 0x63
+    }
+    fn li32(rd: u32, val: u32) -> [u32; 2] {
+        let lo = (val & 0xFFF) as i32;
+        let lo_signed = if lo >= 0x800 { lo - 0x1000 } else { lo };
+        let hi = val.wrapping_sub(lo_signed as u32);
+        [(hi & 0xFFFF_F000) | (rd << 7) | 0x37, i_type(lo_signed, rd, 0, rd, 0x13)]
+    }
+    fn make_rv32_elf(entry: u32, words: &[u32]) -> Vec<u8> {
+        let mut payload = Vec::with_capacity(words.len() * 4);
+        for &w in words {
+            payload.extend_from_slice(&w.to_le_bytes());
+        }
+        let mut elf = vec![0u8; 52 + 32 + payload.len()];
+        elf[0..4].copy_from_slice(b"\x7fELF");
+        elf[4] = 1;
+        elf[5] = 1;
+        elf[6] = 1;
+        elf[16..18].copy_from_slice(&2u16.to_le_bytes());
+        elf[18..20].copy_from_slice(&243u16.to_le_bytes()); // EM_RISCV
+        elf[20..24].copy_from_slice(&1u32.to_le_bytes());
+        elf[24..28].copy_from_slice(&entry.to_le_bytes());
+        elf[28..32].copy_from_slice(&52u32.to_le_bytes());
+        elf[40..42].copy_from_slice(&52u16.to_le_bytes());
+        elf[42..44].copy_from_slice(&32u16.to_le_bytes());
+        elf[44..46].copy_from_slice(&1u16.to_le_bytes());
+        let ph = 52;
+        elf[ph..ph + 4].copy_from_slice(&1u32.to_le_bytes());
+        elf[ph + 4..ph + 8].copy_from_slice(&84u32.to_le_bytes());
+        elf[ph + 8..ph + 12].copy_from_slice(&entry.to_le_bytes());
+        elf[ph + 12..ph + 16].copy_from_slice(&entry.to_le_bytes());
+        elf[ph + 16..ph + 20].copy_from_slice(&(payload.len() as u32).to_le_bytes());
+        elf[ph + 20..ph + 24].copy_from_slice(&(payload.len() as u32).to_le_bytes());
+        elf[ph + 24..ph + 28].copy_from_slice(&5u32.to_le_bytes());
+        elf[84..84 + payload.len()].copy_from_slice(&payload);
+        elf
+    }
+
+    fn open_test_scene(cx: &mut TestAppContext, scene_path: PathBuf) -> (gpui_kit::Entity<Editor>, VisualTestContext) {
+        cx.update(gpui_kit::init);
+        let roots = PathBuf::from("..");
+        let window = cx.update(|cx| {
+            cx.open_window(Default::default(), move |window, cx| {
+                cx.new(|cx| Editor::new(scene_path.clone(), roots.clone(), window, cx))
+            })
+            .expect("open headless window")
+        });
+        let mut vcx = VisualTestContext::from_window(window.into(), cx);
+        let editor = window.root(&mut vcx).expect("root view");
+        (editor, vcx)
+    }
+
+    #[gpui_kit::test]
+    fn uart1_bidirectional_command_reaches_mcu_rx_fifo_and_echoes_response(cx: &mut TestAppContext) {
+        let tmp = std::env::temp_dir().join(format!("zs-uart1-bidir-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&tmp);
+        std::fs::create_dir_all(&tmp).unwrap();
+
+        // Build ESP32-C3 RISC-V ELF that:
+        // 1) Prints "BOOT\n" on UART0 TX
+        // 2) Reads bytes from UART0 RX FIFO (polling UART_STATUS_REG 0x6000_001C & 0x3FF),
+        //    echoes each byte back to UART0 TX FIFO (0x6000_0000), and when '\n' arrives,
+        //    if first byte was 'U' prints "ACK:UNLOCK\n" else "ACK:STATUS\n", then EBREAK.
+        let entry = 0x4200_0000u32;
+        let [l_u0, a_u0] = li32(10, 0x6000_0000);
+        let [l_gpio, a_gpio] = li32(11, 0x6000_4000);
+        let words = vec![
+            l_u0,
+            a_u0,
+            l_gpio,
+            a_gpio,
+            // Drive GPIO2 high -> low so GPIO trace is also tested
+            i_type(4, 0, 0, 1, 0x13),
+            s_type(0x24, 1, 11, 2, 0x23), // ENABLE_W1TS
+            s_type(0x08, 1, 11, 2, 0x23), // OUT_W1TS
+            // Print "BOOT\n"
+            i_type(b'B' as i32, 0, 0, 2, 0x13), s_type(0, 2, 10, 2, 0x23),
+            i_type(b'O' as i32, 0, 0, 2, 0x13), s_type(0, 2, 10, 2, 0x23),
+            i_type(b'O' as i32, 0, 0, 2, 0x13), s_type(0, 2, 10, 2, 0x23),
+            i_type(b'T' as i32, 0, 0, 2, 0x13), s_type(0, 2, 10, 2, 0x23),
+            i_type(b'\n' as i32, 0, 0, 2, 0x13), s_type(0, 2, 10, 2, 0x23),
+            // x3 = first byte (0 initially)
+            i_type(0, 0, 0, 3, 0x13),
+            // loop_rx: (idx 18)
+            i_type(0x1C, 10, 2, 4, 0x03),  // lw x4, 0x1C(x10)
+            i_type(0x3FF, 4, 7, 4, 0x13),  // andi x4, x4, 0x3FF
+            b_type(-8, 0, 4, 0),           // beq x4, x0, -8 (wait RXFIFO_CNT > 0)
+            i_type(0, 10, 4, 5, 0x03),     // lbu x5, 0(x10)
+            b_type(8, 0, 3, 1),            // bne x3, x0, +8
+            i_type(0, 5, 0, 3, 0x13),      // addi x3, x5, 0 (capture first char)
+            s_type(0, 5, 10, 2, 0x23),     // sw x5, 0(x10) (echo byte)
+            i_type(b'\n' as i32, 0, 0, 6, 0x13),
+            b_type(-32, 6, 5, 1),          // bne x5, x6, loop_rx
+            // Print "ACK:"
+            i_type(b'A' as i32, 0, 0, 2, 0x13), s_type(0, 2, 10, 2, 0x23),
+            i_type(b'C' as i32, 0, 0, 2, 0x13), s_type(0, 2, 10, 2, 0x23),
+            i_type(b'K' as i32, 0, 0, 2, 0x13), s_type(0, 2, 10, 2, 0x23),
+            i_type(b':' as i32, 0, 0, 2, 0x13), s_type(0, 2, 10, 2, 0x23),
+            i_type(b'U' as i32, 0, 0, 7, 0x13),
+            b_type(16, 7, 3, 1),           // bne x3, 'U', +16 (to print 'S')
+            i_type(b'U' as i32, 0, 0, 2, 0x13), s_type(0, 2, 10, 2, 0x23),
+            b_type(12, 0, 0, 0),           // beq x0, x0, +12 (to '\n')
+            i_type(b'S' as i32, 0, 0, 2, 0x13), s_type(0, 2, 10, 2, 0x23),
+            i_type(b'\n' as i32, 0, 0, 2, 0x13), s_type(0, 2, 10, 2, 0x23),
+            0x0010_0073,                   // EBREAK
+        ];
+        let elf = make_rv32_elf(entry, &words);
+        let fw_path = tmp.join("uart_echo_c3.elf");
+        std::fs::write(&fw_path, &elf).unwrap();
+
+        let scene_json = serde_json::json!({
+            "format": "zsch/1",
+            "sheet": { "w": 800, "h": 600, "grid": 20 },
+            "elements": [
+                {
+                    "id": "U1",
+                    "component": "mcu.esp32c3",
+                    "symbol": "mcu.box",
+                    "x": 200,
+                    "y": 200,
+                    "pins": { "GPIO2": "LED", "GPIO20": "UART0_RX", "GPIO21": "UART0_TX", "GND": "GND", "3V3": "V33" },
+                    "firmware": fw_path.to_string_lossy()
+                },
+                {
+                    "id": "UART1",
+                    "component": "uart-sim",
+                    "symbol": "instrument.uart_sim",
+                    "x": 500,
+                    "y": 200,
+                    "pins": { "tx": "UART0_RX", "rx": "UART0_TX", "vcc": "V33", "gnd": "GND" }
+                }
+            ],
+            "nets": {
+                "UART0_TX": ["U1.GPIO21", "UART1.rx"],
+                "UART0_RX": ["U1.GPIO20", "UART1.tx"],
+                "LED": ["U1.GPIO2"]
+            }
+        });
+        let scene_path = tmp.join("scene.zsch.json");
+        std::fs::write(&scene_path, serde_json::to_string_pretty(&scene_json).unwrap()).unwrap();
+
+        let (editor, mut vcx) = open_test_scene(cx, scene_path);
+        editor.update(&mut vcx, |ed, cx| {
+            ed.sim_duration_ms = 20;
+            ed.send_uart_command("UART1", "UNLOCK", cx);
+        });
+
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        loop {
+            vcx.background_executor.advance_clock(std::time::Duration::from_millis(60));
+            vcx.run_until_parked();
+            let done = editor.read_with(&vcx, |ed, _| !ed.sim_running);
+            if done || std::time::Instant::now() > deadline {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+
+        editor.read_with(&vcx, |ed, _| {
+            assert!(!ed.sim_running, "simulation should complete");
+            assert!(
+                ed.devices.sim_stdin.lock().unwrap().is_none(),
+                "sim_stdin must be cleared on completion"
+            );
+            let joined = ed.devices.uart_terminal_lines.join("\n");
+            assert!(joined.contains("[UART1 -> UART0] UNLOCK"), "tx missing: {joined}");
+            assert!(joined.contains("BOOT"), "boot line missing: {joined}");
+            assert!(joined.contains("UNLOCK"), "echo missing: {joined}");
+            assert!(joined.contains("ACK:U"), "ACK response missing: {joined}");
+            assert!(ed.runtime.instances.get("UART1").is_some_and(|i| !i.terminal_lines.is_empty()));
+        });
+
+        // Second command: STATUS
+        editor.update(&mut vcx, |ed, cx| {
+            ed.send_uart_command("UART1", "STATUS", cx);
+        });
+        let deadline2 = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        loop {
+            vcx.background_executor.advance_clock(std::time::Duration::from_millis(60));
+            vcx.run_until_parked();
+            let done = editor.read_with(&vcx, |ed, _| !ed.sim_running);
+            if done || std::time::Instant::now() > deadline2 {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        editor.read_with(&vcx, |ed, _| {
+            let joined = ed.devices.uart_terminal_lines.join("\n");
+            assert!(joined.contains("ACK:S"), "STATUS response missing: {joined}");
+        });
+
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    #[gpui_kit::test]
+    fn rs485_can_i2c_spi_proto_linkage_and_ch32v307_riscv_exec(cx: &mut TestAppContext) {
+        let tmp = std::env::temp_dir().join(format!("zs-proto-ch32-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&tmp);
+        std::fs::create_dir_all(&tmp).unwrap();
+
+        // Build CH32V307 RISC-V ELF: toggle PA5 high and print "CH32\n" to USART1 (0x4001_3800)
+        let entry = 0x0800_0000u32;
+        let [l_pa, a_pa] = li32(10, 0x4001_0800);
+        let [l_u1, a_u1] = li32(11, 0x4001_3800);
+        let words = vec![
+            l_pa,
+            a_pa,
+            i_type(0x20, 0, 0, 1, 0x13),
+            s_type(0x10, 1, 10, 2, 0x23), // BSHR PA5=1
+            l_u1,
+            a_u1,
+            i_type(b'C' as i32, 0, 0, 2, 0x13), s_type(0x04, 2, 11, 2, 0x23),
+            i_type(b'H' as i32, 0, 0, 2, 0x13), s_type(0x04, 2, 11, 2, 0x23),
+            i_type(b'3' as i32, 0, 0, 2, 0x13), s_type(0x04, 2, 11, 2, 0x23),
+            i_type(b'2' as i32, 0, 0, 2, 0x13), s_type(0x04, 2, 11, 2, 0x23),
+            i_type(b'\n' as i32, 0, 0, 2, 0x13), s_type(0x04, 2, 11, 2, 0x23),
+            0x0010_0073, // EBREAK
+        ];
+        let elf = make_rv32_elf(entry, &words);
+        let fw_path = tmp.join("ch32.elf");
+        std::fs::write(&fw_path, &elf).unwrap();
+
+        let scene_json = serde_json::json!({
+            "format": "zsch/1",
+            "sheet": { "w": 800, "h": 600, "grid": 20 },
+            "elements": [
+                {
+                    "id": "U1",
+                    "component": "mcu.ch32v307vct6",
+                    "symbol": "mcu.box",
+                    "x": 200,
+                    "y": 200,
+                    "pins": { "PA5": "LED", "PA9": "UART_TX", "PA10": "UART_RX", "GND": "GND", "VDD": "V33" },
+                    "firmware": fw_path.to_string_lossy()
+                },
+                { "id": "UART1", "component": "uart-sim", "symbol": "instrument.uart_sim", "x": 400, "y": 100, "pins": { "tx": "UART_RX", "rx": "UART_TX" } },
+                { "id": "RS1", "component": "rs485-sim", "symbol": "instrument.rs485_sim", "x": 400, "y": 200, "pins": { "a": "RS_A", "b": "RS_B" } },
+                { "id": "CAN1", "component": "can-sim", "symbol": "instrument.can_sim", "x": 400, "y": 300, "pins": { "canh": "CAN_H", "canl": "CAN_L" } },
+                { "id": "I2C1", "component": "i2c-analyzer", "symbol": "instrument.i2c_analyzer", "x": 400, "y": 400, "pins": { "scl": "I2C_SCL", "sda": "I2C_SDA" } },
+                { "id": "SPI1", "component": "spi-analyzer", "symbol": "instrument.spi_analyzer", "x": 400, "y": 500, "pins": { "sck": "SPI_SCK", "mosi": "SPI_MOSI", "miso": "SPI_MISO", "cs": "SPI_CS" } }
+            ],
+            "nets": {
+                "LED": ["U1.PA5"],
+                "UART_TX": ["U1.PA9", "UART1.rx"],
+                "UART_RX": ["U1.PA10", "UART1.tx"]
+            }
+        });
+        let scene_path = tmp.join("scene.zsch.json");
+        std::fs::write(&scene_path, serde_json::to_string_pretty(&scene_json).unwrap()).unwrap();
+
+        let (editor, mut vcx) = open_test_scene(cx, scene_path);
+
+        // 1. Test RS-485 / CAN / I2C / SPI protocol frame linkage & decoding
+        editor.update(&mut vcx, |ed, cx| {
+            ed.send_proto_frame("RS485", "01 03 00 00 00 02 C4 0B", cx);
+            ed.send_proto_frame("CAN", "ID:0x123 [11 22 33 44]", cx);
+            ed.send_proto_frame("I2C", "0x3C 0xAF", cx);
+            ed.send_proto_frame("SPI", "0x9F 0x00", cx);
+        });
+        editor.read_with(&vcx, |ed, _| {
+            assert_eq!(ed.devices.decoded_bus_frames["RS1"][0].summary, "Modbus Addr=01 FC=03 CRC=OK");
+            assert_eq!(ed.devices.decoded_bus_frames["CAN1"][0].summary, "ID:0x123 DLC=4 [11 22 33 44]");
+            assert_eq!(ed.devices.decoded_bus_frames["I2C1"][0].summary, "ADDR 0x3C W [AF] ACK");
+            assert_eq!(ed.devices.decoded_bus_frames["SPI1"][0].summary, "CS0 TX:[9F 00] RX:[]");
+        });
+
+        // 2. Run CH32V307 RISC-V firmware through Editor::run_mcu_firmware
+        editor.update(&mut vcx, |ed, cx| {
+            ed.sim_duration_ms = 20;
+            ed.run_mcu_firmware(0, cx);
+        });
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        loop {
+            vcx.background_executor.advance_clock(std::time::Duration::from_millis(60));
+            vcx.run_until_parked();
+            let done = editor.read_with(&vcx, |ed, _| !ed.sim_running);
+            if done || std::time::Instant::now() > deadline {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        editor.read_with(&vcx, |ed, _| {
+            assert!(!ed.sim_running);
+            let uart = ed.devices.uart_terminal_lines.join("\n");
+            assert!(uart.contains("CH32"), "CH32V307 UART output missing: {uart}");
+            let led_edges = ed.trace.digital.get("LED").expect("LED digital edges");
+            assert!(led_edges.iter().any(|&(_, h)| h), "PA5 high edge missing");
+        });
+
+        let _ = std::fs::remove_dir_all(&tmp);
     }
 }

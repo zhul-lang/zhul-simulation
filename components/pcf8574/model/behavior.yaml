@@ -1,0 +1,22 @@
+schema_version: "1.0"
+outputs:
+  int: "high('vcc') ? ((low('p0') || low('p1') || low('p2') || low('p3')) ? 0.0 : pin('vcc')) : NaN"
+surface:
+  - kind: "rect"
+    rect: [0.16, 0.14, 0.68, 0.72]
+    color: "#0b1017"
+    border: "#2a3b4c"
+  - kind: "led"
+    cx: 0.74
+    cy: 0.24
+    r: 0.06
+    r_expr: "0.2"
+    g_expr: "0.8"
+    b_expr: "1.0"
+    on_expr: "high('vcc') && (high('scl') || high('sda'))"
+  - kind: "text"
+    x: 0.20
+    y: 0.44
+    size: 0.16
+    color: "#58a6ff"
+    text: "0x20"

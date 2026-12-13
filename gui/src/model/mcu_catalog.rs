@@ -119,9 +119,9 @@ pub const MCU_SPECS: &[McuSpec] = &[
     McuSpec {
         dir: "mcu.esp32c3",
         id: "espressif.esp32c3",
-        zs_model: "espressif/esp32s3",
+        zs_model: "espressif/esp32c3",
         name: "ESP32-C3",
-        arch: "RISC-V 32-bit · 160 MHz · WiFi/BLE",
+        arch: "RISC-V RV32IMC · 160 MHz · WiFi/BLE",
         clock_hz: 160_000_000,
         io_v: 3.3,
         default_pins: &[
@@ -184,9 +184,9 @@ pub const MCU_SPECS: &[McuSpec] = &[
     McuSpec {
         dir: "mcu.ch32v307vct6",
         id: "wch.ch32v307vct6",
-        zs_model: "st.stm32f103c8t6",
+        zs_model: "wch/ch32v307vct6",
         name: "CH32V307VCT6",
-        arch: "RISC-V QingKe V4F · 144 MHz",
+        arch: "RISC-V RV32IMAC QingKe V4F · 144 MHz",
         clock_hz: 144_000_000,
         io_v: 3.3,
         default_pins: &[

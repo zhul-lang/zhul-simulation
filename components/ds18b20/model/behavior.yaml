@@ -1,0 +1,27 @@
+schema_version: "1.0"
+controls:
+  - id: "temp_c"
+    label: "温度 (°C)"
+    kind: "slider"
+    default: 25.0
+    min: -55.0
+    max: 125.0
+outputs:
+  dq: "high('vdd') ? (ctrl('temp_c') > 30.0 ? 0.0 : pin('vdd')) : NaN"
+surface:
+  - kind: "rect"
+    rect: [0.16, 0.16, 0.68, 0.68]
+    color: "#0b1017"
+    border: "#2a3b4c"
+  - kind: "text"
+    x: 0.20
+    y: 0.22
+    size: 0.16
+    color: "#58a6ff"
+    text: "DS18B20"
+  - kind: "text"
+    x: 0.20
+    y: 0.50
+    size: 0.20
+    color: "#f0883e"
+    text: "{ctrl('temp_c'):.1f}C"

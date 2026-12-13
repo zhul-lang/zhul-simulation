@@ -1,0 +1,28 @@
+schema_version: "1.0"
+controls:
+  - id: "temp_c"
+    label: "温度 (°C)"
+    kind: "slider"
+    default: 25.0
+    min: -20.0
+    max: 120.0
+outputs:
+  b: "pin('a') * clamp((ctrl('temp_c') + 25.0) / 145.0, 0.05, 0.95)"
+surface:
+  - kind: "rect"
+    rect: [0.16, 0.16, 0.68, 0.68]
+    color: "#0b1017"
+    border: "#2a3b4c"
+  - kind: "bar"
+    rect: [0.20, 0.56, 0.60, 0.18]
+    value_expr: "ctrl('temp_c')"
+    min: -20.0
+    max: 120.0
+    color: "#f0883e"
+    bg: "#161b22"
+  - kind: "text"
+    x: 0.20
+    y: 0.24
+    size: 0.20
+    color: "#f0883e"
+    text: "{ctrl('temp_c'):.1f}C"

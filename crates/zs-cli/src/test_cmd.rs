@@ -572,6 +572,125 @@ pub(crate) fn run_case(case_yaml: &Path, circuit_trace: Option<&Path>) -> Result
         };
     }
 
+    // ── **RISC-V（ESP32-C3 / CH32V307）核** ──
+    let mcu_lower = case.mcu_model.to_ascii_lowercase();
+    let is_riscv = mcu_lower.contains("esp32c3")
+        || mcu_lower.contains("ch32v307")
+        || mcu_lower.contains("riscv");
+    if is_riscv {
+        let mut uart_rx = case
+            .uart_rx
+            .as_ref()
+            .map(|s| s.as_bytes().to_vec())
+            .unwrap_or_default();
+        for inj in &case.injections {
+            match inj {
+                zs_core::run::Injection::UartRx { text, .. } => {
+                    uart_rx.extend_from_slice(text.as_bytes());
+                }
+                _ => {
+                    return Err(format!(
+                        "用例 {} 对 RISC-V 核声明了不支持的 `inject[]`（目前仅支持 `uart.rx`）",
+                        case.id
+                    ));
+                }
+            }
+        }
+        let profile = if mcu_lower.contains("ch32v307") {
+            zs_riscv::ChipProfile::Ch32V307
+        } else {
+            zs_riscv::ChipProfile::Esp32C3
+        };
+        let clock = case.clock_hz;
+        let cfg = zs_riscv::Config {
+            profile,
+            max_steps: case.instruction_budget(clock),
+            max_cycles: Some(
+                (case.virtual_time_limit_us * u64::from(clock) / 1_000_000).max(1),
+            ),
+            clock_hz: clock,
+            entry: case.entry,
+            uart_rx,
+            ..zs_riscv::Config::default()
+        };
+        let rv_opts = LoadOptions {
+            format: case.format,
+            load_address: case.load_address,
+            entry: None,
+        };
+        let run = match circuit_env.as_mut() {
+            Some(env) => image::load_bytes(&case.image.to_string_lossy(), &bytes, &rv_opts)
+                .map_err(|e| e.render_text())
+                .and_then(|img| {
+                    zs_riscv::run_image_with_env(&img, &cfg, Some(env))
+                        .map_err(|e| e.render_text())
+                }),
+            None => zs_riscv::run_hex(&case.image.to_string_lossy(), &bytes, &cfg)
+                .map_err(|e| e.render_text()),
+        };
+        return match run {
+            Err(msg) => {
+                let code = msg.split(':').next().unwrap_or("E-Y1001").trim();
+                let facts = case::RunFacts::load_rejected(code, &msg);
+                let verdict = case::evaluate(&case.id, &facts, &assertions);
+                let trace_text = format!(
+                    "{{\"t_us\":0,\"kind\":\"diagnostic\",\"code\":\"{}\"}}\n\
+                     {{\"t_us\":0,\"kind\":\"run_stop\",\"reason\":\"fault\",\"instructions\":0,\"cycles\":0,\"detail\":\"{}\"}}\n",
+                    code,
+                    msg.replace('"', "'")
+                );
+                Ok(Outcome {
+                    case,
+                    verdict,
+                    trace_text,
+                    report: None,
+                    circuit_solves: None,
+                    snapshot: None,
+                })
+            }
+            Ok(report) => {
+                write_circuit_trace(circuit_env.as_ref(), circuit_trace, &case.id)?;
+                let trace = report.trace_events(clock);
+                let trace_text: String =
+                    trace.iter().map(|ev| format!("{}\n", ev.to_json())).collect();
+                let mut facts = case::RunFacts::from_trace(
+                    &trace,
+                    report.steps,
+                    report.virtual_us(clock),
+                );
+                if let Some(env) = &circuit_env {
+                    if let Some(sol) = env.solution() {
+                        let mut cf = case::CircuitFacts::default();
+                        for p in &sol.pins {
+                            cf.pins
+                                .insert(p.id.clone(), (p.voltage_v, p.level.as_str().to_string()));
+                        }
+                        for (n, v) in &sol.nodes {
+                            cf.nodes.insert(n.clone(), *v);
+                        }
+                        for e in &sol.elements {
+                            cf.elements
+                                .insert(e.id.clone(), (e.voltage_v, e.current_a, e.brightness));
+                        }
+                        facts.circuit = Some(cf);
+                    }
+                }
+                let mut verdict = case::evaluate(&case.id, &facts, &assertions);
+                if let Some(expected) = &case.expect_trace {
+                    verdict.trace_match = Some(case::compare_trace(&trace_text, expected));
+                }
+                Ok(Outcome {
+                    case,
+                    verdict,
+                    trace_text,
+                    report: None,
+                    circuit_solves: circuit_env.as_ref().map(|e| e.solve_count()),
+                    snapshot: None,
+                })
+            }
+        };
+    }
+
     // **装载被拒是一等结局**：负向用例（非法向量表等）本来就没有一次运行，
     // 但"必须报错且不得继续执行"同样要被断言。所以这里不直接返回配置错误，
     // 而是构造 `load_rejected` 事实交给同一套断言求值。

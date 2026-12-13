@@ -2156,3 +2156,444 @@ fn zs_schematic_renders_circuit_with_electrical_values() {
     assert!(text.contains("30%") || text.contains("亮度"), "SVG 应叠加 LED 亮度");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+// ── `zs riscv`（RV32IMC：ESP32-C3 / CH32V307）与实时 stdin / ZS_STREAM 测试 ──
+
+fn rv_lui(rd: u32, imm: u32) -> u32 {
+    (imm & 0xFFFF_F000) | (rd << 7) | 0x37
+}
+fn rv_addi(rd: u32, rs1: u32, imm: i32) -> u32 {
+    (((imm as u32) & 0xFFF) << 20) | (rs1 << 15) | (rd << 7) | 0x13
+}
+fn rv_andi(rd: u32, rs1: u32, imm: i32) -> u32 {
+    (((imm as u32) & 0xFFF) << 20) | (rs1 << 15) | (7 << 12) | (rd << 7) | 0x13
+}
+fn rv_lw(rd: u32, rs1: u32, imm: i32) -> u32 {
+    (((imm as u32) & 0xFFF) << 20) | (rs1 << 15) | (2 << 12) | (rd << 7) | 0x03
+}
+fn rv_lbu(rd: u32, rs1: u32, imm: i32) -> u32 {
+    (((imm as u32) & 0xFFF) << 20) | (rs1 << 15) | (4 << 12) | (rd << 7) | 0x03
+}
+fn rv_sw(rs2: u32, rs1: u32, imm: i32) -> u32 {
+    let u = imm as u32;
+    (((u >> 5) & 0x7F) << 25) | (rs2 << 20) | (rs1 << 15) | (2 << 12) | ((u & 0x1F) << 7) | 0x23
+}
+fn rv_beq(rs1: u32, rs2: u32, imm: i32) -> u32 {
+    let u = imm as u32;
+    (((u >> 12) & 1) << 31)
+        | (((u >> 5) & 0x3F) << 25)
+        | (rs2 << 20)
+        | (rs1 << 15)
+        | (((u >> 1) & 0xF) << 8)
+        | (((u >> 11) & 1) << 7)
+        | 0x63
+}
+fn rv_bne(rs1: u32, rs2: u32, imm: i32) -> u32 {
+    rv_beq(rs1, rs2, imm) | (1 << 12)
+}
+fn rv_li32(rd: u32, val: u32) -> [u32; 2] {
+    let lo = (val & 0xFFF) as i32;
+    let lo_signed = if lo >= 0x800 { lo - 0x1000 } else { lo };
+    let hi = val.wrapping_sub(lo_signed as u32);
+    [rv_lui(rd, hi), rv_addi(rd, rd, lo_signed)]
+}
+
+fn make_riscv_elf(entry: u32, words: &[u32]) -> Vec<u8> {
+    let mut payload = Vec::with_capacity(words.len() * 4);
+    for &w in words {
+        payload.extend_from_slice(&w.to_le_bytes());
+    }
+    let mut elf = vec![0u8; 52 + 32 + payload.len()];
+    elf[0..4].copy_from_slice(b"\x7fELF");
+    elf[4] = 1;
+    elf[5] = 1;
+    elf[6] = 1;
+    elf[16..18].copy_from_slice(&2u16.to_le_bytes());
+    elf[18..20].copy_from_slice(&243u16.to_le_bytes()); // EM_RISCV
+    elf[20..24].copy_from_slice(&1u32.to_le_bytes());
+    elf[24..28].copy_from_slice(&entry.to_le_bytes());
+    elf[28..32].copy_from_slice(&52u32.to_le_bytes());
+    elf[40..42].copy_from_slice(&52u16.to_le_bytes());
+    elf[42..44].copy_from_slice(&32u16.to_le_bytes());
+    elf[44..46].copy_from_slice(&1u16.to_le_bytes());
+    let ph = 52;
+    elf[ph..ph + 4].copy_from_slice(&1u32.to_le_bytes());
+    elf[ph + 4..ph + 8].copy_from_slice(&84u32.to_le_bytes());
+    elf[ph + 8..ph + 12].copy_from_slice(&entry.to_le_bytes());
+    elf[ph + 12..ph + 16].copy_from_slice(&entry.to_le_bytes());
+    elf[ph + 16..ph + 20].copy_from_slice(&(payload.len() as u32).to_le_bytes());
+    elf[ph + 20..ph + 24].copy_from_slice(&(payload.len() as u32).to_le_bytes());
+    elf[ph + 24..ph + 28].copy_from_slice(&5u32.to_le_bytes());
+    elf[84..84 + payload.len()].copy_from_slice(&payload);
+    elf
+}
+
+/// ESP32-C3 测试固件：置 GPIO2 高/低，输出 "C3-RDY\n"，然后持续回显 UART0 RX FIFO；
+/// `halt_byte` 为 Some(b) 时收到该字节即执行 EBREAK 停机（便于实时 stdin 测试确定性收尾）。
+fn esp32c3_echo_elf(halt_on_newline: bool, halt_byte: Option<u8>) -> Vec<u8> {
+    let [l_gpio, a_gpio] = rv_li32(10, 0x6000_4000);
+    let [l_uart, a_uart] = rv_li32(11, 0x6000_0000);
+    let mut words = vec![
+        l_gpio,
+        a_gpio,
+        rv_addi(1, 0, 1 << 2),
+        rv_sw(1, 10, 0x24), // ENABLE_W1TS
+        rv_sw(1, 10, 0x08), // OUT_W1TS (GPIO2 high)
+        rv_sw(1, 10, 0x0C), // OUT_W1TC (GPIO2 low)
+        l_uart,
+        a_uart,
+    ];
+    for &b in b"C3-RDY\n" {
+        words.push(rv_addi(2, 0, i32::from(b)));
+        words.push(rv_sw(2, 11, 0x00));
+    }
+    if let Some(hb) = halt_byte {
+        words.extend([
+            // poll_rx:
+            rv_lw(3, 11, 0x1C),
+            rv_andi(3, 3, 0x3FF),
+            rv_beq(3, 0, -8),
+            rv_lbu(4, 11, 0x00),
+            rv_addi(5, 0, i32::from(hb)),
+            rv_beq(4, 5, 12), // jump to EBREAK
+            rv_sw(4, 11, 0x00),
+            rv_beq(0, 0, -28),
+            0x0010_0073, // EBREAK
+        ]);
+    } else {
+        words.extend([
+            // poll_rx:
+            rv_lw(3, 11, 0x1C),
+            rv_andi(3, 3, 0x3FF),
+            rv_beq(3, 0, -8),
+            rv_lbu(4, 11, 0x00),
+            rv_sw(4, 11, 0x00),
+            rv_addi(5, 0, b'\n' as i32),
+            if halt_on_newline {
+                rv_bne(4, 5, -24)
+            } else {
+                rv_beq(0, 0, -24)
+            },
+            0x0010_0073, // EBREAK
+        ]);
+    }
+    make_riscv_elf(0x4200_0000, &words)
+}
+
+/// CH32V307 测试固件：BSHR 置 PA5/PE2 高、BCR 清 PA5，USART1 输出 "V307\n" 并回显收到的一行，EBREAK 停机。
+fn ch32v307_echo_hex() -> String {
+    let [l_pa, a_pa] = rv_li32(10, 0x4001_0800);
+    let [l_pe, a_pe] = rv_li32(11, 0x4001_1800);
+    let [l_u1, a_u1] = rv_li32(12, 0x4001_3800);
+    let mut words = vec![
+        l_pa,
+        a_pa,
+        rv_addi(1, 0, 1 << 5),
+        rv_sw(1, 10, 0x10), // BSHR -> PA5 high
+        rv_sw(1, 10, 0x14), // BCR  -> PA5 low
+        l_pe,
+        a_pe,
+        rv_addi(1, 0, 1 << 2),
+        rv_sw(1, 11, 0x10), // BSHR -> PE2 high
+        l_u1,
+        a_u1,
+    ];
+    for &b in b"V307\n" {
+        words.push(rv_addi(2, 0, i32::from(b)));
+        words.push(rv_sw(2, 12, 0x04));
+    }
+    words.extend([
+        rv_lw(3, 12, 0x00),
+        rv_andi(3, 3, 1 << 5),
+        rv_beq(3, 0, -8),
+        rv_lw(4, 12, 0x04),
+        rv_sw(4, 12, 0x04),
+        rv_addi(5, 0, b'\n' as i32),
+        rv_bne(4, 5, -24),
+        0x0010_0073, // EBREAK
+    ]);
+    let mut payload = Vec::with_capacity(words.len() * 4);
+    for &w in &words {
+        payload.extend_from_slice(&w.to_le_bytes());
+    }
+    let mut s = format!("{}\n", hex_rec(0x04, 0, &0x0800u16.to_be_bytes()));
+    for (i, chunk) in payload.chunks(16).enumerate() {
+        s.push_str(&hex_rec(0x00, (i * 16) as u16, chunk));
+        s.push('\n');
+    }
+    s.push_str(&hex_rec(0x01, 0, &[]));
+    s.push('\n');
+    s
+}
+
+#[test]
+fn riscv_subcommand_runs_esp32c3_and_ch32v307() {
+    let dir = std::env::temp_dir().join(format!("zs-cli-riscv-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("建临时目录");
+
+    // 1) ESP32-C3 ELF + --uart-rx + --json
+    let c3_elf = dir.join("c3.elf");
+    std::fs::write(&c3_elf, esp32c3_echo_elf(true, None)).expect("写 c3.elf");
+    let out_c3 = zs()
+        .args([
+            "riscv",
+            c3_elf.to_str().unwrap(),
+            "--chip",
+            "esp32c3",
+            "--uart-rx",
+            "UNLOCK\n",
+            "--steps",
+            "50000",
+        ])
+        .output()
+        .expect("跑 zs riscv esp32c3");
+    assert_eq!(out_c3.status.code(), Some(0), "esp32c3 应成功");
+    let stdout_c3 = String::from_utf8_lossy(&out_c3.stdout);
+    assert!(
+        stdout_c3.contains("\"kind\":\"uart_line\",\"port\":\"UART0\",\"text\":\"C3-RDY\"")
+            && stdout_c3.contains("\"kind\":\"uart_line\",\"port\":\"UART0\",\"text\":\"UNLOCK\"")
+            && stdout_c3.contains("\"kind\":\"pin\",\"port\":0,\"pin\":2,\"level\":\"high\""),
+        "ESP32-C3 trace 应包含 UART0 与 GPIO2 事件：{stdout_c3}"
+    );
+
+    let out_json = zs()
+        .args([
+            "riscv",
+            c3_elf.to_str().unwrap(),
+            "--chip",
+            "esp32c3",
+            "--uart-rx",
+            "OK\n",
+            "--json",
+        ])
+        .output()
+        .expect("跑 zs riscv --json");
+    assert_eq!(out_json.status.code(), Some(0));
+    let json_text = String::from_utf8_lossy(&out_json.stdout);
+    assert!(
+        json_text.contains("\"core\":\"riscv\"") && json_text.contains("\"stop\":\"halted\""),
+        "--json 输出应合法：{json_text}"
+    );
+
+    // 2) CH32V307 HEX + --uart-rx
+    let v307_hex = dir.join("v307.hex");
+    std::fs::write(&v307_hex, ch32v307_echo_hex()).expect("写 v307.hex");
+    let out_v307 = zs()
+        .args([
+            "riscv",
+            v307_hex.to_str().unwrap(),
+            "--chip",
+            "ch32v307",
+            "--uart-rx",
+            "STATUS\n",
+            "--steps",
+            "50000",
+        ])
+        .output()
+        .expect("跑 zs riscv ch32v307");
+    assert_eq!(out_v307.status.code(), Some(0), "ch32v307 应成功");
+    let stdout_v307 = String::from_utf8_lossy(&out_v307.stdout);
+    assert!(
+        stdout_v307.contains("\"kind\":\"uart_line\",\"port\":\"UART1\",\"text\":\"V307\"")
+            && stdout_v307.contains("\"kind\":\"uart_line\",\"port\":\"UART1\",\"text\":\"STATUS\"")
+            && stdout_v307.contains("\"kind\":\"gpio\",\"port\":\"A\",\"pin\":5,\"level\":\"high\"")
+            && stdout_v307.contains("\"kind\":\"gpio\",\"port\":\"E\",\"pin\":2,\"level\":\"high\""),
+        "CH32V307 trace 应包含 UART1 与 PA5/PE2 事件：{stdout_v307}"
+    );
+
+    // 3) 不存在的文件返回退出码 1
+    let bad = zs()
+        .args(["riscv", "/nonexistent/nope.elf"])
+        .output()
+        .expect("跑 zs riscv");
+    assert_eq!(bad.status.code(), Some(1));
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn riscv_cases_run_through_zs_test() {
+    let dir = std::env::temp_dir().join(format!("zs-test-riscv-{}", std::process::id()));
+    let c3_dir = dir.join("c3");
+    let v307_dir = dir.join("v307");
+    std::fs::create_dir_all(c3_dir.join("image")).unwrap();
+    std::fs::create_dir_all(c3_dir.join("expect")).unwrap();
+    std::fs::create_dir_all(v307_dir.join("image")).unwrap();
+    std::fs::create_dir_all(v307_dir.join("expect")).unwrap();
+
+    std::fs::write(c3_dir.join("image/fw.elf"), esp32c3_echo_elf(true, None)).unwrap();
+    std::fs::write(
+        c3_dir.join("case.yaml"),
+        "schema_version: \"1.0\"\n\
+         case:\n  id: \"t1.riscv.esp32c3\"\n  class: \"boot\"\n\
+         firmware:\n  image: \"image/fw.elf\"\n\
+         circuit:\n  config:\n    mcu:\n      model: \"espressif/esp32c3\"\n      clock_hz: 160000000\n\
+         run:\n  uart_rx: \"PING\\n\"\n  virtual_time_limit: \"1ms\"\n  seed: 1\n\
+         expect:\n  assert: \"expect/assert.zs.yaml\"\n",
+    )
+    .unwrap();
+    std::fs::write(
+        c3_dir.join("expect/assert.zs.yaml"),
+        "schema_version: \"1.0\"\n\n\
+         assertions:\n  - type: \"event_sequence\"\n    sequence: [\"pin:P0.2=high\", \"uart_line:UART0:C3-RDY\", \"uart_line:UART0:PING\"]\n",
+    )
+    .unwrap();
+
+    std::fs::write(v307_dir.join("image/fw.hex"), ch32v307_echo_hex()).unwrap();
+    std::fs::write(
+        v307_dir.join("case.yaml"),
+        "schema_version: \"1.0\"\n\
+         case:\n  id: \"t1.riscv.ch32v307\"\n  class: \"boot\"\n\
+         firmware:\n  image: \"image/fw.hex\"\n\
+         circuit:\n  config:\n    mcu:\n      model: \"wch/ch32v307vct6\"\n      clock_hz: 144000000\n\
+         run:\n  uart_rx: \"ECHO\\n\"\n  virtual_time_limit: \"1ms\"\n  seed: 1\n\
+         expect:\n  assert: \"expect/assert.zs.yaml\"\n",
+    )
+    .unwrap();
+    std::fs::write(
+        v307_dir.join("expect/assert.zs.yaml"),
+        "schema_version: \"1.0\"\n\n\
+         assertions:\n  - type: \"event_sequence\"\n    sequence: [\"gpio:PA5=high\", \"gpio:PE2=high\", \"uart_line:UART1:V307\", \"uart_line:UART1:ECHO\"]\n  - type: \"pin_state\"\n    pin: \"PE2\"\n    expected: \"high\"\n",
+    )
+    .unwrap();
+
+    let out = zs()
+        .args([
+            "test",
+            c3_dir.join("case.yaml").to_str().unwrap(),
+            v307_dir.join("case.yaml").to_str().unwrap(),
+        ])
+        .output()
+        .expect("跑 zs test riscv");
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert_eq!(out.status.code(), Some(0), "zs test riscv 应通过：{stdout}");
+    assert!(stdout.contains("uart_line:UART0:PING") && stdout.contains("uart_line:UART1:ECHO"));
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn live_stdin_uart_rx_and_zs_stream_work_on_riscv_and_xtensa() {
+    use std::io::{BufRead, BufReader, Write};
+    use std::process::Stdio;
+
+    let dir = std::env::temp_dir().join(format!("zs-live-stdin-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let c3_elf = dir.join("c3_live.elf");
+    std::fs::write(&c3_elf, esp32c3_echo_elf(false, Some(0x04))).unwrap();
+
+    // 1) RISC-V (ESP32-C3) live stdin -> live ZS_EV uart_line (interactive mid-run handshake)
+    let mut child = zs()
+        .args([
+            "riscv",
+            c3_elf.to_str().unwrap(),
+            "--chip",
+            "esp32c3",
+            "--steps",
+            "200000000",
+        ])
+        .env("ZS_STREAM", "1")
+        .env("ZS_PROGRESS", "1")
+        .env("ZS_UART_STDIN", "1")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("启动 zs riscv");
+
+    let mut stdin = child.stdin.take().unwrap();
+    let stderr = child.stderr.take().unwrap();
+    let mut reader = BufReader::new(stderr);
+    let mut collected = Vec::new();
+    let mut saw_ready = false;
+    let mut saw_unlock = false;
+    let mut saw_status = false;
+    let mut line = String::new();
+    while reader.read_line(&mut line).unwrap_or(0) > 0 {
+        let trimmed = line.trim_end().to_string();
+        collected.push(trimmed.clone());
+        if !saw_ready && trimmed.contains("\"text\":\"C3-RDY\"") {
+            saw_ready = true;
+            stdin.write_all(b"UNLOCK\n").unwrap();
+            stdin.flush().unwrap();
+        } else if !saw_unlock && trimmed.contains("\"text\":\"UNLOCK\"") {
+            saw_unlock = true;
+            stdin.write_all(b"STATUS\n").unwrap();
+            stdin.flush().unwrap();
+        } else if !saw_status && trimmed.contains("\"text\":\"STATUS\"") {
+            saw_status = true;
+            let _ = stdin.write_all(&[0x04]); // EOT -> EBREAK halt
+            let _ = stdin.flush();
+            drop(stdin);
+            break;
+        }
+        line.clear();
+    }
+    for rest in reader.lines().map_while(Result::ok) {
+        collected.push(rest);
+    }
+
+    let status = child.wait().expect("等待 zs riscv 退出");
+    assert_eq!(status.code(), Some(0));
+    let joined = collected.join("\n");
+    assert!(
+        saw_ready
+            && saw_unlock
+            && saw_status
+            && joined.contains("\"kind\":\"gpio\",\"port\":\"\",\"pin\":\"GPIO2\",\"level\":\"high\"")
+            && joined.contains("ZS_PROG "),
+        "RISC-V live ZS_STREAM + ZS_UART_STDIN 应实时输出事件：{joined}"
+    );
+
+    // 2) Xtensa (ESP32-S3 echo fixture) live stdin -> live ZS_EV uart_line
+    let repo = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let s3_hex = repo.join("tests/e2e/t1-xtensa-s3-echo/image/echo-s3.hex");
+    let mut s3_child = zs()
+        .args([
+            "xtensa",
+            s3_hex.to_str().unwrap(),
+            "--entry",
+            "0x42000000",
+            "--clock-hz",
+            "240000000",
+            "--steps",
+            "200000000",
+        ])
+        .env("ZS_STREAM", "1")
+        .env("ZS_UART_STDIN", "1")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("启动 zs xtensa");
+
+    let mut s3_in = s3_child.stdin.take().unwrap();
+    let s3_err = s3_child.stderr.take().unwrap();
+    let mut s3_reader = BufReader::new(s3_err);
+    let mut s3_collected = Vec::new();
+    let mut s3_ready = false;
+    let mut s3_live = false;
+    let mut s3_line = String::new();
+    while s3_reader.read_line(&mut s3_line).unwrap_or(0) > 0 {
+        let trimmed = s3_line.trim_end().to_string();
+        s3_collected.push(trimmed.clone());
+        if !s3_ready && trimmed.contains("\"text\":\"S3-ECHO\"") {
+            s3_ready = true;
+            s3_in.write_all(b"LIVE\n").unwrap();
+            s3_in.flush().unwrap();
+        } else if !s3_live && trimmed.contains("\"text\":\"LIVE\"") {
+            s3_live = true;
+            let _ = s3_child.kill();
+            break;
+        }
+        s3_line.clear();
+    }
+    let _ = s3_child.wait();
+    assert!(
+        s3_ready && s3_live,
+        "Xtensa live ZS_UART_STDIN 应实时回显：{}",
+        s3_collected.join("\n")
+    );
+
+    let _ = std::fs::remove_dir_all(&dir);
+}

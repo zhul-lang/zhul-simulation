@@ -76,6 +76,38 @@ fn symbol_thumbnail_prims(sym: &Symbol, w: f32, h: f32) -> Vec<Prim> {
     out
 }
 
+pub(crate) fn library_group_of(cat: &str, id: &str, dir: &str) -> String {
+    let c = cat.trim().to_ascii_lowercase();
+    if c == "mcu" || dir.starts_with("mcu.") {
+        "微控制器 MCU".into()
+    } else if c == "instrument" || id.starts_with("instrument.") {
+        "协议仿真与仪器".into()
+    } else if c == "display" || dir == "ov2640" {
+        "显示与视觉".into()
+    } else if c == "sensor" {
+        "传感器".into()
+    } else if c == "audio" {
+        "音频外设".into()
+    } else if matches!(c.as_str(), "comms" | "rf" | "wireless") {
+        "通信与无线".into()
+    } else if matches!(c.as_str(), "interface" | "io" | "logic" | "memory" | "analog") {
+        "逻辑与接口".into()
+    } else if matches!(c.as_str(), "input" | "interactive" | "indicator") {
+        "交互与指示".into()
+    } else if matches!(c.as_str(), "semiconductor" | "isolation") {
+        "分立半导体".into()
+    } else if matches!(c.as_str(), "power" | "actuator") || id == "passive.dc_source" {
+        "电源管理".into()
+    } else if c == "connector" {
+        "接插件".into()
+    } else if c.is_empty() || matches!(c.as_str(), "passive" | "protection") {
+        "基础无源器件".into()
+    } else {
+        // 第三方上传的自定义分类：直接按 component.yaml 的 category 原样建组
+        cat.trim().to_string()
+    }
+}
+
 impl Editor {
     pub(crate) fn library(&mut self, cx: &mut Context<Self>) -> impl IntoElement {
         let lang = self.settings.lang();
@@ -84,37 +116,6 @@ impl Editor {
             crate::theme::ThemeKind::Dark => 0,
             crate::theme::ThemeKind::Light => 1,
             crate::theme::ThemeKind::HighContrast => 2,
-        };
-        let group_of = |cat: &str, id: &str, dir: &str| -> String {
-            let c = cat.trim().to_ascii_lowercase();
-            if c == "mcu" || dir.starts_with("mcu.") {
-                "微控制器 MCU".into()
-            } else if c == "instrument" || id.starts_with("instrument.") {
-                "协议仿真与仪器".into()
-            } else if c == "display" || dir == "ov2640" {
-                "显示与视觉".into()
-            } else if c == "sensor" {
-                "传感器".into()
-            } else if c == "audio" {
-                "音频外设".into()
-            } else if matches!(c.as_str(), "comms" | "rf" | "wireless") {
-                "通信与无线".into()
-            } else if matches!(c.as_str(), "interface" | "io" | "logic" | "memory" | "analog") {
-                "逻辑与接口".into()
-            } else if matches!(c.as_str(), "input" | "interactive" | "indicator") {
-                "交互与指示".into()
-            } else if matches!(c.as_str(), "semiconductor" | "isolation") {
-                "分立半导体".into()
-            } else if matches!(c.as_str(), "power" | "actuator") || id == "passive.dc_source" {
-                "电源管理".into()
-            } else if c == "connector" {
-                "接插件".into()
-            } else if c.is_empty() || matches!(c.as_str(), "passive" | "protection") {
-                "基础无源器件".into()
-            } else {
-                // 第三方上传的自定义分类：直接按 component.yaml 的 category 原样建组
-                cat.trim().to_string()
-            }
         };
         const GROUP_ORDER: &[&str] = &[
             "微控制器 MCU",
@@ -146,7 +147,7 @@ impl Editor {
                     continue;
                 }
             }
-            let g = group_of(&p.category, &p.id, &p.dir);
+            let g = library_group_of(&p.category, &p.id, &p.dir);
             grouped.entry(g).or_default().push(idx);
         }
         // 内置标准分类按固定顺序排列，第三方自定义分类自动追加在后
@@ -386,7 +387,7 @@ impl Editor {
             .border_color(rgb(t::LINE()))
             .child(
                 div()
-                    .px_3()
+                    .px_2()
                     .h(px(30.0))
                     .flex()
                     .items_center()
@@ -398,7 +399,37 @@ impl Editor {
                         div()
                             .flex()
                             .items_center()
-                            .gap_2()
+                            .gap_1()
+                            .child(
+                                div()
+                                    .id("import-pkg")
+                                    .px_1()
+                                    .rounded(px(t::R_SM))
+                                    .text_size(px(t::fs(t::FS_XS)))
+                                    .text_color(rgb(t::TEXT3()))
+                                    .cursor_pointer()
+                                    .hover(|s| s.bg(rgb(t::BG3())).text_color(rgb(t::TEXT())))
+                                    .on_mouse_down(MouseButton::Left, cx.listener(|this, _ev: &MouseDownEvent, _w, cx| {
+                                        cx.stop_propagation();
+                                        this.pick_and_import_component_package(cx);
+                                    }))
+                                    .child(self.t("导入")),
+                            )
+                            .child(
+                                div()
+                                    .id("reload-lib")
+                                    .px_1()
+                                    .rounded(px(t::R_SM))
+                                    .text_size(px(t::fs(t::FS_XS)))
+                                    .text_color(rgb(t::TEXT3()))
+                                    .cursor_pointer()
+                                    .hover(|s| s.bg(rgb(t::BG3())).text_color(rgb(t::TEXT())))
+                                    .on_mouse_down(MouseButton::Left, cx.listener(|this, _ev: &MouseDownEvent, _w, cx| {
+                                        cx.stop_propagation();
+                                        this.reload_component_library(cx);
+                                    }))
+                                    .child(self.t("重载")),
+                            )
                             .when(!self.lib_expanded.is_empty(), |d| {
                                 let lbl = self.t("收起");
                                 d.child(

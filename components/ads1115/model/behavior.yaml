@@ -1,0 +1,28 @@
+schema_version: "1.0"
+outputs:
+  alrt: "high('vdd') ? (pin('a0') > 3.0 ? 0.0 : pin('vdd')) : NaN"
+surface:
+  - kind: "rect"
+    rect: [0.16, 0.16, 0.68, 0.68]
+    color: "#0b1017"
+    border: "#2a3b4c"
+  - kind: "led"
+    cx: 0.74
+    cy: 0.28
+    r: 0.07
+    r_expr: "0.2"
+    g_expr: "0.8"
+    b_expr: "1.0"
+    on_expr: "high('vdd') && (high('scl') || high('sda'))"
+  - kind: "text"
+    x: 0.20
+    y: 0.24
+    size: 0.16
+    color: "#58a6ff"
+    text: "ADS1115"
+  - kind: "text"
+    x: 0.20
+    y: 0.52
+    size: 0.16
+    color: "#3fb950"
+    text: "CH0:{pin('a0'):.2f}V"

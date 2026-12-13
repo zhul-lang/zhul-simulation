@@ -1,0 +1,17 @@
+schema_version: "1.0"
+outputs:
+  k: "pin('k') > param('zener_voltage_v') ? param('zener_voltage_v') : (pin('a') > 0.7 ? (pin('a') - 0.7) : NaN)"
+surface:
+  - kind: "bar"
+    rect: [0.10, 0.15, 0.80, 0.24]
+    value_expr: "pin('k')"
+    min: 0.0
+    max: 12.0
+    color: "#58a6ff"
+    bg: "#161b22"
+  - kind: "text"
+    x: 0.14
+    y: 0.50
+    size: 0.24
+    color: "#58a6ff"
+    text: "Vz {param('zener_voltage_v'):.1f}V"

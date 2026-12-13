@@ -1,0 +1,39 @@
+schema_version: "1.0"
+controls:
+  - id: "ax_g"
+    label: "加速度 X (g)"
+    kind: "slider"
+    default: 0.0
+    min: -2.0
+    max: 2.0
+  - id: "gz_dps"
+    label: "角速度 Z (°/s)"
+    kind: "slider"
+    default: 0.0
+    min: -250.0
+    max: 250.0
+outputs:
+  int: "(high('vcc') && abs(ctrl('ax_g')) > 1.2) ? pin('vcc') : 0.0"
+surface:
+  - kind: "rect"
+    rect: [0.16, 0.14, 0.68, 0.72]
+    color: "#0b1017"
+    border: "#2a3b4c"
+  - kind: "text"
+    x: 0.20
+    y: 0.20
+    size: 0.16
+    color: "#58a6ff"
+    text: "MPU6050"
+  - kind: "text"
+    x: 0.20
+    y: 0.44
+    size: 0.14
+    color: "#3fb950"
+    text: "Ax:{ctrl('ax_g'):.1f}g"
+  - kind: "text"
+    x: 0.20
+    y: 0.64
+    size: 0.14
+    color: "#f0883e"
+    text: "Gz:{ctrl('gz_dps'):.0f}"

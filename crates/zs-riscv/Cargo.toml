@@ -1,0 +1,13 @@
+[package]
+name = "zs-riscv"
+description = "zhul-simulation 的 RISC-V（RV32IMC：ESP32-C3 / CH32V307）执行核"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+zs-core.workspace = true
+
+[lints]
+workspace = true

@@ -653,7 +653,7 @@ fn parse_srec(file_label: &str, bytes: &[u8]) -> Result<Image> {
 
 // ── ELF ──────────────────────────────────────────────────────────────────────
 
-/// 解析 ELF（32 位小端，ARM）。
+/// 解析 ELF（32 位小端，ARM / RISC-V）。
 ///
 /// Y1 只取「可装载的程序头 + e_entry」：目标是能装载并回显符号所依赖的地址，
 /// 不是做完整的 ELF 工具。落在这条线之外的东西（重定位、动态链接）明确不做——
@@ -681,10 +681,10 @@ fn parse_elf(file_label: &str, bytes: &[u8], opts: &LoadOptions) -> Result<Image
     }
     let e_type = rd16(bytes, 16);
     let e_machine = rd16(bytes, 18);
-    if e_machine != 40 {
+    if e_machine != 40 && e_machine != 243 {
         return Err(Fault::new(
             FaultKind::UnsupportedFormat,
-            format!("{file_label}: ELF 机器码应为 ARM(40)，实际 {e_machine}"),
+            format!("{file_label}: ELF 机器码应为 ARM(40) 或 RISC-V(243)，实际 {e_machine}"),
         ));
     }
     let e_entry = rd32(bytes, 24);
@@ -1173,5 +1173,46 @@ mod tests {
         let e = load_into_memory("t.bin", img, &mut mem, &opts()).unwrap_err();
         assert_eq!(e.kind, FaultKind::InvalidVectorTable);
         assert!(e.fields.iter().any(|(k, _)| k == "要求"));
+    }
+
+    fn make_elf32_le(e_machine: u16, e_entry: u32, p_vaddr: u32, payload: &[u8]) -> Vec<u8> {
+        let mut elf = vec![0u8; 52 + 32 + payload.len()];
+        elf[0..4].copy_from_slice(b"\x7fELF");
+        elf[4] = 1; // ELFCLASS32
+        elf[5] = 1; // ELFDATA2LSB
+        elf[6] = 1; // EV_CURRENT
+        elf[16..18].copy_from_slice(&2u16.to_le_bytes()); // ET_EXEC
+        elf[18..20].copy_from_slice(&e_machine.to_le_bytes());
+        elf[20..24].copy_from_slice(&1u32.to_le_bytes()); // e_version
+        elf[24..28].copy_from_slice(&e_entry.to_le_bytes());
+        elf[28..32].copy_from_slice(&52u32.to_le_bytes()); // e_phoff
+        elf[40..42].copy_from_slice(&52u16.to_le_bytes()); // e_ehsize
+        elf[42..44].copy_from_slice(&32u16.to_le_bytes()); // e_phentsize
+        elf[44..46].copy_from_slice(&1u16.to_le_bytes()); // e_phnum
+        // Program header (PT_LOAD = 1)
+        let ph = 52;
+        elf[ph..ph + 4].copy_from_slice(&1u32.to_le_bytes()); // p_type
+        elf[ph + 4..ph + 8].copy_from_slice(&84u32.to_le_bytes()); // p_offset
+        elf[ph + 8..ph + 12].copy_from_slice(&p_vaddr.to_le_bytes()); // p_vaddr
+        elf[ph + 12..ph + 16].copy_from_slice(&p_vaddr.to_le_bytes()); // p_paddr
+        elf[ph + 16..ph + 20].copy_from_slice(&(payload.len() as u32).to_le_bytes()); // p_filesz
+        elf[ph + 20..ph + 24].copy_from_slice(&(payload.len() as u32).to_le_bytes()); // p_memsz
+        elf[ph + 24..ph + 28].copy_from_slice(&5u32.to_le_bytes()); // PF_R | PF_X
+        elf[84..84 + payload.len()].copy_from_slice(payload);
+        elf
+    }
+
+    #[test]
+    fn parse_elf_accepts_riscv_and_rejects_unknown_machine() {
+        let rv_elf = make_elf32_le(243, 0x4200_0000, 0x4200_0000, &[0x13, 0x00, 0x00, 0x00]);
+        let img = load_bytes("fw.elf", &rv_elf, &opts()).expect("EM_RISCV(243) 应能装载");
+        assert_eq!(img.format, ImageFormat::Elf);
+        assert_eq!(img.entry, Some(0x4200_0000));
+        assert_eq!(img.segments[0].addr, 0x4200_0000);
+
+        let bad_elf = make_elf32_le(3, 0x4200_0000, 0x4200_0000, &[0x90]); // EM_386 = 3
+        let e = load_bytes("x86.elf", &bad_elf, &opts()).unwrap_err();
+        assert_eq!(e.kind, FaultKind::UnsupportedFormat);
+        assert_eq!(e.kind.code(), "E-Y1002");
     }
 }

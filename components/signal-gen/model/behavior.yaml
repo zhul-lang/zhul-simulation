@@ -1,0 +1,28 @@
+schema_version: "1.0"
+wakeup_ms: 50
+controls:
+  - id: "wave_enable"
+    label: "波形输出"
+    kind: "toggle"
+    default: 1.0
+    rect: [0.16, 0.66, 0.68, 0.22]
+outputs:
+  out: "ctrl('wave_enable') > 0.5 ? clamp(param('amplitude_v'), 0.0, 12.0) * (0.5 + 0.5 * sin(t_ms * 0.006283 * max(param('freq_hz'), 1.0))) : 0.0"
+surface:
+  - kind: "rect"
+    rect: [0.12, 0.10, 0.76, 0.80]
+    color: "#0b1017"
+    border: "#2a3b4c"
+  - kind: "bar"
+    rect: [0.16, 0.42, 0.68, 0.18]
+    value_expr: "pin('out')"
+    min: 0.0
+    max: 12.0
+    color: "#58a6ff"
+    bg: "#161b22"
+  - kind: "text"
+    x: 0.16
+    y: 0.16
+    size: 0.20
+    color: "#3fb950"
+    text: "{pin('out'):.2f}V"

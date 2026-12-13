@@ -1,0 +1,32 @@
+schema_version: "1.0"
+controls:
+  - id: "sw1"
+    label: "通道 1"
+    kind: "toggle"
+    default: 0.0
+    rect: [0.15, 0.08, 0.70, 0.18]
+  - id: "sw2"
+    label: "通道 2"
+    kind: "toggle"
+    default: 0.0
+    rect: [0.15, 0.30, 0.70, 0.18]
+  - id: "sw3"
+    label: "通道 3"
+    kind: "toggle"
+    default: 0.0
+    rect: [0.15, 0.52, 0.70, 0.18]
+  - id: "sw4"
+    label: "通道 4"
+    kind: "toggle"
+    default: 0.0
+    rect: [0.15, 0.74, 0.70, 0.18]
+outputs:
+  b1: "ctrl('sw1') > 0.5 ? pin('a1') : 0.0"
+  b2: "ctrl('sw2') > 0.5 ? pin('a2') : 0.0"
+  b3: "ctrl('sw3') > 0.5 ? pin('a3') : 0.0"
+  b4: "ctrl('sw4') > 0.5 ? pin('a4') : 0.0"
+surface:
+  - kind: "rect"
+    rect: [0.10, 0.04, 0.80, 0.92]
+    color: "#161b22"
+    border: "#30363d"

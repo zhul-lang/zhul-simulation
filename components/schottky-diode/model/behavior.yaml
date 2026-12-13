@@ -1,0 +1,17 @@
+schema_version: "1.0"
+outputs:
+  k: "(pin('a') - max(param('forward_voltage_v'), 0.3)) > 0.0 ? (pin('a') - max(param('forward_voltage_v'), 0.3)) : NaN"
+surface:
+  - kind: "bar"
+    rect: [0.10, 0.15, 0.80, 0.24]
+    value_expr: "pin('a') - pin('k')"
+    min: 0.0
+    max: 5.0
+    color: "#e3b341"
+    bg: "#161b22"
+  - kind: "text"
+    x: 0.16
+    y: 0.50
+    size: 0.26
+    color: "#e3b341"
+    text: "SCH"

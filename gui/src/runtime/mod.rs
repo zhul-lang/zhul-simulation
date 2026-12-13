@@ -2,6 +2,8 @@
 
 pub mod expr;
 pub mod isa;
+pub mod protocol;
+pub mod wasm;
 pub mod worker;
 
 use std::collections::BTreeMap;
@@ -109,6 +111,27 @@ enum CompiledSurface {
     },
 }
 
+/// `component.yaml` 中的可选 `model:` 声明（支持 L1 behavior.yaml / L2 model.wasm / L3 worker / mcu）。
+#[derive(Debug, Clone, Default, Deserialize)]
+#[allow(dead_code)]
+pub struct ModelDecl {
+    #[serde(default)]
+    pub kind: String,
+    #[serde(default)]
+    pub file: Option<String>,
+    #[serde(default)]
+    pub exec: Option<Vec<String>>,
+    #[serde(default)]
+    #[allow(dead_code)]
+    pub arch: Option<String>,
+    #[serde(default)]
+    #[allow(dead_code)]
+    pub clock_hz: Option<u64>,
+    #[serde(default)]
+    #[allow(dead_code)]
+    pub io_v: Option<f64>,
+}
+
 /// 单个组件包预编译后的可执行模型（加载组件库时编译一次，全程共享 `Arc`）。
 #[derive(Debug, Clone)]
 pub struct BehaviorModel {
@@ -118,6 +141,7 @@ pub struct BehaviorModel {
     pub outputs: Vec<(String, Expr)>,
     surfaces: Vec<CompiledSurface>,
     pub worker_exec: Option<(Vec<String>, PathBuf)>,
+    pub wasm_module: Option<Arc<wasm::WasmModule>>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -317,7 +341,76 @@ impl BehaviorModel {
             outputs,
             surfaces,
             worker_exec,
+            wasm_module: None,
         }))
+    }
+
+    /// 统一加载组件包内的 L1 (`behavior.yaml`)、L2 (`model.wasm`) 或 L3 (`worker`) 可执行模型。
+    #[allow(dead_code)]
+    pub fn load_package(comp_dir: &Path, model_decl: Option<&ModelDecl>) -> Option<Arc<Self>> {
+        let kind = model_decl.map(|m| m.kind.as_str()).unwrap_or("");
+        let decl_file = model_decl.and_then(|m| m.file.as_deref());
+
+        let behavior_path = if kind == "behavior" {
+            decl_file.map(|f| comp_dir.join(f)).unwrap_or_else(|| comp_dir.join("model/behavior.yaml"))
+        } else {
+            comp_dir.join("model/behavior.yaml")
+        };
+
+        let mut model = if behavior_path.is_file() {
+            let loaded = Self::load(&behavior_path, comp_dir)?;
+            (*loaded).clone()
+        } else {
+            Self {
+                wakeup_ms: 0,
+                controls: Vec::new(),
+                init_state: BTreeMap::new(),
+                outputs: Vec::new(),
+                surfaces: Vec::new(),
+                worker_exec: None,
+                wasm_module: None,
+            }
+        };
+
+        if let Some(decl) = model_decl {
+            if matches!(decl.kind.as_str(), "worker" | "mcu") {
+                if let Some(exec) = &decl.exec {
+                    if !exec.is_empty() {
+                        model.worker_exec = Some((exec.clone(), comp_dir.to_path_buf()));
+                    }
+                }
+            }
+        }
+
+        let wasm_path = if kind == "wasm" {
+            Some(decl_file.map(|f| comp_dir.join(f)).unwrap_or_else(|| comp_dir.join("model/model.wasm")))
+        } else {
+            let cand = comp_dir.join("model/model.wasm");
+            cand.is_file().then_some(cand)
+        };
+
+        if let Some(wp) = wasm_path {
+            match wasm::WasmModule::from_file(&wp) {
+                Ok(m) => {
+                    let arc_m = Arc::new(m);
+                    // Load-time ABI check (`E-Y4011` / data bounds)
+                    if wasm::WasmInstance::instantiate(arc_m.clone()).is_err() {
+                        if kind == "wasm" {
+                            return None;
+                        }
+                    } else {
+                        model.wasm_module = Some(arc_m);
+                    }
+                }
+                Err(_) if kind == "wasm" => return None,
+                Err(_) => {}
+            }
+        }
+
+        if !behavior_path.is_file() && model.wasm_module.is_none() && model.worker_exec.is_none() {
+            return None;
+        }
+        Some(Arc::new(model))
     }
 }
 
@@ -329,8 +422,10 @@ pub struct ComponentInstance {
     pub last_pins: BTreeMap<String, f64>,
     pub pin_outputs: BTreeMap<String, f64>,
     pub surface: Vec<SurfacePrim>,
+    pub terminal_lines: Vec<String>,
     pub dirty: bool,
     worker: Option<StdioWorker>,
+    wasm: Option<wasm::WasmInstance>,
 }
 
 /// 全场景事件驱动元器件运行时（按元件 ID 持有状态，零无效轮询）。
@@ -342,6 +437,13 @@ pub struct ComponentRuntime {
 }
 
 impl ComponentRuntime {
+    /// 更新协议器件（`uart-sim` / `rs485-sim` / `can-sim` / `i2c-analyzer` / `spi-analyzer`）的动态终端行。
+    pub fn set_terminal_lines(&mut self, el_id: &str, lines: Vec<String>) {
+        let inst = self.instances.entry(el_id.to_string()).or_default();
+        inst.terminal_lines = lines;
+        inst.dirty = true;
+    }
+
     /// 获取或初始化元件控件值。
     pub fn control_value(&self, el_id: &str, ctrl_id: &str, default: f64) -> f64 {
         self.instances
@@ -399,8 +501,10 @@ impl ComponentRuntime {
                         last_pins: BTreeMap::new(),
                         pin_outputs: BTreeMap::new(),
                         surface: Vec::new(),
+                        terminal_lines: Vec::new(),
                         dirty: true,
                         worker: None,
+                        wasm: None,
                     }
                 });
 
@@ -428,6 +532,8 @@ impl ComponentRuntime {
                     params.insert(k.clone(), *v);
                 }
 
+                inst.pin_outputs.clear();
+
                 // 若配置了 L3 常驻外部进程插件，先调用外部插件
                 if let Some((ref argv, ref cwd)) = model.worker_exec {
                     if inst.worker.is_none() {
@@ -452,6 +558,33 @@ impl ComponentRuntime {
                     }
                 }
 
+                // L2 进程内 WASM 沙箱执行
+                if let Some(ref wasm_mod) = model.wasm_module {
+                    if inst.wasm.is_none() {
+                        inst.wasm = wasm::WasmInstance::instantiate(wasm_mod.clone()).ok();
+                    }
+                    if let Some(ref mut wi) = inst.wasm {
+                        let mut wasm_outs = BTreeMap::new();
+                        if wi
+                            .step(t_ms, &cur_pins, &params, &inst.controls, &mut inst.state, &mut wasm_outs)
+                            .is_ok()
+                        {
+                            for (pin, v) in wasm_outs {
+                                if !v.is_nan() {
+                                    inst.pin_outputs.insert(pin.clone(), v);
+                                    cur_pins.insert(pin.clone(), v);
+                                    if let Some(net) = el.pins.get(&pin) {
+                                        if nets.get(net).map(|&old| (old - v).abs() > 0.01).unwrap_or(true) {
+                                            nets.insert(net.clone(), v);
+                                            any_changed = true;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
                 // L1 进程内编译表达式求值
                 let ctx = EvalCtx {
                     pins: &cur_pins,
@@ -460,7 +593,6 @@ impl ComponentRuntime {
                     state: &inst.state,
                     t_ms,
                 };
-                inst.pin_outputs.clear();
                 for (pin, expr) in &model.outputs {
                     let v = expr.eval(&ctx);
                     if !v.is_nan() {
@@ -506,7 +638,12 @@ impl ComponentRuntime {
                         CompiledSurface::Bar { rect, value_expr, min, max, color, bg } => {
                             let v = value_expr.eval(&ctx_surf);
                             let span = (max - min).abs().max(1e-9);
-                            let ratio = ((v - min) / span).clamp(0.0, 1.0) as f32;
+                            let raw = (v - min) / span;
+                            let ratio = if raw.is_finite() {
+                                raw.clamp(0.0, 1.0) as f32
+                            } else {
+                                0.0
+                            };
                             inst.surface.push(SurfacePrim::Bar { rect: *rect, ratio, color: *color, bg: *bg });
                         }
                         CompiledSurface::Text { x, y, size, color, template } => {
@@ -529,11 +666,222 @@ impl ComponentRuntime {
                         }
                     }
                 }
+                if !inst.terminal_lines.is_empty() {
+                    if let Some(last) = inst.terminal_lines.last() {
+                        if let Some(SurfacePrim::Text { text, .. }) = inst.surface.iter_mut().rev().find(|p| matches!(p, SurfacePrim::Text { .. })) {
+                            *text = last.clone();
+                        } else {
+                            inst.surface.push(SurfacePrim::Text {
+                                x: 0.16,
+                                y: 0.56,
+                                size: 0.13,
+                                color: 0x3fb950,
+                                text: last.clone(),
+                            });
+                        }
+                    }
+                }
             }
             if !any_changed {
                 break;
             }
         }
         self.net_voltages = nets;
+    }
+}
+
+#[cfg(test)]
+mod wasm_runtime_tests {
+    use super::*;
+    use crate::model::library::{Graphic, Layer, Package, PinDecl, SymPin, Symbol};
+    use crate::model::scene::{Element, Sheet};
+
+    #[test]
+    fn loads_and_evaluates_example_wasm_plugin_template() {
+        let pkg_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../examples/wasm-plugin-template");
+        let decl = ModelDecl {
+            kind: "wasm".into(),
+            file: Some("model/model.wasm".into()),
+            ..Default::default()
+        };
+        let model = BehaviorModel::load_package(&pkg_dir, Some(&decl)).expect("example model.wasm should load");
+        assert!(model.wasm_module.is_some());
+
+        // Construct minimal Library containing plugin.wasm_comparator
+        let mut lib = Library::default();
+        lib.packages.push(Package {
+            dir: "wasm-plugin-template".into(),
+            id: "plugin.wasm_comparator".into(),
+            category: "logic".into(),
+            name: "WASM Voltage Comparator".into(),
+            name_zh: None,
+            symbol: Symbol {
+                name: "plugin.wasm_comparator".into(),
+                graphic: vec![Graphic {
+                    layer: Layer::Body,
+                    points: vec![(-10.0, -10.0), (10.0, -10.0), (10.0, 10.0), (-10.0, 10.0)],
+                    closed: true,
+                    text: None,
+                    text_at: (0.0, 0.0),
+                }],
+                pins: vec![
+                    SymPin { id: "vin".into(), at: (-15.0, -5.0), rotation: 0, length: 5.0, hidden: false },
+                    SymPin { id: "gnd".into(), at: (-15.0, 5.0), rotation: 0, length: 5.0, hidden: false },
+                    SymPin { id: "vout".into(), at: (15.0, 0.0), rotation: 180, length: 5.0, hidden: false },
+                ],
+            },
+            pins: vec![
+                PinDecl { id: "vin".into(), name: "VIN".into(), number: "1".into() },
+                PinDecl { id: "gnd".into(), name: "GND".into(), number: "2".into() },
+                PinDecl { id: "vout".into(), name: "VOUT".into(), number: "3".into() },
+            ],
+            defaults: [("threshold_v".into(), 2.5)].into_iter().collect(),
+            params: BTreeMap::new(),
+            behavior: Some(model),
+        });
+        // Also verify Library::get works if we construct a scene via direct Package lookup?
+        // Wait: Library.by_dir is private! Let's check how Library exposes lookup.
+        let _ = lib;
+
+        // Verify WasmInstance directly on the loaded BehaviorModel with threshold_v = 2.5
+        let loaded = BehaviorModel::load_package(&pkg_dir, Some(&decl)).unwrap();
+        let wasm_mod = loaded.wasm_module.as_ref().unwrap().clone();
+        let mut wi = wasm::WasmInstance::instantiate(wasm_mod).unwrap();
+
+        let params: BTreeMap<String, f64> = [("threshold_v".into(), 2.5)].into_iter().collect();
+        let controls = BTreeMap::new();
+        let mut state = BTreeMap::new();
+        let mut outs = BTreeMap::new();
+
+        // Below threshold: vin = 1.0V -> vout = 0.0V
+        let pins_low: BTreeMap<String, f64> = [("vin".into(), 1.0), ("gnd".into(), 0.0)].into_iter().collect();
+        wi.step(10.0, &pins_low, &params, &controls, &mut state, &mut outs).unwrap();
+        assert!((outs["vout"] - 0.0).abs() < 1e-6);
+
+        // Above threshold: vin = 3.0V -> vout = 3.3V
+        outs.clear();
+        let pins_high: BTreeMap<String, f64> = [("vin".into(), 3.0), ("gnd".into(), 0.0)].into_iter().collect();
+        wi.step(20.0, &pins_high, &params, &controls, &mut state, &mut outs).unwrap();
+        assert!((outs["vout"] - 3.3).abs() < 1e-6);
+
+        // Also test ComponentRuntime::evaluate_scene using a temporary component directory under temp_dir
+        let tmp_root = std::env::temp_dir().join(format!("zs-wasm-pkg-test-{}", std::process::id()));
+        let tmp_pkg = tmp_root.join("components/wasm-comparator");
+        let _ = std::fs::remove_dir_all(&tmp_root);
+        std::fs::create_dir_all(tmp_pkg.join("symbols")).unwrap();
+        std::fs::create_dir_all(tmp_pkg.join("model")).unwrap();
+        std::fs::copy(pkg_dir.join("component.yaml"), tmp_pkg.join("component.yaml")).unwrap();
+        std::fs::copy(pkg_dir.join("symbols/wasm-comparator.yaml"), tmp_pkg.join("symbols/wasm-comparator.yaml")).unwrap();
+        std::fs::copy(pkg_dir.join("model/model.wasm"), tmp_pkg.join("model/model.wasm")).unwrap();
+
+        let mut loaded_lib = Library::load(&tmp_root);
+        // Attach BehaviorModel::load_package until Milestone D wires Library::load
+        if let Some(pkg) = loaded_lib.packages.iter_mut().find(|p| p.dir == "wasm-comparator") {
+            pkg.behavior = Some(loaded);
+        }
+        let scene = Scene {
+            format: "zsch/1".into(),
+            sheet: Sheet { w: 400.0, h: 400.0, grid: 20.0, symbol_scale: None },
+            elements: vec![Element {
+                id: "U1".into(),
+                component: "wasm-comparator".into(),
+                symbol: "plugin.wasm_comparator".into(),
+                x: 100.0,
+                y: 100.0,
+                rotation: 0,
+                mirror: false,
+                pins: [("vin".into(), "VIN".into()), ("gnd".into(), "GND".into()), ("vout".into(), "VOUT".into())]
+                    .into_iter()
+                    .collect(),
+                params: [("threshold_v".into(), 2.5)].into_iter().collect(),
+                pin_drives: BTreeMap::new(),
+                firmware: None,
+            }],
+            nets: BTreeMap::new(),
+            values: BTreeMap::new(),
+            io_v: Some(3.3),
+            net_routes: BTreeMap::new(),
+            wire_45: Default::default(),
+            net_trunks: BTreeMap::new(),
+            net_labels: Vec::new(),
+            label_nets: Default::default(),
+            net_port_pos: BTreeMap::new(),
+            net_label_pos: BTreeMap::new(),
+            buses: Vec::new(),
+            subsheets: Vec::new(),
+            texts: Vec::new(),
+            sim_duration_ms: None,
+            sim_step_us: None,
+        };
+        let mut rt = ComponentRuntime::default();
+        let mut nodes_lo = BTreeMap::new();
+        nodes_lo.insert("VIN".into(), 1.2);
+        rt.evaluate_scene(&scene, &loaded_lib, &nodes_lo, 1000);
+        assert!((rt.net_voltages["VOUT"] - 0.0).abs() < 1e-6);
+
+        let mut nodes_hi = BTreeMap::new();
+        nodes_hi.insert("VIN".into(), 3.0);
+        rt.evaluate_scene(&scene, &loaded_lib, &nodes_hi, 2000);
+        assert!((rt.net_voltages["VOUT"] - 3.3).abs() < 1e-6);
+
+        let _ = std::fs::remove_dir_all(&tmp_root);
+    }
+
+    #[test]
+    fn bar_surface_sanitizes_nan_net_voltages() {
+        let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..");
+        let lib = Library::load(&root);
+        let scene = Scene {
+            format: "zsch/1".into(),
+            sheet: Sheet { w: 400.0, h: 400.0, grid: 20.0, symbol_scale: None },
+            elements: vec![Element {
+                id: "C1".into(),
+                component: "capacitor".into(),
+                symbol: "capacitor.iec".into(),
+                x: 100.0,
+                y: 100.0,
+                rotation: 0,
+                mirror: false,
+                pins: [("pos".into(), "N_NAN".into()), ("neg".into(), "GND".into())]
+                    .into_iter()
+                    .collect(),
+                params: BTreeMap::new(),
+                pin_drives: BTreeMap::new(),
+                firmware: None,
+            }],
+            nets: BTreeMap::new(),
+            values: BTreeMap::new(),
+            io_v: Some(3.3),
+            net_routes: BTreeMap::new(),
+            wire_45: Default::default(),
+            net_trunks: BTreeMap::new(),
+            net_labels: Vec::new(),
+            label_nets: Default::default(),
+            net_port_pos: BTreeMap::new(),
+            net_label_pos: BTreeMap::new(),
+            buses: Vec::new(),
+            subsheets: Vec::new(),
+            texts: Vec::new(),
+            sim_duration_ms: None,
+            sim_step_us: None,
+        };
+        let mut rt = ComponentRuntime::default();
+        let mut nodes = BTreeMap::new();
+        nodes.insert("N_NAN".into(), f64::NAN);
+        nodes.insert("GND".into(), 0.0);
+        rt.evaluate_scene(&scene, &lib, &nodes, 0);
+        let inst = rt.instances.get("C1").expect("C1 instance");
+        let bars: Vec<f32> = inst
+            .surface
+            .iter()
+            .filter_map(|p| match p {
+                SurfacePrim::Bar { ratio, .. } => Some(*ratio),
+                _ => None,
+            })
+            .collect();
+        assert!(!bars.is_empty(), "capacitor should emit a Bar primitive");
+        for ratio in bars {
+            assert!(ratio.is_finite(), "Bar ratio must be finite, got {ratio}");
+        }
     }
 }

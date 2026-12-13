@@ -1,0 +1,30 @@
+schema_version: "1.0"
+wakeup_ms: 500
+outputs:
+  sqw: "high('vcc') ? (((floor(t_ms / 500.0) % 2.0) == 0.0) ? 0.0 : pin('vcc')) : 0.0"
+  k32: "high('vcc') ? (((floor(t_ms / 250.0) % 2.0) == 0.0) ? pin('vcc') : 0.0) : 0.0"
+surface:
+  - kind: "rect"
+    rect: [0.16, 0.16, 0.68, 0.68]
+    color: "#0b1017"
+    border: "#2a3b4c"
+  - kind: "led"
+    cx: 0.74
+    cy: 0.30
+    r: 0.07
+    r_expr: "0.2"
+    g_expr: "0.95"
+    b_expr: "0.4"
+    on_expr: "high('sqw')"
+  - kind: "text"
+    x: 0.20
+    y: 0.26
+    size: 0.16
+    color: "#58a6ff"
+    text: "DS3231"
+  - kind: "text"
+    x: 0.20
+    y: 0.54
+    size: 0.14
+    color: "#3fb950"
+    text: "RTC {floor(t_ms / 1000.0):.0f}s"

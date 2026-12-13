@@ -7,6 +7,9 @@ impl Editor {
     pub(crate) fn toolbar(&mut self, cx: &mut Context<Self>) -> impl IntoElement {
         let zoom = self.zoom;
         div()
+            .id("main-toolbar")
+            .role(Role::Toolbar)
+            .aria_label(self.t("主工具栏"))
             .min_h(px(t::TOOLBAR_H))
             .w_full()
             .px_3()
@@ -26,6 +29,31 @@ impl Editor {
                     .flex_wrap()
                     .items_center()
                     .gap_1()
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .p(px(2.0))
+                            .rounded(px(t::R_SM))
+                            .bg(rgb(t::BG2()))
+                            .border_1()
+                            .border_color(rgb(t::LINE()))
+                            .child(self.panel_toggle_btn(
+                                "mode-sch",
+                                self.t("原理图"),
+                                self.view_mode == crate::app::editor::WorkspaceMode::Schematic,
+                                cx,
+                                |this, cx| this.set_view_mode(crate::app::editor::WorkspaceMode::Schematic, cx),
+                            ))
+                            .child(self.panel_toggle_btn(
+                                "mode-sim",
+                                self.t("仿真"),
+                                self.view_mode == crate::app::editor::WorkspaceMode::Simulation,
+                                cx,
+                                |this, cx| this.set_view_mode(crate::app::editor::WorkspaceMode::Simulation, cx),
+                            )),
+                    )
+                    .child(div().w(px(1.0)).h(px(18.0)).bg(rgb(t::LINE2())).mx_1())
                     .child(self.tool_button(self.t("选择"), gpui_kit::assets::IconName::MousePointer2, Tool::Select, cx))
                     .child(self.tool_button(self.t("放置"), gpui_kit::assets::IconName::Plus, Tool::Place, cx))
                     .child(self.tool_button(self.t("连线"), gpui_kit::assets::IconName::Cable, Tool::Wire, cx))
@@ -68,13 +96,13 @@ impl Editor {
                     .child(self.panel_toggle_btn("zen", self.t("专注"), self.zen_saved.is_some(), cx, |this, cx| this.toggle_zen(cx)))
                     .child(div().w(px(1.0)).h(px(18.0)).bg(rgb(t::LINE2())).mx_1())
                     .child(self.action_button(self.t("−"), Some(gpui_kit::assets::IconName::ZoomOut), cx, |this, cx| {
-                        this.zoom = (this.zoom / 1.25).max(0.2);
-                        cx.notify();
+                        let tz = (this.zoom / 1.25).max(0.2);
+                        this.animate_view_to(this.cam, tz, cx);
                     }))
                     .child(div().px_1().flex_shrink_0().whitespace_nowrap().text_size(px(t::fs(t::FS_SM))).text_color(rgb(t::TEXT2())).child(format!("{:.0}%", zoom * 100.0)))
                     .child(self.action_button(self.t("+"), Some(gpui_kit::assets::IconName::ZoomIn), cx, |this, cx| {
-                        this.zoom = (this.zoom * 1.25).min(6.0);
-                        cx.notify();
+                        let tz = (this.zoom * 1.25).min(6.0);
+                        this.animate_view_to(this.cam, tz, cx);
                     }))
                     .child(self.action_button(self.t("适合"), Some(gpui_kit::assets::IconName::Ruler), cx, |this, cx| this.fit_view(cx))),
             )

@@ -17,6 +17,7 @@ dependencies = [
  "zs-core",
  "zs-mcs51",
  "zs-net",
+ "zs-riscv",
  "zs-spec",
  "zs-xtensa",
 ]
@@ -40,6 +41,13 @@ name = "zs-net"
 version = "0.1.0"
 dependencies = [
  "zs-spec",
+]
+
+[[package]]
+name = "zs-riscv"
+version = "0.1.0"
+dependencies = [
+ "zs-core",
 ]
 
 [[package]]

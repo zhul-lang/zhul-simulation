@@ -739,10 +739,19 @@ impl PeripheralSet {
         self.i2c[idx].bus_t = t;
     }
 
-    /// 给某个 USART 装接收脚本（RX 侧按序吐出这些字节）。
+    /// 给某个 USART 装接收脚本（RX 侧按序吐出这些字节；会覆盖未读队列）。
     pub fn set_uart_rx(&mut self, port: u8, bytes: &[u8]) {
         let idx = (port as usize).saturating_sub(1).min(2);
         self.uart_rx[idx] = bytes.iter().copied().collect();
+    }
+
+    /// 往某个 USART 的接收队列**追加**字节（不覆盖尚未读取的 FIFO 内容；用于实时 stdin RX 流）。
+    pub fn push_uart_rx(&mut self, port: u8, bytes: &[u8]) {
+        if bytes.is_empty() {
+            return;
+        }
+        let idx = (port as usize).saturating_sub(1).min(2);
+        self.uart_rx[idx].extend(bytes.iter().copied());
     }
 
     /// 取出可保存状态。
@@ -2147,5 +2156,22 @@ mod gpio_mode_tests {
         per.write(0x4001_080C, 1); // ODR0 = 1 → 上拉
         assert_eq!(per.gpio_config().mode(0, 0), GpioMode::PullUpInput);
         assert!(per.gpio_config().odr(0, 0));
+    }
+
+    #[test]
+    fn push_uart_rx_appends_without_clobbering_unread_fifo() {
+        let mut per = PeripheralSet::stm32f103c8t6();
+        let sr = 0x4001_3800u32;
+        let dr = 0x4001_3804u32;
+        per.push_uart_rx(1, b"AB");
+        per.push_uart_rx(1, b"CD");
+        assert_eq!(per.read(sr).unwrap() & (1 << 5), 1 << 5);
+        assert_eq!(per.read(dr), Some(b'A' as u32));
+        per.push_uart_rx(1, b"E");
+        assert_eq!(per.read(dr), Some(b'B' as u32));
+        assert_eq!(per.read(dr), Some(b'C' as u32));
+        assert_eq!(per.read(dr), Some(b'D' as u32));
+        assert_eq!(per.read(dr), Some(b'E' as u32));
+        assert_eq!(per.read(sr).unwrap() & (1 << 5), 0);
     }
 }

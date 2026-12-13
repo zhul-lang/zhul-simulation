@@ -20,11 +20,19 @@ impl Editor {
                     this.duplicate_selected(cx);
                     this.context_menu = None;
                 }))
+                .child(self.menu_item(self.t("复制 (JSON)"), "Cmd+C", cx, |this, cx| {
+                    this.copy_selected_json(cx);
+                    this.context_menu = None;
+                }))
                 .child(self.menu_item(self.t("删除元件"), "Del", cx, |this, cx| {
                     this.delete_selected(cx);
                     this.context_menu = None;
                 }));
         }
+        col = col.child(self.menu_item(self.t("粘贴"), "Cmd+V", cx, |this, cx| {
+            this.paste_clipboard(cx);
+            this.context_menu = None;
+        }));
         if has_net {
             let net_now = self.selected_nets.first().cloned().unwrap_or_default();
             let has_probe = self.probes.iter().any(|p| p == &net_now);
@@ -69,6 +77,48 @@ impl Editor {
                 }));
         }
         col = col
+            .child(div().h(px(1.0)).bg(rgb(t::LINE())).my_1())
+            .child(
+                div()
+                    .px_2()
+                    .py(px(2.0))
+                    .text_size(px(t::fs(t::FS_XS)))
+                    .text_color(rgb(t::TEXT3()))
+                    .child(self.t("放置电源/地")),
+            )
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_1()
+                    .px_1()
+                    .children(["VCC", "3V3", "5V", "GND"].into_iter().map(|rail| {
+                        let rail_owned = rail.to_string();
+                        div()
+                            .flex_1()
+                            .px_1()
+                            .py(px(3.0))
+                            .rounded(px(t::R_SM))
+                            .bg(rgb(t::BG0()))
+                            .border_1()
+                            .border_color(rgb(t::LINE()))
+                            .text_size(px(t::fs(t::FS_XS)))
+                            .text_color(rgb(if rail == "GND" { t::GROUND() } else { t::POWER() }))
+                            .text_center()
+                            .cursor_pointer()
+                            .hover(|s| s.bg(rgb(t::BG3())))
+                            .on_mouse_down(
+                                MouseButton::Left,
+                                cx.listener(move |this, _ev: &MouseDownEvent, _w, cx| {
+                                    let at = this.context_menu.map(|s| this.s2w(s)).unwrap_or((200.0, 200.0));
+                                    this.place_power_symbol(&rail_owned, at, cx);
+                                    this.context_menu = None;
+                                }),
+                            )
+                            .child(rail)
+                    })),
+            )
+            .child(div().h(px(1.0)).bg(rgb(t::LINE())).my_1())
             .child(self.menu_item(self.t("放置总线"), "", cx, |this, cx| {
                 let at = this.context_menu.map(|s| this.s2w(s)).unwrap_or((0.0, 0.0));
                 this.add_bus(at, cx);

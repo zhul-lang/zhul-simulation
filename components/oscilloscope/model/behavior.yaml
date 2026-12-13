@@ -1,0 +1,40 @@
+schema_version: "1.0"
+surface:
+  - kind: "rect"
+    rect: [0.14, 0.12, 0.72, 0.76]
+    color: "#071318"
+    border: "#2a3b4c"
+  - kind: "text"
+    x: 0.18
+    y: 0.16
+    size: 0.14
+    color: "#3fb950"
+    text: "CH1:{pin('ch1'):.1f}V"
+  - kind: "bar"
+    rect: [0.18, 0.36, 0.64, 0.09]
+    value_expr: "pin('ch1')"
+    min: 0.0
+    max: 5.0
+    color: "#3fb950"
+    bg: "#161b22"
+  - kind: "bar"
+    rect: [0.18, 0.48, 0.64, 0.09]
+    value_expr: "pin('ch2')"
+    min: 0.0
+    max: 5.0
+    color: "#58a6ff"
+    bg: "#161b22"
+  - kind: "bar"
+    rect: [0.18, 0.60, 0.64, 0.09]
+    value_expr: "pin('ch3')"
+    min: 0.0
+    max: 5.0
+    color: "#e3b341"
+    bg: "#161b22"
+  - kind: "bar"
+    rect: [0.18, 0.72, 0.64, 0.09]
+    value_expr: "pin('ch4')"
+    min: 0.0
+    max: 5.0
+    color: "#f85149"
+    bg: "#161b22"

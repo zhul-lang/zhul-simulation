@@ -1,0 +1,22 @@
+schema_version: "1.0"
+outputs:
+  c: "(pin('e') - pin('b')) >= 0.65 ? max(pin('e') - 0.2, 0.0) : NaN"
+surface:
+  - kind: "rect"
+    rect: [0.15, 0.18, 0.70, 0.64]
+    color: "#0b1017"
+    border: "#2a3b4c"
+  - kind: "led"
+    cx: 0.72
+    cy: 0.34
+    r: 0.10
+    r_expr: "0.2"
+    g_expr: "0.95"
+    b_expr: "0.4"
+    on_expr: "(pin('e') - pin('b')) >= 0.65"
+  - kind: "text"
+    x: 0.20
+    y: 0.44
+    size: 0.22
+    color: "#58a6ff"
+    text: "PNP"

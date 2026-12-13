@@ -587,8 +587,44 @@ impl Editor {
                         "spi-analyzer" => ("SPI", "CS0 TX [0x76 0x00]", "CS0 RX [0x92 0x00]"),
                         _ => ("UART", "AT+PING\\r\\n", "HELLO ZHUL\\r\\n"),
                     };
+                    let el_id_proto = el.id.clone();
+                    let el_id_send = el.id.clone();
+                    let el_id_unlock = el.id.clone();
+                    let el_id_status = el.id.clone();
+                    let el_id_clear = el.id.clone();
+                    let cmd_editing = self.uart_cmd_editing.as_deref() == Some(el.id.as_str());
+                    let cmd_disp = if cmd_editing {
+                        self.edit_display()
+                    } else {
+                        self.devices.uart_cmd_input.clone()
+                    };
+                    let cmd_now = self.devices.uart_cmd_input.clone();
+
+                    let decoded_frames = self
+                        .devices
+                        .decoded_bus_frames
+                        .get(&el.id)
+                        .filter(|v| !v.is_empty())
+                        .or_else(|| self.devices.decoded_bus_frames.get(proto_tag))
+                        .cloned()
+                        .unwrap_or_default();
+
                     let mut log_col = div().flex().flex_col().gap(px(2.0));
-                    if self.devices.proto_log.is_empty() {
+                    if !decoded_frames.is_empty() {
+                        for df in decoded_frames.iter().rev().take(6) {
+                            let hex_hint = if df.raw_hex.is_empty() {
+                                String::new()
+                            } else {
+                                format!(" [{}]", df.raw_hex)
+                            };
+                            log_col = log_col.child(
+                                div()
+                                    .text_size(px(t::fs(t::FS_XS)))
+                                    .text_color(rgb(t::OK()))
+                                    .child(format!("[{} {}] {}{}", df.protocol.tag(), df.dir.as_str(), df.summary, hex_hint)),
+                            );
+                        }
+                    } else if self.devices.proto_log.is_empty() {
                         log_col = log_col.child(
                             div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT3())).child(self.t("暂无收发帧记录")),
                         );
@@ -613,16 +649,60 @@ impl Editor {
                             .child(
                                 div()
                                     .flex()
+                                    .items_center()
+                                    .gap_1()
+                                    .child(
+                                        div()
+                                            .flex_1()
+                                            .min_w(px(0.0))
+                                            .px_2()
+                                            .py(px(4.0))
+                                            .rounded(px(t::R_SM))
+                                            .bg(rgb(t::BG0()))
+                                            .border_1()
+                                            .border_color(rgb(if cmd_editing { t::ACCENT() } else { t::LINE() }))
+                                            .text_size(px(t::fs(t::FS_XS)))
+                                            .text_color(rgb(t::TEXT()))
+                                            .cursor_text()
+                                            .on_mouse_down(
+                                                MouseButton::Left,
+                                                cx.listener(move |this, _ev: &MouseDownEvent, window, cx| {
+                                                    cx.stop_propagation();
+                                                    this.begin_uart_cmd_edit(&el_id_proto, window, cx);
+                                                }),
+                                            )
+                                            .child(cmd_disp),
+                                    )
+                                    .child(self.action_button(self.t("发送"), None, cx, move |this, cx| {
+                                        if this.uart_cmd_editing.is_some() {
+                                            this.commit_uart_cmd_edit(true, cx);
+                                        } else {
+                                            this.send_uart_command(&el_id_send, &cmd_now, cx);
+                                        }
+                                    })),
+                            )
+                            .child(
+                                div()
+                                    .flex()
                                     .flex_wrap()
                                     .gap_1()
+                                    .child(self.action_button("UNLOCK", None, cx, move |this, cx| {
+                                        this.send_uart_command(&el_id_unlock, "UNLOCK", cx);
+                                    }))
+                                    .child(self.action_button("STATUS", None, cx, move |this, cx| {
+                                        this.send_uart_command(&el_id_status, "STATUS", cx);
+                                    }))
                                     .child(self.action_button(self.t("发送测试帧 1"), None, cx, move |this, cx| {
                                         this.send_proto_frame(proto_tag, preset_a, cx);
                                     }))
                                     .child(self.action_button(self.t("发送测试帧 2"), None, cx, move |this, cx| {
                                         this.send_proto_frame(proto_tag, preset_b, cx);
                                     }))
-                                    .child(self.action_button(self.t("清空日志"), None, cx, |this, cx| {
+                                    .child(self.action_button(self.t("清空日志"), None, cx, move |this, cx| {
                                         this.devices.proto_log.clear();
+                                        this.devices.uart_terminal_lines.clear();
+                                        this.devices.decoded_bus_frames.remove(&el_id_clear);
+                                        this.devices.decoded_bus_frames.remove(proto_tag);
                                         cx.notify();
                                     })),
                             )
@@ -630,7 +710,7 @@ impl Editor {
                     );
                 }
                 // 通用元器件可执行行为模型交互控件与实时输出引脚面板
-                if let Some(model) = self.lib.get(&comp).and_then(|p| p.behavior.clone()) {
+                if let Some(model) = self.lib.get(comp).and_then(|p| p.behavior.clone()) {
                     let el_id_rt = self.scene.elements[idx].id.clone();
                     let inst_outs: Vec<(String, f64)> = self
                         .runtime
@@ -1107,28 +1187,34 @@ impl Editor {
             }
             None => {
                 let n = self.selected.len();
-                let issues = self.erc_issues();
+                let all_issues = self.erc_issues();
+                let issues = self.filtered_erc_issues();
+                let limit = if self.erc_expanded { issues.len() } else { 6 };
+                let hidden_cnt = issues.len().saturating_sub(limit);
                 let mut erc_col = div().flex().flex_col().gap_1();
-                for issue in issues.iter().take(6) {
+                for issue in issues.iter().take(limit) {
                     let color = if issue.severity == "error" { t::POWER() } else { t::WARN() };
                     let at = issue.at.clone();
                     let clickable = at.is_some();
-                    let mut row = div()
+                    let issue_key = issue.key();
+                    let mut left = div()
                         .flex()
+                        .flex_1()
+                        .min_w(px(0.0))
                         .items_center()
                         .gap_1()
-                        .px_1()
-                        .rounded(px(t::R_SM))
                         .child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(color)).child(if issue.severity == "error" { "✗" } else { "!" }))
                         .child(
                             div()
+                                .flex_1()
+                                .min_w(px(0.0))
                                 .text_size(px(t::fs(t::FS_XS)))
                                 .text_color(rgb(t::TEXT2()))
                                 .child(crate::i18n::localize(self.settings.lang(), &issue.msg)),
                         );
                     if clickable {
                         let at2 = at.clone().unwrap();
-                        row = row
+                        left = left
                             .cursor(gpui_kit::CursorStyle::PointingHand)
                             .hover(|s| s.bg(rgb(t::BG3())))
                             .on_mouse_down(
@@ -1138,10 +1224,96 @@ impl Editor {
                                 }),
                             );
                     }
+                    let row = div()
+                        .flex()
+                        .items_center()
+                        .justify_between()
+                        .gap_1()
+                        .px_1()
+                        .rounded(px(t::R_SM))
+                        .child(left)
+                        .child(
+                            div()
+                                .px_1()
+                                .rounded(px(t::R_SM))
+                                .text_size(px(t::fs(t::FS_XS)))
+                                .text_color(rgb(t::TEXT3()))
+                                .cursor_pointer()
+                                .hover(|s| s.bg(rgb(t::BG3())).text_color(rgb(t::TEXT())))
+                                .on_mouse_down(
+                                    MouseButton::Left,
+                                    cx.listener(move |this, _ev: &MouseDownEvent, _w, cx| {
+                                        cx.stop_propagation();
+                                        this.erc_ignored.insert(issue_key.clone());
+                                        cx.notify();
+                                    }),
+                                )
+                                .child(self.t("忽略")),
+                        );
                     erc_col = erc_col.child(row);
                 }
                 if issues.is_empty() {
                     erc_col = erc_col.child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::OK())).child(self.t("无问题")));
+                }
+                let filter_btn = |label: String, target: crate::app::editor::ErcFilter, active: bool| {
+                    div()
+                        .px(px(6.0))
+                        .py(px(2.0))
+                        .rounded(px(t::R_SM))
+                        .bg(rgb(if active { t::ACCENT_SOFT() } else { t::BG0() }))
+                        .border_1()
+                        .border_color(rgb(if active { t::ACCENT() } else { t::LINE() }))
+                        .text_size(px(t::fs(t::FS_XS)))
+                        .text_color(rgb(if active { t::TEXT() } else { t::TEXT2() }))
+                        .cursor_pointer()
+                        .on_mouse_down(
+                            MouseButton::Left,
+                            cx.listener(move |this, _ev: &MouseDownEvent, _w, cx| {
+                                cx.stop_propagation();
+                                this.erc_filter = target;
+                                cx.notify();
+                            }),
+                        )
+                        .child(label)
+                };
+                let expand_lbl = if self.erc_expanded {
+                    self.t("收起")
+                } else if hidden_cnt > 0 {
+                    format!("{} (+{hidden_cnt})", self.t("展开全部"))
+                } else {
+                    self.t("展开全部")
+                };
+                let mut filter_row = div()
+                    .flex()
+                    .flex_wrap()
+                    .items_center()
+                    .gap_1()
+                    .child(filter_btn(self.t("全部"), crate::app::editor::ErcFilter::All, self.erc_filter == crate::app::editor::ErcFilter::All))
+                    .child(filter_btn(self.t("仅错误"), crate::app::editor::ErcFilter::Error, self.erc_filter == crate::app::editor::ErcFilter::Error))
+                    .child(filter_btn(self.t("仅警告"), crate::app::editor::ErcFilter::Warning, self.erc_filter == crate::app::editor::ErcFilter::Warning));
+                if !self.erc_ignored.is_empty() {
+                    let restore_lbl = format!("{} ({})", self.t("恢复已忽略"), self.erc_ignored.len());
+                    filter_row = filter_row.child(
+                        div()
+                            .px(px(6.0))
+                            .py(px(2.0))
+                            .rounded(px(t::R_SM))
+                            .bg(rgb(t::BG0()))
+                            .border_1()
+                            .border_color(rgb(t::LINE()))
+                            .text_size(px(t::fs(t::FS_XS)))
+                            .text_color(rgb(t::ACCENT()))
+                            .cursor_pointer()
+                            .on_mouse_down(
+                                MouseButton::Left,
+                                cx.listener(|this, _ev: &MouseDownEvent, _w, cx| {
+                                    cx.stop_propagation();
+                                    this.erc_ignored.clear();
+                                    cx.notify();
+                                }),
+                            )
+                            .child(restore_lbl),
+                    );
                 }
                 body = body
                     .child(div().text_size(px(t::fs(t::FS_SM))).text_color(rgb(t::TEXT3())).child(if n > 1 { format!("{} {n}", self.t("已选中")) } else { self.t("未选中元件") }))
@@ -1174,7 +1346,41 @@ impl Editor {
                         |this, cx| this.toggle_all_nets_label_mode(cx),
                     ))
                     .child(div().h(px(1.0)).bg(rgb(t::LINE())).my_1())
-                    .child(div().flex().items_center().justify_between().child(div().text_size(px(t::fs(t::FS_SM))).text_color(rgb(t::TEXT2())).child("ERC")).child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT3())).child(self.t_fmt("{} 项", &[issues.len().to_string().as_str()]))))
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .justify_between()
+                            .child(div().text_size(px(t::fs(t::FS_SM))).text_color(rgb(t::TEXT2())).child("ERC"))
+                            .child(
+                                div()
+                                    .flex()
+                                    .items_center()
+                                    .gap_1()
+                                    .child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT3())).child(format!("{}/{}", issues.len(), all_issues.len())))
+                                    .when(issues.len() > 6 || self.erc_expanded, |d| {
+                                        d.child(
+                                            div()
+                                                .px_1()
+                                                .rounded(px(t::R_SM))
+                                                .text_size(px(t::fs(t::FS_XS)))
+                                                .text_color(rgb(t::ACCENT()))
+                                                .cursor_pointer()
+                                                .hover(|s| s.bg(rgb(t::BG3())))
+                                                .on_mouse_down(
+                                                    MouseButton::Left,
+                                                    cx.listener(|this, _ev: &MouseDownEvent, _w, cx| {
+                                                        cx.stop_propagation();
+                                                        this.erc_expanded = !this.erc_expanded;
+                                                        cx.notify();
+                                                    }),
+                                                )
+                                                .child(expand_lbl),
+                                        )
+                                    }),
+                            ),
+                    )
+                    .child(filter_row)
                     .child(erc_col);
             }
         }

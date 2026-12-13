@@ -56,11 +56,28 @@ impl Editor {
                     .child(self.action_button(self.t("标准"), None, cx, |this, cx| this.set_font_scale(1.0, cx)))
                     .child(self.action_button(self.t("大"), None, cx, |this, cx| this.set_font_scale(1.15, cx))),
             )
+            .child(row(
+                self.t("无障碍"),
+                if self.settings.reduced_motion { self.t("减少动态") } else { self.t("标准动画") },
+            ))
             .child(
                 div()
                     .flex()
+                    .flex_wrap()
                     .gap_1()
                     .px_2()
+                    .child(self.action_button(
+                        if self.settings.reduced_motion { self.t("减少动态效果 ✓") } else { self.t("减少动态效果") },
+                        None,
+                        cx,
+                        |this, cx| this.toggle_reduced_motion(cx),
+                    ))
+                    .child(self.action_button(
+                        if self.settings.focus_ring { self.t("增强焦点高亮 ✓") } else { self.t("增强焦点高亮") },
+                        None,
+                        cx,
+                        |this, cx| this.toggle_focus_ring(cx),
+                    ))
                     .child(self.action_button(
                         if self.wave_panel { self.t("波形面板 ✓") } else { self.t("波形面板") },
                         None,

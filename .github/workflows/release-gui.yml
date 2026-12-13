@@ -1,0 +1,156 @@
+name: Release GUI
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version (e.g. 0.6.0)"
+        required: false
+        default: "0.6.0"
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build-macos:
+    name: Build macOS (.app / .dmg)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "gui -> gui/target"
+      - name: Determine version
+        id: ver
+        shell: bash
+        run: |
+          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
+            echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+          else
+            echo "version=${{ github.event.inputs.version || '0.6.0' }}" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Fetch GUI crates
+        run: cargo fetch --manifest-path gui/Cargo.toml --locked
+      - name: Package macOS .app and .dmg
+        env:
+          ZS_GUI_VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          bash gui/scripts/bundle-macos.sh
+          cd gui/target/dist
+          zip -r "zhul-schematic-${ZS_GUI_VERSION}-macos-$(uname -m)-app.zip" "Zhul Schematic.app"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-macos
+          path: |
+            gui/target/dist/*.dmg
+            gui/target/dist/*-app.zip
+
+  build-windows:
+    name: Build Windows (.exe / .msi)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "gui -> gui/target"
+      - name: Install WiX Toolset
+        shell: pwsh
+        run: dotnet tool install --global wix --version 5.0.2
+      - name: Determine version
+        id: ver
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_REF_TYPE -eq "tag") {
+            $v = $env:GITHUB_REF_NAME.TrimStart('v')
+          } elseif ("${{ github.event.inputs.version }}") {
+            $v = "${{ github.event.inputs.version }}"
+          } else {
+            $v = "0.6.0"
+          }
+          "version=$v" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+      - name: Fetch GUI crates
+        run: cargo fetch --manifest-path gui/Cargo.toml --locked
+      - name: Package Windows .exe and .msi
+        shell: pwsh
+        env:
+          ZS_GUI_VERSION: ${{ steps.ver.outputs.version }}
+          ZS_REQUIRE_MSI: "1"
+        run: pwsh -NoProfile -ExecutionPolicy Bypass -File gui/scripts/bundle-windows.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-windows
+          path: |
+            gui/target/dist/*.exe
+            gui/target/dist/*.zip
+            gui/target/dist/*.msi
+            gui/target/dist/*.wxs
+
+  build-linux:
+    name: Build Linux (.AppImage / .deb)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "gui -> gui/target"
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            pkg-config libssl-dev libfontconfig1-dev libfreetype6-dev \
+            libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev \
+            libxcb-shape0-dev libxcb-xfixes0-dev libwayland-dev \
+            libvulkan1 dpkg-dev fuse
+      - name: Install appimagetool
+        run: |
+          curl -fsSL -o /tmp/appimagetool https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x /tmp/appimagetool
+          sudo mv /tmp/appimagetool /usr/local/bin/appimagetool
+      - name: Determine version
+        id: ver
+        shell: bash
+        run: |
+          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
+            echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+          else
+            echo "version=${{ github.event.inputs.version || '0.6.0' }}" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Fetch GUI crates
+        run: cargo fetch --manifest-path gui/Cargo.toml --locked
+      - name: Package Linux .AppImage and .deb
+        env:
+          ZS_GUI_VERSION: ${{ steps.ver.outputs.version }}
+          APPIMAGE_EXTRACT_AND_RUN: "1"
+        run: bash gui/scripts/bundle-linux.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-linux
+          path: |
+            gui/target/dist/*.AppImage
+            gui/target/dist/*.deb
+            gui/target/dist/*.tar.gz
+          if-no-files-found: warn
+
+  release:
+    name: Create GitHub Release
+    needs: [build-macos, build-windows, build-linux]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: dist/**/*
+          generate_release_notes: true

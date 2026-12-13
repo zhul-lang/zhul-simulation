@@ -1,0 +1,25 @@
+schema_version: "1.0"
+outputs:
+  a1: "(low('en') && high('vdd') && high('step')) ? pin('vmot') : 0.0"
+  a2: "(low('en') && high('vdd') && low('step')) ? pin('vmot') : 0.0"
+  b1: "(low('en') && high('vdd') && high('dir')) ? pin('vmot') : 0.0"
+  b2: "(low('en') && high('vdd') && low('dir')) ? pin('vmot') : 0.0"
+surface:
+  - kind: "rect"
+    rect: [0.16, 0.16, 0.68, 0.68]
+    color: "#0b1017"
+    border: "#2a3b4c"
+  - kind: "led"
+    cx: 0.72
+    cy: 0.32
+    r: 0.08
+    r_expr: "0.2"
+    g_expr: "0.95"
+    b_expr: "0.4"
+    on_expr: "low('en') && high('vdd') && high('step')"
+  - kind: "text"
+    x: 0.22
+    y: 0.44
+    size: 0.18
+    color: "#58a6ff"
+    text: "STEP"

@@ -27,6 +27,7 @@ pub enum EditorEvent {
 
 impl EditorEvent {
     /// 按语言输出事件描述（状态栏"最后事件"用）。
+    #[allow(dead_code)]
     pub fn label_lang(&self, lang: crate::app::settings::Lang) -> String {
         let t = |zh: &str| crate::i18n::t(lang, zh);
         match self {

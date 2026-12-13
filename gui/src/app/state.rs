@@ -124,13 +124,12 @@ impl Editor {
             x1 = x1.max(c);
             y1 = y1.max(d);
         }
-        let cw = t::CANVAS_W - t::RULER * 2.0;
-        let ch = t::CANVAS_H - t::RULER * 2.0;
+        let cw = (if cfg!(test) { t::CANVAS_W } else { t::canvas_w() }) - t::RULER * 2.0;
+        let ch = (if cfg!(test) { t::CANVAS_H } else { t::canvas_h() }) - t::RULER * 2.0;
         let z = ((cw / (x1 - x0).max(1.0)).min(ch / (y1 - y0).max(1.0)) * 0.85).clamp(0.2, 4.0);
-        self.zoom = z;
-        self.cam = ((x0 + x1) / 2.0 - cw / (2.0 * z), (y0 + y1) / 2.0 - ch / (2.0 * z));
+        let target_cam = ((x0 + x1) / 2.0 - cw / (2.0 * z), (y0 + y1) / 2.0 - ch / (2.0 * z));
         self.status = self.t("适合窗口");
-        cx.notify();
+        self.animate_view_to(target_cam, z, cx);
     }
 
     /// 网是否处于"联动高亮"状态（当前即被选中）。网络标签与波形行共用此判定，保证两处一致。

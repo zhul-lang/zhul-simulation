@@ -99,6 +99,12 @@ pub struct Settings {
     /// 波形面板自定义高度（0 = 按探针数自动适应）。
     #[serde(default)]
     pub wave_h: f32,
+    /// 无障碍：减少动态效果（关闭平滑相机过渡与动画，立即定位）。
+    #[serde(default)]
+    pub reduced_motion: bool,
+    /// 无障碍：增强焦点轮廓与高可见性提示。
+    #[serde(default)]
+    pub focus_ring: bool,
 }
 
 fn default_true() -> bool {
@@ -133,6 +139,8 @@ impl Default for Settings {
             left_w: default_left_w(),
             right_w: default_right_w(),
             wave_h: 0.0,
+            reduced_motion: false,
+            focus_ring: false,
         }
     }
 }

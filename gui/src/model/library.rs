@@ -109,8 +109,22 @@ pub struct PinDecl {
 impl Library {
     /// 扫 `root/components/*/component.yaml`（跳过没有符号的包）。
     pub fn load(root: &Path) -> Self {
+        Self::load_with_extras(root, &[])
+    }
+
+    /// 扫 `root/components/*` 并追加用户导入的额外器件包目录；按 `pkg.dir` 去重（后者覆盖前者）。
+    pub fn load_with_extras(root: &Path, extra_dirs: &[PathBuf]) -> Self {
         let mut packages = Vec::new();
         let mut by_dir = BTreeMap::new();
+        let mut insert_pkg = |pkg: Package| {
+            if let Some(&idx) = by_dir.get(&pkg.dir) {
+                packages[idx] = pkg;
+            } else {
+                by_dir.insert(pkg.dir.clone(), packages.len());
+                packages.push(pkg);
+            }
+        };
+
         let dir = if root.join("components").is_dir() {
             root.join("components")
         } else {
@@ -124,92 +138,31 @@ impl Library {
             if !comp_dir.is_dir() {
                 continue;
             }
-            let Ok(meta_src) = std::fs::read_to_string(comp_dir.join("component.yaml")) else {
-                continue;
-            };
-            let Ok(meta) = serde_yaml::from_str::<ComponentYaml>(&meta_src) else {
-                continue;
-            };
-            let Some(sym_ref) = meta.symbols.as_ref().and_then(|s| s.first()) else {
-                continue;
-            };
-            let Ok(sym_src) = std::fs::read_to_string(comp_dir.join(&sym_ref.file)) else {
-                continue;
-            };
-            let Ok(sym_yaml) = serde_yaml::from_str::<SymbolYaml>(&sym_src) else {
-                continue;
-            };
-            let symbol = sym_yaml.symbol.into_symbol();
-            let pins = meta
-                .pins
-                .iter()
-                .map(|p| PinDecl {
-                    id: p.id.clone(),
-                    name: p.name.clone().unwrap_or_else(|| p.id.clone()),
-                    number: p.number.clone().unwrap_or_default(),
-                })
-                .collect();
-            let defaults = meta
-                .parameters
-                .as_ref()
-                .map(|m| {
-                    m.iter()
-                        .filter_map(|(k, v)| v.default.as_ref().and_then(|d| d.as_f64()).map(|d| (k.clone(), d)))
-                        .collect()
-                })
-                .unwrap_or_default();
-            let params: BTreeMap<String, ParamSpec> = meta
-                .parameters
-                .as_ref()
-                .map(|m| {
-                    m.iter()
-                        .filter_map(|(k, v)| {
-                            let default = v.default.as_ref().and_then(|d| d.as_f64())?;
-                            Some((
-                                k.clone(),
-                                ParamSpec {
-                                    name: k.clone(),
-                                    unit: v.unit.clone().unwrap_or_default(),
-                                    default,
-                                    min: v.min,
-                                    max: v.max,
-                                    description: v.description.clone().unwrap_or_default(),
-                                },
-                            ))
-                        })
-                        .collect()
-                })
-                .unwrap_or_default();
-            let category = meta
-                .component
-                .category
-                .unwrap_or_else(|| meta.component.id.split('.').next().unwrap_or("other").to_string());
-            let behavior = {
-                let bp = comp_dir.join("model/behavior.yaml");
-                if bp.is_file() {
-                    crate::runtime::BehaviorModel::load(&bp, &comp_dir)
-                } else {
-                    None
-                }
-            };
-            let pkg = Package {
-                dir: comp_dir
-                    .file_name()
-                    .map(|s| s.to_string_lossy().to_string())
-                    .unwrap_or_default(),
-                id: meta.component.id,
-                category,
-                name: meta.component.name,
-                name_zh: meta.component.name_zh,
-                symbol,
-                pins,
-                defaults,
-                params,
-                behavior,
-            };
-            by_dir.insert(pkg.dir.clone(), packages.len());
-            packages.push(pkg);
+            if let Ok(pkg) = load_package_from_dir(&comp_dir) {
+                insert_pkg(pkg);
+            }
         }
+
+        for extra in extra_dirs {
+            if extra.join("component.yaml").is_file() {
+                if let Ok(pkg) = load_package_from_dir(extra) {
+                    insert_pkg(pkg);
+                }
+            } else if extra.is_dir() {
+                let mut sub_entries: Vec<PathBuf> = std::fs::read_dir(extra)
+                    .map(|rd| rd.flatten().map(|e| e.path()).collect())
+                    .unwrap_or_default();
+                sub_entries.sort();
+                for sub in sub_entries {
+                    if sub.is_dir() && sub.join("component.yaml").is_file() {
+                        if let Ok(pkg) = load_package_from_dir(&sub) {
+                            insert_pkg(pkg);
+                        }
+                    }
+                }
+            }
+        }
+
         // 内置特定型号 MCU（与 zs 仿真运行时支持的真实芯片型号对应）
         for mcu in crate::model::mcu_catalog::builtin_mcu_packages() {
             if !by_dir.contains_key(&mcu.dir) {
@@ -220,15 +173,151 @@ impl Library {
         Self { packages, by_dir }
     }
 
+    /// 校验并加载单个元器件包目录（强制校验 `component.yaml`、`symbols/*.yaml` 及 1U=5 单位网格与边缘引脚契约）。
+    pub fn validate_package_dir(pkg_dir: &Path) -> Result<Package, String> {
+        if !pkg_dir.is_dir() {
+            return Err(format!("元器件包目录不存在：{}", pkg_dir.display()));
+        }
+        let pkg = load_package_from_dir(pkg_dir)?;
+        if pkg.symbol.graphic.is_empty() {
+            return Err(format!("{}: 符号缺少图元", pkg.dir));
+        }
+        let mut bx0 = f32::INFINITY;
+        let mut by0 = f32::INFINITY;
+        let mut bx1 = f32::NEG_INFINITY;
+        let mut by1 = f32::NEG_INFINITY;
+        for g in &pkg.symbol.graphic {
+            for &(x, y) in &g.points {
+                bx0 = bx0.min(x);
+                by0 = by0.min(y);
+                bx1 = bx1.max(x);
+                by1 = by1.max(y);
+            }
+        }
+        if !bx0.is_finite() {
+            return Err(format!("{}: 符号几何无效", pkg.dir));
+        }
+        for pin in &pkg.symbol.pins {
+            if (pin.at.0 / 5.0 - (pin.at.0 / 5.0).round()).abs() >= 1e-3
+                || (pin.at.1 / 5.0 - (pin.at.1 / 5.0).round()).abs() >= 1e-3
+            {
+                return Err(format!(
+                    "{}.{}: 引脚坐标 {:?} 必须是 1U (=5) 整倍数",
+                    pkg.dir, pin.id, pin.at
+                ));
+            }
+            if pin.length < 5.0 - 1e-3 || pin.length > 7.5 + 1e-3 {
+                return Err(format!(
+                    "{}.{}: 引脚长度 {} 越界（应为 5.0..=7.5）",
+                    pkg.dir, pin.id, pin.length
+                ));
+            }
+            let dir = crate::model::rotate((pin.length, 0.0), pin.rotation);
+            let root_pt = (pin.at.0 + dir.0, pin.at.1 + dir.1);
+            if root_pt.0 < bx0 - 0.5
+                || root_pt.0 > bx1 + 0.5
+                || root_pt.1 < by0 - 0.5
+                || root_pt.1 > by1 + 0.5
+            {
+                return Err(format!(
+                    "{}.{}: 引脚根部 {:?} 未接在本体 [{bx0}..{bx1}, {by0}..{by1}] 边缘",
+                    pkg.dir, pin.id, root_pt
+                ));
+            }
+        }
+        Ok(pkg)
+    }
+
     pub fn get(&self, dir: &str) -> Option<&Package> {
         self.by_dir.get(dir).map(|i| &self.packages[*i])
     }
+}
+
+fn load_package_from_dir(comp_dir: &Path) -> Result<Package, String> {
+    let meta_path = comp_dir.join("component.yaml");
+    let meta_src = std::fs::read_to_string(&meta_path)
+        .map_err(|e| format!("读取 {} 失败：{e}", meta_path.display()))?;
+    let meta = serde_yaml::from_str::<ComponentYaml>(&meta_src)
+        .map_err(|e| format!("解析 {} 失败：{e}", meta_path.display()))?;
+    let sym_ref = meta
+        .symbols
+        .as_ref()
+        .and_then(|s| s.first())
+        .ok_or_else(|| format!("{} 缺少 symbols 声明", meta_path.display()))?;
+    let sym_path = comp_dir.join(&sym_ref.file);
+    let sym_src = std::fs::read_to_string(&sym_path)
+        .map_err(|e| format!("读取符号 {} 失败：{e}", sym_path.display()))?;
+    let sym_yaml = serde_yaml::from_str::<SymbolYaml>(&sym_src)
+        .map_err(|e| format!("解析符号 {} 失败：{e}", sym_path.display()))?;
+    let symbol = sym_yaml.symbol.into_symbol();
+    let pins = meta
+        .pins
+        .iter()
+        .map(|p| PinDecl {
+            id: p.id.clone(),
+            name: p.name.clone().unwrap_or_else(|| p.id.clone()),
+            number: p.number.clone().unwrap_or_default(),
+        })
+        .collect();
+    let defaults = meta
+        .parameters
+        .as_ref()
+        .map(|m| {
+            m.iter()
+                .filter_map(|(k, v)| v.default.as_ref().and_then(|d| d.as_f64()).map(|d| (k.clone(), d)))
+                .collect()
+        })
+        .unwrap_or_default();
+    let params: BTreeMap<String, ParamSpec> = meta
+        .parameters
+        .as_ref()
+        .map(|m| {
+            m.iter()
+                .filter_map(|(k, v)| {
+                    let default = v.default.as_ref().and_then(|d| d.as_f64())?;
+                    Some((
+                        k.clone(),
+                        ParamSpec {
+                            name: k.clone(),
+                            unit: v.unit.clone().unwrap_or_default(),
+                            default,
+                            min: v.min,
+                            max: v.max,
+                            description: v.description.clone().unwrap_or_default(),
+                        },
+                    ))
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    let category = meta
+        .component
+        .category
+        .unwrap_or_else(|| meta.component.id.split('.').next().unwrap_or("other").to_string());
+    let behavior = crate::runtime::BehaviorModel::load_package(comp_dir, meta.model.as_ref());
+    Ok(Package {
+        dir: comp_dir
+            .file_name()
+            .map(|s| s.to_string_lossy().to_string())
+            .unwrap_or_default(),
+        id: meta.component.id,
+        category,
+        name: meta.component.name,
+        name_zh: meta.component.name_zh,
+        symbol,
+        pins,
+        defaults,
+        params,
+        behavior,
+    })
 }
 
 // ── YAML 反序列化形状（只取用到的字段）──────────────────────────────
 #[derive(Deserialize)]
 struct ComponentYaml {
     component: ComponentHead,
+    #[serde(default)]
+    model: Option<crate::runtime::ModelDecl>,
     #[serde(default)]
     pins: Vec<PinYaml>,
     #[serde(default)]
@@ -472,6 +561,21 @@ mod geometry_gate_tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn wasm_plugin_template_validates_and_loads_with_extras() {
+        let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..");
+        let tpl = root.join("examples/wasm-plugin-template");
+        let validated = Library::validate_package_dir(&tpl).expect("wasm-plugin-template 应通过校验");
+        assert_eq!(validated.id, "plugin.wasm_comparator");
+        assert!(
+            validated.behavior.as_ref().and_then(|b| b.wasm_module.as_ref()).is_some(),
+            "应通过 BehaviorModel::load_package 加载 model/model.wasm"
+        );
+        let lib = Library::load_with_extras(&root, &[tpl]);
+        let pkg = lib.get("wasm-plugin-template").expect("extras 包应在库中");
+        assert!(pkg.behavior.as_ref().and_then(|b| b.wasm_module.as_ref()).is_some());
     }
 }
 

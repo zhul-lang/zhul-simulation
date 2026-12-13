@@ -1,0 +1,10 @@
+schema_version: "1.0"
+surface:
+  - kind: "led"
+    cx: 0.50
+    cy: 0.52
+    r: 0.28
+    r_expr: "1.0"
+    g_expr: "0.25"
+    b_expr: "0.2"
+    on_expr: "(pin('anode') - pin('cathode')) >= max(param('forward_voltage_v'), 1.5)"

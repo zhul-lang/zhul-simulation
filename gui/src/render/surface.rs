@@ -205,6 +205,34 @@ pub fn emit_surface(out: &mut Vec<Prim>, rect: (f32, f32, f32, f32), surface: &S
                 out.push(Prim::Rect { x: bx, y: by, w: (bw - 2.0).max(2.0), h: bh.max(2.0), color: col });
             }
         }
+        SurfaceState::Terminal { title, lines } => {
+            out.push(Prim::Fill { pts: rect_pts(x0, y0, x1, y1), color: rgb(0x0b1017) });
+            out.push(Prim::Stroke { pts: rect_pts(x0, y0, x1, y1), w: 1.2, color: rgb(0x2a3b4c), dashed: false, closed: true });
+            let row_h = ((h - 6.0) / 6.0).clamp(6.0, 14.0);
+            let font_sz = (row_h * 0.78).clamp(5.0, 11.5);
+            out.push(Prim::Text {
+                x: x0 + 4.0,
+                y: y0 + 3.0,
+                size: font_sz,
+                color: rgb(0x58a6ff),
+                text: title.clone(),
+            });
+            let start = lines.len().saturating_sub(5);
+            for (i, ln) in lines[start..].iter().enumerate() {
+                let ly = y0 + 3.0 + (i + 1) as f32 * row_h;
+                if ly + font_sz > y1 - 2.0 {
+                    break;
+                }
+                let clipped: String = ln.chars().take(28).collect();
+                out.push(Prim::Text {
+                    x: x0 + 4.0,
+                    y: ly,
+                    size: font_sz,
+                    color: rgb(0x3fb950),
+                    text: clipped,
+                });
+            }
+        }
     }
 }
 

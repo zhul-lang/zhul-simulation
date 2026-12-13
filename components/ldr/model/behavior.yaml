@@ -1,0 +1,28 @@
+schema_version: "1.0"
+controls:
+  - id: "lux"
+    label: "光照强度 (lx)"
+    kind: "slider"
+    default: 500.0
+    min: 1.0
+    max: 10000.0
+outputs:
+  b: "pin('a') * clamp(ctrl('lux') / (ctrl('lux') + 500.0), 0.05, 0.98)"
+surface:
+  - kind: "rect"
+    rect: [0.16, 0.16, 0.68, 0.68]
+    color: "#0b1017"
+    border: "#2a3b4c"
+  - kind: "bar"
+    rect: [0.20, 0.56, 0.60, 0.18]
+    value_expr: "ctrl('lux')"
+    min: 1.0
+    max: 10000.0
+    color: "#e3b341"
+    bg: "#161b22"
+  - kind: "text"
+    x: 0.20
+    y: 0.24
+    size: 0.20
+    color: "#e3b341"
+    text: "{ctrl('lux'):.0f}lx"

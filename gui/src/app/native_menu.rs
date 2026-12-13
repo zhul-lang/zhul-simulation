@@ -11,6 +11,10 @@ use crate::app::editor::Editor;
 
 actions!(schematic, [
     SaveScene,
+    ImportKiCad,
+    ImportEasyEda,
+    ImportComponentPackage,
+    ReloadComponentLibrary,
     ExportNetlist,
     ExportSvg,
     ExportPdf,
@@ -22,6 +26,8 @@ actions!(schematic, [
     RestoreAutosave,
     UndoSchematic,
     RedoSchematic,
+    CopySelection,
+    PasteSelection,
     SelectAllItems,
     DeleteSelection,
     RotateSelection,
@@ -87,6 +93,10 @@ pub fn install(cx: &mut App) {
         return;
     }
     cx.on_action(|_: &SaveScene, cx: &mut App| with_editor(cx, |ed, cx| ed.save(cx)));
+    cx.on_action(|_: &ImportKiCad, cx: &mut App| with_editor(cx, |ed, cx| ed.pick_and_import_kicad(cx)));
+    cx.on_action(|_: &ImportEasyEda, cx: &mut App| with_editor(cx, |ed, cx| ed.pick_and_import_easyeda(cx)));
+    cx.on_action(|_: &ImportComponentPackage, cx: &mut App| with_editor(cx, |ed, cx| ed.pick_and_import_component_package(cx)));
+    cx.on_action(|_: &ReloadComponentLibrary, cx: &mut App| with_editor(cx, |ed, cx| ed.reload_component_library(cx)));
     cx.on_action(|_: &ExportNetlist, cx: &mut App| with_editor(cx, |ed, cx| ed.export(cx)));
     cx.on_action(|_: &ExportSvg, cx: &mut App| with_editor(cx, |ed, cx| ed.export_svg(cx)));
     cx.on_action(|_: &ExportPdf, cx: &mut App| with_editor(cx, |ed, cx| ed.export_pdf(cx)));
@@ -98,28 +108,42 @@ pub fn install(cx: &mut App) {
     cx.on_action(|_: &RestoreAutosave, cx: &mut App| with_editor(cx, |ed, cx| ed.restore_autosave(cx)));
     cx.on_action(|_: &UndoSchematic, cx: &mut App| {
         with_editor(cx, |ed, cx| {
-            if ed.editing_field.is_some() {
+            if ed.editing_field.is_some() || ed.uart_cmd_editing.is_some() {
                 ed.edit_undo_text(cx);
-            } else if !ed.find_open && ed.renaming_net.is_none() {
+            } else if !ed.find_open && ed.renaming_net.is_none() && ed.uart_cmd_editing.is_none() {
                 ed.undo(cx);
             }
         })
     });
     cx.on_action(|_: &RedoSchematic, cx: &mut App| {
         with_editor(cx, |ed, cx| {
-            if ed.editing_field.is_some() {
+            if ed.editing_field.is_some() || ed.uart_cmd_editing.is_some() {
                 ed.edit_redo_text(cx);
-            } else if !ed.find_open && ed.renaming_net.is_none() {
+            } else if !ed.find_open && ed.renaming_net.is_none() && ed.uart_cmd_editing.is_none() {
                 ed.redo(cx);
             }
         })
     });
     cx.on_action(|_: &SelectAllItems, cx: &mut App| {
         with_editor(cx, |ed, cx| {
-            if ed.editing_field.is_some() {
+            if ed.editing_field.is_some() || ed.uart_cmd_editing.is_some() {
                 ed.edit_select_all_text(cx);
-            } else if !ed.find_open && ed.renaming_net.is_none() {
+            } else if !ed.find_open && ed.renaming_net.is_none() && ed.uart_cmd_editing.is_none() {
                 ed.select_all(cx);
+            }
+        })
+    });
+    cx.on_action(|_: &CopySelection, cx: &mut App| {
+        with_editor(cx, |ed, cx| {
+            if ed.editing_field.is_none() && !ed.find_open && ed.renaming_net.is_none() && ed.uart_cmd_editing.is_none() {
+                ed.copy_selected_json(cx);
+            }
+        })
+    });
+    cx.on_action(|_: &PasteSelection, cx: &mut App| {
+        with_editor(cx, |ed, cx| {
+            if ed.editing_field.is_none() && !ed.find_open && ed.renaming_net.is_none() && ed.uart_cmd_editing.is_none() {
+                ed.paste_clipboard(cx);
             }
         })
     });
@@ -199,6 +223,8 @@ pub fn install(cx: &mut App) {
         KeyBinding::new("cmd-e", ExportNetlist, Some("SchematicEditor")),
         KeyBinding::new("cmd-z", UndoSchematic, Some("SchematicEditor")),
         KeyBinding::new("cmd-shift-z", RedoSchematic, Some("SchematicEditor")),
+        KeyBinding::new("cmd-c", CopySelection, Some("SchematicEditor")),
+        KeyBinding::new("cmd-v", PasteSelection, Some("SchematicEditor")),
         KeyBinding::new("cmd-a", SelectAllItems, Some("SchematicEditor")),
         KeyBinding::new("cmd-alt-r", AutoRouteAll, Some("SchematicEditor")),
         KeyBinding::new("cmd-,", ToggleSettings, Some("SchematicEditor")),
@@ -221,6 +247,12 @@ pub fn install(cx: &mut App) {
         ]),
         Menu::new(t("文件")).items([
             MenuItem::action(t("保存"), SaveScene),
+            MenuItem::action(t("导入 KiCad…"), ImportKiCad),
+            MenuItem::action(t("导入立创EDA…"), ImportEasyEda),
+            MenuItem::separator(),
+            MenuItem::action(t("导入元器件包…"), ImportComponentPackage),
+            MenuItem::action(t("重新加载器件库"), ReloadComponentLibrary),
+            MenuItem::separator(),
             MenuItem::action(t("导出网表"), ExportNetlist),
             MenuItem::separator(),
             MenuItem::action(t("导出 SVG"), ExportSvg),
@@ -237,6 +269,8 @@ pub fn install(cx: &mut App) {
             MenuItem::action(t("撤销"), UndoSchematic),
             MenuItem::action(t("重做"), RedoSchematic),
             MenuItem::separator(),
+            MenuItem::action(t("复制 (JSON)"), CopySelection),
+            MenuItem::action(t("粘贴"), PasteSelection),
             MenuItem::action(t("全选"), SelectAllItems),
             MenuItem::action(t("删除"), DeleteSelection),
             MenuItem::action(t("旋转 90°"), RotateSelection),
