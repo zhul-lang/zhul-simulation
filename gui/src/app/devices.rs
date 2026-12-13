@@ -397,6 +397,7 @@ impl Editor {
         }
         let key = KEYPAD_LAYOUT[row][col];
         let rc = format!("R{}-C{}", row + 1, col + 1);
+        self.record_scenario_action(crate::app::scenario::ScenarioAction::KeypadPress { row, col });
         self.devices.keypad_last = Some((key.to_string(), rc.clone()));
         if key == "*" || key == "B" {
             self.devices.keypad_buf.clear();
@@ -416,6 +417,7 @@ impl Editor {
     /// 触发 RC522 RFID/NFC 卡片靠近读取事件。
     pub(crate) fn trigger_rfid_card(&mut self, idx: usize, cx: &mut Context<Self>) {
         let Some(card) = self.devices.rfid_cards.get(idx).cloned() else { return };
+        self.record_scenario_action(crate::app::scenario::ScenarioAction::RfidCard { card_idx: idx });
         self.devices.rfid_active = Some((card.uid.clone(), card.label.clone()));
         if self.devices.buzzer_enabled {
             play_system_buzzer(2400.0, 90);

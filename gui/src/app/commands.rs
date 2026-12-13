@@ -38,6 +38,8 @@ pub enum UndoCmd {
         before: std::collections::BTreeMap<String, Vec<(f32, f32)>>,
         after: std::collections::BTreeMap<String, Vec<(f32, f32)>>,
     },
+    /// 整场景快照（自动重编号 / 不连接标记 / 工程图框等原子变更）。
+    SceneSnapshot { before: Box<crate::model::Scene>, after: Box<crate::model::Scene> },
 }
 
 /// 连线状态：网表、手动走线、45° 网集合。任何连线编辑都必须作为整体快照撤销，

@@ -542,6 +542,8 @@ fn reconstruct_nets(
         texts,
         sim_duration_ms: None,
         sim_step_us: None,
+            no_connects: std::collections::BTreeSet::new(),
+            title_block: None,
     }
 }
 
@@ -678,6 +680,8 @@ pub fn import_kicad_sch(src: &str, lib: &Library) -> Result<Scene, String> {
             params,
             pin_drives: BTreeMap::new(),
             firmware: None,
+            footprint: None,
+            lcsc: None,
         });
     }
 
@@ -962,6 +966,8 @@ pub fn import_easyeda_json(src: &str, lib: &Library) -> Result<Scene, String> {
                 params,
                 pin_drives: BTreeMap::new(),
                 firmware: None,
+            footprint: None,
+            lcsc: None,
             });
             explicit_pins.push(pin_pts);
         } else if s.starts_with("W~") {

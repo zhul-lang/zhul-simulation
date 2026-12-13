@@ -796,6 +796,8 @@ mod wasm_runtime_tests {
                 params: [("threshold_v".into(), 2.5)].into_iter().collect(),
                 pin_drives: BTreeMap::new(),
                 firmware: None,
+            footprint: None,
+            lcsc: None,
             }],
             nets: BTreeMap::new(),
             values: BTreeMap::new(),
@@ -812,6 +814,8 @@ mod wasm_runtime_tests {
             texts: Vec::new(),
             sim_duration_ms: None,
             sim_step_us: None,
+            no_connects: std::collections::BTreeSet::new(),
+            title_block: None,
         };
         let mut rt = ComponentRuntime::default();
         let mut nodes_lo = BTreeMap::new();
@@ -848,6 +852,8 @@ mod wasm_runtime_tests {
                 params: BTreeMap::new(),
                 pin_drives: BTreeMap::new(),
                 firmware: None,
+            footprint: None,
+            lcsc: None,
             }],
             nets: BTreeMap::new(),
             values: BTreeMap::new(),
@@ -864,6 +870,8 @@ mod wasm_runtime_tests {
             texts: Vec::new(),
             sim_duration_ms: None,
             sim_step_us: None,
+            no_connects: std::collections::BTreeSet::new(),
+            title_block: None,
         };
         let mut rt = ComponentRuntime::default();
         let mut nodes = BTreeMap::new();

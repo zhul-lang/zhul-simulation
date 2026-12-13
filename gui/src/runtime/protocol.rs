@@ -915,6 +915,8 @@ mod tests {
             params: BTreeMap::new(),
             pin_drives: BTreeMap::new(),
             firmware: None,
+            footprint: None,
+            lcsc: None,
         }
     }
 
@@ -967,6 +969,8 @@ mod tests {
             texts: Vec::new(),
             sim_duration_ms: None,
             sim_step_us: None,
+            no_connects: std::collections::BTreeSet::new(),
+            title_block: None,
         }
     }
 

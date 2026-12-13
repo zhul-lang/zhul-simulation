@@ -429,7 +429,14 @@ impl Editor {
                     sy - font_sz * 0.65
                 };
                 let hl = self.net_highlighted(&net) || editing;
-                let color = if hl { t::ACCENT() } else { rgba_u32(net_color(&net)) };
+                let dimmed = self.net_focus_mode && !self.selected_nets.is_empty() && !hl;
+                let color = if hl {
+                    t::ACCENT()
+                } else if dimmed {
+                    t::TEXT3()
+                } else {
+                    rgba_u32(net_color(&net))
+                };
                 let pin_ref2 = pin_ref.clone();
                 let net2 = net.clone();
                 let port_el = div()
@@ -808,6 +815,45 @@ impl Editor {
                     }
                 }
             }
+        }
+        // 工程标题栏文字（右下角图框内）
+        if let Some(ref tb) = self.scene.title_block {
+            let m = 24.0f32;
+            let w = self.scene.sheet.w;
+            let h = self.scene.sheet.h;
+            let tb_w = 420.0f32.min((w - 2.0 * m).max(160.0));
+            let tb_h = 110.0f32;
+            let sp = self.w2s((w - m - tb_w + 14.0, h - m - tb_h + 10.0));
+            let sp2 = self.w2s((w - m - tb_w + 14.0, h - m - tb_h + 56.0));
+            let z_tb = self.zoom.clamp(0.15, 4.0);
+            labels = labels
+                .child(
+                    div()
+                        .absolute()
+                        .left(px(sp.0 - cx0_txt))
+                        .top(px(sp.1 - cy0_txt))
+                        .whitespace_nowrap()
+                        .text_size(px((15.0 * z_tb).clamp(4.0, 40.0)))
+                        .font_weight(gpui_kit::FontWeight::BOLD)
+                        .text_color(rgb(t::TEXT()))
+                        .child(tb.title.clone()),
+                )
+                .child(
+                    div()
+                        .absolute()
+                        .left(px(sp2.0 - cx0_txt))
+                        .top(px(sp2.1 - cy0_txt))
+                        .whitespace_nowrap()
+                        .text_size(px((11.0 * z_tb).clamp(3.0, 28.0)))
+                        .text_color(rgb(t::TEXT2()))
+                        .child(format!(
+                            "Rev: {}  ·  {}  ·  {}{}",
+                            tb.rev,
+                            tb.paper,
+                            tb.date,
+                            if tb.author.is_empty() { String::new() } else { format!("  ·  {}", tb.author) }
+                        )),
+                );
         }
         let (rubber, ghost) = self.drag_session.as_ref().and_then(DragSession::as_element).map_or((None, Vec::new()), |d| {
             let widest = self.hover.unwrap_or((0.0, 0.0));

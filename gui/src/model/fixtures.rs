@@ -21,6 +21,8 @@ pub fn perf_scene(roots: &std::path::Path, n: usize) -> (Library, Scene) {
             subsheets: Default::default(),
         sim_duration_ms: None,
         sim_step_us: None,
+            no_connects: std::collections::BTreeSet::new(),
+            title_block: None,
         label_nets: Default::default(),
         net_port_pos: Default::default(),
         net_label_pos: Default::default(),
@@ -46,6 +48,8 @@ pub fn perf_scene(roots: &std::path::Path, n: usize) -> (Library, Scene) {
             params: Default::default(),
             pin_drives: Default::default(),
             firmware: None,
+            footprint: None,
+            lcsc: None,
         });
     }
     (lib, scene)

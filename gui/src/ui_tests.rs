@@ -1001,6 +1001,8 @@ fn erc_panel_expand_filter_ignore_and_restore(cx: &mut TestAppContext) {
             params: Default::default(),
             pin_drives: Default::default(),
             firmware: None,
+            footprint: None,
+            lcsc: None,
         });
     });
 

@@ -28,6 +28,7 @@ pub mod params;
 pub mod render_cache;
 pub mod shove_drag;
 pub mod route_follow;
+pub mod scenario;
 pub mod state;
 pub mod transform;
 pub mod trunk_drag;

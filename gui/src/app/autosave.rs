@@ -78,6 +78,8 @@ mod tests {
             subsheets: Default::default(),
             sim_duration_ms: None,
             sim_step_us: None,
+            no_connects: std::collections::BTreeSet::new(),
+            title_block: None,
             label_nets: Default::default(),
             net_port_pos: Default::default(),
             net_label_pos: Default::default(),

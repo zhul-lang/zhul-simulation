@@ -73,6 +73,8 @@ mod tests {
             params: Default::default(),
             pin_drives: Default::default(),
             firmware: None,
+            footprint: None,
+            lcsc: None,
         };
         let sym = lib.symbol_for(&el);
         let (x0, y0, x1, y1) = el.bbox(&sym, 4.0);
@@ -198,6 +200,8 @@ mod export_tests {
             params: Default::default(),
             pin_drives: Default::default(),
             firmware: None,
+            footprint: None,
+            lcsc: None,
         });
         let err = export_znet_json(&scene, &lib, 3.3).unwrap_err();
         assert!(err.contains("SW1"), "错误信息要指名元件：{err}");

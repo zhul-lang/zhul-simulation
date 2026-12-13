@@ -34,7 +34,7 @@ pub fn erc(scene: &Scene, lib: &Library) -> Vec<Issue> {
         let sym = lib.symbol_for(el);
         for p in &sym.pins {
             let key = format!("{}.{}", el.id, p.id);
-            if !nodes_in_nets.contains_key(key.as_str()) {
+            if !nodes_in_nets.contains_key(key.as_str()) && !scene.no_connects.contains(&key) {
                 out.push(Issue {
                     severity: "warn",
                     msg: format!("{} 的引脚 {} 悬空（未连线）", el.id, p.id),
@@ -112,6 +112,108 @@ pub fn erc(scene: &Scene, lib: &Library) -> Vec<Issue> {
             }
         }
     }
+    // ── 语义级硬件审图（Smart Circuit Lint）────────────────────────────
+    let elem_by_id: BTreeMap<&str, &crate::model::scene::Element> =
+        scene.elements.iter().map(|e| (e.id.as_str(), e)).collect();
+
+    // 1) I²C 总线上拉电阻检查
+    for (name, refs) in &scene.nets {
+        let up = name.to_ascii_uppercase();
+        let is_i2c = up == "SDA" || up == "SCL" || up.ends_with("_SDA") || up.ends_with("_SCL") || up.starts_with("I2C_");
+        if is_i2c && refs.len() >= 2 {
+            let has_resistor = refs.iter().any(|r| {
+                r.split_once('.')
+                    .and_then(|(id, _)| elem_by_id.get(id))
+                    .map(|e| e.component == "resistor")
+                    .unwrap_or(false)
+            });
+            if !has_resistor {
+                out.push(Issue {
+                    severity: "warn",
+                    msg: format!("I²C 网络 {name} 缺少上拉电阻"),
+                    at: refs.first().cloned(),
+                });
+            }
+        }
+    }
+
+    // 2) 感性负载续流二极管检查
+    for el in &scene.elements {
+        if matches!(el.component.as_str(), "relay-5v" | "solenoid-lock") {
+            let coil_nets: Vec<&String> = el
+                .pins
+                .iter()
+                .filter(|(p, _)| matches!(p.as_str(), "coil_p" | "coil_n" | "pos" | "neg" | "a" | "b"))
+                .map(|(_, n)| n)
+                .collect();
+            let has_flyback = coil_nets.iter().any(|net| {
+                scene.nets.get(*net).map(|refs| {
+                    refs.iter().any(|r| {
+                        r.split_once('.')
+                            .and_then(|(id, _)| elem_by_id.get(id))
+                            .map(|e| matches!(e.component.as_str(), "diode" | "schottky-diode" | "zener-diode"))
+                            .unwrap_or(false)
+                    })
+                }).unwrap_or(false)
+            });
+            if !coil_nets.is_empty() && !has_flyback {
+                out.push(Issue {
+                    severity: "warn",
+                    msg: format!("感性负载 {} 缺少续流保护二极管", el.id),
+                    at: Some(el.id.clone()),
+                });
+            }
+        }
+    }
+
+    // 3) 3.3V 器件误接高压电源网（5V / 12V）跨压防烧检测
+    for el in &scene.elements {
+        let is_3v3_only = matches!(
+            el.component.as_str(),
+            "mcu.esp32s3" | "mcu.esp32c3" | "mcu.esp8266" | "mcu.stm32f103c8t6" | "mcu.stm32f407vet6"
+                | "mcu.stm32h743vit6" | "mcu.stm32g030f6p6" | "mcu.rp2040" | "mcu.nrf52840"
+                | "mcu.gd32f103c8t6" | "mcu.ch32v307vct6" | "rc522" | "ov2640" | "inmp441" | "bmp280"
+        );
+        if !is_3v3_only {
+            continue;
+        }
+        for (pin, net) in &el.pins {
+            let pu = pin.to_ascii_uppercase();
+            if matches!(pu.as_str(), "3V3" | "VDD" | "VCC") {
+                let nu = net.to_ascii_uppercase();
+                let is_high_v = nu == "V5" || nu == "5V" || nu == "V5_RAW" || nu == "V12" || nu == "12V" || nu == "V24";
+                if is_high_v {
+                    out.push(Issue {
+                        severity: "error",
+                        msg: format!("过压风险：{}.{} (3.3V) 误接到高压网 {net}", el.id, pin),
+                        at: Some(format!("{}.{}", el.id, pin)),
+                    });
+                }
+            }
+        }
+    }
+
+    // 4) 电源输出短接检测
+    for (name, refs) in &scene.nets {
+        let mut pwr_outs: Vec<String> = Vec::new();
+        for r in refs {
+            let Some((id, pin)) = r.split_once('.') else { continue };
+            let Some(el) = elem_by_id.get(id) else { continue };
+            let is_pwr_out = (matches!(el.component.as_str(), "dc-source" | "battery") && pin == "pos")
+                || (matches!(el.component.as_str(), "ams1117-3v3" | "lm7805" | "tps563201" | "mt3608") && pin == "vout");
+            if is_pwr_out {
+                pwr_outs.push(r.clone());
+            }
+        }
+        if pwr_outs.len() >= 2 {
+            out.push(Issue {
+                severity: "error",
+                msg: format!("电源冲突：网 {name} 存在多个电源输出短接：{}", pwr_outs.join(", ")),
+                at: Some(pwr_outs[0].clone()),
+            });
+        }
+    }
+
     out
 }
 
@@ -143,6 +245,8 @@ mod tests {
             params: Default::default(),
             pin_drives,
             firmware: None,
+            footprint: None,
+            lcsc: None,
         }
     }
 
@@ -166,6 +270,8 @@ mod tests {
             net_port_pos: Default::default(),
             net_label_pos: Default::default(),
             texts: Default::default(),
+            no_connects: Default::default(),
+            title_block: None,
         }
     }
 
@@ -199,5 +305,31 @@ mod tests {
             let errors: Vec<_> = erc(&s, &lib).into_iter().filter(|i| i.severity == "error").collect();
             assert!(errors.is_empty(), "{rel} 不应有 ERC 错误：{errors:#?}");
         }
+    }
+
+    #[test]
+    fn no_connect_suppresses_dangling_and_smart_lint_catches_hardware_hazards() {
+        let lib = lib();
+        let mut s = scene(
+            vec![
+                el("U1", "mcu.esp32s3", None),
+                el("K1", "relay-5v", None),
+                el("PS1", "dc-source", None),
+                el("PS2", "dc-source", None),
+            ],
+            BTreeMap::new(),
+        );
+        s.no_connects.insert("U1.EN".into());
+        s.elements[0].pins.insert("3V3".into(), "V5".into());
+        s.elements[1].pins.insert("coil_p".into(), "COIL".into());
+        s.nets.insert("V5".into(), vec!["PS1.pos".into(), "PS2.pos".into(), "U1.3V3".into()]);
+        s.nets.insert("I2C_SDA".into(), vec!["U1.GPIO4".into(), "K1.com".into()]);
+        s.nets.insert("COIL".into(), vec!["K1.coil_p".into(), "U1.GPIO45".into()]);
+        let issues = erc(&s, &lib);
+        assert!(!issues.iter().any(|i| i.at.as_deref() == Some("U1.EN")), "No-Connect × 应抑制悬空警告");
+        assert!(issues.iter().any(|i| i.msg.contains("I²C 网络 I2C_SDA 缺少上拉电阻")), "应检测 I²C 缺上拉");
+        assert!(issues.iter().any(|i| i.msg.contains("感性负载 K1 缺少续流保护二极管")), "应检测感性负载缺续流管");
+        assert!(issues.iter().any(|i| i.severity == "error" && i.msg.contains("过压风险")), "应检测 3.3V 误接 5V");
+        assert!(issues.iter().any(|i| i.severity == "error" && i.msg.contains("电源冲突")), "应检测多电源输出短接");
     }
 }

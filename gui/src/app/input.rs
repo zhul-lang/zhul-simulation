@@ -746,6 +746,10 @@ impl Editor {
                 self.s2w((Self::content_x() + t::canvas_w() * 0.5, Self::content_y() + t::canvas_h() * 0.5))
             });
             self.add_text_item(at, cx);
+        } else if k == "q" && !cmd {
+            self.toggle_no_connect_at_cursor(cx);
+        } else if k == "`" && !cmd {
+            self.toggle_net_focus(cx);
         } else if k == "r" && !cmd {
             self.rotate_selected(cx);
         } else if k == "f" && !cmd {

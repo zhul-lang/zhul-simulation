@@ -57,6 +57,8 @@ impl Editor {
                     .child(self.menu_item(t("垂直等距"), "", cx, |this, cx| this.distribute_selected(crate::app::align::Distribute::Vertical, cx)))
                     .child(div().h(px(1.0)).bg(rgb(t::LINE())).my_1())
                     .child(self.menu_item(t("水平镜像"), "X", cx, |this, cx| this.mirror_selected(cx)))
+                    .child(self.menu_item(t("自动重编号"), "", cx, |this, cx| this.annotate_schematic(cx)))
+                    .child(self.menu_item(t("不连接标记 ×"), "Q", cx, |this, cx| this.toggle_no_connect_at_cursor(cx)))
                     .child(div().h(px(1.0)).bg(rgb(t::LINE())).my_1())
                     .child(self.menu_item(
                         if self.wire_style == crate::app::types::WireStyle::Orthogonal { t("布线模式：正交 ✓") } else { t("布线模式：正交") },
@@ -92,6 +94,18 @@ impl Editor {
                         "G",
                         cx,
                         |this, cx| { this.show_grid = !this.show_grid; cx.notify(); },
+                    ))
+                    .child(self.menu_item(
+                        if self.scene.title_block.is_some() { t("工程图框 ✓") } else { t("工程图框") },
+                        "",
+                        cx,
+                        |this, cx| this.toggle_title_block(cx),
+                    ))
+                    .child(self.menu_item(
+                        if self.net_focus_mode { t("整网高亮查线 ✓") } else { t("整网高亮查线") },
+                        "`",
+                        cx,
+                        |this, cx| this.toggle_net_focus(cx),
                     ))
                     .child(self.menu_item(
                         if self.show_library { t("器件库 ✓") } else { t("器件库") },

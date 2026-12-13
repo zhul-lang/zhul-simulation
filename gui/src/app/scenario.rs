@@ -1,0 +1,346 @@
+//! 硬件工程工具与仿真剧本：
+//! - 不连接标记（No-Connect `×`，快捷键 `Q`）
+//! - 一键自动重编号（Annotate Schematic，按从上到下、从左到右重排位号）
+//! - 标准工程图框与标题栏开关（Title Block）
+//! - 固件产物热监听（外部 IDE/CLI 重编 `.hex/.bin/.elf` 自动感知并提示一键重跑）
+//! - 交互式硬件仿真剧本录制与回放（按键/开关/串口/NFC 交互序列）
+
+use std::collections::BTreeMap;
+use std::time::{Instant, SystemTime};
+
+use serde::{Deserialize, Serialize};
+
+use crate::app::events::EditorEvent;
+use crate::model::scene::TitleBlock;
+use crate::prelude::*;
+
+/// 单步硬件交互剧本动作。
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum ScenarioAction {
+    SetControl { el_id: String, ctrl_id: String, value: f64 },
+    KeypadPress { row: usize, col: usize },
+    UartSend { el_id: String, cmd: String },
+    RfidCard { card_idx: usize },
+}
+
+/// 带时间戳的一条剧本记录。
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct ScenarioStep {
+    pub t_ms: u64,
+    pub action: ScenarioAction,
+}
+
+/// 可持久化/回放的硬件测试剧本状态。
+#[derive(Default)]
+pub struct ScenarioState {
+    pub recording: bool,
+    pub started_at: Option<Instant>,
+    pub steps: Vec<ScenarioStep>,
+}
+
+/// 从位号提取字母前缀（如 `"R12"` → `"R"`、`"LED1"` → `"LED"`、`"R_SDA"` → `"R"`）。
+fn refdes_prefix(id: &str) -> String {
+    let p: String = id.chars().take_while(|c| c.is_ascii_alphabetic()).collect();
+    if p.is_empty() { "U".into() } else { p.to_ascii_uppercase() }
+}
+
+impl Editor {
+    /// 快捷键 `Q`：在光标悬停引脚（或当前选中元件首个悬空引脚）上切换不连接标记（No-Connect `×`）。
+    pub(crate) fn toggle_no_connect_at_cursor(&mut self, cx: &mut Context<Self>) {
+        // 优先取光标附近的引脚
+        let target: Option<String> = self
+            .hover
+            .and_then(|w| self.pin_at(w, 22.0))
+            .map(|(ei, pin, _)| format!("{}.{}", self.scene.elements[ei].id, pin))
+            .or_else(|| {
+                let ei = *self.selected.first()?;
+                let el = self.scene.elements.get(ei)?;
+                let sym = self.lib.symbol_for(el);
+                sym.pins
+                    .iter()
+                    .find(|p| !el.pins.contains_key(&p.id))
+                    .map(|p| format!("{}.{}", el.id, p.id))
+            });
+        let Some(pin_ref) = target else {
+            self.show_toast(self.t("请将光标移到引脚上再按 Q 放置不连接标记"), t::WARN(), cx);
+            return;
+        };
+        let before = self.scene.clone();
+        let added = if self.scene.no_connects.remove(&pin_ref) {
+            false
+        } else {
+            self.scene.no_connects.insert(pin_ref.clone());
+            true
+        };
+        self.push_undo(UndoCmd::SceneSnapshot { before: Box::new(before), after: Box::new(self.scene.clone()) });
+        self.dirty = true;
+        let msg = if added {
+            format!("{} {pin_ref}", self.t("已标记不连接 ×"))
+        } else {
+            format!("{} {pin_ref}", self.t("已移除不连接 ×"))
+        };
+        self.status = msg.clone();
+        self.show_toast(msg, t::ACCENT(), cx);
+        cx.emit(EditorEvent::SceneEdited);
+        cx.notify();
+    }
+
+    /// 快捷键 `` ` ``：切换整网高亮聚焦查线模式（高亮选中网络，柔灰其余器件与走线）。
+    pub(crate) fn toggle_net_focus(&mut self, cx: &mut Context<Self>) {
+        self.net_focus_mode = !self.net_focus_mode;
+        let msg = if self.net_focus_mode {
+            self.t("已开启整网高亮查线")
+        } else {
+            self.t("已关闭整网高亮查线")
+        };
+        self.status = msg.clone();
+        self.show_toast(msg, t::ACCENT(), cx);
+        cx.notify();
+    }
+
+    /// 开关标准工程图框与标题栏（Title Block）。
+    pub(crate) fn toggle_title_block(&mut self, cx: &mut Context<Self>) {
+        let before = self.scene.clone();
+        let enabled = if self.scene.title_block.is_some() {
+            self.scene.title_block = None;
+            false
+        } else {
+            let name = self
+                .scene_path
+                .file_stem()
+                .map(|s| s.to_string_lossy().to_string())
+                .unwrap_or_else(|| "Zhul Schematic".into());
+            self.scene.title_block = Some(TitleBlock {
+                title: name,
+                ..TitleBlock::default()
+            });
+            true
+        };
+        self.push_undo(UndoCmd::SceneSnapshot { before: Box::new(before), after: Box::new(self.scene.clone()) });
+        self.dirty = true;
+        let msg = if enabled {
+            self.t("已显示标准工程图框与标题栏")
+        } else {
+            self.t("已隐藏工程图框")
+        };
+        self.status = msg.clone();
+        self.show_toast(msg, t::ACCENT(), cx);
+        cx.emit(EditorEvent::SceneEdited);
+        cx.notify();
+    }
+
+    /// 一键自动重编号（Annotate Schematic）：按从上到下、从左到右重排位号，并同步更新全部网表与引脚引用。
+    pub(crate) fn annotate_schematic(&mut self, cx: &mut Context<Self>) {
+        if self.scene.elements.is_empty() {
+            return;
+        }
+        let before = self.scene.clone();
+        let mut order: Vec<usize> = (0..self.scene.elements.len()).collect();
+        order.sort_by(|&a, &b| {
+            let ea = &self.scene.elements[a];
+            let eb = &self.scene.elements[b];
+            let ra = (ea.y / 80.0).round() as i32;
+            let rb = (eb.y / 80.0).round() as i32;
+            ra.cmp(&rb).then_with(|| (ea.x.round() as i32).cmp(&(eb.x.round() as i32)))
+        });
+        let mut counters: BTreeMap<String, usize> = BTreeMap::new();
+        let mut rename_map: BTreeMap<String, String> = BTreeMap::new();
+        for idx in order {
+            let old_id = self.scene.elements[idx].id.clone();
+            let prefix = refdes_prefix(&old_id);
+            let n = counters.entry(prefix.clone()).or_insert(0);
+            *n += 1;
+            let new_id = format!("{prefix}{n}");
+            rename_map.insert(old_id, new_id);
+        }
+        let remap_ref = |r: &str| -> String {
+            if let Some((id, pin)) = r.split_once('.') {
+                if let Some(nid) = rename_map.get(id) {
+                    return format!("{nid}.{pin}");
+                }
+            }
+            r.to_string()
+        };
+        for el in &mut self.scene.elements {
+            if let Some(nid) = rename_map.get(&el.id) {
+                el.id = nid.clone();
+            }
+        }
+        for refs in self.scene.nets.values_mut() {
+            for r in refs.iter_mut() {
+                *r = remap_ref(r);
+            }
+        }
+        self.scene.no_connects = self.scene.no_connects.iter().map(|r| remap_ref(r)).collect();
+        self.scene.net_port_pos = self
+            .scene
+            .net_port_pos
+            .iter()
+            .map(|(k, v)| (remap_ref(k), *v))
+            .collect();
+        self.push_undo(UndoCmd::SceneSnapshot { before: Box::new(before), after: Box::new(self.scene.clone()) });
+        self.dirty = true;
+        let msg = self.t("已完成原理图自动重编号");
+        self.status = msg.clone();
+        self.show_toast(msg, t::OK(), cx);
+        cx.emit(EditorEvent::SceneEdited);
+        cx.notify();
+    }
+
+    /// 扫描所有 MCU 绑定固件的修改时间；若外部编译器更新了 `.hex/.bin/.elf`，标记更新并提示一键重跑。
+    pub(crate) fn poll_firmware_updates(&mut self, cx: &mut Context<Self>) {
+        let mut found: Option<(usize, String)> = None;
+        for (idx, el) in self.scene.elements.iter().enumerate() {
+            let Some(raw) = el.firmware.as_deref().filter(|s| !s.is_empty()) else { continue };
+            let path = {
+                let p = std::path::PathBuf::from(raw);
+                if p.is_absolute() {
+                    p
+                } else if let Some(dir) = self.scene_path.parent() {
+                    let cand = dir.join(&p);
+                    if cand.is_file() { cand } else { self.roots.join(p) }
+                } else {
+                    self.roots.join(p)
+                }
+            };
+            let Ok(meta) = std::fs::metadata(&path) else { continue };
+            let Ok(mtime) = meta.modified() else { continue };
+            let key = path.to_string_lossy().to_string();
+            match self.fw_mtimes.get(&key).copied() {
+                None => {
+                    self.fw_mtimes.insert(key, mtime);
+                }
+                Some(prev) if mtime > prev => {
+                    self.fw_mtimes.insert(key, mtime);
+                    let name = path
+                        .file_name()
+                        .and_then(|s| s.to_str())
+                        .unwrap_or(raw)
+                        .to_string();
+                    found = Some((idx, name));
+                }
+                _ => {}
+            }
+        }
+        if let Some((idx, name)) = found {
+            self.fw_updated = Some((idx, name.clone()));
+            let msg = format!("{} {name}", self.t("检测到外部固件更新："));
+            self.status = msg.clone();
+            self.show_toast(msg, t::OK(), cx);
+        }
+    }
+
+    /// 启动 1.5s 周期固件产物热监听（解耦 IDE，外部编译完自动感知）。
+    pub(crate) fn start_firmware_watcher(&mut self, cx: &mut Context<Self>) {
+        if cfg!(test) {
+            return;
+        }
+        // 初始化基准 mtime
+        self.poll_firmware_updates(cx);
+        cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor().timer(std::time::Duration::from_millis(1500)).await;
+                let alive = this
+                    .update(cx, |ed, cx| {
+                        ed.poll_firmware_updates(cx);
+                    })
+                    .is_ok();
+                if !alive {
+                    break;
+                }
+            }
+        })
+        .detach();
+    }
+
+    /// 开始/停止录制硬件仿真交互剧本。
+    pub(crate) fn toggle_scenario_record(&mut self, cx: &mut Context<Self>) {
+        if self.scenario.recording {
+            self.scenario.recording = false;
+            self.scenario.started_at = None;
+            let msg = format!("{} ({})", self.t("已停止录制剧本"), self.scenario.steps.len());
+            self.status = msg.clone();
+            self.show_toast(msg, t::ACCENT(), cx);
+        } else {
+            self.scenario.steps.clear();
+            self.scenario.recording = true;
+            self.scenario.started_at = Some(Instant::now());
+            let msg = self.t("开始录制仿真交互剧本");
+            self.status = msg.clone();
+            self.show_toast(msg, t::POWER(), cx);
+        }
+        cx.notify();
+    }
+
+    /// 记录一条硬件交互动作（仅在录制态生效）。
+    pub(crate) fn record_scenario_action(&mut self, action: ScenarioAction) {
+        if !self.scenario.recording {
+            return;
+        }
+        let t_ms = self
+            .scenario
+            .started_at
+            .map(|s| s.elapsed().as_millis() as u64)
+            .unwrap_or(0);
+        self.scenario.steps.push(ScenarioStep { t_ms, action });
+    }
+
+    /// 回放已录制的硬件仿真交互剧本。
+    pub(crate) fn replay_scenario(&mut self, cx: &mut Context<Self>) {
+        if self.scenario.steps.is_empty() {
+            self.show_toast(self.t("暂无可回放的仿真剧本"), t::WARN(), cx);
+            return;
+        }
+        self.set_view_mode(crate::app::editor::WorkspaceMode::Simulation, cx);
+        let steps = self.scenario.steps.clone();
+        let count = steps.len();
+        if cfg!(test) {
+            for s in steps {
+                self.apply_scenario_action(&s.action, cx);
+            }
+            return;
+        }
+        self.show_toast(format!("{} ({count})", self.t("正在回放仿真剧本")), t::OK(), cx);
+        cx.spawn(async move |this, cx| {
+            let mut prev_ms = 0u64;
+            for step in steps {
+                let wait = step.t_ms.saturating_sub(prev_ms).min(2000);
+                prev_ms = step.t_ms;
+                if wait > 0 {
+                    cx.background_executor().timer(std::time::Duration::from_millis(wait)).await;
+                }
+                let ok = this
+                    .update(cx, |ed, cx| {
+                        ed.apply_scenario_action(&step.action, cx);
+                    })
+                    .is_ok();
+                if !ok {
+                    break;
+                }
+            }
+        })
+        .detach();
+    }
+
+    pub(crate) fn apply_scenario_action(&mut self, action: &ScenarioAction, cx: &mut Context<Self>) {
+        match action {
+            ScenarioAction::SetControl { el_id, ctrl_id, value } => {
+                self.runtime.set_control(el_id, ctrl_id, *value);
+                cx.notify();
+            }
+            ScenarioAction::KeypadPress { row, col } => {
+                self.press_keypad_key(*row, *col, cx);
+            }
+            ScenarioAction::UartSend { el_id, cmd } => {
+                self.send_uart_command(el_id, cmd, cx);
+            }
+            ScenarioAction::RfidCard { card_idx } => {
+                self.trigger_rfid_card(*card_idx, cx);
+            }
+        }
+    }
+}
+
+#[allow(dead_code)]
+fn _keep_system_time(_: SystemTime) {}

@@ -140,6 +140,9 @@ impl Editor {
                     cmds.iter().rev().for_each(|c| self.apply_cmd(c, false));
                 }
             }
+            UndoCmd::SceneSnapshot { before, after } => {
+                self.scene = (**pick(forward, before, after)).clone();
+            }
         }
     }
 

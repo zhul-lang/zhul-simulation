@@ -320,6 +320,56 @@ pub fn build_base_prims(inp: &PrimsInput<'_>) -> Vec<Prim> {
             out.push(Prim::Text { x: tx, y: ty, size: (t::FS_XS - 1.0).max(8.5) * fz, color: col, text: net });
         }
     }
+    // 不连接标记（No-Connect `×`）：标准蓝色 × 符号画在引脚端点上
+    if !scene.no_connects.is_empty() {
+        let nc_col = rgb(t::ACCENT());
+        let r = (5.0 * zoom).clamp(3.0, 12.0);
+        for nc_ref in &scene.no_connects {
+            let Some((eid, pid)) = nc_ref.split_once('.') else { continue };
+            let Some(el) = scene.elements.iter().find(|e| e.id == eid) else { continue };
+            let sym = lib.symbol_for(el);
+            let Some(pin) = sym.pins.iter().find(|p| p.id == pid) else { continue };
+            let sp = w2s(el.to_world(pin.at, scale));
+            out.push(Prim::Stroke {
+                pts: vec![(sp.0 - r, sp.1 - r), (sp.0 + r, sp.1 + r)],
+                w: (1.8 * zoom).clamp(1.2, 3.0),
+                color: nc_col,
+                dashed: false,
+                closed: false,
+            });
+            out.push(Prim::Stroke {
+                pts: vec![(sp.0 - r, sp.1 + r), (sp.0 + r, sp.1 - r)],
+                w: (1.8 * zoom).clamp(1.2, 3.0),
+                color: nc_col,
+                dashed: false,
+                closed: false,
+            });
+        }
+    }
+    // 标准工程图框与标题栏（Title Block）双线外框 + 右下角信息框
+    if scene.title_block.is_some() {
+        let m = 24.0f32;
+        let w = scene.sheet.w;
+        let h = scene.sheet.h;
+        let border_col = rgb(t::LINE2());
+        let outer = [w2s((0.0, 0.0)), w2s((w, 0.0)), w2s((w, h)), w2s((0.0, h))];
+        let inner = [w2s((m, m)), w2s((w - m, m)), w2s((w - m, h - m)), w2s((m, h - m))];
+        out.push(Prim::Stroke { pts: outer.to_vec(), w: 1.5, color: border_col, dashed: false, closed: true });
+        out.push(Prim::Stroke { pts: inner.to_vec(), w: 1.0, color: border_col, dashed: false, closed: true });
+        let tb_w = 420.0f32.min((w - 2.0 * m).max(160.0));
+        let tb_h = 110.0f32;
+        let tx0 = w - m - tb_w;
+        let ty0 = h - m - tb_h;
+        let tb_box = [w2s((tx0, ty0)), w2s((w - m, ty0)), w2s((w - m, h - m)), w2s((tx0, h - m))];
+        out.push(Prim::Stroke { pts: tb_box.to_vec(), w: 1.4, color: border_col, dashed: false, closed: true });
+        out.push(Prim::Stroke {
+            pts: vec![w2s((tx0, ty0 + 46.0)), w2s((w - m, ty0 + 46.0))],
+            w: 1.0,
+            color: border_col,
+            dashed: false,
+            closed: false,
+        });
+    }
     out
 }
 

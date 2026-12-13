@@ -53,6 +53,31 @@ impl Editor {
                                 |this, cx| this.set_view_mode(crate::app::editor::WorkspaceMode::Simulation, cx),
                             )),
                     )
+                    .when(self.view_mode == crate::app::editor::WorkspaceMode::Simulation, |d| {
+                        let rec_lbl = if self.scenario.recording {
+                            format!("● {}", self.t("停止录制"))
+                        } else {
+                            self.t("录制剧本")
+                        };
+                        d.child(self.action_button(rec_lbl, None, cx, |this, cx| this.toggle_scenario_record(cx)))
+                            .child(self.action_button(
+                                format!("{} ({})", self.t("回放剧本"), self.scenario.steps.len()),
+                                None,
+                                cx,
+                                |this, cx| this.replay_scenario(cx),
+                            ))
+                    })
+                    .when_some(self.fw_updated.clone(), |d, (idx, name)| {
+                        d.child(self.action_button(
+                            format!("↻ {} {}", self.t("重跑新固件"), name),
+                            None,
+                            cx,
+                            move |this, cx| {
+                                this.fw_updated = None;
+                                this.run_mcu_firmware(idx, cx);
+                            },
+                        ))
+                    })
                     .child(div().w(px(1.0)).h(px(18.0)).bg(rgb(t::LINE2())).mx_1())
                     .child(self.tool_button(self.t("选择"), gpui_kit::assets::IconName::MousePointer2, Tool::Select, cx))
                     .child(self.tool_button(self.t("放置"), gpui_kit::assets::IconName::Plus, Tool::Place, cx))

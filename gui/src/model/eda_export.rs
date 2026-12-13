@@ -503,20 +503,26 @@ pub fn export_spice_netlist(scene: &Scene, lib: &Library) -> String {
 
 /// 导出为 **BOM 物料清单 CSV（`.bom.csv`）**。
 pub fn export_bom_csv(scene: &Scene, lib: &Library) -> String {
-    let mut groups: BTreeMap<(String, String), (Vec<String>, usize)> = BTreeMap::new();
+    let mut groups: BTreeMap<(String, String, String, String), (Vec<String>, usize)> = BTreeMap::new();
     for el in &scene.elements {
         let val = elem_value_str(el, lib);
+        let fp = el.footprint.clone().unwrap_or_default();
+        let lcsc = el.lcsc.clone().unwrap_or_default();
         let sym = lib.symbol_for(el);
-        let entry = groups.entry((el.component.clone(), val)).or_insert_with(|| (Vec::new(), sym.pins.len()));
+        let entry = groups
+            .entry((el.component.clone(), val, fp, lcsc))
+            .or_insert_with(|| (Vec::new(), sym.pins.len()));
         entry.0.push(el.id.clone());
     }
-    let mut out = String::from("Designators,Component,Value,Pins,Quantity\n");
-    for ((comp, val), (mut refs, pins)) in groups {
+    let mut out = String::from("Designators,Component,Value,Footprint,LCSC,Pins,Quantity\n");
+    for ((comp, val, fp, lcsc), (mut refs, pins)) in groups {
         refs.sort();
         let qty = refs.len();
         let refs_s = refs.join(" ");
         let val_esc = val.replace('"', "\"\"");
-        out.push_str(&format!("\"{refs_s}\",\"{comp}\",\"{val_esc}\",{pins},{qty}\n"));
+        let fp_esc = fp.replace('"', "\"\"");
+        let lcsc_esc = lcsc.replace('"', "\"\"");
+        out.push_str(&format!("\"{refs_s}\",\"{comp}\",\"{val_esc}\",\"{fp_esc}\",\"{lcsc_esc}\",{pins},{qty}\n"));
     }
     out
 }
@@ -563,7 +569,7 @@ mod tests {
         assert!(spice.ends_with(".end\n"));
 
         let bom = export_bom_csv(&scene, &lib);
-        assert!(bom.contains("Designators,Component,Value,Pins,Quantity"));
+        assert!(bom.contains("Designators,Component,Value,Footprint,LCSC,Pins,Quantity"));
         assert!(bom.contains("resistor"));
         assert!(bom.contains("led"));
     }

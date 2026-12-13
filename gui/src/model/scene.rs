@@ -55,6 +55,44 @@ pub struct Scene {
     pub sim_duration_ms: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sim_step_us: Option<u64>,
+    /// 不连接标记（No-Connect `×`，键为 `"U1.PA0"`）：ERC 自动放行有意悬空的引脚。
+    #[serde(default, skip_serializing_if = "std::collections::BTreeSet::is_empty")]
+    pub no_connects: std::collections::BTreeSet<String>,
+    /// 标准工程图框与标题栏（可选；开启后画布与 PDF/SVG 导出均带工程边框与右下角标题栏）。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title_block: Option<TitleBlock>,
+}
+
+/// 标准工程图纸标题栏（A4 / A3 图框元数据）。
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct TitleBlock {
+    #[serde(default = "default_tb_title")]
+    pub title: String,
+    #[serde(default = "default_tb_rev")]
+    pub rev: String,
+    #[serde(default = "default_tb_date")]
+    pub date: String,
+    #[serde(default)]
+    pub author: String,
+    #[serde(default = "default_tb_paper")]
+    pub paper: String,
+}
+
+fn default_tb_title() -> String { "Zhul Schematic".into() }
+fn default_tb_rev() -> String { "v1.0".into() }
+fn default_tb_date() -> String { "2026".into() }
+fn default_tb_paper() -> String { "A4".into() }
+
+impl Default for TitleBlock {
+    fn default() -> Self {
+        Self {
+            title: default_tb_title(),
+            rev: default_tb_rev(),
+            date: default_tb_date(),
+            author: String::new(),
+            paper: default_tb_paper(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -96,6 +134,12 @@ pub struct Element {
     /// MCU 绑定的固件可执行文件路径（`.hex` / `.bin` / `.elf`）。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub firmware: Option<String>,
+    /// PCB 封装名（如 `R_0603`、`LQFP-48`、`SOT-23`），用于 BOM 与 KiCad/立创导出。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub footprint: Option<String>,
+    /// 厂商/立创商城料号（如 `C25804`），用于 BOM 贴片采购衔接。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lcsc: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]

@@ -76,6 +76,29 @@ const DICT: &[Row8] = &[
     ("已恢复平滑过渡动画", "已恢復平滑過渡動畫", "Smooth animations enabled", "スムーズアニメーションを復元しました", "부드러운 애니메이션 복원됨", "Sanfte Animationen aktiviert", "Animations fluides activées", "Animaciones suaves activadas"),
     ("已开启增强焦点高亮", "已開啟增強焦點高亮", "Enhanced focus ring enabled", "フォーカス強調をオンにしました", "포커스 강조 활성화됨", "Fokusrahmen aktiviert", "Contour de focus activé", "Resaltado de enfoque activado"),
     ("已关闭增强焦点高亮", "已關閉增強焦點高亮", "Enhanced focus ring disabled", "フォーカス強調をオフにしました", "포커스 강조 비활성화됨", "Fokusrahmen deaktiviert", "Contour de focus désactivé", "Resaltado de enfoque desactivado"),
+    ("自动重编号", "自動重編號", "Annotate Schematic", "自動アノテーション", "자동 번호 지정", "Bauteile annotieren", "Annoter le schéma", "Anotar esquema"),
+    ("不连接标记 ×", "不連接標記 ×", "No-Connect ×", "未接続マーク ×", "미연결 표시 ×", "Nicht-Verbunden ×", "Non-connecté ×", "Sin conexión ×"),
+    ("工程图框", "工程圖框", "Title Block", "図面枠・表題欄", "도면 테두리", "Zeichnungsrahmen", "Cartouche", "Cajetín"),
+    ("工程图框 ✓", "工程圖框 ✓", "Title Block ✓", "図面枠・表題欄 ✓", "도면 테두리 ✓", "Zeichnungsrahmen ✓", "Cartouche ✓", "Cajetín ✓"),
+    ("整网高亮查线", "整網高亮查線", "Highlight Net Focus", "ネット強調表示", "네트 강조 추적", "Netz hervorheben", "Surligner réseau", "Resaltar red"),
+    ("整网高亮查线 ✓", "整網高亮查線 ✓", "Highlight Net Focus ✓", "ネット強調表示 ✓", "네트 강조 추적 ✓", "Netz hervorheben ✓", "Surligner réseau ✓", "Resaltar red ✓"),
+    ("录制剧本", "錄製劇本", "Record Scenario", "シナリオ記録", "시나리오 녹화", "Szenario aufzeichnen", "Enregistrer scénario", "Grabar escenario"),
+    ("停止录制", "停止錄製", "Stop Rec", "記録停止", "녹화 중지", "Aufnahme stoppen", "Arrêter enreg.", "Detener grab."),
+    ("回放剧本", "回放劇本", "Replay", "再生", "재생", "Abspielen", "Rejouer", "Reproducir"),
+    ("重跑新固件", "重跑新韌體", "Rerun Updated FW", "新FW再実行", "새 펌웨어 재실행", "Neue FW starten", "Relancer FW", "Reejecutar FW"),
+    ("请将光标移到引脚上再按 Q 放置不连接标记", "請將游標移至腳位再按 Q 放置不連接標記", "Hover a pin and press Q to toggle No-Connect", "ピン上で Q を押して未接続マークを切替", "핀 위에서 Q를 눌러 미연결 표시 전환", "Über Pin fahren und Q für NC drücken", "Survolez une broche et appuyez sur Q", "Pase sobre un pin y pulse Q"),
+    ("已标记不连接 ×", "已標記不連接 ×", "Marked No-Connect ×", "未接続マーク設定", "미연결 × 표시됨", "Nicht-Verbunden × gesetzt", "Marqué Non-connecté ×", "Marcado Sin conexión ×"),
+    ("已移除不连接 ×", "已移除不連接 ×", "Removed No-Connect ×", "未接続マーク解除", "미연결 × 제거됨", "Nicht-Verbunden × entfernt", "Retiré Non-connecté ×", "Eliminado Sin conexión ×"),
+    ("已开启整网高亮查线", "已開啟整網高亮查線", "Net highlight focus enabled", "ネット強調表示をオン", "네트 강조 추적 켜짐", "Netz-Hervorhebung aktiv", "Surlignage réseau activé", "Resaltado de red activado"),
+    ("已关闭整网高亮查线", "已關閉整網高亮查線", "Net highlight focus disabled", "ネット強調表示をオフ", "네트 강조 추적 꺼짐", "Netz-Hervorhebung aus", "Surlignage réseau désactivé", "Resaltado de red desactivado"),
+    ("已显示标准工程图框与标题栏", "已顯示標準工程圖框與標題欄", "Engineering title block shown", "図面枠と表題欄を表示", "도면 테두리 표시됨", "Zeichnungsrahmen eingeblendet", "Cartouche affiché", "Cajetín mostrado"),
+    ("已隐藏工程图框", "已隱藏工程圖框", "Engineering title block hidden", "図面枠を非表示", "도면 테두리 숨김", "Zeichnungsrahmen ausgeblendet", "Cartouche masqué", "Cajetín ocultado"),
+    ("已完成原理图自动重编号", "已完成原理圖自動重編號", "Schematic annotated", "自動アノテーション完了", "회로도 자동 번호 지정 완료", "Schaltplan annotiert", "Schéma annoté", "Esquema anotado"),
+    ("检测到外部固件更新：", "偵測到外部韌體更新：", "External firmware updated:", "外部FW更新を検出:", "외부 펌웨어 업데이트 감지:", "Externe Firmware aktualisiert:", "Firmware mis à jour :", "Firmware actualizado:"),
+    ("开始录制仿真交互剧本", "開始錄製模擬互動劇本", "Recording simulation scenario", "シミュレーションシナリオ記録開始", "시뮬레이션 시나리오 녹화 시작", "Szenario-Aufnahme gestartet", "Enregistrement du scénario", "Grabando escenario"),
+    ("已停止录制剧本", "已停止錄製劇本", "Stopped scenario recording", "シナリオ記録を停止", "시나리오 녹화 중지됨", "Szenario-Aufnahme gestoppt", "Enregistrement arrêté", "Grabación detenida"),
+    ("暂无可回放的仿真剧本", "暫無可回放的模擬劇本", "No recorded scenario to replay", "再生可能なシナリオがありません", "재생할 시나리오가 없습니다", "Kein Szenario zum Abspielen", "Aucun scénario à rejouer", "Sin escenario para reproducir"),
+    ("正在回放仿真剧本", "正在回放模擬劇本", "Replaying simulation scenario", "シナリオを再生中", "시나리오 재생 중", "Szenario wird abgespielt", "Lecture du scénario", "Reproduciendo escenario"),
     ("收起", "收合", "Collapse", "折りたたむ", "접기", "Einklappen", "Réduire", "Contraer"),
     ("全部", "全部", "All", "すべて", "전체", "Alle", "Tous", "Todos"),
     ("仅错误", "僅錯誤", "Errors only", "エラーのみ", "오류만", "Nur Fehler", "Erreurs seules", "Solo errores"),
@@ -744,6 +767,62 @@ fn localize_erc(lang: Lang, text: &str) -> Option<String> {
                 Lang::De => format!("Netz {net} verweist auf fehlendes Bauteil {id}"),
                 Lang::Fr => format!("Le réseau {net} référence un composant absent {id}"),
                 Lang::Es => format!("La red {net} referencia al componente inexistente {id}"),
+            });
+        }
+    }
+    // 7) Smart Circuit Lint: "I²C 网络 {name} 缺少上拉电阻"
+    if let Some(net) = text.strip_prefix("I²C 网络 ").and_then(|s| s.strip_suffix(" 缺少上拉电阻")) {
+        return Some(match lang {
+            Lang::Zh => text.to_string(),
+            Lang::ZhTw => format!("I²C 網路 {net} 缺少上拉電阻"),
+            Lang::En => format!("I²C net {net} is missing a pull-up resistor"),
+            Lang::Ja => format!("I²C ネット {net} にプルアップ抵抗がありません"),
+            Lang::Ko => format!("I²C 네트 {net}에 풀업 저항이 없습니다"),
+            Lang::De => format!("I²C-Netz {net} fehlt ein Pull-Up-Widerstand"),
+            Lang::Fr => format!("Le réseau I²C {net} manque de résistance pull-up"),
+            Lang::Es => format!("A la red I²C {net} le falta resistencia pull-up"),
+        });
+    }
+    // 8) Smart Circuit Lint: "感性负载 {el} 缺少续流保护二极管"
+    if let Some(el) = text.strip_prefix("感性负载 ").and_then(|s| s.strip_suffix(" 缺少续流保护二极管")) {
+        return Some(match lang {
+            Lang::Zh => text.to_string(),
+            Lang::ZhTw => format!("感性負載 {el} 缺少續流保護二極體"),
+            Lang::En => format!("Inductive load {el} is missing a flyback diode"),
+            Lang::Ja => format!("誘導負荷 {el} にフライバックダイオードがありません"),
+            Lang::Ko => format!("유도 부하 {el}에 플라이백 다이오드가 없습니다"),
+            Lang::De => format!("Induktive Last {el} hat keine Freilaufdiode"),
+            Lang::Fr => format!("La charge inductive {el} manque d'une diode de roue libre"),
+            Lang::Es => format!("A la carga inductiva {el} le falta diodo volante"),
+        });
+    }
+    // 9) Smart Circuit Lint: "过压风险：{el}.{pin} (3.3V) 误接到高压网 {net}"
+    if let Some(rest) = text.strip_prefix("过压风险：") {
+        if let Some((ep, net)) = rest.split_once(" (3.3V) 误接到高压网 ") {
+            return Some(match lang {
+                Lang::Zh => text.to_string(),
+                Lang::ZhTw => format!("過壓風險：{ep} (3.3V) 誤接到高壓網 {net}"),
+                Lang::En => format!("Overvoltage risk: {ep} (3.3V) connected to high-voltage net {net}"),
+                Lang::Ja => format!("過電圧警告: {ep} (3.3V) が高圧ネット {net} に接続されています"),
+                Lang::Ko => format!("과전압 위험: {ep} (3.3V)가 고전압 네트 {net}에 연결됨"),
+                Lang::De => format!("Überspannungsrisiko: {ep} (3,3V) an Hochspannungsnetz {net}"),
+                Lang::Fr => format!("Risque de surtension : {ep} (3,3V) relié à {net}"),
+                Lang::Es => format!("Riesgo de sobretensión: {ep} (3.3V) conectado a {net}"),
+            });
+        }
+    }
+    // 10) Smart Circuit Lint: "电源冲突：网 {name} 存在多个电源输出短接：{list}"
+    if let Some(rest) = text.strip_prefix("电源冲突：网 ") {
+        if let Some((net, list)) = rest.split_once(" 存在多个电源输出短接：") {
+            return Some(match lang {
+                Lang::Zh => text.to_string(),
+                Lang::ZhTw => format!("電源衝突：網路 {net} 存在多個電源輸出短接：{list}"),
+                Lang::En => format!("Power short: net {net} has multiple power outputs shorted: {list}"),
+                Lang::Ja => format!("電源短絡: ネット {net} に複数の電源出力が接続: {list}"),
+                Lang::Ko => format!("전원 단락: 네트 {net}에 여러 전원 출력이 충돌: {list}"),
+                Lang::De => format!("Stromkonflikt: Netz {net} hat mehrere kurzgeschlossene Ausgänge: {list}"),
+                Lang::Fr => format!("Court-circuit d'alimentation sur {net} : {list}"),
+                Lang::Es => format!("Cortocircuito de alimentación en {net}: {list}"),
             });
         }
     }
@@ -1790,6 +1869,62 @@ fn localize_dynamic(lang: Lang, text: &str) -> Option<String> {
             Lang::Fr => format!("Requête en cours {rest}"),
             Lang::Es => format!("Solicitando {rest}"),
         });
+    }
+    // 7) Smart Circuit Lint: "I²C 网络 {name} 缺少上拉电阻"
+    if let Some(net) = text.strip_prefix("I²C 网络 ").and_then(|s| s.strip_suffix(" 缺少上拉电阻")) {
+        return Some(match lang {
+            Lang::Zh => text.to_string(),
+            Lang::ZhTw => format!("I²C 網路 {net} 缺少上拉電阻"),
+            Lang::En => format!("I²C net {net} is missing a pull-up resistor"),
+            Lang::Ja => format!("I²C ネット {net} にプルアップ抵抗がありません"),
+            Lang::Ko => format!("I²C 네트 {net}에 풀업 저항이 없습니다"),
+            Lang::De => format!("I²C-Netz {net} fehlt ein Pull-Up-Widerstand"),
+            Lang::Fr => format!("Le réseau I²C {net} manque de résistance pull-up"),
+            Lang::Es => format!("A la red I²C {net} le falta resistencia pull-up"),
+        });
+    }
+    // 8) Smart Circuit Lint: "感性负载 {el} 缺少续流保护二极管"
+    if let Some(el) = text.strip_prefix("感性负载 ").and_then(|s| s.strip_suffix(" 缺少续流保护二极管")) {
+        return Some(match lang {
+            Lang::Zh => text.to_string(),
+            Lang::ZhTw => format!("感性負載 {el} 缺少續流保護二極體"),
+            Lang::En => format!("Inductive load {el} is missing a flyback diode"),
+            Lang::Ja => format!("誘導負荷 {el} にフライバックダイオードがありません"),
+            Lang::Ko => format!("유도 부하 {el}에 플라이백 다이오드가 없습니다"),
+            Lang::De => format!("Induktive Last {el} hat keine Freilaufdiode"),
+            Lang::Fr => format!("La charge inductive {el} manque d'une diode de roue libre"),
+            Lang::Es => format!("A la carga inductiva {el} le falta diodo volante"),
+        });
+    }
+    // 9) Smart Circuit Lint: "过压风险：{el}.{pin} (3.3V) 误接到高压网 {net}"
+    if let Some(rest) = text.strip_prefix("过压风险：") {
+        if let Some((ep, net)) = rest.split_once(" (3.3V) 误接到高压网 ") {
+            return Some(match lang {
+                Lang::Zh => text.to_string(),
+                Lang::ZhTw => format!("過壓風險：{ep} (3.3V) 誤接到高壓網 {net}"),
+                Lang::En => format!("Overvoltage risk: {ep} (3.3V) connected to high-voltage net {net}"),
+                Lang::Ja => format!("過電圧警告: {ep} (3.3V) が高圧ネット {net} に接続されています"),
+                Lang::Ko => format!("과전압 위험: {ep} (3.3V)가 고전압 네트 {net}에 연결됨"),
+                Lang::De => format!("Überspannungsrisiko: {ep} (3,3V) an Hochspannungsnetz {net}"),
+                Lang::Fr => format!("Risque de surtension : {ep} (3,3V) relié à {net}"),
+                Lang::Es => format!("Riesgo de sobretensión: {ep} (3.3V) conectado a {net}"),
+            });
+        }
+    }
+    // 10) Smart Circuit Lint: "电源冲突：网 {name} 存在多个电源输出短接：{list}"
+    if let Some(rest) = text.strip_prefix("电源冲突：网 ") {
+        if let Some((net, list)) = rest.split_once(" 存在多个电源输出短接：") {
+            return Some(match lang {
+                Lang::Zh => text.to_string(),
+                Lang::ZhTw => format!("電源衝突：網路 {net} 存在多個電源輸出短接：{list}"),
+                Lang::En => format!("Power short: net {net} has multiple power outputs shorted: {list}"),
+                Lang::Ja => format!("電源短絡: ネット {net} に複数の電源出力が接続: {list}"),
+                Lang::Ko => format!("전원 단락: 네트 {net}에 여러 전원 출력이 충돌: {list}"),
+                Lang::De => format!("Stromkonflikt: Netz {net} hat mehrere kurzgeschlossene Ausgänge: {list}"),
+                Lang::Fr => format!("Court-circuit d'alimentation sur {net} : {list}"),
+                Lang::Es => format!("Cortocircuito de alimentación en {net}: {list}"),
+            });
+        }
     }
     None
 }

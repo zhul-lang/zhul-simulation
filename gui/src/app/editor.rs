@@ -190,6 +190,14 @@ pub struct Editor {
     pub(crate) cam_anim_gen: u64,
     /// 切到仿真视图前记录原理图视图下器件库的显隐状态，切回时自动恢复
     pub(crate) sch_show_library: bool,
+    /// 整网高亮聚焦查线模式（快捷键 `）
+    pub(crate) net_focus_mode: bool,
+    /// 固件文件热监听：路径 → 上次修改时间
+    pub(crate) fw_mtimes: std::collections::BTreeMap<String, std::time::SystemTime>,
+    /// 外部编译器刚更新的固件提示：(MCU 下标, 文件名)
+    pub(crate) fw_updated: Option<(usize, String)>,
+    /// 硬件仿真交互剧本录制/回放状态
+    pub(crate) scenario: crate::app::scenario::ScenarioState,
     /// 浮动轻提示 Toast：(文案, 强调色, 代数)
     pub(crate) toast: Option<(String, u32, u64)>,
     pub(crate) toast_gen: u64,
@@ -235,6 +243,8 @@ impl Editor {
             subsheets: Default::default(),
                 sim_duration_ms: None,
                 sim_step_us: None,
+            no_connects: std::collections::BTreeSet::new(),
+            title_block: None,
                 label_nets: Default::default(),
                 net_port_pos: Default::default(),
                 net_label_pos: Default::default(),
@@ -394,6 +404,10 @@ impl Editor {
             uart_cmd_editing: None,
             cam_anim_gen: 0,
             sch_show_library: true,
+            net_focus_mode: false,
+            fw_mtimes: std::collections::BTreeMap::new(),
+            fw_updated: None,
+            scenario: crate::app::scenario::ScenarioState::default(),
             toast: None,
             toast_gen: 0,
             hover_net: None,
@@ -501,6 +515,7 @@ impl Editor {
             cx.notify();
         })
         .detach();
+        ed.start_firmware_watcher(cx);
         ed
     }
 
