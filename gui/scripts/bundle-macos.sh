@@ -4,10 +4,12 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 export CARGO_HOME="${CARGO_HOME:-$HOME/.cargo}"
 
-VERSION="${ZS_GUI_VERSION:-0.6.0}"
+VERSION="${ZS_GUI_VERSION:-0.1.0}"
 ARCH="${ZS_MACOS_ARCH:-$(uname -m)}"
 cargo build --release --offline
+cargo build --manifest-path ../Cargo.toml -p zs-cli --release --offline
 BIN=target/release/zs-gui
+ZS_CLI=../target/release/zs
 APP="target/dist/Zhul Schematic.app"
 DMG="target/dist/zhul-schematic-${VERSION}-macos-${ARCH}.dmg"
 rm -rf "$APP"
@@ -15,6 +17,10 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$APP/Contents/Framewor
 
 cp "$BIN" "$APP/Contents/MacOS/zs-gui"
 chmod +x "$APP/Contents/MacOS/zs-gui"
+if [ -f "$ZS_CLI" ]; then
+  cp "$ZS_CLI" "$APP/Contents/MacOS/zs"
+  chmod +x "$APP/Contents/MacOS/zs"
+fi
 # 组件包 + 场景随包分发（.app 运行时不依赖源码目录）
 mkdir -p "$APP/Contents/Resources/components" "$APP/Contents/Resources/scenes"
 cp -R ../components/. "$APP/Contents/Resources/components/"
