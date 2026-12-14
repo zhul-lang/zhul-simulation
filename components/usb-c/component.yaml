@@ -17,3 +17,19 @@ pins:
 symbols:
   - file: "symbols/usb-c.yaml"
     name: "connector.usb_c"
+
+pcb:
+  footprint: "Conn_6P"
+  body_mm: [9.62, 6.00]
+  pads:
+    - { pin: "vbus", x: -3.17, y: 0.00, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "dp", x: -1.90, y: 0.00, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "dm", x: -0.63, y: 0.00, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "cc1", x: 0.64, y: 0.00, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "cc2", x: 1.91, y: 0.00, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "gnd", x: 3.17, y: 0.00, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+model_3d:
+  file: "3d/model.obj"
+  shape: "connector"
+  size_mm: [9.62, 6.00, 4.50]
+  color: "#334155"

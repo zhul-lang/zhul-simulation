@@ -23,3 +23,20 @@ pins:
 symbols:
   - file: "symbols/at24c256.yaml"
     name: "interface.at24c256"
+
+pcb:
+  footprint: "SOIC-7"
+  body_mm: [6.68, 5.40]
+  pads:
+    - { pin: "vcc", x: -1.91, y: -3.20, w: 0.70, h: 1.30, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "gnd", x: -0.64, y: -3.20, w: 0.70, h: 1.30, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "scl", x: 0.64, y: -3.20, w: 0.70, h: 1.30, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "sda", x: 1.91, y: -3.20, w: 0.70, h: 1.30, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "a0", x: -1.27, y: 3.20, w: 0.70, h: 1.30, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "a1", x: 0.00, y: 3.20, w: 0.70, h: 1.30, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "wp", x: 1.27, y: 3.20, w: 0.70, h: 1.30, shape: "rect", layer: "top", drill: 0.00 }
+model_3d:
+  file: "3d/model.obj"
+  shape: "ic_soic"
+  size_mm: [6.68, 5.40, 1.60]
+  color: "#0f172a"

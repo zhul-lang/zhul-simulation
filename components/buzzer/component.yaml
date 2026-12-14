@@ -14,3 +14,15 @@ pins:
 symbols:
   - file: "symbols/buzzer.yaml"
     name: "audio.buzzer"
+
+pcb:
+  footprint: "Mech_BUZZER"
+  body_mm: [6.00, 6.00]
+  pads:
+    - { pin: "p", x: -2.00, y: 0.00, w: 1.80, h: 1.80, shape: "circle", layer: "through", drill: 1.00 }
+    - { pin: "n", x: 2.00, y: 0.00, w: 1.80, h: 1.80, shape: "circle", layer: "through", drill: 1.00 }
+model_3d:
+  file: "3d/model.obj"
+  shape: "switch"
+  size_mm: [6.00, 6.00, 4.50]
+  color: "#475569"

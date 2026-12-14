@@ -67,3 +67,46 @@ runtime_api:
 provenance:
   source: "内置基础元件"
   notes: "储能元件 = 状态变量，必须按虚拟时间积分；积分法在模型里声明，实际选择记入 trace"
+
+pcb:
+  footprint: "C_0603"
+  body_mm: [1.60, 0.80]
+  pads:
+    - { pin: "pos", x: -0.90, y: 0.00, w: 0.90, h: 1.00, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "neg", x: 0.90, y: 0.00, w: 0.90, h: 1.00, shape: "rect", layer: "top", drill: 0.00 }
+  variants:
+    - footprint: "C_0402"
+      body_mm: [1.00, 0.50]
+      size_3d_mm: [1.00, 0.50, 0.50]
+      pads:
+        - { pin: "a", x: -0.50, y: 0.00, w: 0.50, h: 0.60, shape: "rect", layer: "top", drill: 0.00 }
+        - { pin: "b", x: 0.50, y: 0.00, w: 0.50, h: 0.60, shape: "rect", layer: "top", drill: 0.00 }
+    - footprint: "C_0603"
+      body_mm: [1.60, 0.80]
+      size_3d_mm: [1.60, 0.80, 0.80]
+      pads:
+        - { pin: "a", x: -0.80, y: 0.00, w: 0.80, h: 0.90, shape: "rect", layer: "top", drill: 0.00 }
+        - { pin: "b", x: 0.80, y: 0.00, w: 0.80, h: 0.90, shape: "rect", layer: "top", drill: 0.00 }
+    - footprint: "C_0805"
+      body_mm: [2.00, 1.25]
+      size_3d_mm: [2.00, 1.25, 1.10]
+      pads:
+        - { pin: "a", x: -1.00, y: 0.00, w: 1.00, h: 1.30, shape: "rect", layer: "top", drill: 0.00 }
+        - { pin: "b", x: 1.00, y: 0.00, w: 1.00, h: 1.30, shape: "rect", layer: "top", drill: 0.00 }
+    - footprint: "C_1206"
+      body_mm: [3.20, 1.60]
+      size_3d_mm: [3.20, 1.60, 1.40]
+      pads:
+        - { pin: "a", x: -1.55, y: 0.00, w: 1.10, h: 1.60, shape: "rect", layer: "top", drill: 0.00 }
+        - { pin: "b", x: 1.55, y: 0.00, w: 1.10, h: 1.60, shape: "rect", layer: "top", drill: 0.00 }
+    - footprint: "CP_Radial_D5mm"
+      body_mm: [5.00, 5.00]
+      size_3d_mm: [5.00, 5.00, 7.00]
+      pads:
+        - { pin: "a", x: -1.27, y: 0.00, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.80 }
+        - { pin: "b", x: 1.27, y: 0.00, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.80 }
+model_3d:
+  file: "3d/model.obj"
+  shape: "smd_chip"
+  size_mm: [1.60, 0.80, 0.55]
+  color: "#92400e"

@@ -19,3 +19,15 @@ pins:
 symbols:
   - file: "symbols/crystal.yaml"
     name: "passive.crystal"
+
+pcb:
+  footprint: "SMD_0805"
+  body_mm: [2.00, 1.25]
+  pads:
+    - { pin: "x1", x: -0.90, y: 0.00, w: 0.90, h: 1.00, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "x2", x: 0.90, y: 0.00, w: 0.90, h: 1.00, shape: "rect", layer: "top", drill: 0.00 }
+model_3d:
+  file: "3d/model.obj"
+  shape: "smd_chip"
+  size_mm: [2.00, 1.25, 0.80]
+  color: "#334155"

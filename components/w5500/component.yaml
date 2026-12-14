@@ -23,3 +23,25 @@ pins:
 symbols:
   - file: "symbols/w5500.yaml"
     name: "comms.w5500"
+
+pcb:
+  footprint: "Module_W5500"
+  body_mm: [19.24, 20.00]
+  pads:
+    - { pin: "vcc", x: -6.35, y: -8.50, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "gnd", x: -3.81, y: -8.50, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "sck", x: -1.27, y: -8.50, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "mosi", x: 1.27, y: -8.50, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "miso", x: 3.81, y: -8.50, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "cs", x: 6.35, y: -8.50, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "rst", x: -6.35, y: 8.50, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "int", x: -3.81, y: 8.50, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "txp", x: -1.27, y: 8.50, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "txn", x: 1.27, y: 8.50, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "rxp", x: 3.81, y: 8.50, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "rxn", x: 6.35, y: 8.50, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+model_3d:
+  file: "3d/model.obj"
+  shape: "ic_module"
+  size_mm: [19.24, 20.00, 5.50]
+  color: "#1e293b"

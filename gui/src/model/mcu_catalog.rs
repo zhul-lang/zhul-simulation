@@ -309,6 +309,8 @@ pub fn builtin_mcu_packages() -> Vec<Package> {
                 defaults: BTreeMap::new(),
                 params: BTreeMap::new(),
                 behavior: None,
+                pcb: None,
+                model_3d: None,
             }
         })
         .collect()

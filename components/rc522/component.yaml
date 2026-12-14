@@ -20,3 +20,21 @@ pins:
 symbols:
   - file: "symbols/rc522.yaml"
     name: "rf.rc522"
+
+pcb:
+  footprint: "Module_RC522"
+  body_mm: [16.00, 20.00]
+  pads:
+    - { pin: "sck", x: -3.81, y: -8.50, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "mosi", x: -1.27, y: -8.50, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "miso", x: 1.27, y: -8.50, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "cs", x: 3.81, y: -8.50, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "rst", x: -3.81, y: 8.50, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "irq", x: -1.27, y: 8.50, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "vdd3v3", x: 1.27, y: 8.50, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "gnd", x: 3.81, y: 8.50, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+model_3d:
+  file: "3d/model.obj"
+  shape: "ic_module"
+  size_mm: [16.00, 20.00, 5.50]
+  color: "#1e293b"

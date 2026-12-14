@@ -707,6 +707,10 @@ impl Editor {
             self.set_view_mode(crate::app::editor::WorkspaceMode::Schematic, cx);
         } else if cmd && k == "2" {
             self.set_view_mode(crate::app::editor::WorkspaceMode::Simulation, cx);
+        } else if cmd && k == "3" {
+            self.set_view_mode(crate::app::editor::WorkspaceMode::Pcb, cx);
+        } else if cmd && k == "4" {
+            self.set_view_mode(crate::app::editor::WorkspaceMode::View3D, cx);
         } else if cmd && k == "0" {
             self.fit_view(cx);
         } else if cmd && (k == "=" || k == "+") {

@@ -15,3 +15,17 @@ pins:
 symbols:
   - file: "symbols/rgb-led.yaml"
     name: "indicator.rgb_led"
+
+pcb:
+  footprint: "LED_5050"
+  body_mm: [5.00, 5.00]
+  pads:
+    - { pin: "r", x: -2.40, y: -1.60, w: 1.20, h: 1.00, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "g", x: -2.40, y: 0.00, w: 1.20, h: 1.00, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "b", x: 2.40, y: -1.60, w: 1.20, h: 1.00, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "com", x: 2.40, y: 0.00, w: 1.20, h: 1.00, shape: "rect", layer: "top", drill: 0.00 }
+model_3d:
+  file: "3d/model.obj"
+  shape: "led"
+  size_mm: [5.00, 5.00, 1.60]
+  color: "#f59e0b"

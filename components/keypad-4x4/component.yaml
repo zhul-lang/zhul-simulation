@@ -20,3 +20,21 @@ pins:
 symbols:
   - file: "symbols/keypad-4x4.yaml"
     name: "input.keypad_4x4"
+
+pcb:
+  footprint: "Module_KEYPAD-4X4"
+  body_mm: [16.00, 20.00]
+  pads:
+    - { pin: "r1", x: -3.81, y: -8.50, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "r2", x: -1.27, y: -8.50, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "r3", x: 1.27, y: -8.50, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "r4", x: 3.81, y: -8.50, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "c1", x: -3.81, y: 8.50, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "c2", x: -1.27, y: 8.50, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "c3", x: 1.27, y: 8.50, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "c4", x: 3.81, y: 8.50, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+model_3d:
+  file: "3d/model.obj"
+  shape: "ic_module"
+  size_mm: [16.00, 20.00, 5.50]
+  color: "#1e293b"

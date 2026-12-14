@@ -24,3 +24,26 @@ pins:
 symbols:
   - file: "symbols/l298n.yaml"
     name: "interface.l298n"
+
+pcb:
+  footprint: "SOIC-13"
+  body_mm: [10.49, 5.40]
+  pads:
+    - { pin: "in1", x: -3.81, y: -3.20, w: 0.70, h: 1.30, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "in2", x: -2.54, y: -3.20, w: 0.70, h: 1.30, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "in3", x: -1.27, y: -3.20, w: 0.70, h: 1.30, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "in4", x: 0.00, y: -3.20, w: 0.70, h: 1.30, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "ena", x: 1.27, y: -3.20, w: 0.70, h: 1.30, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "enb", x: 2.54, y: -3.20, w: 0.70, h: 1.30, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "vs", x: 3.81, y: -3.20, w: 0.70, h: 1.30, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "v5", x: -3.17, y: 3.20, w: 0.70, h: 1.30, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "gnd", x: -1.90, y: 3.20, w: 0.70, h: 1.30, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "out1", x: -0.63, y: 3.20, w: 0.70, h: 1.30, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "out2", x: 0.64, y: 3.20, w: 0.70, h: 1.30, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "out3", x: 1.91, y: 3.20, w: 0.70, h: 1.30, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "out4", x: 3.17, y: 3.20, w: 0.70, h: 1.30, shape: "rect", layer: "top", drill: 0.00 }
+model_3d:
+  file: "3d/model.obj"
+  shape: "ic_soic"
+  size_mm: [10.49, 5.40, 1.60]
+  color: "#0f172a"

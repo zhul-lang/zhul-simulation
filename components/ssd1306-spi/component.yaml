@@ -74,3 +74,20 @@ runtime_api:
   logic_protocol: "1.0"
   runtime_event: "1.0"
   device_capability: "1.0"
+
+pcb:
+  footprint: "Module_SSD1306-SPI"
+  body_mm: [28.00, 22.00]
+  pads:
+    - { pin: "gnd", x: -7.62, y: 9.50, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "vcc", x: -5.08, y: 9.50, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "d0", x: -2.54, y: 9.50, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "d1", x: 0.00, y: 9.50, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "res", x: 2.54, y: 9.50, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "dc", x: 5.08, y: 9.50, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "cs", x: 7.62, y: 9.50, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+model_3d:
+  file: "3d/model.obj"
+  shape: "display"
+  size_mm: [28.00, 22.00, 4.20]
+  color: "#0f172a"

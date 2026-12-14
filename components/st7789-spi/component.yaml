@@ -78,3 +78,21 @@ runtime_api:
   logic_protocol: "1.0"
   runtime_event: "1.0"
   device_capability: "1.0"
+
+pcb:
+  footprint: "Module_ST7789-SPI"
+  body_mm: [28.00, 22.00]
+  pads:
+    - { pin: "gnd", x: -8.89, y: 9.50, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "vcc", x: -6.35, y: 9.50, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "scl", x: -3.81, y: 9.50, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "sda", x: -1.27, y: 9.50, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "res", x: 1.27, y: 9.50, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "dc", x: 3.81, y: 9.50, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "cs", x: 6.35, y: 9.50, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "blk", x: 8.89, y: 9.50, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+model_3d:
+  file: "3d/model.obj"
+  shape: "display"
+  size_mm: [28.00, 22.00, 4.20]
+  color: "#0f172a"

@@ -866,6 +866,48 @@ impl Editor {
                     } else {
                         lcsc_init.clone()
                     };
+                    let fp_variants: Vec<String> = self
+                        .lib
+                        .get(&self.scene.elements[idx].component)
+                        .and_then(|p| p.pcb.as_ref())
+                        .filter(|pcb| pcb.variants.len() > 1)
+                        .map(|pcb| pcb.variants.iter().map(|v| v.footprint.clone()).collect())
+                        .unwrap_or_default();
+                    let variant_pills: Vec<gpui_kit::Div> = fp_variants
+                        .into_iter()
+                        .map(|vname| {
+                            let active = fp_init.eq_ignore_ascii_case(&vname);
+                            let vname_c = vname.clone();
+                            div()
+                                .px(px(5.0))
+                                .py(px(1.5))
+                                .rounded(px(t::R_SM))
+                                .bg(rgb(if active { t::ACCENT_SOFT() } else { t::BG0() }))
+                                .border_1()
+                                .border_color(rgb(if active { t::ACCENT() } else { t::LINE() }))
+                                .text_size(px(t::fs(t::FS_XS)))
+                                .text_color(rgb(if active { t::TEXT() } else { t::TEXT2() }))
+                                .cursor_pointer()
+                                .on_mouse_down(
+                                    MouseButton::Left,
+                                    cx.listener(move |this, _ev: &MouseDownEvent, _w, cx| {
+                                        cx.stop_propagation();
+                                        let before = this.scene.clone();
+                                        if let Some(el) = this.scene.elements.get_mut(idx) {
+                                            el.footprint = Some(vname_c.clone());
+                                        }
+                                        this.push_undo(UndoCmd::SceneSnapshot {
+                                            before: Box::new(before),
+                                            after: Box::new(this.scene.clone()),
+                                        });
+                                        this.dirty = true;
+                                        cx.emit(crate::app::events::EditorEvent::SceneEdited);
+                                        cx.notify();
+                                    }),
+                                )
+                                .child(vname)
+                        })
+                        .collect();
                     let fp_init_c = fp_init.clone();
                     let lcsc_init_c = lcsc_init.clone();
                     body = body
@@ -896,6 +938,9 @@ impl Editor {
                                         .child(fp_disp),
                                 ),
                         )
+                        .when(!variant_pills.is_empty(), |d| {
+                            d.child(div().flex().flex_wrap().gap_1().children(variant_pills))
+                        })
                         .child(
                             div()
                                 .flex()

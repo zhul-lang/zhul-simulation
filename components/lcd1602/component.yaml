@@ -20,3 +20,17 @@ pins:
 symbols:
   - file: "symbols/lcd1602.yaml"
     name: "display.lcd1602"
+
+pcb:
+  footprint: "Module_LCD1602"
+  body_mm: [28.00, 22.00]
+  pads:
+    - { pin: "vcc", x: -3.81, y: 9.50, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "gnd", x: -1.27, y: 9.50, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "sda", x: 1.27, y: 9.50, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "scl", x: 3.81, y: 9.50, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+model_3d:
+  file: "3d/model.obj"
+  shape: "display"
+  size_mm: [28.00, 22.00, 4.20]
+  color: "#0f172a"

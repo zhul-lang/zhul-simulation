@@ -27,3 +27,34 @@ pins:
 symbols:
   - file: "symbols/diode.yaml"
     name: "semiconductor.diode"
+
+pcb:
+  footprint: "SMD_0805"
+  body_mm: [2.00, 1.25]
+  pads:
+    - { pin: "a", x: -0.90, y: 0.00, w: 0.90, h: 1.00, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "k", x: 0.90, y: 0.00, w: 0.90, h: 1.00, shape: "rect", layer: "top", drill: 0.00 }
+  variants:
+    - footprint: "SOD-123"
+      body_mm: [2.70, 1.60]
+      size_3d_mm: [2.70, 1.60, 1.10]
+      pads:
+        - { pin: "anode", x: -1.45, y: 0.00, w: 0.90, h: 1.20, shape: "rect", layer: "top", drill: 0.00 }
+        - { pin: "cathode", x: 1.45, y: 0.00, w: 0.90, h: 1.20, shape: "rect", layer: "top", drill: 0.00 }
+    - footprint: "SMA_DO-214AC"
+      body_mm: [4.50, 2.60]
+      size_3d_mm: [4.50, 2.60, 2.10]
+      pads:
+        - { pin: "anode", x: -2.00, y: 0.00, w: 1.50, h: 1.80, shape: "rect", layer: "top", drill: 0.00 }
+        - { pin: "cathode", x: 2.00, y: 0.00, w: 1.50, h: 1.80, shape: "rect", layer: "top", drill: 0.00 }
+    - footprint: "DO-41_THT"
+      body_mm: [5.20, 2.70]
+      size_3d_mm: [5.20, 2.70, 2.70]
+      pads:
+        - { pin: "anode", x: -5.08, y: 0.00, w: 1.80, h: 1.80, shape: "circle", layer: "through", drill: 0.90 }
+        - { pin: "cathode", x: 5.08, y: 0.00, w: 1.80, h: 1.80, shape: "circle", layer: "through", drill: 0.90 }
+model_3d:
+  file: "3d/model.obj"
+  shape: "smd_chip"
+  size_mm: [2.00, 1.25, 0.80]
+  color: "#334155"

@@ -17,3 +17,19 @@ pins:
 symbols:
   - file: "symbols/sd-card.yaml"
     name: "connector.sd_card"
+
+pcb:
+  footprint: "Conn_6P"
+  body_mm: [17.24, 6.00]
+  pads:
+    - { pin: "cs", x: -6.35, y: 0.00, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "mosi", x: -3.81, y: 0.00, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "sck", x: -1.27, y: 0.00, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "miso", x: 1.27, y: 0.00, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "vcc", x: 3.81, y: 0.00, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "gnd", x: 6.35, y: 0.00, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+model_3d:
+  file: "3d/model.obj"
+  shape: "connector"
+  size_mm: [17.24, 6.00, 4.50]
+  color: "#334155"

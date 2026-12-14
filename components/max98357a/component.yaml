@@ -21,3 +21,22 @@ pins:
 symbols:
   - file: "symbols/max98357a.yaml"
     name: "audio.max98357a"
+
+pcb:
+  footprint: "SOIC-9"
+  body_mm: [7.95, 5.40]
+  pads:
+    - { pin: "vin", x: -2.54, y: -3.20, w: 0.70, h: 1.30, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "gnd", x: -1.27, y: -3.20, w: 0.70, h: 1.30, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "sd", x: 0.00, y: -3.20, w: 0.70, h: 1.30, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "gain", x: 1.27, y: -3.20, w: 0.70, h: 1.30, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "bclk", x: 2.54, y: -3.20, w: 0.70, h: 1.30, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "lrc", x: -1.91, y: 3.20, w: 0.70, h: 1.30, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "din", x: -0.64, y: 3.20, w: 0.70, h: 1.30, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "outp", x: 0.64, y: 3.20, w: 0.70, h: 1.30, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "outn", x: 1.91, y: 3.20, w: 0.70, h: 1.30, shape: "rect", layer: "top", drill: 0.00 }
+model_3d:
+  file: "3d/model.obj"
+  shape: "ic_soic"
+  size_mm: [7.95, 5.40, 1.60]
+  color: "#0f172a"

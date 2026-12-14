@@ -9,6 +9,7 @@ pub mod inspector;
 pub mod library;
 pub mod menu_bar;
 pub mod overlays;
+pub mod pcb_canvas;
 pub mod settings_panel;
 pub mod status_bar;
 pub mod timeline;

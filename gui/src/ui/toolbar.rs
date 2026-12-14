@@ -10,23 +10,20 @@ impl Editor {
             .id("main-toolbar")
             .role(Role::Toolbar)
             .aria_label(self.t("主工具栏"))
-            .min_h(px(t::TOOLBAR_H))
+            .h(px(t::TOOLBAR_H))
             .w_full()
-            .px_3()
-            .py(px(5.0))
+            .px_2()
+            .overflow_x_scroll()
             .flex()
-            .flex_wrap()
             .items_center()
             .justify_between()
-            .gap_x_2()
-            .gap_y_1()
+            .gap_1()
             .bg(rgb(t::BG0()))
             .border_b_1()
             .border_color(rgb(t::LINE()))
             .child(
                 div()
                     .flex()
-                    .flex_wrap()
                     .items_center()
                     .gap_1()
                     .child(
@@ -51,8 +48,39 @@ impl Editor {
                                 self.view_mode == crate::app::editor::WorkspaceMode::Simulation,
                                 cx,
                                 |this, cx| this.set_view_mode(crate::app::editor::WorkspaceMode::Simulation, cx),
+                            ))
+                            .child(self.panel_toggle_btn(
+                                "mode-pcb",
+                                self.t("PCB"),
+                                self.view_mode == crate::app::editor::WorkspaceMode::Pcb,
+                                cx,
+                                |this, cx| this.set_view_mode(crate::app::editor::WorkspaceMode::Pcb, cx),
+                            ))
+                            .child(self.panel_toggle_btn(
+                                "mode-3d",
+                                self.t("3D"),
+                                self.view_mode == crate::app::editor::WorkspaceMode::View3D,
+                                cx,
+                                |this, cx| this.set_view_mode(crate::app::editor::WorkspaceMode::View3D, cx),
                             )),
                     )
+                    .when(self.view_mode == crate::app::editor::WorkspaceMode::Pcb, |d| {
+                        d.child(self.action_button(self.t("同步原理图"), None, cx, |this, cx| this.sync_pcb_from_schematic(cx)))
+                            .child(self.action_button(self.t("自动布线"), None, cx, |this, cx| this.run_pcb_autoroute(cx)))
+                            .child(self.action_button(self.t("清除走线"), None, cx, |this, cx| this.clear_pcb_tracks(cx)))
+                            .child(self.action_button(self.t("PCB DRC"), None, cx, |this, cx| this.run_pcb_drc(cx)))
+                            .child(self.action_button(self.t("导出 Gerber/CPL"), None, cx, |this, cx| this.export_pcb_manufacturing(cx)))
+                    })
+                    .when(self.view_mode == crate::app::editor::WorkspaceMode::View3D, |d| {
+                        d.child(self.action_button(self.t("同步原理图"), None, cx, |this, cx| this.sync_pcb_from_schematic(cx)))
+                            .child(self.action_button(self.t("绿油"), None, cx, |this, cx| { this.pcb.solder_mask = 0x14532d; cx.notify(); }))
+                            .child(self.action_button(self.t("黑油"), None, cx, |this, cx| { this.pcb.solder_mask = 0x111827; cx.notify(); }))
+                            .child(self.action_button(self.t("蓝油"), None, cx, |this, cx| { this.pcb.solder_mask = 0x1e3a8a; cx.notify(); }))
+                            .child(self.action_button(self.t("红油"), None, cx, |this, cx| { this.pcb.solder_mask = 0x7f1d1d; cx.notify(); }))
+                            .child(self.action_button(self.t("等轴测"), None, cx, |this, cx| { this.pcb.yaw = -0.58; this.pcb.pitch = 0.72; cx.notify(); }))
+                            .child(self.action_button(self.t("俯视"), None, cx, |this, cx| { this.pcb.yaw = 0.0; this.pcb.pitch = 1.50; cx.notify(); }))
+                            .child(self.action_button(self.t("导出 Gerber/CPL"), None, cx, |this, cx| this.export_pcb_manufacturing(cx)))
+                    })
                     .when(self.view_mode == crate::app::editor::WorkspaceMode::Simulation, |d| {
                         let rec_lbl = if self.scenario.recording {
                             format!("● {}", self.t("停止录制"))

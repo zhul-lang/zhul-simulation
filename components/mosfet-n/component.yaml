@@ -31,3 +31,16 @@ pins:
 symbols:
   - file: "symbols/mosfet-n.yaml"
     name: "semiconductor.mosfet_n"
+
+pcb:
+  footprint: "SOT-23"
+  body_mm: [2.90, 1.60]
+  pads:
+    - { pin: "g", x: -0.95, y: -1.10, w: 0.80, h: 0.90, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "d", x: 0.95, y: -1.10, w: 0.80, h: 0.90, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "s", x: 0.00, y: 1.10, w: 0.80, h: 0.90, shape: "rect", layer: "top", drill: 0.00 }
+model_3d:
+  file: "3d/model.obj"
+  shape: "ic_soic"
+  size_mm: [2.90, 1.60, 1.10]
+  color: "#111827"

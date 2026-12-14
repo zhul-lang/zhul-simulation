@@ -17,3 +17,18 @@ pins:
 symbols:
   - file: "symbols/relay-5v.yaml"
     name: "actuator.relay_5v"
+
+pcb:
+  footprint: "Mech_RELAY-5V"
+  body_mm: [14.00, 10.00]
+  pads:
+    - { pin: "coil_p", x: -5.08, y: 0.00, w: 1.80, h: 1.80, shape: "circle", layer: "through", drill: 1.00 }
+    - { pin: "coil_n", x: -2.54, y: 0.00, w: 1.80, h: 1.80, shape: "circle", layer: "through", drill: 1.00 }
+    - { pin: "no", x: 0.00, y: 0.00, w: 1.80, h: 1.80, shape: "circle", layer: "through", drill: 1.00 }
+    - { pin: "com", x: 2.54, y: 0.00, w: 1.80, h: 1.80, shape: "circle", layer: "through", drill: 1.00 }
+    - { pin: "nc", x: 5.08, y: 0.00, w: 1.80, h: 1.80, shape: "circle", layer: "through", drill: 1.00 }
+model_3d:
+  file: "3d/model.obj"
+  shape: "switch"
+  size_mm: [14.00, 10.00, 8.00]
+  color: "#475569"

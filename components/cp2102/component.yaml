@@ -19,3 +19,21 @@ pins:
 symbols:
   - file: "symbols/cp2102.yaml"
     name: "comms.cp2102"
+
+pcb:
+  footprint: "SOIC-8"
+  body_mm: [6.68, 5.40]
+  pads:
+    - { pin: "dp", x: -1.91, y: -3.20, w: 0.70, h: 1.30, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "dm", x: -0.64, y: -3.20, w: 0.70, h: 1.30, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "vbus", x: 0.64, y: -3.20, w: 0.70, h: 1.30, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "gnd", x: 1.91, y: -3.20, w: 0.70, h: 1.30, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "txd", x: -1.91, y: 3.20, w: 0.70, h: 1.30, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "rxd", x: -0.64, y: 3.20, w: 0.70, h: 1.30, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "v33", x: 0.64, y: 3.20, w: 0.70, h: 1.30, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "rst", x: 1.91, y: 3.20, w: 0.70, h: 1.30, shape: "rect", layer: "top", drill: 0.00 }
+model_3d:
+  file: "3d/model.obj"
+  shape: "ic_soic"
+  size_mm: [6.68, 5.40, 1.60]
+  color: "#0f172a"

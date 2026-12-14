@@ -29,6 +29,64 @@ pub struct Package {
     pub params: BTreeMap<String, ParamSpec>,
     /// 预编译的 L1/L3 可执行行为模型（`model/behavior.yaml`，缺省为 None）。
     pub behavior: Option<std::sync::Arc<crate::runtime::BehaviorModel>>,
+    /// PCB 封装与多变体定义（`component.yaml` 的 `pcb` 节）。
+    pub pcb: Option<PcbPackageSpec>,
+    /// 3D 外形与网格文件描述（`component.yaml` 的 `model_3d` 节）。
+    pub model_3d: Option<Model3DPackageSpec>,
+}
+
+/// 单个 PCB 焊盘规格。
+#[derive(Debug, Clone, Deserialize)]
+#[allow(dead_code)]
+pub struct PcbPadSpec {
+    pub pin: String,
+    pub x: f32,
+    pub y: f32,
+    pub w: f32,
+    pub h: f32,
+    #[serde(default)]
+    pub shape: String,
+    #[serde(default)]
+    pub layer: String,
+    #[serde(default)]
+    pub drill: f32,
+}
+
+/// 同一个原理图器件的可选 PCB 封装变体（如 R_0402 / R_0603 / R_0805 / R_1206 / R_Axial_THT）。
+#[derive(Debug, Clone, Deserialize)]
+pub struct PcbVariantSpec {
+    pub footprint: String,
+    #[serde(default)]
+    pub body_mm: [f32; 2],
+    #[serde(default)]
+    pub size_3d_mm: Option<[f32; 3]>,
+    #[serde(default)]
+    pub pads: Vec<PcbPadSpec>,
+}
+
+/// 器件包级 PCB 配置（默认封装 + 全部可选封装变体）。
+#[derive(Debug, Clone, Deserialize)]
+pub struct PcbPackageSpec {
+    pub footprint: String,
+    #[serde(default)]
+    pub body_mm: [f32; 2],
+    #[serde(default)]
+    pub pads: Vec<PcbPadSpec>,
+    #[serde(default)]
+    pub variants: Vec<PcbVariantSpec>,
+}
+
+/// 器件包级 3D 模型配置。
+#[derive(Debug, Clone, Deserialize)]
+pub struct Model3DPackageSpec {
+    #[serde(default)]
+    pub file: String,
+    #[serde(default)]
+    pub shape: String,
+    #[serde(default)]
+    pub size_mm: [f32; 3],
+    #[serde(default)]
+    pub color: String,
 }
 
 impl Package {
@@ -309,6 +367,8 @@ fn load_package_from_dir(comp_dir: &Path) -> Result<Package, String> {
         defaults,
         params,
         behavior,
+        pcb: meta.pcb,
+        model_3d: meta.model_3d,
     })
 }
 
@@ -324,6 +384,10 @@ struct ComponentYaml {
     symbols: Option<Vec<SymbolRef>>,
     #[serde(default)]
     parameters: Option<BTreeMap<String, ParamYaml>>,
+    #[serde(default)]
+    pcb: Option<PcbPackageSpec>,
+    #[serde(default)]
+    model_3d: Option<Model3DPackageSpec>,
 }
 
 #[derive(Deserialize)]

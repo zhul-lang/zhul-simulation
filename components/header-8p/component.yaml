@@ -19,3 +19,21 @@ pins:
 symbols:
   - file: "symbols/header-8p.yaml"
     name: "connector.header_8p"
+
+pcb:
+  footprint: "Conn_8P"
+  body_mm: [22.32, 6.00]
+  pads:
+    - { pin: "p1", x: -8.89, y: 0.00, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "p2", x: -6.35, y: 0.00, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "p3", x: -3.81, y: 0.00, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "p4", x: -1.27, y: 0.00, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "p5", x: 1.27, y: 0.00, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "p6", x: 3.81, y: 0.00, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "p7", x: 6.35, y: 0.00, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "p8", x: 8.89, y: 0.00, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+model_3d:
+  file: "3d/model.obj"
+  shape: "connector"
+  size_mm: [22.32, 6.00, 8.50]
+  color: "#334155"

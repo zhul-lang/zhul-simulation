@@ -61,3 +61,15 @@ runtime_api:
 provenance:
   source: "内置基础元件"
   notes: "只用于测试与供电建模；真实电池/稳压器请用各自型号的模型"
+
+pcb:
+  footprint: "SMD_0805"
+  body_mm: [2.00, 1.25]
+  pads:
+    - { pin: "pos", x: -0.90, y: 0.00, w: 0.90, h: 1.00, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "neg", x: 0.90, y: 0.00, w: 0.90, h: 1.00, shape: "rect", layer: "top", drill: 0.00 }
+model_3d:
+  file: "3d/model.obj"
+  shape: "smd_chip"
+  size_mm: [2.00, 1.25, 0.80]
+  color: "#334155"

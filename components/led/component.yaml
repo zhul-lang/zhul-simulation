@@ -83,3 +83,40 @@ provenance:
     亮度映射在 model 里（brightness_curve），呈现映射在 view 里。
     两者都必须以解出的电流为输入：GPIO 高电平不等于 LED 亮 —— 没接限流电阻或没接地时，
     求解器算出的电流会说明问题，这个区别是本平台与「逻辑级 LED」的分水岭。
+
+pcb:
+  footprint: "LED_0805"
+  body_mm: [2.00, 1.25]
+  pads:
+    - { pin: "anode", x: -1.00, y: 0.00, w: 1.00, h: 1.20, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "cathode", x: 1.00, y: 0.00, w: 1.00, h: 1.20, shape: "rect", layer: "top", drill: 0.00 }
+  variants:
+    - footprint: "LED_0603"
+      body_mm: [1.60, 0.80]
+      size_3d_mm: [1.60, 0.80, 0.70]
+      pads:
+        - { pin: "anode", x: -0.80, y: 0.00, w: 0.80, h: 0.90, shape: "rect", layer: "top", drill: 0.00 }
+        - { pin: "cathode", x: 0.80, y: 0.00, w: 0.80, h: 0.90, shape: "rect", layer: "top", drill: 0.00 }
+    - footprint: "LED_0805"
+      body_mm: [2.00, 1.25]
+      size_3d_mm: [2.00, 1.25, 1.10]
+      pads:
+        - { pin: "anode", x: -1.00, y: 0.00, w: 1.00, h: 1.20, shape: "rect", layer: "top", drill: 0.00 }
+        - { pin: "cathode", x: 1.00, y: 0.00, w: 1.00, h: 1.20, shape: "rect", layer: "top", drill: 0.00 }
+    - footprint: "LED_1206"
+      body_mm: [3.20, 1.60]
+      size_3d_mm: [3.20, 1.60, 1.20]
+      pads:
+        - { pin: "anode", x: -1.55, y: 0.00, w: 1.10, h: 1.60, shape: "rect", layer: "top", drill: 0.00 }
+        - { pin: "cathode", x: 1.55, y: 0.00, w: 1.10, h: 1.60, shape: "rect", layer: "top", drill: 0.00 }
+    - footprint: "LED_D5mm_THT"
+      body_mm: [5.00, 5.00]
+      size_3d_mm: [5.00, 5.00, 8.60]
+      pads:
+        - { pin: "anode", x: -1.27, y: 0.00, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.80 }
+        - { pin: "cathode", x: 1.27, y: 0.00, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.80 }
+model_3d:
+  file: "3d/model.obj"
+  shape: "led"
+  size_mm: [2.00, 1.25, 1.10]
+  color: "#f59e0b"

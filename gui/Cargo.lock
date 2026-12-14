@@ -9065,7 +9065,12 @@ dependencies = [
  "serde",
  "serde_json",
  "serde_yaml",
+ "zs-pcb",
 ]
+
+[[package]]
+name = "zs-pcb"
+version = "0.1.0"
 
 [[package]]
 name = "zune-core"

@@ -23,3 +23,19 @@ pins:
 symbols:
   - file: "symbols/hc05-bt.yaml"
     name: "comms.hc05"
+
+pcb:
+  footprint: "Module_HC05-BT"
+  body_mm: [16.00, 20.00]
+  pads:
+    - { pin: "vcc", x: -2.54, y: -8.50, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "gnd", x: 0.00, y: -8.50, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "txd", x: 2.54, y: -8.50, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "rxd", x: -2.54, y: 8.50, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "en", x: 0.00, y: 8.50, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "state", x: 2.54, y: 8.50, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+model_3d:
+  file: "3d/model.obj"
+  shape: "ic_module"
+  size_mm: [16.00, 20.00, 5.50]
+  color: "#1e293b"

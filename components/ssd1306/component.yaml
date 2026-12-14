@@ -87,3 +87,17 @@ provenance:
     控制器行为（命令解析、显存布局、页寻址）与屏幕渲染必须分离：
     控制器产出的应是「显存脏区域」事件，渲染由 display.pixel Provider 负责。
     这样无头环境下也能断言「写入某条命令后第几页第几列应当变化」。
+
+pcb:
+  footprint: "Module_SSD1306"
+  body_mm: [28.00, 22.00]
+  pads:
+    - { pin: "scl", x: -3.81, y: 9.50, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "sda", x: -1.27, y: 9.50, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "vcc", x: 1.27, y: 9.50, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "gnd", x: 3.81, y: 9.50, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+model_3d:
+  file: "3d/model.obj"
+  shape: "display"
+  size_mm: [28.00, 22.00, 4.20]
+  color: "#0f172a"

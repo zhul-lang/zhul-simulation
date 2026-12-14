@@ -14,3 +14,16 @@ pins:
 symbols:
   - file: "symbols/toggle-switch.yaml"
     name: "input.toggle_switch"
+
+pcb:
+  footprint: "Mech_TOGGLE-SWITCH"
+  body_mm: [14.00, 10.00]
+  pads:
+    - { pin: "com", x: -2.54, y: 0.00, w: 1.80, h: 1.80, shape: "circle", layer: "through", drill: 1.00 }
+    - { pin: "no", x: 0.00, y: 0.00, w: 1.80, h: 1.80, shape: "circle", layer: "through", drill: 1.00 }
+    - { pin: "nc", x: 2.54, y: 0.00, w: 1.80, h: 1.80, shape: "circle", layer: "through", drill: 1.00 }
+model_3d:
+  file: "3d/model.obj"
+  shape: "switch"
+  size_mm: [14.00, 10.00, 8.00]
+  color: "#475569"

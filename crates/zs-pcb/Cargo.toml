@@ -1,0 +1,11 @@
+[package]
+name = "zs-pcb"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Zero-dependency PCB layout, 2-layer A* autorouter with via switching, DRC, and Gerber/Excellon/CPL/3D export"
+
+[lints]
+workspace = true

@@ -27,3 +27,23 @@ pins:
 symbols:
   - file: "symbols/sx1278-lora.yaml"
     name: "comms.sx1278"
+
+pcb:
+  footprint: "Module_SX1278-LORA"
+  body_mm: [16.70, 20.00]
+  pads:
+    - { pin: "vcc", x: -5.08, y: -8.50, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "gnd", x: -2.54, y: -8.50, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "sck", x: 0.00, y: -8.50, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "mosi", x: 2.54, y: -8.50, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "miso", x: 5.08, y: -8.50, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "nss", x: -5.08, y: 8.50, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "rst", x: -2.54, y: 8.50, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "dio0", x: 0.00, y: 8.50, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "dio1", x: 2.54, y: 8.50, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "ant", x: 5.08, y: 8.50, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+model_3d:
+  file: "3d/model.obj"
+  shape: "ic_module"
+  size_mm: [16.70, 20.00, 5.50]
+  color: "#1e293b"

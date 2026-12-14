@@ -24,6 +24,7 @@
 //! 电容/电感/非线性（二极管、BJT、MOSFET）、交流分析、温度、寄生参数、电磁场——
 //! 均未实现。遇到不认识的 `kind` **显式报错**（`E-Y3405`），绝不静默跳过。
 
+pub mod analog;
 pub mod json;
 pub mod model;
 pub mod variation;

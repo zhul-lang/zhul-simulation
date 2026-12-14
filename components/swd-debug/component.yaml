@@ -15,3 +15,17 @@ pins:
 symbols:
   - file: "symbols/swd-debug.yaml"
     name: "connector.swd"
+
+pcb:
+  footprint: "Conn_4P"
+  body_mm: [12.16, 6.00]
+  pads:
+    - { pin: "vcc", x: -3.81, y: 0.00, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "swdio", x: -1.27, y: 0.00, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "swclk", x: 1.27, y: 0.00, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "gnd", x: 3.81, y: 0.00, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+model_3d:
+  file: "3d/model.obj"
+  shape: "connector"
+  size_mm: [12.16, 6.00, 8.50]
+  color: "#334155"

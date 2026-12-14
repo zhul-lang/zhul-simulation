@@ -44,6 +44,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "zs-pcb"
+version = "0.1.0"
+
+[[package]]
 name = "zs-riscv"
 version = "0.1.0"
 dependencies = [

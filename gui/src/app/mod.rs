@@ -25,6 +25,7 @@ pub mod pin_wire;
 pub mod native_menu;
 pub mod ops;
 pub mod params;
+pub mod pcb_view;
 pub mod render_cache;
 pub mod shove_drag;
 pub mod route_follow;

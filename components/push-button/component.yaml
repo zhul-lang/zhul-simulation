@@ -80,3 +80,15 @@ runtime_api:
 provenance:
   source: "内置基础元件"
   notes: "无头环境下按键由 input.button 的脚本驱动（虚拟时间点 → 按下/抬起），不读真实键盘"
+
+pcb:
+  footprint: "Mech_PUSH-BUTTON"
+  body_mm: [6.00, 6.00]
+  pads:
+    - { pin: "a", x: -2.00, y: 0.00, w: 1.80, h: 1.80, shape: "circle", layer: "through", drill: 1.00 }
+    - { pin: "b", x: 2.00, y: 0.00, w: 1.80, h: 1.80, shape: "circle", layer: "through", drill: 1.00 }
+model_3d:
+  file: "3d/model.obj"
+  shape: "switch"
+  size_mm: [6.00, 6.00, 4.50]
+  color: "#475569"

@@ -16,3 +16,18 @@ pins:
 symbols:
   - file: "symbols/rotary-encoder.yaml"
     name: "input.rotary_encoder"
+
+pcb:
+  footprint: "SOIC-5"
+  body_mm: [5.41, 5.40]
+  pads:
+    - { pin: "clk", x: -1.27, y: -3.20, w: 0.70, h: 1.30, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "dt", x: 0.00, y: -3.20, w: 0.70, h: 1.30, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "sw", x: 1.27, y: -3.20, w: 0.70, h: 1.30, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "vcc", x: -0.64, y: 3.20, w: 0.70, h: 1.30, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "gnd", x: 0.64, y: 3.20, w: 0.70, h: 1.30, shape: "rect", layer: "top", drill: 0.00 }
+model_3d:
+  file: "3d/model.obj"
+  shape: "ic_soic"
+  size_mm: [5.41, 5.40, 1.60]
+  color: "#0f172a"

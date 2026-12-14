@@ -29,12 +29,14 @@ pub(crate) enum ErcFilter {
     Warning,
 }
 
-/// 工作区视图模式：原理图设计稿（纯净工程符号） vs 仿真交互视图（动态看板/波形/时间轴）。
+/// 工作区视图模式：原理图 / 仿真 / PCB 布局布线 / 3D 装配视图。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum WorkspaceMode {
     #[default]
     Schematic,
     Simulation,
+    Pcb,
+    View3D,
 }
 
 pub struct Editor {
@@ -198,6 +200,8 @@ pub struct Editor {
     pub(crate) fw_updated: Option<(usize, String)>,
     /// 硬件仿真交互剧本录制/回放状态
     pub(crate) scenario: crate::app::scenario::ScenarioState,
+    /// PCB 2D 布局布线与 3D 实时装配状态
+    pub(crate) pcb: crate::app::pcb_view::PcbViewState,
     /// 浮动轻提示 Toast：(文案, 强调色, 代数)
     pub(crate) toast: Option<(String, u32, u64)>,
     pub(crate) toast_gen: u64,
@@ -410,6 +414,7 @@ impl Editor {
             fw_mtimes: std::collections::BTreeMap::new(),
             fw_updated: None,
             scenario: crate::app::scenario::ScenarioState::default(),
+            pcb: crate::app::pcb_view::PcbViewState::default(),
             toast: None,
             toast_gen: 0,
             hover_net: None,
@@ -1258,6 +1263,28 @@ impl Editor {
                 self.status = msg.clone();
                 self.show_toast(msg, t::OK(), cx);
             }
+            WorkspaceMode::Pcb => {
+                self.wave_panel = false;
+                self.show_timeline = false;
+                self.show_library = false;
+                if self.pcb.board.footprints.is_empty() && !self.scene.elements.is_empty() {
+                    self.sync_pcb_from_schematic(cx);
+                }
+                let msg = self.t("已切换到 PCB 视图");
+                self.status = msg.clone();
+                self.show_toast(msg, t::ACCENT(), cx);
+            }
+            WorkspaceMode::View3D => {
+                self.wave_panel = false;
+                self.show_timeline = false;
+                self.show_library = false;
+                if self.pcb.board.footprints.is_empty() && !self.scene.elements.is_empty() {
+                    self.sync_pcb_from_schematic(cx);
+                }
+                let msg = self.t("已切换到 3D 视图");
+                self.status = msg.clone();
+                self.show_toast(msg, t::ACCENT(), cx);
+            }
         }
         cx.notify();
     }
@@ -1289,8 +1316,16 @@ impl Render for Editor {
         let menu = self.menu_bar(cx);
         let toolbar = self.toolbar(cx);
         let library = if self.show_library { Some(self.library(cx)) } else { None };
-        let canvas = self.canvas_area(cx);
-        let inspector = if self.show_inspector { Some(self.inspector(cx)) } else { None };
+        let canvas: gpui_kit::AnyElement = match self.view_mode {
+            WorkspaceMode::Pcb => self.pcb_canvas(cx).into_any_element(),
+            WorkspaceMode::View3D => self.view_3d_canvas(cx).into_any_element(),
+            WorkspaceMode::Schematic | WorkspaceMode::Simulation => self.canvas_area(cx).into_any_element(),
+        };
+        let inspector = if self.show_inspector && !matches!(self.view_mode, WorkspaceMode::Pcb | WorkspaceMode::View3D) {
+            Some(self.inspector(cx))
+        } else {
+            None
+        };
         let waves = if (sim_mode || cfg!(test)) && self.wave_panel { Some(self.wave_panel(cx)) } else { None };
         let timeline = if (sim_mode || cfg!(test)) && self.show_timeline { Some(self.timeline(cx)) } else { None };
         let status = self.status_bar(cx);

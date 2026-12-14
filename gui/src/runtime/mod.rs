@@ -738,6 +738,8 @@ mod wasm_runtime_tests {
             defaults: [("threshold_v".into(), 2.5)].into_iter().collect(),
             params: BTreeMap::new(),
             behavior: Some(model),
+            pcb: None,
+            model_3d: None,
         });
         // Also verify Library::get works if we construct a scene via direct Package lookup?
         // Wait: Library.by_dir is private! Let's check how Library exposes lookup.

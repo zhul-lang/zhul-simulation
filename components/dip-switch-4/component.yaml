@@ -19,3 +19,21 @@ pins:
 symbols:
   - file: "symbols/dip-switch-4.yaml"
     name: "input.dip_4"
+
+pcb:
+  footprint: "Mech_DIP-SWITCH-4"
+  body_mm: [14.00, 10.00]
+  pads:
+    - { pin: "a1", x: -8.89, y: 0.00, w: 1.80, h: 1.80, shape: "circle", layer: "through", drill: 1.00 }
+    - { pin: "a2", x: -6.35, y: 0.00, w: 1.80, h: 1.80, shape: "circle", layer: "through", drill: 1.00 }
+    - { pin: "a3", x: -3.81, y: 0.00, w: 1.80, h: 1.80, shape: "circle", layer: "through", drill: 1.00 }
+    - { pin: "a4", x: -1.27, y: 0.00, w: 1.80, h: 1.80, shape: "circle", layer: "through", drill: 1.00 }
+    - { pin: "b1", x: 1.27, y: 0.00, w: 1.80, h: 1.80, shape: "circle", layer: "through", drill: 1.00 }
+    - { pin: "b2", x: 3.81, y: 0.00, w: 1.80, h: 1.80, shape: "circle", layer: "through", drill: 1.00 }
+    - { pin: "b3", x: 6.35, y: 0.00, w: 1.80, h: 1.80, shape: "circle", layer: "through", drill: 1.00 }
+    - { pin: "b4", x: 8.89, y: 0.00, w: 1.80, h: 1.80, shape: "circle", layer: "through", drill: 1.00 }
+model_3d:
+  file: "3d/model.obj"
+  shape: "switch"
+  size_mm: [14.00, 10.00, 8.00]
+  color: "#475569"

@@ -13,3 +13,15 @@ pins:
 symbols:
   - file: "symbols/terminal-2p.yaml"
     name: "connector.terminal_2p"
+
+pcb:
+  footprint: "Conn_2P"
+  body_mm: [7.08, 6.00]
+  pads:
+    - { pin: "p1", x: -1.27, y: 0.00, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "p2", x: 1.27, y: 0.00, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+model_3d:
+  file: "3d/model.obj"
+  shape: "connector"
+  size_mm: [7.08, 6.00, 4.50]
+  color: "#334155"

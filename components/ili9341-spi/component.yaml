@@ -29,3 +29,23 @@ pins:
 symbols:
   - file: "symbols/ili9341-spi.yaml"
     name: "display.ili9341_spi"
+
+pcb:
+  footprint: "Module_ILI9341-SPI"
+  body_mm: [28.00, 22.00]
+  pads:
+    - { pin: "vcc", x: -11.43, y: 9.50, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "gnd", x: -8.89, y: 9.50, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "cs", x: -6.35, y: 9.50, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "rst", x: -3.81, y: 9.50, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "dc", x: -1.27, y: 9.50, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "mosi", x: 1.27, y: 9.50, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "sck", x: 3.81, y: 9.50, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "miso", x: 6.35, y: 9.50, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "led_p", x: 8.89, y: 9.50, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+    - { pin: "led_n", x: 11.43, y: 9.50, w: 1.60, h: 1.60, shape: "circle", layer: "through", drill: 0.90 }
+model_3d:
+  file: "3d/model.obj"
+  shape: "display"
+  size_mm: [28.00, 22.00, 4.20]
+  color: "#0f172a"
