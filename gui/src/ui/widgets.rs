@@ -52,6 +52,7 @@ impl Editor {
             .child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT3())).child(hint))
     }
 
+    #[allow(dead_code)]
     pub(crate) fn tool_button(
         &self,
         label: impl Into<String>,

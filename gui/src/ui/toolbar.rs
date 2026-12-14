@@ -1,11 +1,514 @@
-//! 工具栏（工具选择 / 撤销重做 / 保存 / 导出 / 缩放）。
+//! 顶部工具栏（Header）：
+//! - 四视图图标分段切换器（原理图 `Cmd+1` / 仿真 `Cmd+2` / PCB `Cmd+3` / 3D `Cmd+4`）
+//! - 上下文感知工具区（按视图模式仅展示当前相关操作，彻底避免窄屏溢出）
+//! - 全部图标按钮均配备无障碍 `aria_label` 与原生悬停 Tooltip（含快捷键提示）
 
+use gpui_kit::assets::IconName;
+
+use crate::app::editor::WorkspaceMode;
 use crate::app::types::Tool;
 use crate::prelude::*;
 
+/// 顶部 Header 悬停提示（无障碍 Tooltip）。
+struct HeaderTooltip {
+    text: String,
+}
+
+impl gpui_kit::Render for HeaderTooltip {
+    fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .px_2()
+            .py(px(3.0))
+            .rounded(px(t::R_SM))
+            .bg(rgb(t::BG2()))
+            .border_1()
+            .border_color(rgb(t::LINE2()))
+            .shadow_md()
+            .text_size(px(t::fs(t::FS_XS)))
+            .text_color(rgb(t::TEXT()))
+            .child(self.text.clone())
+    }
+}
+
 impl Editor {
     pub(crate) fn toolbar(&mut self, cx: &mut Context<Self>) -> impl IntoElement {
+        let mode = self.view_mode;
         let zoom = self.zoom;
+        let is_sch_or_sim = matches!(mode, WorkspaceMode::Schematic | WorkspaceMode::Simulation);
+
+        let sep = || div().w(px(1.0)).h(px(16.0)).bg(rgb(t::LINE2())).mx(px(3.0)).flex_shrink_0();
+
+        let mut left = div()
+            .flex()
+            .items_center()
+            .gap(px(3.0))
+            .flex_shrink_0()
+            // 1. 四视图图标分段切换器（极简紧凑，悬停显示完整名称与快捷键）
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(2.0))
+                    .p(px(2.0))
+                    .rounded(px(t::R_MD))
+                    .bg(rgb(t::BG2()))
+                    .border_1()
+                    .border_color(rgb(t::LINE()))
+                    .child(self.hdr_mode_btn(
+                        "mode-sch",
+                        IconName::Workflow,
+                        format!("{} (Cmd+1)", self.t("原理图")),
+                        mode == WorkspaceMode::Schematic,
+                        cx,
+                        |this, cx| this.set_view_mode(WorkspaceMode::Schematic, cx),
+                    ))
+                    .child(self.hdr_mode_btn(
+                        "mode-sim",
+                        IconName::Activity,
+                        format!("{} (Cmd+2)", self.t("仿真")),
+                        mode == WorkspaceMode::Simulation,
+                        cx,
+                        |this, cx| this.set_view_mode(WorkspaceMode::Simulation, cx),
+                    ))
+                    .child(self.hdr_mode_btn(
+                        "mode-pcb",
+                        IconName::CircuitBoard,
+                        format!("{} (Cmd+3)", self.t("PCB")),
+                        mode == WorkspaceMode::Pcb,
+                        cx,
+                        |this, cx| this.set_view_mode(WorkspaceMode::Pcb, cx),
+                    ))
+                    .child(self.hdr_mode_btn(
+                        "mode-3d",
+                        IconName::Box,
+                        format!("{} (Cmd+4)", self.t("3D")),
+                        mode == WorkspaceMode::View3D,
+                        cx,
+                        |this, cx| this.set_view_mode(WorkspaceMode::View3D, cx),
+                    )),
+            );
+
+        // 2. 按当前视图模式展示对应上下文工具组（绝不堆砌无关按钮）
+        match mode {
+            WorkspaceMode::Schematic | WorkspaceMode::Simulation => {
+                left = left
+                    .child(sep())
+                    .child(self.hdr_icon_btn(
+                        "tool-select",
+                        IconName::MousePointer2,
+                        format!("{} (V)", self.t("选择")),
+                        self.tool == Tool::Select,
+                        false,
+                        cx,
+                        |this, cx| {
+                            this.tool = Tool::Select;
+                            cx.notify();
+                        },
+                    ))
+                    .child(self.hdr_icon_btn(
+                        "tool-place",
+                        IconName::Plus,
+                        self.t("放置"),
+                        self.tool == Tool::Place,
+                        false,
+                        cx,
+                        |this, cx| {
+                            this.tool = Tool::Place;
+                            cx.notify();
+                        },
+                    ))
+                    .child(self.hdr_icon_btn(
+                        "tool-wire",
+                        IconName::Cable,
+                        format!("{} (W)", self.t("连线")),
+                        self.tool == Tool::Wire,
+                        false,
+                        cx,
+                        |this, cx| {
+                            this.tool = Tool::Wire;
+                            cx.notify();
+                        },
+                    ))
+                    .child(self.hdr_icon_btn(
+                        "tool-pan",
+                        IconName::Move,
+                        self.t("平移"),
+                        self.tool == Tool::Pan,
+                        false,
+                        cx,
+                        |this, cx| {
+                            this.tool = Tool::Pan;
+                            cx.notify();
+                        },
+                    ))
+                    .child(self.hdr_icon_btn(
+                        "act-text",
+                        IconName::FileText,
+                        format!("{} (T)", self.t("文本")),
+                        false,
+                        false,
+                        cx,
+                        |this, cx| {
+                            let at = this.hover.unwrap_or_else(|| {
+                                this.s2w((Self::content_x() + t::canvas_w() * 0.5, Self::content_y() + t::canvas_h() * 0.5))
+                            });
+                            this.add_text_item(at, cx);
+                        },
+                    ))
+                    .child(sep())
+                    .child(self.hdr_icon_btn(
+                        "act-undo",
+                        IconName::Undo2,
+                        format!("{} (Cmd+Z)", self.t("撤销")),
+                        false,
+                        false,
+                        cx,
+                        |this, cx| this.undo(cx),
+                    ))
+                    .child(self.hdr_icon_btn(
+                        "act-redo",
+                        IconName::Redo2,
+                        format!("{} (Cmd+Shift+Z)", self.t("重做")),
+                        false,
+                        false,
+                        cx,
+                        |this, cx| this.redo(cx),
+                    ))
+                    .child(self.hdr_icon_btn(
+                        "act-rotate",
+                        IconName::RotateCw,
+                        format!("{} (R)", self.t("旋转")),
+                        false,
+                        false,
+                        cx,
+                        |this, cx| this.rotate_selected(cx),
+                    ))
+                    .child(self.hdr_icon_btn(
+                        "act-del",
+                        IconName::Trash,
+                        format!("{} (Del)", self.t("删除")),
+                        false,
+                        false,
+                        cx,
+                        |this, cx| this.delete_selected(cx),
+                    ))
+                    .child(sep())
+                    .child(self.hdr_icon_btn(
+                        "act-save",
+                        IconName::Save,
+                        format!("{} (Cmd+S)", self.t("保存")),
+                        false,
+                        false,
+                        cx,
+                        |this, cx| this.save(cx),
+                    ))
+                    .child(self.hdr_icon_btn(
+                        "act-export",
+                        IconName::Download,
+                        self.t("导出"),
+                        self.export_open,
+                        false,
+                        cx,
+                        |this, cx| {
+                            this.export_open = !this.export_open;
+                            this.examples_open = false;
+                            cx.notify();
+                        },
+                    ))
+                    .child(self.hdr_icon_btn(
+                        "act-proj",
+                        IconName::FolderOpen,
+                        self.t("项目"),
+                        self.examples_open,
+                        false,
+                        cx,
+                        |this, cx| {
+                            this.examples_open = !this.examples_open;
+                            this.export_open = false;
+                            cx.notify();
+                        },
+                    ));
+
+                if mode == WorkspaceMode::Simulation {
+                    let rec_tip = if self.scenario.recording {
+                        self.t("停止录制")
+                    } else {
+                        self.t("录制剧本")
+                    };
+                    let rec_icon = if self.scenario.recording { IconName::Square } else { IconName::CircleDot };
+                    let replay_tip = format!("{} ({})", self.t("回放剧本"), self.scenario.steps.len());
+                    left = left
+                        .child(sep())
+                        .child(self.hdr_icon_btn(
+                            "sim-rec",
+                            rec_icon,
+                            rec_tip,
+                            self.scenario.recording,
+                            self.scenario.recording,
+                            cx,
+                            |this, cx| this.toggle_scenario_record(cx),
+                        ))
+                        .child(self.hdr_icon_btn(
+                            "sim-replay",
+                            IconName::Play,
+                            replay_tip,
+                            false,
+                            !self.scenario.steps.is_empty(),
+                            cx,
+                            |this, cx| this.replay_scenario(cx),
+                        ))
+                        .child(self.hdr_icon_btn(
+                            "sim-load-scen",
+                            IconName::Upload,
+                            self.t("加载剧本"),
+                            false,
+                            false,
+                            cx,
+                            |this, cx| this.pick_scenario_json(cx),
+                        ))
+                        .when(!self.scenario.steps.is_empty(), |d| {
+                            d.child(self.hdr_icon_btn(
+                                "sim-save-scen",
+                                IconName::Save,
+                                self.t("保存剧本"),
+                                false,
+                                false,
+                                cx,
+                                |this, cx| this.save_scenario_json(cx),
+                            ))
+                        });
+                }
+            }
+            WorkspaceMode::Pcb => {
+                left = left
+                    .child(sep())
+                    .child(self.hdr_icon_btn(
+                        "pcb-sync",
+                        IconName::RefreshCw,
+                        self.t("同步原理图"),
+                        false,
+                        false,
+                        cx,
+                        |this, cx| this.sync_pcb_from_schematic(cx),
+                    ))
+                    .child(self.hdr_pill_btn(
+                        "pcb-autoroute",
+                        IconName::WandSparkles,
+                        self.t("自动布线"),
+                        true,
+                        cx,
+                        |this, cx| this.run_pcb_autoroute(cx),
+                    ))
+                    .child(self.hdr_icon_btn(
+                        "pcb-clear",
+                        IconName::Eraser,
+                        self.t("清除走线"),
+                        false,
+                        false,
+                        cx,
+                        |this, cx| this.clear_pcb_tracks(cx),
+                    ))
+                    .child(self.hdr_icon_btn(
+                        "pcb-drc",
+                        IconName::ShieldCheck,
+                        self.t("PCB DRC"),
+                        false,
+                        false,
+                        cx,
+                        |this, cx| this.run_pcb_drc(cx),
+                    ))
+                    .child(sep())
+                    .child(self.hdr_icon_btn(
+                        "pcb-export",
+                        IconName::Download,
+                        self.t("导出 Gerber/CPL"),
+                        false,
+                        false,
+                        cx,
+                        |this, cx| this.export_pcb_manufacturing(cx),
+                    ));
+            }
+            WorkspaceMode::View3D => {
+                let cur_mask = self.pcb.solder_mask;
+                left = left
+                    .child(sep())
+                    .child(self.hdr_icon_btn(
+                        "v3d-sync",
+                        IconName::RefreshCw,
+                        self.t("同步原理图"),
+                        false,
+                        false,
+                        cx,
+                        |this, cx| this.sync_pcb_from_schematic(cx),
+                    ))
+                    .child(sep())
+                    .child(self.hdr_swatch_btn("mask-green", 0x16a34a, self.t("绿油"), cur_mask == 0x14532d, cx, |this, cx| {
+                        this.pcb.solder_mask = 0x14532d;
+                        cx.notify();
+                    }))
+                    .child(self.hdr_swatch_btn("mask-black", 0x1f2937, self.t("黑油"), cur_mask == 0x111827, cx, |this, cx| {
+                        this.pcb.solder_mask = 0x111827;
+                        cx.notify();
+                    }))
+                    .child(self.hdr_swatch_btn("mask-blue", 0x2563eb, self.t("蓝油"), cur_mask == 0x1e3a8a, cx, |this, cx| {
+                        this.pcb.solder_mask = 0x1e3a8a;
+                        cx.notify();
+                    }))
+                    .child(self.hdr_swatch_btn("mask-red", 0xdc2626, self.t("红油"), cur_mask == 0x7f1d1d, cx, |this, cx| {
+                        this.pcb.solder_mask = 0x7f1d1d;
+                        cx.notify();
+                    }))
+                    .child(sep())
+                    .child(self.hdr_icon_btn(
+                        "v3d-iso",
+                        IconName::Box,
+                        self.t("等轴测"),
+                        false,
+                        false,
+                        cx,
+                        |this, cx| {
+                            this.pcb.yaw = -0.58;
+                            this.pcb.pitch = 0.72;
+                            cx.notify();
+                        },
+                    ))
+                    .child(self.hdr_icon_btn(
+                        "v3d-top",
+                        IconName::Compass,
+                        self.t("俯视"),
+                        false,
+                        false,
+                        cx,
+                        |this, cx| {
+                            this.pcb.yaw = 0.0;
+                            this.pcb.pitch = 1.50;
+                            cx.notify();
+                        },
+                    ))
+                    .child(sep())
+                    .child(self.hdr_icon_btn(
+                        "v3d-export",
+                        IconName::Download,
+                        self.t("导出 Gerber/CPL"),
+                        false,
+                        false,
+                        cx,
+                        |this, cx| this.export_pcb_manufacturing(cx),
+                    ));
+            }
+        }
+
+        if let Some((idx, name)) = self.fw_updated.clone() {
+            left = left.child(self.hdr_pill_btn(
+                "fw-reload",
+                IconName::RefreshCw,
+                format!("{} {name}", self.t("重跑新固件")),
+                true,
+                cx,
+                move |this, cx| {
+                    this.fw_updated = None;
+                    this.run_mcu_firmware(idx, cx);
+                },
+            ));
+        }
+
+        // 3. 右侧面板开关与缩放控制（全部图标化 + 无障碍 Tooltip，绝不溢出）
+        let mut right = div().flex().items_center().gap(px(3.0)).flex_shrink_0();
+        if is_sch_or_sim {
+            right = right
+                .child(self.hdr_icon_btn(
+                    "panel-lib",
+                    IconName::PanelLeft,
+                    format!("{} (Cmd+B)", self.t("器件库")),
+                    self.show_library,
+                    false,
+                    cx,
+                    |this, cx| this.toggle_library(cx),
+                ))
+                .child(self.hdr_icon_btn(
+                    "panel-insp",
+                    IconName::PanelRight,
+                    format!("{} (Cmd+I)", self.t("属性")),
+                    self.show_inspector,
+                    false,
+                    cx,
+                    |this, cx| this.toggle_inspector(cx),
+                ))
+                .when(mode == WorkspaceMode::Simulation, |d| {
+                    d.child(self.hdr_icon_btn(
+                        "panel-waves",
+                        IconName::AudioWaveform,
+                        format!("{} (Cmd+J)", self.t("波形")),
+                        self.wave_panel,
+                        false,
+                        cx,
+                        |this, cx| this.toggle_waves(cx),
+                    ))
+                    .child(self.hdr_icon_btn(
+                        "panel-tl",
+                        IconName::Clock,
+                        self.t("时间轴"),
+                        self.show_timeline,
+                        false,
+                        cx,
+                        |this, cx| this.toggle_timeline(cx),
+                    ))
+                })
+                .child(self.hdr_icon_btn(
+                    "panel-zen",
+                    IconName::Maximize2,
+                    self.t("专注"),
+                    self.zen_saved.is_some(),
+                    false,
+                    cx,
+                    |this, cx| this.toggle_zen(cx),
+                ))
+                .child(sep())
+                .child(self.hdr_icon_btn(
+                    "zoom-out",
+                    IconName::ZoomOut,
+                    format!("{} (Cmd+-)", self.t("缩小")),
+                    false,
+                    false,
+                    cx,
+                    |this, cx| {
+                        let tz = (this.zoom / 1.25).max(0.2);
+                        this.animate_view_to(this.cam, tz, cx);
+                    },
+                ))
+                .child(
+                    div()
+                        .w(px(38.0))
+                        .flex()
+                        .justify_center()
+                        .flex_shrink_0()
+                        .text_size(px(t::fs(t::FS_XS)))
+                        .text_color(rgb(t::TEXT2()))
+                        .child(format!("{:.0}%", zoom * 100.0)),
+                )
+                .child(self.hdr_icon_btn(
+                    "zoom-in",
+                    IconName::ZoomIn,
+                    format!("{} (Cmd++)", self.t("放大")),
+                    false,
+                    false,
+                    cx,
+                    |this, cx| {
+                        let tz = (this.zoom * 1.25).min(6.0);
+                        this.animate_view_to(this.cam, tz, cx);
+                    },
+                ))
+                .child(self.hdr_icon_btn(
+                    "zoom-fit",
+                    IconName::Ruler,
+                    format!("{} (Cmd+0)", self.t("适合")),
+                    false,
+                    false,
+                    cx,
+                    |this, cx| this.fit_view(cx),
+                ));
+        }
+
         div()
             .id("main-toolbar")
             .role(Role::Toolbar)
@@ -13,182 +516,44 @@ impl Editor {
             .h(px(t::TOOLBAR_H))
             .w_full()
             .px_2()
-            .overflow_x_scroll()
+            .overflow_hidden()
             .flex()
             .items_center()
             .justify_between()
-            .gap_1()
+            .gap_2()
             .bg(rgb(t::BG0()))
             .border_b_1()
             .border_color(rgb(t::LINE()))
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap_1()
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .p(px(2.0))
-                            .rounded(px(t::R_SM))
-                            .bg(rgb(t::BG2()))
-                            .border_1()
-                            .border_color(rgb(t::LINE()))
-                            .child(self.panel_toggle_btn(
-                                "mode-sch",
-                                self.t("原理图"),
-                                self.view_mode == crate::app::editor::WorkspaceMode::Schematic,
-                                cx,
-                                |this, cx| this.set_view_mode(crate::app::editor::WorkspaceMode::Schematic, cx),
-                            ))
-                            .child(self.panel_toggle_btn(
-                                "mode-sim",
-                                self.t("仿真"),
-                                self.view_mode == crate::app::editor::WorkspaceMode::Simulation,
-                                cx,
-                                |this, cx| this.set_view_mode(crate::app::editor::WorkspaceMode::Simulation, cx),
-                            ))
-                            .child(self.panel_toggle_btn(
-                                "mode-pcb",
-                                self.t("PCB"),
-                                self.view_mode == crate::app::editor::WorkspaceMode::Pcb,
-                                cx,
-                                |this, cx| this.set_view_mode(crate::app::editor::WorkspaceMode::Pcb, cx),
-                            ))
-                            .child(self.panel_toggle_btn(
-                                "mode-3d",
-                                self.t("3D"),
-                                self.view_mode == crate::app::editor::WorkspaceMode::View3D,
-                                cx,
-                                |this, cx| this.set_view_mode(crate::app::editor::WorkspaceMode::View3D, cx),
-                            )),
-                    )
-                    .when(self.view_mode == crate::app::editor::WorkspaceMode::Pcb, |d| {
-                        d.child(self.action_button(self.t("同步原理图"), None, cx, |this, cx| this.sync_pcb_from_schematic(cx)))
-                            .child(self.action_button(self.t("自动布线"), None, cx, |this, cx| this.run_pcb_autoroute(cx)))
-                            .child(self.action_button(self.t("清除走线"), None, cx, |this, cx| this.clear_pcb_tracks(cx)))
-                            .child(self.action_button(self.t("PCB DRC"), None, cx, |this, cx| this.run_pcb_drc(cx)))
-                            .child(self.action_button(self.t("导出 Gerber/CPL"), None, cx, |this, cx| this.export_pcb_manufacturing(cx)))
-                    })
-                    .when(self.view_mode == crate::app::editor::WorkspaceMode::View3D, |d| {
-                        d.child(self.action_button(self.t("同步原理图"), None, cx, |this, cx| this.sync_pcb_from_schematic(cx)))
-                            .child(self.action_button(self.t("绿油"), None, cx, |this, cx| { this.pcb.solder_mask = 0x14532d; cx.notify(); }))
-                            .child(self.action_button(self.t("黑油"), None, cx, |this, cx| { this.pcb.solder_mask = 0x111827; cx.notify(); }))
-                            .child(self.action_button(self.t("蓝油"), None, cx, |this, cx| { this.pcb.solder_mask = 0x1e3a8a; cx.notify(); }))
-                            .child(self.action_button(self.t("红油"), None, cx, |this, cx| { this.pcb.solder_mask = 0x7f1d1d; cx.notify(); }))
-                            .child(self.action_button(self.t("等轴测"), None, cx, |this, cx| { this.pcb.yaw = -0.58; this.pcb.pitch = 0.72; cx.notify(); }))
-                            .child(self.action_button(self.t("俯视"), None, cx, |this, cx| { this.pcb.yaw = 0.0; this.pcb.pitch = 1.50; cx.notify(); }))
-                            .child(self.action_button(self.t("导出 Gerber/CPL"), None, cx, |this, cx| this.export_pcb_manufacturing(cx)))
-                    })
-                    .when(self.view_mode == crate::app::editor::WorkspaceMode::Simulation, |d| {
-                        let rec_lbl = if self.scenario.recording {
-                            format!("● {}", self.t("停止录制"))
-                        } else {
-                            self.t("录制剧本")
-                        };
-                        d.child(self.action_button(rec_lbl, None, cx, |this, cx| this.toggle_scenario_record(cx)))
-                            .child(self.action_button(
-                                format!("{} ({})", self.t("回放剧本"), self.scenario.steps.len()),
-                                None,
-                                cx,
-                                |this, cx| this.replay_scenario(cx),
-                            ))
-                            .child(self.action_button(self.t("加载剧本"), None, cx, |this, cx| this.pick_scenario_json(cx)))
-                            .when(!self.scenario.steps.is_empty(), |d2| {
-                                d2.child(self.action_button(self.t("保存剧本"), None, cx, |this, cx| this.save_scenario_json(cx)))
-                            })
-                    })
-                    .when_some(self.fw_updated.clone(), |d, (idx, name)| {
-                        d.child(self.action_button(
-                            format!("↻ {} {}", self.t("重跑新固件"), name),
-                            None,
-                            cx,
-                            move |this, cx| {
-                                this.fw_updated = None;
-                                this.run_mcu_firmware(idx, cx);
-                            },
-                        ))
-                    })
-                    .child(div().w(px(1.0)).h(px(18.0)).bg(rgb(t::LINE2())).mx_1())
-                    .child(self.tool_button(self.t("选择"), gpui_kit::assets::IconName::MousePointer2, Tool::Select, cx))
-                    .child(self.tool_button(self.t("放置"), gpui_kit::assets::IconName::Plus, Tool::Place, cx))
-                    .child(self.tool_button(self.t("连线"), gpui_kit::assets::IconName::Cable, Tool::Wire, cx))
-                    .child(self.tool_button(self.t("平移"), gpui_kit::assets::IconName::Move, Tool::Pan, cx))
-                    .child(self.action_button(self.t("文本"), Some(gpui_kit::assets::IconName::FileText), cx, |this, cx| {
-                        let at = this.hover.unwrap_or_else(|| {
-                            this.s2w((Self::content_x() + t::canvas_w() * 0.5, Self::content_y() + t::canvas_h() * 0.5))
-                        });
-                        this.add_text_item(at, cx);
-                    }))
-                    .child(div().w(px(1.0)).h(px(18.0)).bg(rgb(t::LINE2())).mx_1())
-                    .child(self.action_button(self.t("撤销"), Some(gpui_kit::assets::IconName::Undo2), cx, |this, cx| this.undo(cx)))
-                    .child(self.action_button(self.t("重做"), Some(gpui_kit::assets::IconName::Redo2), cx, |this, cx| this.redo(cx)))
-                    .child(self.action_button(self.t("旋转"), Some(gpui_kit::assets::IconName::RotateCw), cx, |this, cx| this.rotate_selected(cx)))
-                    .child(self.action_button(self.t("删除"), Some(gpui_kit::assets::IconName::Trash), cx, |this, cx| this.delete_selected(cx)))
-                    .child(div().w(px(1.0)).h(px(18.0)).bg(rgb(t::LINE2())).mx_1())
-                    .child(self.action_button(self.t("保存"), Some(gpui_kit::assets::IconName::Save), cx, |this, cx| this.save(cx)))
-                    .child(self.action_button(self.t("导出"), Some(gpui_kit::assets::IconName::FileText), cx, |this, cx| {
-                        this.export_open = !this.export_open;
-                        this.examples_open = false;
-                        cx.notify();
-                    }))
-                    .child(div().w(px(1.0)).h(px(18.0)).bg(rgb(t::LINE2())).mx_1())
-                    .child(self.action_button(self.t("项目"), Some(gpui_kit::assets::IconName::FolderOpen), cx, |this, cx| {
-                        this.examples_open = !this.examples_open;
-                        this.export_open = false;
-                        cx.notify();
-                    })),
-            )
-            .child(
-                div()
-                    .flex()
-                    .flex_wrap()
-                    .items_center()
-                    .gap_1()
-                    .child(self.panel_toggle_btn("lib", self.t("器件库"), self.show_library, cx, |this, cx| this.toggle_library(cx)))
-                    .child(self.panel_toggle_btn("insp", self.t("属性"), self.show_inspector, cx, |this, cx| this.toggle_inspector(cx)))
-                    .child(self.panel_toggle_btn("waves", self.t("波形"), self.wave_panel, cx, |this, cx| this.toggle_waves(cx)))
-                    .child(self.panel_toggle_btn("tl", self.t("时间轴"), self.show_timeline, cx, |this, cx| this.toggle_timeline(cx)))
-                    .child(self.panel_toggle_btn("zen", self.t("专注"), self.zen_saved.is_some(), cx, |this, cx| this.toggle_zen(cx)))
-                    .child(div().w(px(1.0)).h(px(18.0)).bg(rgb(t::LINE2())).mx_1())
-                    .child(self.action_button(self.t("−"), Some(gpui_kit::assets::IconName::ZoomOut), cx, |this, cx| {
-                        let tz = (this.zoom / 1.25).max(0.2);
-                        this.animate_view_to(this.cam, tz, cx);
-                    }))
-                    .child(div().px_1().flex_shrink_0().whitespace_nowrap().text_size(px(t::fs(t::FS_SM))).text_color(rgb(t::TEXT2())).child(format!("{:.0}%", zoom * 100.0)))
-                    .child(self.action_button(self.t("+"), Some(gpui_kit::assets::IconName::ZoomIn), cx, |this, cx| {
-                        let tz = (this.zoom * 1.25).min(6.0);
-                        this.animate_view_to(this.cam, tz, cx);
-                    }))
-                    .child(self.action_button(self.t("适合"), Some(gpui_kit::assets::IconName::Ruler), cx, |this, cx| this.fit_view(cx))),
-            )
+            .child(left)
+            .child(right)
     }
 
-    fn panel_toggle_btn(
+    fn hdr_mode_btn(
         &self,
         id: &str,
-        label: String,
+        icon: IconName,
+        tip: String,
         active: bool,
         cx: &mut Context<Self>,
         action: impl Fn(&mut Self, &mut Context<Self>) + 'static,
     ) -> impl IntoElement {
+        let tip_c = tip.clone();
         div()
-            .id(ElementId::Name(SharedString::from(format!("panel-toggle-{id}"))))
+            .id(ElementId::Name(SharedString::from(format!("hdr-{id}"))))
             .role(Role::Button)
-            .aria_label(label.clone())
-            .px(px(6.0))
-            .h(px(24.0))
-            .flex_shrink_0()
-            .whitespace_nowrap()
+            .aria_label(tip.clone())
+            .tooltip(move |_, cx| cx.new(|_| HeaderTooltip { text: tip_c.clone() }).into())
+            .w(px(28.0))
+            .h(px(22.0))
             .rounded(px(t::R_SM))
             .flex()
             .items_center()
-            .text_size(px(t::fs(t::FS_XS)))
-            .text_color(rgb(if active { t::TEXT() } else { t::TEXT3() }))
-            .bg(rgb(if active { t::BG3() } else { t::BG1() }))
+            .justify_center()
+            .text_size(px(14.0))
+            .text_color(rgb(if active { t::ACCENT() } else { t::TEXT2() }))
+            .bg(rgb(if active { t::BG0() } else { t::BG2() }))
             .border_1()
-            .border_color(rgb(if active { t::ACCENT() } else { t::LINE() }))
+            .border_color(rgb(if active { t::ACCENT() } else { t::BG2() }))
             .cursor_pointer()
             .hover(|s| s.bg(rgb(t::BG3())).text_color(rgb(t::TEXT())))
             .on_mouse_down(
@@ -198,7 +563,133 @@ impl Editor {
                     action(this, cx);
                 }),
             )
+            .child(icon)
+    }
+
+    fn hdr_icon_btn(
+        &self,
+        id: &str,
+        icon: IconName,
+        tip: String,
+        active: bool,
+        accent: bool,
+        cx: &mut Context<Self>,
+        action: impl Fn(&mut Self, &mut Context<Self>) + 'static,
+    ) -> impl IntoElement {
+        let tip_c = tip.clone();
+        let fg = if accent {
+            t::ACCENT()
+        } else if active {
+            t::TEXT()
+        } else {
+            t::TEXT2()
+        };
+        let bg = if active { t::ACCENT_SOFT() } else { t::BG0() };
+        let bd = if active { t::ACCENT() } else { t::BG0() };
+        div()
+            .id(ElementId::Name(SharedString::from(format!("hdr-{id}"))))
+            .role(Role::Button)
+            .aria_label(tip.clone())
+            .tooltip(move |_, cx| cx.new(|_| HeaderTooltip { text: tip_c.clone() }).into())
+            .w(px(26.0))
+            .h(px(26.0))
+            .flex_shrink_0()
+            .rounded(px(t::R_SM))
+            .flex()
+            .items_center()
+            .justify_center()
+            .text_size(px(14.0))
+            .text_color(rgb(fg))
+            .bg(rgb(bg))
+            .border_1()
+            .border_color(rgb(bd))
+            .cursor_pointer()
+            .hover(|s| s.bg(rgb(t::BG2())).border_color(rgb(t::LINE())).text_color(rgb(t::TEXT())))
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |this, _ev: &MouseDownEvent, _w, cx| {
+                    this.ui.menu = None;
+                    action(this, cx);
+                }),
+            )
+            .child(icon)
+    }
+
+    fn hdr_pill_btn(
+        &self,
+        id: &str,
+        icon: IconName,
+        label: String,
+        accent: bool,
+        cx: &mut Context<Self>,
+        action: impl Fn(&mut Self, &mut Context<Self>) + 'static,
+    ) -> impl IntoElement {
+        let tip_c = label.clone();
+        div()
+            .id(ElementId::Name(SharedString::from(format!("hdr-{id}"))))
+            .role(Role::Button)
+            .aria_label(label.clone())
+            .tooltip(move |_, cx| cx.new(|_| HeaderTooltip { text: tip_c.clone() }).into())
+            .h(px(26.0))
+            .px_2()
+            .flex_shrink_0()
+            .whitespace_nowrap()
+            .rounded(px(t::R_SM))
+            .flex()
+            .items_center()
+            .gap_1()
+            .text_size(px(t::fs(t::FS_XS)))
+            .text_color(rgb(if accent { t::ACCENT() } else { t::TEXT() }))
+            .bg(rgb(if accent { t::ACCENT_SOFT() } else { t::BG2() }))
+            .border_1()
+            .border_color(rgb(if accent { t::ACCENT() } else { t::LINE() }))
+            .cursor_pointer()
+            .hover(|s| s.bg(rgb(t::BG3())))
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |this, _ev: &MouseDownEvent, _w, cx| {
+                    this.ui.menu = None;
+                    action(this, cx);
+                }),
+            )
+            .child(div().text_size(px(13.0)).child(icon))
             .child(label)
+    }
+
+    fn hdr_swatch_btn(
+        &self,
+        id: &str,
+        swatch_rgb: u32,
+        tip: String,
+        active: bool,
+        cx: &mut Context<Self>,
+        action: impl Fn(&mut Self, &mut Context<Self>) + 'static,
+    ) -> impl IntoElement {
+        let tip_c = tip.clone();
+        div()
+            .id(ElementId::Name(SharedString::from(format!("hdr-{id}"))))
+            .role(Role::Button)
+            .aria_label(tip.clone())
+            .tooltip(move |_, cx| cx.new(|_| HeaderTooltip { text: tip_c.clone() }).into())
+            .w(px(24.0))
+            .h(px(24.0))
+            .rounded(px(t::R_SM))
+            .flex()
+            .items_center()
+            .justify_center()
+            .bg(rgb(if active { t::BG3() } else { t::BG0() }))
+            .border_1()
+            .border_color(rgb(if active { t::ACCENT() } else { t::LINE() }))
+            .cursor_pointer()
+            .hover(|s| s.bg(rgb(t::BG2())))
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |this, _ev: &MouseDownEvent, _w, cx| {
+                    this.ui.menu = None;
+                    action(this, cx);
+                }),
+            )
+            .child(div().w(px(12.0)).h(px(12.0)).rounded_full().bg(rgb(swatch_rgb)))
     }
 
     pub(crate) fn examples_dropdown(&mut self, cx: &mut Context<Self>) -> impl IntoElement {
