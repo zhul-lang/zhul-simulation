@@ -643,7 +643,17 @@ impl Editor {
             }
         }
 
-        let mesh_opt = self.pcb.mesh_cache.get(sel_dir).cloned();
+        let base_mesh = self.pcb.mesh_cache.get(sel_dir).cloned();
+        let pad_xys: Vec<(f32, f32)> = pads.iter().map(|p| (p.0, p.1)).collect();
+        let mesh_opt = crate::app::pcb_view::build_variant_mesh_3d(
+            &fp_name,
+            body_mm,
+            size_3d,
+            &pad_xys,
+            base_mesh.as_deref(),
+        )
+        .map(std::rc::Rc::new)
+        .or(base_mesh);
         let sym_clone = pkg.symbol.clone();
         let pad_count = pads.len();
         let pads_for_pcb = pads.clone();
@@ -980,10 +990,10 @@ impl Editor {
             )
             .child(preview_canvas);
 
-        // 封装变体快捷切换（如 0402 / 0603 / 0805 / 1206）
+        // 封装变体可滚动容器（支持任意数量变体，如 0201..1210 / 圆柱直插 CP_Radial / 贴片铝电解，绝不溢出）
         if !variants.is_empty() {
             let mut vrow = div().flex().flex_wrap().gap_1();
-            for vname in variants.into_iter().take(5) {
+            for vname in variants {
                 let active_v = selected_var.as_deref() == Some(vname.as_str())
                     || (selected_var.is_none() && vname == fp_name);
                 let v_click = vname.clone();
@@ -1010,7 +1020,14 @@ impl Editor {
                         .child(vname),
                 );
             }
-            card = card.child(vrow);
+            card = card.child(
+                div()
+                    .id("lib-var-scroll")
+                    .w_full()
+                    .max_h(px(58.0))
+                    .overflow_y_scroll()
+                    .child(vrow),
+            );
         }
 
         // 底部快捷操作栏：添加到原理图 + 同步到 PCB

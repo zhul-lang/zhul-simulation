@@ -371,6 +371,178 @@ pub(crate) fn build_connector_mesh_3d(kind: ConnectorKind, body_mm: [f32; 2], pa
     }
 }
 
+/// 根据封装变体名称生成专属 3D 矢量模型（如圆柱形直插电解电容 `CP_Radial_D5mm`、轴向圆柱 `Axial`/`DO-41`、或按尺寸比例缩放的 0402/0603/0805/1206 贴片阻容）。
+pub(crate) fn build_variant_mesh_3d(
+    fp_name: &str,
+    body_mm: [f32; 2],
+    size_3d: [f32; 3],
+    pad_xys: &[(f32, f32)],
+    base_mesh: Option<&Mesh3D>,
+) -> Option<Mesh3D> {
+    let u = fp_name.to_ascii_uppercase();
+
+    // 1. 圆柱形直插电解电容（CP_Radial_* / Radial / Elec）
+    if u.contains("RADIAL") || u.contains("CP_") || u.contains("ELEC") {
+        let mut verts: Vec<[f32; 3]> = Vec::new();
+        let mut tris: Vec<([u32; 3], u32, [f32; 3], u8)> = Vec::new();
+        let r = (body_mm[0].min(body_mm[1]) * 0.5).clamp(1.8, 12.0);
+        let h = size_3d[2].max(r * 2.1).clamp(5.0, 22.0);
+        let segs = 16usize;
+
+        // Tier 0: 底部 2 根银色引脚 + 黑色橡胶底塞
+        for &(px, py) in pad_xys.iter().take(2) {
+            let b = verts.len() as u32;
+            let lr = 0.28f32;
+            verts.extend_from_slice(&[
+                [px - lr, py - lr, 0.0], [px + lr, py - lr, 0.0], [px + lr, py + lr, 0.0], [px - lr, py + lr, 0.0],
+                [px - lr, py - lr, 0.9], [px + lr, py - lr, 0.9], [px + lr, py + lr, 0.9], [px - lr, py + lr, 0.9],
+            ]);
+            for ([i0, i1, i2, i3], n) in [
+                ([b, b + 1, b + 5, b + 4], [0.0, -1.0, 0.0]),
+                ([b + 1, b + 2, b + 6, b + 5], [1.0, 0.0, 0.0]),
+                ([b + 2, b + 3, b + 7, b + 6], [0.0, 1.0, 0.0]),
+                ([b + 3, b, b + 4, b + 7], [-1.0, 0.0, 0.0]),
+            ] {
+                tris.push(([i0, i1, i2], 0xd4d4d8, n, 0));
+                tris.push(([i0, i2, i3], 0xd4d4d8, n, 0));
+            }
+        }
+
+        // Tier 1: 深蓝/黑 PVC 绝缘圆柱体 + 右侧白色负极极性条纹
+        let z0 = 0.45f32;
+        let z1 = h - 0.25;
+        let base_idx = verts.len() as u32;
+        for i in 0..segs {
+            let ang = (i as f32) * std::f32::consts::TAU / (segs as f32);
+            let (s, c) = ang.sin_cos();
+            verts.push([r * c, r * s, z0]);
+            verts.push([r * c, r * s, z1]);
+        }
+        for i in 0..segs {
+            let next = (i + 1) % segs;
+            let b0 = base_idx + (i * 2) as u32;
+            let t0 = b0 + 1;
+            let b1 = base_idx + (next * 2) as u32;
+            let t1 = b1 + 1;
+            let mid_ang = ((i as f32) + 0.5) * std::f32::consts::TAU / (segs as f32);
+            let (sn, cn) = mid_ang.sin_cos();
+            // 负极极性白色竖条（+X 侧约 45° 弧段）
+            let is_stripe = cn > 0.88;
+            let col = if is_stripe { 0xe2e8f0 } else { 0x172554 };
+            tris.push(([b0, b1, t1], col, [cn, sn, 0.0], 1));
+            tris.push(([b0, t1, t0], col, [cn, sn, 0.0], 1));
+        }
+
+        // Tier 2: 顶部拉丝银铝防爆盖板 + 十字防爆刻痕
+        let top_c = verts.len() as u32;
+        verts.push([0.0, 0.0, h]);
+        let rim_idx = verts.len() as u32;
+        let r_top = r * 0.90;
+        for i in 0..segs {
+            let ang = (i as f32) * std::f32::consts::TAU / (segs as f32);
+            let (s, c) = ang.sin_cos();
+            verts.push([r_top * c, r_top * s, h]);
+        }
+        for i in 0..segs {
+            let next = (i + 1) % segs;
+            tris.push(([top_c, rim_idx + i as u32, rim_idx + next as u32], 0xd4d4d8, [0.0, 0.0, 1.0], 2));
+        }
+        // Tier 3: 顶盖十字防爆刻痕线
+        let vl = r_top * 0.72;
+        let vw = (r * 0.06).max(0.12);
+        for (x0, x1, y0, y1) in [(-vl, vl, -vw, vw), (-vw, vw, -vl, vl)] {
+            let b = verts.len() as u32;
+            verts.extend_from_slice(&[
+                [x0, y0, h + 0.04], [x1, y0, h + 0.04], [x1, y1, h + 0.04], [x0, y1, h + 0.04],
+            ]);
+            tris.push(([b, b + 1, b + 2], 0x64748b, [0.0, 0.0, 1.0], 3));
+            tris.push(([b, b + 2, b + 3], 0x64748b, [0.0, 0.0, 1.0], 3));
+        }
+
+        return Some(Mesh3D {
+            verts,
+            tris,
+            size_mm: [r * 2.0, r * 2.0, h + 0.04],
+            bounds_xy: [-r, r, -r, r],
+            aligned: true,
+        });
+    }
+
+    // 2. 轴向卧式圆柱封装（Axial / DO-41）
+    if u.contains("AXIAL") || u.contains("DO-41") {
+        let mut verts: Vec<[f32; 3]> = Vec::new();
+        let mut tris: Vec<([u32; 3], u32, [f32; 3], u8)> = Vec::new();
+        let r = (body_mm[1] * 0.48).clamp(0.9, 3.0);
+        let hl = (body_mm[0] * 0.36).clamp(1.8, 6.0);
+        let zc = r + 0.25;
+        let segs = 12usize;
+        let body_col = if u.contains("DO-") { 0x1e293b } else { 0xd97706 };
+
+        // 水平圆柱本体
+        let base_idx = verts.len() as u32;
+        for i in 0..segs {
+            let ang = (i as f32) * std::f32::consts::TAU / (segs as f32);
+            let (s, c) = ang.sin_cos();
+            verts.push([-hl, r * c, zc + r * s]);
+            verts.push([hl, r * c, zc + r * s]);
+        }
+        for i in 0..segs {
+            let next = (i + 1) % segs;
+            let l0 = base_idx + (i * 2) as u32;
+            let r0 = l0 + 1;
+            let l1 = base_idx + (next * 2) as u32;
+            let r1 = l1 + 1;
+            let mid = ((i as f32) + 0.5) * std::f32::consts::TAU / (segs as f32);
+            let (sn, cn) = mid.sin_cos();
+            tris.push(([l0, r0, r1], body_col, [0.0, cn, sn], 1));
+            tris.push(([l0, r1, l1], body_col, [0.0, cn, sn], 1));
+        }
+        // 左右银色引线落入焊盘
+        for &(px, py) in pad_xys.iter().take(2) {
+            let b = verts.len() as u32;
+            let lr = 0.28f32;
+            verts.extend_from_slice(&[
+                [px - lr, py - lr, 0.0], [px + lr, py - lr, 0.0], [px + lr, py + lr, 0.0], [px - lr, py + lr, 0.0],
+                [px - lr, py - lr, zc], [px + lr, py - lr, zc], [px + lr, py + lr, zc], [px - lr, py + lr, zc],
+            ]);
+            for ([i0, i1, i2, i3], n) in [
+                ([b, b + 1, b + 5, b + 4], [0.0, -1.0, 0.0]),
+                ([b + 1, b + 2, b + 6, b + 5], [1.0, 0.0, 0.0]),
+                ([b + 2, b + 3, b + 7, b + 6], [0.0, 1.0, 0.0]),
+                ([b + 3, b, b + 4, b + 7], [-1.0, 0.0, 0.0]),
+            ] {
+                tris.push(([i0, i1, i2], 0xd4d4d8, n, 0));
+                tris.push(([i0, i2, i3], 0xd4d4d8, n, 0));
+            }
+        }
+        return Some(Mesh3D {
+            verts,
+            tris,
+            size_mm: [body_mm[0], r * 2.0, zc + r],
+            bounds_xy: [-body_mm[0] * 0.5, body_mm[0] * 0.5, -r, r],
+            aligned: true,
+        });
+    }
+
+    // 3. 标准贴片尺寸变体（0201 / 0402 / 0603 / 0805 / 1206 / 1210）：按变体真实尺寸等比缩放原厂 3D 模型并严格居中
+    if let Some(m) = base_mesh {
+        if u.contains("0201") || u.contains("0402") || u.contains("0603") || u.contains("0805") || u.contains("1206") || u.contains("1210") {
+            let sx = (size_3d[0] / m.size_mm[0].max(0.2)).clamp(0.35, 3.5);
+            let sy = (size_3d[1] / m.size_mm[1].max(0.2)).clamp(0.35, 3.5);
+            let sz = (size_3d[2] / m.size_mm[2].max(0.2)).clamp(0.45, 3.0);
+            let scaled_v: Vec<[f32; 3]> = m.verts.iter().map(|&[x, y, z]| [x * sx, y * sy, z * sz]).collect();
+            return Some(Mesh3D {
+                verts: scaled_v,
+                tris: m.tris.clone(),
+                size_mm: [m.size_mm[0] * sx, m.size_mm[1] * sy, m.size_mm[2] * sz],
+                bounds_xy: [m.bounds_xy[0] * sx, m.bounds_xy[1] * sx, m.bounds_xy[2] * sy, m.bounds_xy[3] * sy],
+                aligned: true,
+            });
+        }
+    }
+    None
+}
+
 /// 根据元件标识在所有根目录下解析对应的 3D `.obj` 文件路径（优先匹配 `components/mcu-3d/*.obj` 与 `components/<comp>/3d/model.obj`）。
 pub fn resolve_component_obj_path(roots: &[std::path::PathBuf], component: &str, obj_rel: Option<&str>) -> Option<std::path::PathBuf> {
     let lower = component.to_ascii_lowercase();
@@ -795,20 +967,29 @@ impl Editor {
         }
         let fp_cnt = board.footprints.len();
         let rat_cnt = board.ratsnest.len();
-        // 预加载所有已出现元器件的真实 3D 矢量模型并缓存（标准接插件按 footprint 生成真实多材质 3D 网格）
+        // 预加载所有已出现元器件的真实 3D 矢量模型并缓存（标准接插件与圆柱/尺寸变体按 footprint 精确生成）
         let mut cache = (*self.pcb.mesh_cache).clone();
         for fp in &board.footprints {
             if let Some(kind) = ConnectorKind::detect_from_name(&fp.footprint) {
                 let mesh = build_connector_mesh_3d(kind, [fp.body_w, fp.body_h], &fp.pads);
                 cache.insert(fp.footprint.clone(), Rc::new(mesh));
-            } else if !cache.contains_key(&fp.component) {
-                if let Some(p) = resolve_component_obj_path(
-                    std::slice::from_ref(&self.roots),
-                    &fp.component,
-                    fp.model_3d.obj_rel_path.as_deref(),
-                ) {
-                    if let Some(mesh) = load_obj_mesh(&p, fp.model_3d.color_rgb) {
-                        cache.insert(fp.component.clone(), Rc::new(mesh));
+            } else {
+                if !cache.contains_key(&fp.component) {
+                    if let Some(p) = resolve_component_obj_path(
+                        std::slice::from_ref(&self.roots),
+                        &fp.component,
+                        fp.model_3d.obj_rel_path.as_deref(),
+                    ) {
+                        if let Some(mesh) = load_obj_mesh(&p, fp.model_3d.color_rgb) {
+                            cache.insert(fp.component.clone(), Rc::new(mesh));
+                        }
+                    }
+                }
+                if !cache.contains_key(&fp.footprint) {
+                    let pad_xys: Vec<(f32, f32)> = fp.pads.iter().map(|p| (p.x, p.y)).collect();
+                    let base = cache.get(&fp.component).map(|m| m.as_ref());
+                    if let Some(vm) = build_variant_mesh_3d(&fp.footprint, [fp.body_w, fp.body_h], fp.model_3d.size_mm, &pad_xys, base) {
+                        cache.insert(fp.footprint.clone(), Rc::new(vm));
                     }
                 }
             }
