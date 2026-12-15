@@ -21,11 +21,12 @@ symbols:
     name: "inductor.iec"
 
 pcb:
-  footprint: "SMD_0805"
-  body_mm: [2.00, 1.25]
+  footprint: "IND-SMD_L7.0-W6.6"
+  lcsc: "C167220"
+  body_mm: [8.40, 6.60]
   pads:
-    - { pin: "a", x: -0.90, y: 0.00, w: 0.90, h: 1.00, shape: "rect", layer: "top", drill: 0.00 }
-    - { pin: "b", x: 0.90, y: 0.00, w: 0.90, h: 1.00, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "a", x: -3.000, y: 0.000, w: 2.400, h: 3.200, layer: "top" }
+    - { pin: "b", x: 3.000, y: 0.000, w: 2.400, h: 3.200, layer: "top" }
   variants:
     - footprint: "L_0603"
       body_mm: [1.60, 0.80]

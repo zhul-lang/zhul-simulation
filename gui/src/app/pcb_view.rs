@@ -14,13 +14,15 @@ use zs_pcb::{Model3DSpec, PadLayer, PcbBoard, PcbDrcIssue, PcbFootprint, PcbLaye
 
 use crate::prelude::*;
 
-/// 缓存的 3D 矢量三角网格（来源于立创 EDA / Wavefront `.obj`，局部单位 mm，XY 居中，底面 Z=0）。
+/// 缓存的 3D 矢量三角网格（来源于立创 EDA / Wavefront `.obj`，局部单位 mm，底面 Z=0）。
 #[derive(Clone)]
 pub struct Mesh3D {
     pub verts: Vec<[f32; 3]>,
     /// `(顶点索引 [i0, i1, i2], 材质基色 RGB, 单位法向量)`
     pub tris: Vec<([u32; 3], u32, [f32; 3])>,
     pub size_mm: [f32; 3],
+    /// 为 true 表示已按立创 EDA 真实焊盘原点与 `c_rotation` 精确对齐，渲染时保持 1:1 绝对偏移不重居中。
+    pub aligned: bool,
 }
 
 /// 解析 Wavefront `.obj`（兼容立创 EDA 内联 `newmtl` / `Kd` / `endmtl` 与标准 `o` 分组）。
@@ -33,10 +35,17 @@ pub fn load_obj_mesh(path: &Path, fallback_rgb: u32) -> Option<Mesh3D> {
     let mut cur_mtl_def: Option<String> = None;
     let mut cur_color: u32 = fallback_rgb;
     let mut has_explicit_mtl = false;
+    let mut aligned = false;
 
     for raw in text.lines() {
         let line = raw.trim();
-        if line.is_empty() || line.starts_with('#') {
+        if line.is_empty() {
+            continue;
+        }
+        if line.starts_with('#') {
+            if line.contains("aligned: true") {
+                aligned = true;
+            }
             continue;
         }
         if let Some(rest) = line.strip_prefix("newmtl ") {
@@ -113,8 +122,10 @@ pub fn load_obj_mesh(path: &Path, fallback_rgb: u32) -> Option<Mesh3D> {
     let cx = (min_x + max_x) * 0.5;
     let cy = (min_y + max_y) * 0.5;
     for v in &mut verts {
-        v[0] -= cx;
-        v[1] -= cy;
+        if !aligned {
+            v[0] -= cx;
+            v[1] -= cy;
+        }
         v[2] -= min_z;
     }
     let size_mm = [(max_x - min_x).max(0.2), (max_y - min_y).max(0.2), (max_z - min_z).max(0.2)];
@@ -142,7 +153,66 @@ pub fn load_obj_mesh(path: &Path, fallback_rgb: u32) -> Option<Mesh3D> {
     if tris.is_empty() {
         return None;
     }
-    Some(Mesh3D { verts, tris, size_mm })
+    Some(Mesh3D { verts, tris, size_mm, aligned })
+}
+
+#[derive(serde::Deserialize)]
+struct McuPadJson {
+    num: String,
+    x: f32,
+    y: f32,
+    w: f32,
+    h: f32,
+    layer: String,
+    #[serde(default)]
+    drill: f32,
+    #[serde(default)]
+    slot_len: f32,
+}
+
+#[derive(serde::Deserialize)]
+struct McuFootprintJson {
+    footprint: String,
+    body_mm: [f32; 2],
+    size_3d_mm: [f32; 3],
+    pads: Vec<McuPadJson>,
+}
+
+fn load_mcu_real_footprint(
+    root: &Path,
+    component: &str,
+    el_pins: &std::collections::BTreeMap<String, String>,
+) -> Option<(String, f32, f32, Vec<PcbPad>, [f32; 3])> {
+    let obj_path = resolve_component_obj_path(std::slice::from_ref(&root.to_path_buf()), component, None)?;
+    let pads_path = obj_path.with_extension("pads.json");
+    let raw = std::fs::read_to_string(&pads_path).ok()?;
+    let fp: McuFootprintJson = serde_json::from_str(&raw).ok()?;
+    let pin_entries: Vec<(&String, &String)> = el_pins.iter().collect();
+    let gnd_net = el_pins
+        .values()
+        .find(|n| n.eq_ignore_ascii_case("GND"))
+        .cloned()
+        .unwrap_or_default();
+    let mut out_pads = Vec::with_capacity(fp.pads.len());
+    for (idx, p) in fp.pads.iter().enumerate() {
+        let (pin_name, net_name) = if let Some((k, v)) = pin_entries.get(idx) {
+            ((*k).clone(), (*v).clone())
+        } else {
+            (format!("EP_{}", p.num), gnd_net.clone())
+        };
+        out_pads.push(PcbPad {
+            pin: pin_name,
+            net: net_name,
+            x: p.x,
+            y: p.y,
+            w: p.w.max(0.25),
+            h: p.h.max(0.25),
+            layer: parse_pad_layer(&p.layer),
+            drill_mm: p.drill,
+            slot_len_mm: p.slot_len,
+        });
+    }
+    Some((fp.footprint, fp.body_mm[0].max(4.0), fp.body_mm[1].max(4.0), out_pads, fp.size_3d_mm))
 }
 
 /// 根据元件标识在所有根目录下解析对应的 3D `.obj` 文件路径（优先匹配 `components/mcu-3d/*.obj` 与 `components/<comp>/3d/model.obj`）。
@@ -374,6 +444,22 @@ impl Editor {
                         Model3DSpec { shape, size_mm: sz3, color_rgb, obj_rel_path: obj_rel },
                     )
                 }
+            } else if let Some((fp_real, bw, bh, mcu_pads, sz3)) =
+                load_mcu_real_footprint(&self.roots, &el.component, &el.pins)
+            {
+                let fp_label = if desired_fp.is_empty() { fp_real } else { desired_fp.to_string() };
+                (
+                    fp_label,
+                    bw,
+                    bh,
+                    mcu_pads,
+                    Model3DSpec {
+                        shape: "ic_module".into(),
+                        size_mm: sz3,
+                        color_rgb: if el.component.contains("esp32") { 0x94a3b8 } else { 0x0f172a },
+                        obj_rel_path: None,
+                    },
+                )
             } else {
                 let pin_keys: Vec<String> = el.pins.keys().cloned().collect();
                 let n = pin_keys.len().max(4);

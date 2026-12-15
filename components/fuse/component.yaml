@@ -29,11 +29,12 @@ symbols:
     name: "protection.fuse"
 
 pcb:
-  footprint: "SMD_0805"
-  body_mm: [2.00, 1.25]
+  footprint: "FUSE-SMD_L6.1-W2.6"
+  lcsc: "C182450"
+  body_mm: [7.57, 2.91]
   pads:
-    - { pin: "a", x: -0.90, y: 0.00, w: 0.90, h: 1.00, shape: "rect", layer: "top", drill: 0.00 }
-    - { pin: "b", x: 0.90, y: 0.00, w: 0.90, h: 1.00, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "a", x: -2.330, y: 0.000, w: 2.910, h: 2.911, layer: "top" }
+    - { pin: "b", x: 2.330, y: 0.000, w: 2.910, h: 2.911, layer: "top" }
 model_3d:
   file: "3d/model.obj"
   shape: "smd_chip"

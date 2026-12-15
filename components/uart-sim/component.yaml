@@ -25,13 +25,12 @@ symbols:
     name: "instrument.uart_sim"
 
 pcb:
-  footprint: "SOIC-4"
-  body_mm: [5.00, 5.40]
+  footprint: "HDR-TH_2P-P2.54-V-M-1"
+  lcsc: "C124375"
+  body_mm: [5.08, 2.54]
   pads:
-    - { pin: "tx", x: -0.64, y: -3.20, w: 0.70, h: 1.30, shape: "rect", layer: "top", drill: 0.00 }
-    - { pin: "rx", x: 0.64, y: -3.20, w: 0.70, h: 1.30, shape: "rect", layer: "top", drill: 0.00 }
-    - { pin: "vcc", x: -0.64, y: 3.20, w: 0.70, h: 1.30, shape: "rect", layer: "top", drill: 0.00 }
-    - { pin: "gnd", x: 0.64, y: 3.20, w: 0.70, h: 1.30, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "tx", x: -1.270, y: 0.000, w: 1.800, h: 1.800, layer: "through", drill: 1.10 }
+    - { pin: "rx", x: 1.270, y: 0.000, w: 1.800, h: 1.800, layer: "through", drill: 1.10 }
 model_3d:
   file: "3d/model.obj"
   shape: "ic_soic"

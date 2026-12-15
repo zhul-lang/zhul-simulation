@@ -21,11 +21,14 @@ symbols:
     name: "passive.crystal"
 
 pcb:
-  footprint: "SMD_0805"
-  body_mm: [2.00, 1.25]
+  footprint: "CRYSTAL-SMD_4P-L3.2-W2.5-BL"
+  lcsc: "C13738"
+  body_mm: [3.60, 2.90]
   pads:
-    - { pin: "x1", x: -0.90, y: 0.00, w: 0.90, h: 1.00, shape: "rect", layer: "top", drill: 0.00 }
-    - { pin: "x2", x: 0.90, y: 0.00, w: 0.90, h: 1.00, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "x1", x: -1.100, y: 0.850, w: 1.400, h: 1.200, layer: "top" }
+    - { pin: "x2", x: 1.100, y: 0.850, w: 1.400, h: 1.200, layer: "top" }
+    - { pin: "pad_3", x: 1.100, y: -0.850, w: 1.400, h: 1.200, layer: "top" }
+    - { pin: "pad_4", x: -1.100, y: -0.850, w: 1.400, h: 1.200, layer: "top" }
 model_3d:
   file: "3d/model.obj"
   shape: "smd_chip"

@@ -19,18 +19,26 @@ symbols:
     name: "connector.usb_c"
 
 pcb:
-  footprint: "USB-C-SMD-16P"
-  body_mm: [8.94, 7.30]
+  footprint: "USB-C-SMD_TYPE-C-16PIN-2MD-073"
+  lcsc: "C2765186"
+  body_mm: [9.85, 7.58]
   pads:
-    - { pin: "vbus", x: -2.40, y: -3.10, w: 0.60, h: 1.15, shape: "rect", layer: "top", drill: 0.00, slot_len: 0.00 }
-    - { pin: "dp", x: -0.25, y: -3.10, w: 0.30, h: 1.15, shape: "rect", layer: "top", drill: 0.00, slot_len: 0.00 }
-    - { pin: "dm", x: 0.25, y: -3.10, w: 0.30, h: 1.15, shape: "rect", layer: "top", drill: 0.00, slot_len: 0.00 }
-    - { pin: "cc1", x: -1.25, y: -3.10, w: 0.30, h: 1.15, shape: "rect", layer: "top", drill: 0.00, slot_len: 0.00 }
-    - { pin: "cc2", x: 1.25, y: -3.10, w: 0.30, h: 1.15, shape: "rect", layer: "top", drill: 0.00, slot_len: 0.00 }
-    - { pin: "gnd", x: -4.32, y: -2.40, w: 1.10, h: 2.10, shape: "rect", layer: "through", drill: 0.60, slot_len: 1.60 }
-    - { pin: "gnd", x: 4.32, y: -2.40, w: 1.10, h: 2.10, shape: "rect", layer: "through", drill: 0.60, slot_len: 1.60 }
-    - { pin: "gnd", x: -4.32, y: 1.50, w: 1.10, h: 1.80, shape: "rect", layer: "through", drill: 0.60, slot_len: 1.30 }
-    - { pin: "gnd", x: 4.32, y: 1.50, w: 1.10, h: 1.80, shape: "rect", layer: "through", drill: 0.60, slot_len: 1.30 }
+    - { pin: "vbus", x: -4.325, y: -1.825, w: 1.100, h: 1.900, layer: "through", drill: 0.60, slot_len: 1.30 }
+    - { pin: "dp", x: -4.325, y: 2.375, w: 1.200, h: 1.600, layer: "through", drill: 0.60, slot_len: 1.00 }
+    - { pin: "dm", x: 4.325, y: -1.825, w: 1.100, h: 1.900, layer: "through", drill: 0.60, slot_len: 1.30 }
+    - { pin: "cc1", x: 4.325, y: 2.375, w: 1.200, h: 1.600, layer: "through", drill: 0.60, slot_len: 1.00 }
+    - { pin: "cc2", x: -3.200, y: -2.375, w: 0.550, h: 1.100, layer: "top" }
+    - { pin: "gnd", x: -2.400, y: -2.375, w: 0.550, h: 1.100, layer: "top" }
+    - { pin: "pad_A5", x: -1.250, y: -2.375, w: 0.300, h: 1.100, layer: "top" }
+    - { pin: "pad_A6", x: -0.250, y: -2.375, w: 0.300, h: 1.100, layer: "top" }
+    - { pin: "pad_A7", x: 0.250, y: -2.375, w: 0.300, h: 1.100, layer: "top" }
+    - { pin: "pad_A8", x: 1.250, y: -2.375, w: 0.300, h: 1.100, layer: "top" }
+    - { pin: "pad_B1A12", x: 3.200, y: -2.375, w: 0.550, h: 1.100, layer: "top" }
+    - { pin: "pad_B4A9", x: 2.400, y: -2.375, w: 0.550, h: 1.100, layer: "top" }
+    - { pin: "pad_B5", x: 1.750, y: -2.375, w: 0.300, h: 1.100, layer: "top" }
+    - { pin: "pad_B6", x: 0.750, y: -2.375, w: 0.300, h: 1.100, layer: "top" }
+    - { pin: "pad_B7", x: -0.750, y: -2.375, w: 0.300, h: 1.100, layer: "top" }
+    - { pin: "pad_B8", x: -1.750, y: -2.375, w: 0.300, h: 1.100, layer: "top" }
 model_3d:
   file: "3d/model.obj"
   shape: "connector"

@@ -585,14 +585,18 @@ impl Editor {
                                 if let Some(mesh) = mesh_cache.get(&fp.component) {
                                     // 真实立创 EDA / Wavefront 3D 矢量 OBJ 网格渲染
                                     let (sr, cr) = fp.rotation_deg.to_radians().sin_cos();
-                                    // 若封装变体尺寸与标准模型差异较大（如 0603 模型放到 1206 封装上），按比例微调贴合焊盘
-                                    let ratio_x = fp.body_w / mesh.size_mm[0].max(0.2);
-                                    let ratio_y = fp.body_h / mesh.size_mm[1].max(0.2);
-                                    let (sx, sy, sz) = if (0.55..=1.65).contains(&ratio_x) && (0.55..=1.65).contains(&ratio_y) {
+                                    // 已按立创 EDA 真实焊盘对齐的模型严格 1:1 渲染；未对齐模型才按封装比例微调
+                                    let (sx, sy, sz) = if mesh.aligned {
                                         (1.0f32, 1.0f32, 1.0f32)
                                     } else {
-                                        let u = ratio_x.min(ratio_y).clamp(0.45, 2.2);
-                                        (u, u, u.clamp(0.65, 1.6))
+                                        let ratio_x = fp.body_w / mesh.size_mm[0].max(0.2);
+                                        let ratio_y = fp.body_h / mesh.size_mm[1].max(0.2);
+                                        if (0.55..=1.65).contains(&ratio_x) && (0.55..=1.65).contains(&ratio_y) {
+                                            (1.0f32, 1.0f32, 1.0f32)
+                                        } else {
+                                            let u = ratio_x.min(ratio_y).clamp(0.45, 2.2);
+                                            (u, u, u.clamp(0.65, 1.6))
+                                        }
                                     };
                                     let is_bot = side == PcbLayer::Bottom;
                                     proj_verts.clear();

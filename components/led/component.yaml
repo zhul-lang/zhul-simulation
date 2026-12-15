@@ -85,11 +85,12 @@ provenance:
     求解器算出的电流会说明问题，这个区别是本平台与「逻辑级 LED」的分水岭。
 
 pcb:
-  footprint: "LED_0805"
-  body_mm: [2.00, 1.25]
+  footprint: "LED-SMD_L1.6-W0.8-R-RD"
+  lcsc: "C2286"
+  body_mm: [2.30, 0.80]
   pads:
-    - { pin: "anode", x: -1.00, y: 0.00, w: 1.00, h: 1.20, shape: "rect", layer: "top", drill: 0.00 }
-    - { pin: "cathode", x: 1.00, y: 0.00, w: 1.00, h: 1.20, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "anode", x: 0.750, y: 0.000, w: 0.800, h: 0.800, layer: "top" }
+    - { pin: "cathode", x: -0.750, y: 0.000, w: 0.800, h: 0.800, layer: "top" }
   variants:
     - footprint: "LED_0603"
       body_mm: [1.60, 0.80]

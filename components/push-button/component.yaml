@@ -82,11 +82,14 @@ provenance:
   notes: "无头环境下按键由 input.button 的脚本驱动（虚拟时间点 → 按下/抬起），不读真实键盘"
 
 pcb:
-  footprint: "Mech_PUSH-BUTTON"
-  body_mm: [6.00, 6.00]
+  footprint: "SW-SMD_4P-L5.1-W5.1-P3.70-LS6.5-TL_H1.5"
+  lcsc: "C318884"
+  body_mm: [7.00, 5.20]
   pads:
-    - { pin: "a", x: -2.00, y: 0.00, w: 1.80, h: 1.80, shape: "circle", layer: "through", drill: 1.00 }
-    - { pin: "b", x: 2.00, y: 0.00, w: 1.80, h: 1.80, shape: "circle", layer: "through", drill: 1.00 }
+    - { pin: "a", x: -3.000, y: -1.850, w: 1.000, h: 0.750, layer: "top" }
+    - { pin: "b", x: 3.000, y: -1.850, w: 1.000, h: 0.750, layer: "top" }
+    - { pin: "pad_3", x: -3.000, y: 1.850, w: 1.000, h: 0.750, layer: "top" }
+    - { pin: "pad_4", x: 3.000, y: 1.850, w: 1.000, h: 0.750, layer: "top" }
 model_3d:
   file: "3d/model.obj"
   shape: "switch"

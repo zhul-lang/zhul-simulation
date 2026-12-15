@@ -18,13 +18,14 @@ symbols:
     name: "indicator.ws2812b"
 
 pcb:
-  footprint: "LED_5050"
-  body_mm: [5.00, 5.00]
+  footprint: "LED-SMD_4P-L5.0-W5.0-BL_TC5050RGB"
+  lcsc: "C114586"
+  body_mm: [6.50, 5.00]
   pads:
-    - { pin: "vdd", x: -2.40, y: -1.60, w: 1.20, h: 1.00, shape: "rect", layer: "top", drill: 0.00 }
-    - { pin: "din", x: -2.40, y: 0.00, w: 1.20, h: 1.00, shape: "rect", layer: "top", drill: 0.00 }
-    - { pin: "dout", x: 2.40, y: -1.60, w: 1.20, h: 1.00, shape: "rect", layer: "top", drill: 0.00 }
-    - { pin: "gnd", x: 2.40, y: 0.00, w: 1.20, h: 1.00, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "vdd", x: -2.500, y: -1.650, w: 1.500, h: 1.000, layer: "top" }
+    - { pin: "din", x: -2.500, y: 1.650, w: 1.500, h: 1.000, layer: "top" }
+    - { pin: "dout", x: 2.500, y: 1.650, w: 1.500, h: 1.000, layer: "top" }
+    - { pin: "gnd", x: 2.500, y: -1.650, w: 1.500, h: 1.000, layer: "top" }
 model_3d:
   file: "3d/model.obj"
   shape: "led"

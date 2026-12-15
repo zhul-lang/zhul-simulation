@@ -75,11 +75,12 @@ provenance:
   notes: "首期只实现 simplified_electrical 档；温度系数留字段不实现，写了不生效会在 validate 时报 W-Y7002"
 
 pcb:
-  footprint: "R_0603"
-  body_mm: [1.60, 0.80]
+  footprint: "R0603"
+  lcsc: "C25804"
+  body_mm: [2.31, 0.86]
   pads:
-    - { pin: "a", x: -0.90, y: 0.00, w: 0.90, h: 1.00, shape: "rect", layer: "top", drill: 0.00 }
-    - { pin: "b", x: 0.90, y: 0.00, w: 0.90, h: 1.00, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "a", x: -0.753, y: 0.000, w: 0.806, h: 0.864, layer: "top" }
+    - { pin: "b", x: 0.753, y: 0.000, w: 0.806, h: 0.864, layer: "top" }
   variants:
     - footprint: "R_0402"
       body_mm: [1.00, 0.50]

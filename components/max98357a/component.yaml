@@ -23,18 +23,27 @@ symbols:
     name: "audio.max98357a"
 
 pcb:
-  footprint: "SOIC-9"
-  body_mm: [7.95, 5.40]
+  footprint: "TQFN-16_L3.0-W3.0-P0.50-BL-EP1.5"
+  lcsc: "C910544"
+  body_mm: [3.60, 3.60]
   pads:
-    - { pin: "vin", x: -2.54, y: -3.20, w: 0.70, h: 1.30, shape: "rect", layer: "top", drill: 0.00 }
-    - { pin: "gnd", x: -1.27, y: -3.20, w: 0.70, h: 1.30, shape: "rect", layer: "top", drill: 0.00 }
-    - { pin: "sd", x: 0.00, y: -3.20, w: 0.70, h: 1.30, shape: "rect", layer: "top", drill: 0.00 }
-    - { pin: "gain", x: 1.27, y: -3.20, w: 0.70, h: 1.30, shape: "rect", layer: "top", drill: 0.00 }
-    - { pin: "bclk", x: 2.54, y: -3.20, w: 0.70, h: 1.30, shape: "rect", layer: "top", drill: 0.00 }
-    - { pin: "lrc", x: -1.91, y: 3.20, w: 0.70, h: 1.30, shape: "rect", layer: "top", drill: 0.00 }
-    - { pin: "din", x: -0.64, y: 3.20, w: 0.70, h: 1.30, shape: "rect", layer: "top", drill: 0.00 }
-    - { pin: "outp", x: 0.64, y: 3.20, w: 0.70, h: 1.30, shape: "rect", layer: "top", drill: 0.00 }
-    - { pin: "outn", x: 1.91, y: 3.20, w: 0.70, h: 1.30, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "vin", x: -0.748, y: 1.500, w: 0.250, h: 0.600, layer: "top" }
+    - { pin: "gnd", x: -0.249, y: 1.500, w: 0.250, h: 0.600, layer: "top" }
+    - { pin: "sd", x: 0.252, y: 1.500, w: 0.250, h: 0.600, layer: "top" }
+    - { pin: "gain", x: 0.751, y: 1.500, w: 0.250, h: 0.600, layer: "top" }
+    - { pin: "bclk", x: 1.500, y: 0.748, w: 0.600, h: 0.250, layer: "top" }
+    - { pin: "lrc", x: 1.500, y: 0.248, w: 0.600, h: 0.250, layer: "top" }
+    - { pin: "din", x: 1.500, y: -0.252, w: 0.600, h: 0.250, layer: "top" }
+    - { pin: "outp", x: 1.500, y: -0.752, w: 0.600, h: 0.250, layer: "top" }
+    - { pin: "outn", x: 0.750, y: -1.500, w: 0.250, h: 0.600, layer: "top" }
+    - { pin: "pad_10", x: 0.250, y: -1.500, w: 0.250, h: 0.600, layer: "top" }
+    - { pin: "pad_11", x: -0.250, y: -1.500, w: 0.250, h: 0.600, layer: "top" }
+    - { pin: "pad_12", x: -0.748, y: -1.500, w: 0.250, h: 0.600, layer: "top" }
+    - { pin: "pad_13", x: -1.500, y: -0.752, w: 0.600, h: 0.250, layer: "top" }
+    - { pin: "pad_14", x: -1.500, y: -0.252, w: 0.600, h: 0.250, layer: "top" }
+    - { pin: "pad_15", x: -1.500, y: 0.248, w: 0.600, h: 0.250, layer: "top" }
+    - { pin: "pad_16", x: -1.500, y: 0.748, w: 0.600, h: 0.250, layer: "top" }
+    - { pin: "pad_17", x: 0.000, y: 0.000, w: 1.500, h: 1.500, layer: "top" }
 model_3d:
   file: "3d/model.obj"
   shape: "ic_soic"

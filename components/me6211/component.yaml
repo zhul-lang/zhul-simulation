@@ -17,14 +17,15 @@ symbols:
   - file: "symbols/me6211.yaml"
     name: "power.me6211"
 pcb:
-  footprint: "SOT-23-5"
-  body_mm: [2.90, 1.60]
+  footprint: "SOT-23-5_L3.0-W1.7-P0.95-LS2.8-BL"
+  lcsc: "C82942"
+  body_mm: [2.90, 3.48]
   pads:
-    - { pin: "vin", x: -0.95, y: -1.30, w: 0.60, h: 0.90, shape: "rect", layer: "top", drill: 0.00 }
-    - { pin: "gnd", x: 0.00, y: -1.30, w: 0.60, h: 0.90, shape: "rect", layer: "top", drill: 0.00 }
-    - { pin: "en", x: 0.95, y: -1.30, w: 0.60, h: 0.90, shape: "rect", layer: "top", drill: 0.00 }
-    - { pin: "nc", x: 0.95, y: 1.30, w: 0.60, h: 0.90, shape: "rect", layer: "top", drill: 0.00 }
-    - { pin: "vout", x: -0.95, y: 1.30, w: 0.60, h: 0.90, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "vin", x: -0.950, y: 1.154, w: 0.490, h: 1.157, layer: "top" }
+    - { pin: "gnd", x: 0.000, y: 1.154, w: 0.490, h: 1.157, layer: "top" }
+    - { pin: "en", x: 0.950, y: 1.154, w: 0.490, h: 1.157, layer: "top" }
+    - { pin: "nc", x: 0.950, y: -1.154, w: 0.490, h: 1.175, layer: "top" }
+    - { pin: "vout", x: -0.950, y: -1.154, w: 0.490, h: 1.175, layer: "top" }
 model_3d:
   file: "3d/model.obj"
   shape: "ic_soic"

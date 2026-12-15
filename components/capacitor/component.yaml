@@ -69,11 +69,12 @@ provenance:
   notes: "储能元件 = 状态变量，必须按虚拟时间积分；积分法在模型里声明，实际选择记入 trace"
 
 pcb:
-  footprint: "C_0603"
-  body_mm: [1.60, 0.80]
+  footprint: "C0603"
+  lcsc: "C14663"
+  body_mm: [2.20, 0.90]
   pads:
-    - { pin: "pos", x: -0.90, y: 0.00, w: 0.90, h: 1.00, shape: "rect", layer: "top", drill: 0.00 }
-    - { pin: "neg", x: 0.90, y: 0.00, w: 0.90, h: 1.00, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "pos", x: -0.700, y: 0.000, w: 0.800, h: 0.900, layer: "top" }
+    - { pin: "neg", x: 0.700, y: 0.000, w: 0.800, h: 0.900, layer: "top" }
   variants:
     - footprint: "C_0402"
       body_mm: [1.00, 0.50]

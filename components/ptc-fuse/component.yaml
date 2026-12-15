@@ -14,11 +14,12 @@ symbols:
   - file: "symbols/ptc-fuse.yaml"
     name: "protection.ptc_fuse"
 pcb:
-  footprint: "SMD_1206"
-  body_mm: [3.20, 1.60]
+  footprint: "F0805"
+  lcsc: "C70058"
+  body_mm: [3.20, 1.50]
   pads:
-    - { pin: "a", x: -1.55, y: 0.00, w: 1.10, h: 1.60, shape: "rect", layer: "top", drill: 0.00 }
-    - { pin: "b", x: 1.55, y: 0.00, w: 1.10, h: 1.60, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "a", x: -1.100, y: 0.000, w: 1.000, h: 1.500, layer: "top" }
+    - { pin: "b", x: 1.100, y: 0.000, w: 1.000, h: 1.500, layer: "top" }
 model_3d:
   file: "3d/model.obj"
   shape: "ic_soic"

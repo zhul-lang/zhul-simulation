@@ -20,15 +20,18 @@ symbols:
     name: "audio.inmp441"
 
 pcb:
-  footprint: "SOIC-6"
-  body_mm: [5.41, 5.40]
+  footprint: "TO-263-7_L10.2-W10.4-P1.27-LS14.4-BR"
+  lcsc: "C527549"
+  body_mm: [17.99, 10.80]
   pads:
-    - { pin: "vdd", x: -1.27, y: -3.20, w: 0.70, h: 1.30, shape: "rect", layer: "top", drill: 0.00 }
-    - { pin: "gnd", x: 0.00, y: -3.20, w: 0.70, h: 1.30, shape: "rect", layer: "top", drill: 0.00 }
-    - { pin: "lr", x: 1.27, y: -3.20, w: 0.70, h: 1.30, shape: "rect", layer: "top", drill: 0.00 }
-    - { pin: "sck", x: -1.27, y: 3.20, w: 0.70, h: 1.30, shape: "rect", layer: "top", drill: 0.00 }
-    - { pin: "ws", x: 0.00, y: 3.20, w: 0.70, h: 1.30, shape: "rect", layer: "top", drill: 0.00 }
-    - { pin: "sd", x: 1.27, y: 3.20, w: 0.70, h: 1.30, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "vdd", x: 4.995, y: 3.810, w: 3.500, h: 0.850, layer: "top" }
+    - { pin: "gnd", x: 4.995, y: 2.540, w: 3.500, h: 0.850, layer: "top" }
+    - { pin: "lr", x: 4.995, y: 1.270, w: 3.500, h: 0.850, layer: "top" }
+    - { pin: "sck", x: 4.995, y: 0.000, w: 3.500, h: 0.850, layer: "top" }
+    - { pin: "ws", x: 4.995, y: -1.270, w: 3.500, h: 0.850, layer: "top" }
+    - { pin: "sd", x: 4.995, y: -2.540, w: 3.500, h: 0.850, layer: "top" }
+    - { pin: "pad_7", x: 4.995, y: -3.810, w: 3.500, h: 0.850, layer: "top" }
+    - { pin: "pad_8", x: -4.995, y: 0.000, w: 8.000, h: 10.800, layer: "top" }
 model_3d:
   file: "3d/model.obj"
   shape: "ic_soic"

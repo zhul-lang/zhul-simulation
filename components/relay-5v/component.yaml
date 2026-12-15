@@ -19,14 +19,15 @@ symbols:
     name: "actuator.relay_5v"
 
 pcb:
-  footprint: "Mech_RELAY-5V"
-  body_mm: [14.00, 10.00]
+  footprint: "RELAY-TH_SRD-XXVDC-XL-C"
+  lcsc: "C35449"
+  body_mm: [19.20, 15.81]
   pads:
-    - { pin: "coil_p", x: -5.08, y: 0.00, w: 1.80, h: 1.80, shape: "circle", layer: "through", drill: 1.00 }
-    - { pin: "coil_n", x: -2.54, y: 0.00, w: 1.80, h: 1.80, shape: "circle", layer: "through", drill: 1.00 }
-    - { pin: "no", x: 0.00, y: 0.00, w: 1.80, h: 1.80, shape: "circle", layer: "through", drill: 1.00 }
-    - { pin: "com", x: 2.54, y: 0.00, w: 1.80, h: 1.80, shape: "circle", layer: "through", drill: 1.00 }
-    - { pin: "nc", x: 5.08, y: 0.00, w: 1.80, h: 1.80, shape: "circle", layer: "through", drill: 1.00 }
+    - { pin: "coil_p", x: -5.100, y: 6.000, w: 2.794, h: 2.794, layer: "through", drill: 1.52 }
+    - { pin: "coil_n", x: 7.100, y: 5.999, w: 2.794, h: 2.794, layer: "through", drill: 1.52 }
+    - { pin: "no", x: 7.100, y: -5.999, w: 2.794, h: 2.794, layer: "through", drill: 1.52 }
+    - { pin: "com", x: -5.100, y: -6.000, w: 2.794, h: 2.794, layer: "through", drill: 1.52 }
+    - { pin: "nc", x: -7.100, y: 0.000, w: 2.794, h: 2.794, layer: "through", drill: 1.52 }
 model_3d:
   file: "3d/model.obj"
   shape: "switch"

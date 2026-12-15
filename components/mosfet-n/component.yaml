@@ -33,12 +33,13 @@ symbols:
     name: "semiconductor.mosfet_n"
 
 pcb:
-  footprint: "SOT-23"
-  body_mm: [2.90, 1.60]
+  footprint: "SOT-23-3_L2.9-W1.3-P1.90-LS2.4-BR"
+  lcsc: "C8545"
+  body_mm: [3.00, 2.90]
   pads:
-    - { pin: "g", x: -0.95, y: -1.10, w: 0.80, h: 0.90, shape: "rect", layer: "top", drill: 0.00 }
-    - { pin: "d", x: 0.95, y: -1.10, w: 0.80, h: 0.90, shape: "rect", layer: "top", drill: 0.00 }
-    - { pin: "s", x: 0.00, y: 1.10, w: 0.80, h: 0.90, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "g", x: 1.000, y: 0.950, w: 1.000, h: 0.650, layer: "top" }
+    - { pin: "d", x: 1.000, y: -0.950, w: 1.000, h: 0.650, layer: "top" }
+    - { pin: "s", x: -1.000, y: 0.000, w: 1.000, h: 0.650, layer: "top" }
 model_3d:
   file: "3d/model.obj"
   shape: "ic_soic"

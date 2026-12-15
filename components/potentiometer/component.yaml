@@ -26,12 +26,13 @@ symbols:
     name: "passive.potentiometer"
 
 pcb:
-  footprint: "SOT-23"
-  body_mm: [2.90, 1.60]
+  footprint: "RES-ADJ-TH_3362P"
+  lcsc: "C118956"
+  body_mm: [6.90, 7.10]
   pads:
-    - { pin: "a", x: -0.95, y: -1.10, w: 0.80, h: 0.90, shape: "rect", layer: "top", drill: 0.00 }
-    - { pin: "b", x: 0.95, y: -1.10, w: 0.80, h: 0.90, shape: "rect", layer: "top", drill: 0.00 }
-    - { pin: "wiper", x: 0.00, y: 1.10, w: 0.80, h: 0.90, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "a", x: -2.540, y: 1.270, w: 1.524, h: 1.524, layer: "through", drill: 0.76 }
+    - { pin: "b", x: 0.000, y: -1.270, w: 1.524, h: 1.524, layer: "through", drill: 0.76 }
+    - { pin: "wiper", x: 2.540, y: 1.270, w: 1.524, h: 1.524, layer: "through", drill: 0.76 }
 model_3d:
   file: "3d/model.obj"
   shape: "ic_soic"

@@ -30,25 +30,26 @@ symbols:
     name: "io.pcf8574"
 
 pcb:
-  footprint: "SOIC-16"
-  body_mm: [11.76, 5.40]
+  footprint: "SOIC-16_L10.3-W7.5-P1.27-LS10.3-BL"
+  lcsc: "C86832"
+  body_mm: [10.30, 11.90]
   pads:
-    - { pin: "vcc", x: -4.45, y: -3.20, w: 0.70, h: 1.30, shape: "rect", layer: "top", drill: 0.00 }
-    - { pin: "gnd", x: -3.18, y: -3.20, w: 0.70, h: 1.30, shape: "rect", layer: "top", drill: 0.00 }
-    - { pin: "sda", x: -1.91, y: -3.20, w: 0.70, h: 1.30, shape: "rect", layer: "top", drill: 0.00 }
-    - { pin: "scl", x: -0.64, y: -3.20, w: 0.70, h: 1.30, shape: "rect", layer: "top", drill: 0.00 }
-    - { pin: "a0", x: 0.63, y: -3.20, w: 0.70, h: 1.30, shape: "rect", layer: "top", drill: 0.00 }
-    - { pin: "a1", x: 1.90, y: -3.20, w: 0.70, h: 1.30, shape: "rect", layer: "top", drill: 0.00 }
-    - { pin: "a2", x: 3.17, y: -3.20, w: 0.70, h: 1.30, shape: "rect", layer: "top", drill: 0.00 }
-    - { pin: "int", x: 4.45, y: -3.20, w: 0.70, h: 1.30, shape: "rect", layer: "top", drill: 0.00 }
-    - { pin: "p0", x: -4.45, y: 3.20, w: 0.70, h: 1.30, shape: "rect", layer: "top", drill: 0.00 }
-    - { pin: "p1", x: -3.18, y: 3.20, w: 0.70, h: 1.30, shape: "rect", layer: "top", drill: 0.00 }
-    - { pin: "p2", x: -1.91, y: 3.20, w: 0.70, h: 1.30, shape: "rect", layer: "top", drill: 0.00 }
-    - { pin: "p3", x: -0.64, y: 3.20, w: 0.70, h: 1.30, shape: "rect", layer: "top", drill: 0.00 }
-    - { pin: "p4", x: 0.63, y: 3.20, w: 0.70, h: 1.30, shape: "rect", layer: "top", drill: 0.00 }
-    - { pin: "p5", x: 1.90, y: 3.20, w: 0.70, h: 1.30, shape: "rect", layer: "top", drill: 0.00 }
-    - { pin: "p6", x: 3.17, y: 3.20, w: 0.70, h: 1.30, shape: "rect", layer: "top", drill: 0.00 }
-    - { pin: "p7", x: 4.45, y: 3.20, w: 0.70, h: 1.30, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "vcc", x: -4.445, y: 4.750, w: 0.574, h: 2.401, layer: "top" }
+    - { pin: "gnd", x: -3.175, y: 4.750, w: 0.574, h: 2.401, layer: "top" }
+    - { pin: "sda", x: -1.905, y: 4.750, w: 0.574, h: 2.401, layer: "top" }
+    - { pin: "scl", x: -0.635, y: 4.750, w: 0.574, h: 2.401, layer: "top" }
+    - { pin: "a0", x: 0.635, y: 4.750, w: 0.574, h: 2.401, layer: "top" }
+    - { pin: "a1", x: 1.905, y: 4.750, w: 0.574, h: 2.401, layer: "top" }
+    - { pin: "a2", x: 3.175, y: 4.750, w: 0.574, h: 2.401, layer: "top" }
+    - { pin: "int", x: 4.445, y: 4.750, w: 0.574, h: 2.401, layer: "top" }
+    - { pin: "p0", x: 4.445, y: -4.750, w: 0.574, h: 2.401, layer: "top" }
+    - { pin: "p1", x: 3.175, y: -4.750, w: 0.574, h: 2.401, layer: "top" }
+    - { pin: "p2", x: 1.905, y: -4.750, w: 0.574, h: 2.401, layer: "top" }
+    - { pin: "p3", x: 0.635, y: -4.750, w: 0.574, h: 2.401, layer: "top" }
+    - { pin: "p4", x: -0.635, y: -4.750, w: 0.574, h: 2.401, layer: "top" }
+    - { pin: "p5", x: -1.905, y: -4.750, w: 0.574, h: 2.401, layer: "top" }
+    - { pin: "p6", x: -3.175, y: -4.750, w: 0.574, h: 2.401, layer: "top" }
+    - { pin: "p7", x: -4.445, y: -4.750, w: 0.574, h: 2.401, layer: "top" }
 model_3d:
   file: "3d/model.obj"
   shape: "ic_soic"

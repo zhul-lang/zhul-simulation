@@ -29,11 +29,12 @@ symbols:
     name: "semiconductor.diode"
 
 pcb:
-  footprint: "SMD_0805"
-  body_mm: [2.00, 1.25]
+  footprint: "SOD-123F_L2.7-W1.6-LS3.8-RD"
+  lcsc: "C81598"
+  body_mm: [4.57, 1.60]
   pads:
-    - { pin: "a", x: -0.90, y: 0.00, w: 0.90, h: 1.00, shape: "rect", layer: "top", drill: 0.00 }
-    - { pin: "k", x: 0.90, y: 0.00, w: 0.90, h: 1.00, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "a", x: -1.735, y: 0.000, w: 1.100, h: 1.000, layer: "top" }
+    - { pin: "k", x: 1.735, y: 0.000, w: 1.100, h: 1.000, layer: "top" }
   variants:
     - footprint: "SOD-123"
       body_mm: [2.70, 1.60]
