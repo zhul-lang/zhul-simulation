@@ -6,11 +6,184 @@
 //! - PCB DRC 检查与生产制造文件导出（Gerber RS-274X / Excellon 钻孔 / 嘉立创 CPL / 整板 3D OBJ）
 
 use std::cell::Cell;
+use std::collections::HashMap;
+use std::path::Path;
 use std::rc::Rc;
 
 use zs_pcb::{Model3DSpec, PadLayer, PcbBoard, PcbDrcIssue, PcbFootprint, PcbLayer, PcbPad};
 
 use crate::prelude::*;
+
+/// 缓存的 3D 矢量三角网格（来源于立创 EDA / Wavefront `.obj`，局部单位 mm，XY 居中，底面 Z=0）。
+#[derive(Clone)]
+pub struct Mesh3D {
+    pub verts: Vec<[f32; 3]>,
+    /// `(顶点索引 [i0, i1, i2], 材质基色 RGB, 单位法向量)`
+    pub tris: Vec<([u32; 3], u32, [f32; 3])>,
+    pub size_mm: [f32; 3],
+}
+
+/// 解析 Wavefront `.obj`（兼容立创 EDA 内联 `newmtl` / `Kd` / `endmtl` 与标准 `o` 分组）。
+pub fn load_obj_mesh(path: &Path, fallback_rgb: u32) -> Option<Mesh3D> {
+    let text = std::fs::read_to_string(path).ok()?;
+    let mut verts: Vec<[f32; 3]> = Vec::new();
+    let mut materials: HashMap<String, u32> = HashMap::new();
+    let mut raw_tris: Vec<([u32; 3], u32)> = Vec::new();
+
+    let mut cur_mtl_def: Option<String> = None;
+    let mut cur_color: u32 = fallback_rgb;
+    let mut has_explicit_mtl = false;
+
+    for raw in text.lines() {
+        let line = raw.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        if let Some(rest) = line.strip_prefix("newmtl ") {
+            let name = rest.trim().to_string();
+            materials.entry(name.clone()).or_insert(fallback_rgb);
+            cur_mtl_def = Some(name);
+            has_explicit_mtl = true;
+        } else if line.starts_with("endmtl") {
+            cur_mtl_def = None;
+        } else if let (Some(mtl), Some(rest)) = (&cur_mtl_def, line.strip_prefix("Kd ")) {
+            let mut it = rest.split_whitespace();
+            if let (Some(r), Some(g), Some(b)) = (it.next(), it.next(), it.next()) {
+                if let (Ok(rf), Ok(gf), Ok(bf)) = (r.parse::<f32>(), g.parse::<f32>(), b.parse::<f32>()) {
+                    let ri = (rf.clamp(0.0, 1.0) * 255.0).round() as u32;
+                    let gi = (gf.clamp(0.0, 1.0) * 255.0).round() as u32;
+                    let bi = (bf.clamp(0.0, 1.0) * 255.0).round() as u32;
+                    materials.insert(mtl.clone(), (ri << 16) | (gi << 8) | bi);
+                }
+            }
+        } else if let Some(rest) = line.strip_prefix("usemtl ") {
+            let name = rest.trim();
+            cur_color = materials.get(name).copied().unwrap_or(fallback_rgb);
+        } else if !has_explicit_mtl && line.starts_with("o ") {
+            let name = line[2..].trim().to_ascii_lowercase();
+            cur_color = if name.contains("pin") || name.contains("lead") || name.contains("pad") || name.contains("shield") {
+                0xd4d4d8
+            } else {
+                fallback_rgb
+            };
+        } else if let Some(rest) = line.strip_prefix("v ") {
+            let mut it = rest.split_whitespace();
+            if let (Some(x), Some(y), Some(z)) = (it.next(), it.next(), it.next()) {
+                if let (Ok(xf), Ok(yf), Ok(zf)) = (x.parse::<f32>(), y.parse::<f32>(), z.parse::<f32>()) {
+                    verts.push([xf, yf, zf]);
+                }
+            }
+        } else if let Some(rest) = line.strip_prefix("f ") {
+            let mut idxs: Vec<u32> = Vec::with_capacity(4);
+            for tok in rest.split_whitespace() {
+                let v_str = tok.split('/').next().unwrap_or("");
+                if let Ok(vi) = v_str.parse::<isize>() {
+                    let resolved = if vi < 0 {
+                        (verts.len() as isize + vi) as usize
+                    } else {
+                        (vi - 1) as usize
+                    };
+                    if resolved < verts.len() {
+                        idxs.push(resolved as u32);
+                    }
+                }
+            }
+            for k in 1..idxs.len().saturating_sub(1) {
+                raw_tris.push(([idxs[0], idxs[k], idxs[k + 1]], cur_color));
+            }
+        }
+    }
+
+    if verts.is_empty() || raw_tris.is_empty() {
+        return None;
+    }
+
+    // 归一化到 XY 居中、Z_min = 0.0
+    let (mut min_x, mut max_x) = (f32::INFINITY, f32::NEG_INFINITY);
+    let (mut min_y, mut max_y) = (f32::INFINITY, f32::NEG_INFINITY);
+    let (mut min_z, mut max_z) = (f32::INFINITY, f32::NEG_INFINITY);
+    for &[x, y, z] in &verts {
+        min_x = min_x.min(x);
+        max_x = max_x.max(x);
+        min_y = min_y.min(y);
+        max_y = max_y.max(y);
+        min_z = min_z.min(z);
+        max_z = max_z.max(z);
+    }
+    let cx = (min_x + max_x) * 0.5;
+    let cy = (min_y + max_y) * 0.5;
+    for v in &mut verts {
+        v[0] -= cx;
+        v[1] -= cy;
+        v[2] -= min_z;
+    }
+    let size_mm = [(max_x - min_x).max(0.2), (max_y - min_y).max(0.2), (max_z - min_z).max(0.2)];
+
+    let mut tris = Vec::with_capacity(raw_tris.len());
+    for ([i0, i1, i2], col) in raw_tris {
+        let a = verts[i0 as usize];
+        let b = verts[i1 as usize];
+        let c = verts[i2 as usize];
+        let ux = b[0] - a[0];
+        let uy = b[1] - a[1];
+        let uz = b[2] - a[2];
+        let vx = c[0] - a[0];
+        let vy = c[1] - a[1];
+        let vz = c[2] - a[2];
+        let nx = uy * vz - uz * vy;
+        let ny = uz * vx - ux * vz;
+        let nz = ux * vy - uy * vx;
+        let len = (nx * nx + ny * ny + nz * nz).sqrt();
+        if len < 1e-6 {
+            continue;
+        }
+        tris.push(([i0, i1, i2], col, [nx / len, ny / len, nz / len]));
+    }
+    if tris.is_empty() {
+        return None;
+    }
+    Some(Mesh3D { verts, tris, size_mm })
+}
+
+/// 根据元件标识在所有根目录下解析对应的 3D `.obj` 文件路径（优先匹配 `components/mcu-3d/*.obj` 与 `components/<comp>/3d/model.obj`）。
+pub fn resolve_component_obj_path(roots: &[std::path::PathBuf], component: &str, obj_rel: Option<&str>) -> Option<std::path::PathBuf> {
+    let lower = component.to_ascii_lowercase();
+    for root in roots {
+        if let Some(rel) = obj_rel {
+            let p = root.join(rel);
+            if p.is_file() {
+                return Some(p);
+            }
+        }
+        if lower.starts_with("mcu.") {
+            let mcu_dir = root.join("components/mcu-3d");
+            let key = if lower.contains("esp32s3") {
+                "esp32s3"
+            } else if lower.contains("esp32") {
+                "esp32"
+            } else if lower.contains("ch32v203") {
+                "ch32v203"
+            } else if lower.contains("stm32f4") || lower.contains("stm32h7") {
+                "stm32f407"
+            } else if lower.contains("rp2040") {
+                "rp2040"
+            } else if lower.contains("atmega") || lower.contains("avr") {
+                "atmega328p"
+            } else {
+                "stm32f103"
+            };
+            let p = mcu_dir.join(format!("{key}.obj"));
+            if p.is_file() {
+                return Some(p);
+            }
+        }
+        let p = root.join("components").join(component).join("3d/model.obj");
+        if p.is_file() {
+            return Some(p);
+        }
+    }
+    None
+}
 
 /// PCB 2D 与 3D 视图共享状态。
 pub struct PcbViewState {
@@ -35,6 +208,8 @@ pub struct PcbViewState {
     pub zoom_3d: f32,
     pub solder_mask: u32,
     pub orbit_drag: Option<(f32, f32)>,
+    /// 已解析缓存的 3D 矢量网格（按 component 键索引，避免每帧重复读盘）。
+    pub mesh_cache: Rc<HashMap<String, Rc<Mesh3D>>>,
 }
 
 impl Default for PcbViewState {
@@ -60,6 +235,7 @@ impl Default for PcbViewState {
             zoom_3d: 4.8,
             solder_mask: 0x14532d, // 经典嘉立创绿油
             orbit_drag: None,
+            mesh_cache: Rc::new(HashMap::new()),
         }
     }
 }
@@ -291,6 +467,22 @@ impl Editor {
         board.rebuild_ratsnest();
         let fp_cnt = board.footprints.len();
         let rat_cnt = board.ratsnest.len();
+        // 预加载所有已出现元器件的真实 3D 矢量 OBJ 模型并缓存
+        let mut cache = (*self.pcb.mesh_cache).clone();
+        for fp in &board.footprints {
+            if !cache.contains_key(&fp.component) {
+                if let Some(p) = resolve_component_obj_path(
+                    std::slice::from_ref(&self.roots),
+                    &fp.component,
+                    fp.model_3d.obj_rel_path.as_deref(),
+                ) {
+                    if let Some(mesh) = load_obj_mesh(&p, fp.model_3d.color_rgb) {
+                        cache.insert(fp.component.clone(), Rc::new(mesh));
+                    }
+                }
+            }
+        }
+        self.pcb.mesh_cache = Rc::new(cache);
         self.pcb.board = board;
         self.pcb.drc_issues.clear();
         self.pcb.selected_fp = None;

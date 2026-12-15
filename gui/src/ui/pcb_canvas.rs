@@ -16,6 +16,65 @@ fn stroke_line(w: &mut Window, a: (f32, f32), b: (f32, f32), width: f32, color: 
     }
 }
 
+fn fill_circle(w: &mut Window, center: (f32, f32), radius: f32, color: u32, alpha: f32) {
+    if radius < 0.6 {
+        return;
+    }
+    let segs = if radius >= 6.0 { 16 } else { 10 };
+    let mut pb = PathBuilder::fill();
+    for i in 0..segs {
+        let ang = (i as f32) * std::f32::consts::TAU / (segs as f32);
+        let (s, c) = ang.sin_cos();
+        let p = point(px(center.0 + radius * c), px(center.1 + radius * s));
+        if i == 0 {
+            pb.move_to(p);
+        } else {
+            pb.line_to(p);
+        }
+    }
+    pb.close();
+    if let Ok(path) = pb.build() {
+        let mut col: gpui_kit::Hsla = rgb(color).into();
+        col.a = alpha;
+        w.paint_path(path, col);
+    }
+}
+
+/// 绘制带真实圆形端帽与平滑圆角拐点（无切口）的 PCB 铜箔折线。
+fn stroke_copper_polyline(w: &mut Window, pts: &[(f32, f32)], width: f32, color: u32, alpha: f32) {
+    if pts.len() < 2 {
+        return;
+    }
+    let lw = width.max(1.2);
+    for seg in pts.windows(2) {
+        stroke_line(w, seg[0], seg[1], lw, color, alpha);
+    }
+    // 在每个拐点与端点补绘半径 = lw/2 的实心圆帽，完全消除 45°/90° 拐角切口（与 Gerber D01 圆形光圈一致）
+    if lw >= 2.0 {
+        let r = lw * 0.5;
+        for &p in pts {
+            fill_circle(w, p, r, color, alpha);
+        }
+    }
+}
+
+fn fill_tri(w: &mut Window, pts: [(f32, f32); 3], color: u32, alpha: f32) {
+    let mut pb = PathBuilder::fill();
+    pb.move_to(point(px(pts[0].0), px(pts[0].1)));
+    pb.line_to(point(px(pts[1].0), px(pts[1].1)));
+    pb.line_to(point(px(pts[2].0), px(pts[2].1)));
+    pb.close();
+    if let Ok(path) = pb.build() {
+        let mut c: gpui_kit::Hsla = rgb(color).into();
+        c.a = alpha;
+        w.paint_path(path, c);
+    }
+}
+
+fn signed_area_tri(a: (f32, f32), b: (f32, f32), c: (f32, f32)) -> f32 {
+    (b.0 - a.0) * (c.1 - a.1) - (b.1 - a.1) * (c.0 - a.0)
+}
+
 fn fill_quad(w: &mut Window, pts: [(f32, f32); 4], color: u32, alpha: f32) {
     let mut pb = PathBuilder::fill();
     pb.move_to(point(px(pts[0].0), px(pts[0].1)));
@@ -224,37 +283,32 @@ impl Editor {
                         let (x1, y1) = pt(board.width_mm, board.height_mm);
                         stroke_quad(w, [(x0, y0), (x1, y0), (x1, y1), (x0, y1)], 2.0, 0xeab308, 0.95);
 
-                        // 2. 多层铜箔走线（B.Cu 蓝 → In2 紫 → In1 绿 → F.Cu 红）
+                        // 2. 多层铜箔走线（B.Cu 蓝 → In2 紫 → In1 绿 → F.Cu 红，带平滑圆形拐点无切口）
                         let layers = [
-                            (PcbLayer::Bottom, show_bot, 0x3b82f6, 0.90f32),
-                            (PcbLayer::Inner2, show_in2, 0xa855f7, 0.85f32),
-                            (PcbLayer::Inner1, show_in1, 0x10b981, 0.85f32),
-                            (PcbLayer::Top, show_top, 0xef4444, 0.95f32),
+                            (PcbLayer::Bottom, show_bot, 0x3b82f6, 1.0f32),
+                            (PcbLayer::Inner2, show_in2, 0xa855f7, 1.0f32),
+                            (PcbLayer::Inner1, show_in1, 0x10b981, 1.0f32),
+                            (PcbLayer::Top, show_top, 0xef4444, 1.0f32),
                         ];
+                        let mut screen_pts: Vec<(f32, f32)> = Vec::new();
                         for (layer, vis, col, alpha) in layers {
                             if !vis { continue; }
                             for tr in &board.tracks {
                                 if tr.layer != layer { continue; }
                                 let lw = (tr.width_mm * zoom).max(1.5);
-                                for seg in tr.points.windows(2) {
-                                    stroke_line(w, pt(seg[0].0, seg[0].1), pt(seg[1].0, seg[1].1), lw, col, alpha);
-                                }
+                                screen_pts.clear();
+                                screen_pts.extend(tr.points.iter().map(|&(x, y)| pt(x, y)));
+                                stroke_copper_polyline(w, &screen_pts, lw, col, alpha);
                             }
                         }
 
-                        // 3. 过孔（Via）
+                        // 3. 过孔（Via：真实圆形焊环 + 钻孔）
                         for v in &board.vias {
                             let (vx, vy) = pt(v.x, v.y);
                             let r = (v.outer_mm * 0.5 * zoom).max(2.5);
                             let dr = (v.drill_mm * 0.5 * zoom).max(1.2);
-                            w.paint_quad(fill(
-                                Bounds { origin: point(px(vx - r), px(vy - r)), size: gpui_kit::size(px(r * 2.0), px(r * 2.0)) },
-                                rgb(pad_metal),
-                            ));
-                            w.paint_quad(fill(
-                                Bounds { origin: point(px(vx - dr), px(vy - dr)), size: gpui_kit::size(px(dr * 2.0), px(dr * 2.0)) },
-                                rgb(0x0b111b),
-                            ));
+                            fill_circle(w, (vx, vy), r, pad_metal, 1.0);
+                            fill_circle(w, (vx, vy), dr, 0x0b111b, 1.0);
                         }
 
                         // 4. 封装旋转外框 + 焊盘（区分正面 Top 与背面 Bottom）
@@ -338,9 +392,10 @@ impl Editor {
             )
     }
 
-    /// 360° 无死角双面 3D 板卡渲染视图（`Cmd+4`：严格三阶段分层 + 精确背面剔除，零闪烁、零穿模，可自由翻看正面与背面）。
+    /// 360° 无死角双面 3D 板卡渲染视图（`Cmd+4`：真实立创 EDA 矢量 OBJ 网格 + 严格三阶段分层 + 精确背面剔除，零闪烁、零穿模）。
     pub(crate) fn view_3d_canvas(&mut self, cx: &mut Context<Self>) -> impl IntoElement {
         let board = self.pcb.board.clone();
+        let mesh_cache = self.pcb.mesh_cache.clone();
         let yaw = self.pcb.yaw;
         let pitch = self.pcb.pitch;
         let zoom_3d = self.pcb.zoom_3d;
@@ -468,13 +523,12 @@ impl Editor {
                             } else {
                                 0x60a5fa
                             };
+                            let mut pts_3d: Vec<(f32, f32)> = Vec::new();
                             for tr in &board.tracks {
                                 if tr.layer != side { continue; }
-                                for seg in tr.points.windows(2) {
-                                    let (a, _) = proj(seg[0].0, seg[0].1, z_surf);
-                                    let (b, _) = proj(seg[1].0, seg[1].1, z_surf);
-                                    stroke_line(w, a, b, (tr.width_mm * zoom_3d * 0.65).max(1.2), tr_col, 0.85);
-                                }
+                                pts_3d.clear();
+                                pts_3d.extend(tr.points.iter().map(|&(x, y)| proj(x, y, z_surf).0));
+                                stroke_copper_polyline(w, &pts_3d, (tr.width_mm * zoom_3d * 0.65).max(1.2), tr_col, 1.0);
                             }
                             for fp in &board.footprints {
                                 for pad in &fp.pads {
@@ -519,28 +573,93 @@ impl Editor {
                                 })
                                 .collect();
                             indices.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
+                            // 主光源方向（归一化，用于矢量面 Lambert 漫反射着色）
+                            let lx = 0.36f32;
+                            let ly = -0.44f32;
+                            let lz = 0.82f32;
+                            let mut proj_verts: Vec<((f32, f32), f32)> = Vec::new();
+                            let mut vis_tris: Vec<(f32, [(f32, f32); 3], u32)> = Vec::new();
+
                             for (_, i) in indices {
                                 let fp = &board.footprints[i];
-                                let [sw, sd, sh] = fp.model_3d.size_mm;
-                                let h = sh.max(0.45);
-                                let (z0, z1) = if side == PcbLayer::Top {
-                                    (0.08, 0.08 + h)
+                                if let Some(mesh) = mesh_cache.get(&fp.component) {
+                                    // 真实立创 EDA / Wavefront 3D 矢量 OBJ 网格渲染
+                                    let (sr, cr) = fp.rotation_deg.to_radians().sin_cos();
+                                    // 若封装变体尺寸与标准模型差异较大（如 0603 模型放到 1206 封装上），按比例微调贴合焊盘
+                                    let ratio_x = fp.body_w / mesh.size_mm[0].max(0.2);
+                                    let ratio_y = fp.body_h / mesh.size_mm[1].max(0.2);
+                                    let (sx, sy, sz) = if (0.55..=1.65).contains(&ratio_x) && (0.55..=1.65).contains(&ratio_y) {
+                                        (1.0f32, 1.0f32, 1.0f32)
+                                    } else {
+                                        let u = ratio_x.min(ratio_y).clamp(0.45, 2.2);
+                                        (u, u, u.clamp(0.65, 1.6))
+                                    };
+                                    let is_bot = side == PcbLayer::Bottom;
+                                    proj_verts.clear();
+                                    proj_verts.reserve(mesh.verts.len());
+                                    for &[vx, vy, vz] in &mesh.verts {
+                                        let lx0 = vx * sx;
+                                        let ly0 = vy * sy;
+                                        let wx = fp.x + lx0 * cr - ly0 * sr;
+                                        let wy = fp.y + lx0 * sr + ly0 * cr;
+                                        let wz = if is_bot {
+                                            -th - 0.04 - vz * sz
+                                        } else {
+                                            0.04 + vz * sz
+                                        };
+                                        proj_verts.push(proj(wx, wy, wz));
+                                    }
+
+                                    vis_tris.clear();
+                                    for &([i0, i1, i2], base_col, [nx, ny, nz]) in &mesh.tris {
+                                        let (pa, za) = proj_verts[i0 as usize];
+                                        let (pb, zb) = proj_verts[i1 as usize];
+                                        let (pc, zc) = proj_verts[i2 as usize];
+                                        // 背面剔除（Bottom 面沿 Z 镜像后绕序反转）
+                                        let area = if is_bot {
+                                            signed_area_tri(pa, pc, pb)
+                                        } else {
+                                            signed_area_tri(pa, pb, pc)
+                                        };
+                                        if area <= 0.18 {
+                                            continue;
+                                        }
+                                        // 世界空间法线旋转 + Lambert 光照
+                                        let rnx = nx * cr - ny * sr;
+                                        let rny = nx * sr + ny * cr;
+                                        let rnz = if is_bot { -nz } else { nz };
+                                        let ndl = (rnx * lx + rny * ly + rnz * lz).clamp(-0.3, 1.0);
+                                        let factor = (0.56 + 0.50 * ndl.max(0.0)).clamp(0.45, 1.12);
+                                        let lit = shade_rgb(base_col, factor);
+                                        let avg_z = (za + zb + zc) * (1.0 / 3.0);
+                                        vis_tris.push((avg_z, [pa, pb, pc], lit));
+                                    }
+                                    vis_tris.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
+                                    for (_, tri_pts, lit) in &vis_tris {
+                                        fill_tri(w, *tri_pts, *lit, 1.0);
+                                    }
                                 } else {
-                                    (-th - 0.08 - h, -th - 0.08)
-                                };
-                                draw_solid_box(
-                                    w,
-                                    fp.x,
-                                    fp.y,
-                                    fp.rotation_deg,
-                                    sw * 0.5,
-                                    sd * 0.5,
-                                    z0,
-                                    z1,
-                                    fp.model_3d.color_rgb,
-                                    shade_rgb(fp.model_3d.color_rgb, 0.82),
-                                    0x0f172a,
-                                );
+                                    let [sw, sd, sh] = fp.model_3d.size_mm;
+                                    let h = sh.max(0.45);
+                                    let (z0, z1) = if side == PcbLayer::Top {
+                                        (0.08, 0.08 + h)
+                                    } else {
+                                        (-th - 0.08 - h, -th - 0.08)
+                                    };
+                                    draw_solid_box(
+                                        w,
+                                        fp.x,
+                                        fp.y,
+                                        fp.rotation_deg,
+                                        sw * 0.5,
+                                        sd * 0.5,
+                                        z0,
+                                        z1,
+                                        fp.model_3d.color_rgb,
+                                        shade_rgb(fp.model_3d.color_rgb, 0.82),
+                                        0x0f172a,
+                                    );
+                                }
                             }
                         };
 

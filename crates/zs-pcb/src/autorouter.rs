@@ -111,27 +111,39 @@ pub fn autoroute(board: &mut PcbBoard) -> RouteStats {
     };
     let bot_idx: u8 = (num_layers - 1) as u8;
 
-    // 预构建焊盘静态占用表（0 = 空闲，>0 = 所属 net_id，u16::MAX = 永久禁布区）
+    // 预构建焊盘静态占用表（occ: 0 = 空闲，>0 = 所属 net_id，u16::MAX = 永久禁布区；copper_hw: 铜箔半宽 mm）
     let mut base_occ: Vec<Vec<u16>> = (0..num_layers).map(|_| vec![0u16; cells]).collect();
+    let mut base_hw: Vec<Vec<f32>> = (0..num_layers).map(|_| vec![0.0f32; cells]).collect();
     for fp in &board.footprints {
+        let rot90 = ((fp.rotation_deg / 90.0).round() as i32).rem_euclid(2) == 1;
         for pad in &fp.pads {
             let nid = net_ids.get(&pad.net).copied().unwrap_or(u16::MAX);
             let (wx, wy) = fp.pad_world_pos(pad);
             let (gx, gy) = to_grid(wx, wy);
-            let rx = ((pad.w * 0.5 + board.rules.clearance_mm * 0.5) / step).ceil() as isize;
-            let ry = ((pad.h * 0.5 + board.rules.clearance_mm * 0.5) / step).ceil() as isize;
-            for dy in -ry.min(2)..=ry.min(2) {
-                for dx in -rx.min(2)..=rx.min(2) {
+            let (pw, ph) = if rot90 { (pad.h, pad.w) } else { (pad.w, pad.h) };
+            let rx = ((pw * 0.5) / step).floor() as isize;
+            let ry = ((ph * 0.5) / step).floor() as isize;
+            let center_hw = (pw.min(ph) * 0.5).max(0.10);
+            for dy in -ry.min(3)..=ry.min(3) {
+                for dx in -rx.min(3)..=rx.min(3) {
                     let nx = gx as isize + dx;
                     let ny = gy as isize + dy;
                     if nx >= 1 && ny >= 1 && (nx as usize) < gw - 1 && (ny as usize) < gh - 1 {
                         let idx = (ny as usize) * gw + (nx as usize);
+                        let hw = if dx == 0 && dy == 0 { center_hw } else { 0.12 };
                         match pad.layer {
-                            PadLayer::Top => base_occ[0][idx] = nid,
-                            PadLayer::Bottom => base_occ[bot_idx as usize][idx] = nid,
+                            PadLayer::Top => {
+                                base_occ[0][idx] = nid;
+                                base_hw[0][idx] = base_hw[0][idx].max(hw);
+                            }
+                            PadLayer::Bottom => {
+                                base_occ[bot_idx as usize][idx] = nid;
+                                base_hw[bot_idx as usize][idx] = base_hw[bot_idx as usize][idx].max(hw);
+                            }
                             PadLayer::Through => {
                                 for l in 0..num_layers {
                                     base_occ[l][idx] = nid;
+                                    base_hw[l][idx] = base_hw[l][idx].max(hw);
                                 }
                             }
                         }
@@ -140,6 +152,18 @@ pub fn autoroute(board: &mut PcbBoard) -> RouteStats {
             }
         }
     }
+
+    let req_clr = board.rules.clearance_mm.max(0.10) * 1.15;
+    let via_hw = board.rules.via_outer_mm * 0.5;
+    let max_copper_hw = board
+        .rules
+        .power_track_width_mm
+        .max(board.rules.track_width_mm)
+        .max(board.rules.via_outer_mm)
+        * 0.5
+        + 0.40;
+    let dir_checks = build_dir_checks(step, max_copper_hw + req_clr);
+    let via_checks = build_point_checks(step, via_hw + max_copper_hw + req_clr);
 
     // 按曼哈顿距离从短到长排序（短连线先布，减少长线霸占扇出通道）
     let mut order: Vec<usize> = (0..total_links).collect();
@@ -160,6 +184,7 @@ pub fn autoroute(board: &mut PcbBoard) -> RouteStats {
     for pass in 0..3 {
         passes_used = pass + 1;
         let mut occ = base_occ.clone();
+        let mut copper_hw = base_hw.clone();
         let mut tracks = Vec::new();
         let mut vias = Vec::new();
         let mut routed = 0usize;
@@ -179,9 +204,15 @@ pub fn autoroute(board: &mut PcbBoard) -> RouteStats {
 
         for &li in &order {
             let link = &board.ratsnest[li];
+            let nid = net_ids[&link.net];
             if plane_nets.iter().any(|pn| pn == &link.net.to_ascii_uppercase()) {
                 routed += 1;
                 if link.a_layer != PadLayer::Through {
+                    let (vx, vy) = to_grid(link.a.0, link.a.1);
+                    for l in 0..num_layers {
+                        occ[l][vy * gw + vx] = nid;
+                        copper_hw[l][vy * gw + vx] = copper_hw[l][vy * gw + vx].max(via_hw);
+                    }
                     vias.push(PcbVia {
                         net: link.net.clone(),
                         x: link.a.0,
@@ -191,6 +222,11 @@ pub fn autoroute(board: &mut PcbBoard) -> RouteStats {
                     });
                 }
                 if link.b_layer != PadLayer::Through {
+                    let (vx, vy) = to_grid(link.b.0, link.b.1);
+                    for l in 0..num_layers {
+                        occ[l][vy * gw + vx] = nid;
+                        copper_hw[l][vy * gw + vx] = copper_hw[l][vy * gw + vx].max(via_hw);
+                    }
                     vias.push(PcbVia {
                         net: link.net.clone(),
                         x: link.b.0,
@@ -201,7 +237,6 @@ pub fn autoroute(board: &mut PcbBoard) -> RouteStats {
                 }
                 continue;
             }
-            let nid = net_ids[&link.net];
             let (sx, sy) = to_grid(link.a.0, link.a.1);
             let (tx, ty) = to_grid(link.b.0, link.b.1);
             let all_layers: Vec<u8> = (0..num_layers as u8).collect();
@@ -215,19 +250,42 @@ pub fn autoroute(board: &mut PcbBoard) -> RouteStats {
                 PadLayer::Bottom => std::slice::from_ref(&bot_idx),
                 PadLayer::Through => &all_layers,
             };
+            let w_mm = if is_power_net(&link.net) {
+                board.rules.power_track_width_mm
+            } else {
+                board.rules.track_width_mm
+            };
+            let my_hw = w_mm * 0.5;
 
-            if let Some(path) = astar_multilayer(gw, gh, &occ, nid, (sx, sy), start_layers, (tx, ty), end_layers) {
+            if let Some(path) = astar_multilayer(
+                gw,
+                gh,
+                &occ,
+                &copper_hw,
+                nid,
+                my_hw,
+                via_hw,
+                req_clr,
+                &dir_checks,
+                &via_checks,
+                (sx, sy),
+                start_layers,
+                (tx, ty),
+                end_layers,
+            ) {
                 routed += 1;
-                // 写入占用栅格（走线本身 + 同层邻格软留空）
-                for &(px, py, pl) in &path {
-                    occ[pl as usize][py * gw + px] = nid;
+                // 写入铜箔占用与精确半宽（含过孔全层占用）
+                for (i, &(px, py, pl)) in path.iter().enumerate() {
+                    let idx = py * gw + px;
+                    occ[pl as usize][idx] = nid;
+                    copper_hw[pl as usize][idx] = copper_hw[pl as usize][idx].max(my_hw);
+                    if i > 0 && path[i - 1].2 != pl {
+                        for l in 0..num_layers {
+                            occ[l][idx] = nid;
+                            copper_hw[l][idx] = copper_hw[l][idx].max(via_hw);
+                        }
+                    }
                 }
-                // 提取分段走线与过孔
-                let w_mm = if is_power_net(&link.net) {
-                    board.rules.power_track_width_mm
-                } else {
-                    board.rules.track_width_mm
-                };
                 emit_tracks_and_vias(
                     &path,
                     &link.net,
@@ -288,12 +346,73 @@ pub fn autoroute(board: &mut PcbBoard) -> RouteStats {
     stats
 }
 
+const DIRS: [(isize, isize, u32); 8] = [
+    (1, 0, 10),
+    (-1, 0, 10),
+    (0, 1, 10),
+    (0, -1, 10),
+    (1, 1, 14),
+    (1, -1, 14),
+    (-1, 1, 14),
+    (-1, -1, 14),
+];
+
+/// 为 8 个走线方向预计算“网格邻居到当前走线段的精确欧氏距离表”（单位 mm）。
+/// 用于在 A* 扩展时严格保证水平、垂直及 45° 平行走线满足 DRC 安全间距。
+fn build_dir_checks(step: f32, max_radius_mm: f32) -> [Vec<(isize, isize, f32)>; 8] {
+    let r = (max_radius_mm / step).ceil() as isize + 1;
+    std::array::from_fn(|di| {
+        let (dx, dy, _) = DIRS[di];
+        let bx = dx as f32;
+        let by = dy as f32;
+        let len2 = bx * bx + by * by;
+        let mut list = Vec::new();
+        for oy in -r..=r {
+            for ox in -r..=r {
+                // 相对起点 (0,0) 的坐标为 (dx + ox, dy + oy)
+                let px = (dx + ox) as f32;
+                let py = (dy + oy) as f32;
+                let t = ((px * bx + py * by) / len2).clamp(0.0, 1.0);
+                let dist_mm = (px - t * bx).hypot(py - t * by) * step;
+                if dist_mm < max_radius_mm + 0.01 {
+                    list.push((ox, oy, dist_mm));
+                }
+            }
+        }
+        // 按距离从近到远排序，优先快速命中最近障碍
+        list.sort_by(|a, b| a.2.partial_cmp(&b.2).unwrap_or(Ordering::Equal));
+        list
+    })
+}
+
+/// 为过孔（Via）预计算圆形邻域精确欧氏距离表（单位 mm）。
+fn build_point_checks(step: f32, max_radius_mm: f32) -> Vec<(isize, isize, f32)> {
+    let r = (max_radius_mm / step).ceil() as isize + 1;
+    let mut list = Vec::new();
+    for oy in -r..=r {
+        for ox in -r..=r {
+            let dist_mm = (ox as f32).hypot(oy as f32) * step;
+            if dist_mm < max_radius_mm + 0.01 {
+                list.push((ox, oy, dist_mm));
+            }
+        }
+    }
+    list.sort_by(|a, b| a.2.partial_cmp(&b.2).unwrap_or(Ordering::Equal));
+    list
+}
+
 #[allow(clippy::too_many_arguments)]
 fn astar_multilayer(
     gw: usize,
     gh: usize,
     occ: &[Vec<u16>],
+    copper_hw: &[Vec<f32>],
     nid: u16,
+    my_hw: f32,
+    via_hw: f32,
+    req_clr: f32,
+    dir_checks: &[Vec<(isize, isize, f32)>; 8],
+    via_checks: &[(isize, isize, f32)],
     start: (usize, usize),
     start_layers: &[u8],
     goal: (usize, usize),
@@ -325,19 +444,7 @@ fn astar_multilayer(
         });
     }
 
-    // 8 方向（正交 + 45° 对角）
-    const DIRS: [(isize, isize, u32); 8] = [
-        (1, 0, 10),
-        (-1, 0, 10),
-        (0, 1, 10),
-        (0, -1, 10),
-        (1, 1, 14),
-        (1, -1, 14),
-        (-1, 1, 14),
-        (-1, -1, 14),
-    ];
-
-    let mut visited_budget = 60_000usize;
+    let mut visited_budget = 80_000usize;
     let mut end_idx: Option<usize> = None;
 
     while let Some(cur) = heap.pop() {
@@ -357,26 +464,60 @@ fn astar_multilayer(
         }
         visited_budget -= 1;
 
-        // 1. 同层 8 方向扩展
-        for &(dx, dy, base_cost) in &DIRS {
+        // 1. 同层 8 方向扩展（含精确欧氏 DRC 安全间距检查）
+        let occ_l = &occ[cl as usize];
+        let hw_l = &copper_hw[cl as usize];
+        let near_start = cx == start.0 && cy == start.1;
+        for (di, &(dx, dy, base_cost)) in DIRS.iter().enumerate() {
             let nx = cx as isize + dx;
             let ny = cy as isize + dy;
             if nx < 1 || ny < 1 || (nx as usize) >= gw - 1 || (ny as usize) >= gh - 1 {
                 continue;
             }
             let (ux, uy) = (nx as usize, ny as usize);
-            let cell = occ[cl as usize][uy * gw + ux];
             let is_goal_cell = ux == goal.0 && uy == goal.1;
+            let cell = occ_l[uy * gw + ux];
             if cell != 0 && cell != nid && !is_goal_cell {
                 continue;
             }
-            // 45° 走线防挤角：两侧正交格不能同时被异网阻挡
+            // 45° 走线严禁 X 形交叉
             if dx != 0 && dy != 0 {
-                let c1 = occ[cl as usize][cy * gw + ux];
-                let c2 = occ[cl as usize][uy * gw + cx];
+                let c1 = occ_l[cy * gw + ux];
+                let c2 = occ_l[uy * gw + cx];
                 if (c1 != 0 && c1 != nid) || (c2 != 0 && c2 != nid) {
                     continue;
                 }
+            }
+            // 精确点到走线段欧氏距离 DRC 间距检查
+            let mut blocked = false;
+            if !is_goal_cell {
+                for &(ox, oy, seg_dist_mm) in &dir_checks[di] {
+                    let bx = nx + ox;
+                    let by = ny + oy;
+                    if bx < 0 || by < 0 || (bx as usize) >= gw || (by as usize) >= gh {
+                        continue;
+                    }
+                    let bidx = (by as usize) * gw + (bx as usize);
+                    let other = occ_l[bidx];
+                    if other != 0 && other != nid {
+                        let min_d = my_hw + hw_l[bidx] + req_clr;
+                        if seg_dist_mm < min_d {
+                            // 紧邻起点的细间距 IC 焊盘允许“远离障碍”方向扇出
+                            if near_start {
+                                let d_cur = ((bx - cx as isize) as f32).hypot((by - cy as isize) as f32);
+                                let d_nxt = ((bx - nx) as f32).hypot((by - ny) as f32);
+                                if d_nxt > d_cur + 0.05 && seg_dist_mm > 0.01 {
+                                    continue;
+                                }
+                            }
+                            blocked = true;
+                            break;
+                        }
+                    }
+                }
+            }
+            if blocked {
+                continue;
             }
             // Manhattan 层偏好：偶数层（Top/In2）偏好水平，奇数层（In1/Bottom）偏好垂直
             let bias = if (cl % 2 == 0 && dy != 0 && dx == 0) || (cl % 2 == 1 && dx != 0 && dy == 0) {
@@ -399,26 +540,49 @@ fn astar_multilayer(
             }
         }
 
-        // 2. 自动打过孔换层（Via，支持 2/4 层任意切换）
-        for nl in 0..num_layers as u8 {
-            if nl == cl {
-                continue;
+        // 2. 自动打过孔换层（Via，校验全层通孔安全间距）
+        let is_endpoint = (cx == start.0 && cy == start.1) || (cx == goal.0 && cy == goal.1);
+        let mut via_ok = true;
+        if !is_endpoint {
+            'via_chk: for &(ox, oy, dist_mm) in via_checks {
+                let bx = cx as isize + ox;
+                let by = cy as isize + oy;
+                if bx < 0 || by < 0 || (bx as usize) >= gw || (by as usize) >= gh {
+                    continue;
+                }
+                let bidx = (by as usize) * gw + (bx as usize);
+                for l in 0..num_layers {
+                    let other = occ[l][bidx];
+                    if other != 0 && other != nid {
+                        if dist_mm < via_hw + copper_hw[l][bidx] + req_clr {
+                            via_ok = false;
+                            break 'via_chk;
+                        }
+                    }
+                }
             }
-            let other_cell = occ[nl as usize][cy * gw + cx];
-            if other_cell == 0 || other_cell == nid || (cx == goal.0 && cy == goal.1) {
-                let via_cost = 32;
-                let ng = cur.g + via_cost;
-                let nidx = encode(cx, cy, nl);
-                if ng < g_score[nidx] {
-                    g_score[nidx] = ng;
-                    came_from[nidx] = cidx as u32;
-                    heap.push(Node {
-                        f: ng + heur(cx, cy),
-                        g: ng,
-                        x: cx as u16,
-                        y: cy as u16,
-                        layer: nl,
-                    });
+        }
+        if via_ok {
+            for nl in 0..num_layers as u8 {
+                if nl == cl {
+                    continue;
+                }
+                let other_cell = occ[nl as usize][cy * gw + cx];
+                if other_cell == 0 || other_cell == nid || is_endpoint {
+                    let via_cost = 32;
+                    let ng = cur.g + via_cost;
+                    let nidx = encode(cx, cy, nl);
+                    if ng < g_score[nidx] {
+                        g_score[nidx] = ng;
+                        came_from[nidx] = cidx as u32;
+                        heap.push(Node {
+                            f: ng + heur(cx, cy),
+                            g: ng,
+                            x: cx as u16,
+                            y: cy as u16,
+                            layer: nl,
+                        });
+                    }
                 }
             }
         }
@@ -565,5 +729,142 @@ mod tests {
         assert_eq!(stats.routed_links, 2, "十字交叉双网应 100% 布通");
         assert!(!board.tracks.is_empty());
         assert!(board.check_drc().is_empty(), "DRC 应零报错");
+    }
+
+    #[test]
+    fn dense_power_and_signal_bus_routes_with_zero_drc() {
+        // 模拟真实大板（189×147mm）上 GND/V33/V12 电源线（0.50mm）与 I2C/信号线（0.25mm）并行穿越，要求 DRC = 0
+        let mut board = PcbBoard::new("dense-drc-test", 189.0, 147.0);
+        let nets = ["GND", "V33", "I2C_SCL", "I2C_SDA", "V12", "LOCK_SW", "BELL", "LED_DIN"];
+        let mk_ic = |refdes: &str, x: f32, y: f32| {
+            let pads = nets
+                .iter()
+                .enumerate()
+                .map(|(i, net)| PcbPad {
+                    pin: format!("{}", i + 1),
+                    net: (*net).into(),
+                    x: 0.0,
+                    y: (i as f32 - 3.5) * 2.54,
+                    w: 1.0,
+                    h: 1.0,
+                    layer: PadLayer::Top,
+                    drill_mm: 0.0,
+                    slot_len_mm: 0.0,
+                })
+                .collect();
+            PcbFootprint {
+                refdes: refdes.into(),
+                component: "ic".into(),
+                footprint: "SOIC-8".into(),
+                lcsc: String::new(),
+                x,
+                y,
+                rotation_deg: 0.0,
+                side: PcbLayer::Top,
+                body_w: 6.0,
+                body_h: 22.0,
+                pads,
+                model_3d: Model3DSpec::default(),
+            }
+        };
+        board.footprints.push(mk_ic("U1", 30.0, 40.0));
+        board.footprints.push(mk_ic("U2", 150.0, 105.0));
+        board.footprints.push(mk_ic("U3", 90.0, 72.0));
+
+        let stats = autoroute(&mut board);
+        assert_eq!(stats.routed_links, stats.total_links, "全部网络应 100% 布通");
+        let drc = board.check_drc();
+        assert!(drc.is_empty(), "密集电源+信号并行布线 DRC 应为 0，实际: {:?}", drc);
+    }
+
+    #[test]
+    fn esp32_1_27mm_pitch_fanout_routes_with_zero_drc() {
+        // 模拟 door.zsch.json：189×147mm 双面板，中心 38 脚 1.27mm 间距 MCU 向四周 16 个外设扇出（含 GND/V33/V5/I2C/SPI）
+        let mut board = PcbBoard::new("esp32-fanout-test", 189.0, 147.0);
+        let nets = [
+            "GND", "V33", "V5", "I2C_SCL", "I2C_SDA", "SPI_SCK", "SPI_MOSI", "SPI_MISO",
+            "RFID_CS", "RFID_RST", "CAM_D0", "CAM_D1", "CAM_D2", "CAM_D3", "CAM_PCLK", "BELL",
+            "LED_DIN", "LOCK_SW", "V12", "I2S_BCLK",
+        ];
+        let half = 10usize;
+        let pitch = 1.27f32;
+        let mcu_pads: Vec<PcbPad> = nets
+            .iter()
+            .enumerate()
+            .map(|(i, net)| {
+                let (px, py) = if i < half {
+                    (-9.6, -((half as f32 - 1.0) * pitch * 0.5) + i as f32 * pitch)
+                } else {
+                    let j = i - half;
+                    (9.6, -((half as f32 - 1.0) * pitch * 0.5) + j as f32 * pitch)
+                };
+                PcbPad {
+                    pin: format!("P{i}"),
+                    net: (*net).into(),
+                    x: px,
+                    y: py,
+                    w: 1.2,
+                    h: 0.75,
+                    layer: PadLayer::Top,
+                    drill_mm: 0.0,
+                    slot_len_mm: 0.0,
+                }
+            })
+            .collect();
+        board.footprints.push(PcbFootprint {
+            refdes: "U1".into(),
+            component: "mcu.esp32s3".into(),
+            footprint: "ESP32-S3-WROOM-1".into(),
+            lcsc: String::new(),
+            x: 94.0,
+            y: 74.0,
+            rotation_deg: 0.0,
+            side: PcbLayer::Top,
+            body_w: 18.0,
+            body_h: 26.0,
+            pads: mcu_pads,
+            model_3d: Model3DSpec::default(),
+        });
+        // 在板子四周放置 10 个外设封装，每个连接 4 个混合电源/信号网络
+        let coords = [
+            (25.0, 25.0), (160.0, 25.0), (25.0, 74.0), (160.0, 74.0), (25.0, 120.0),
+            (160.0, 120.0), (60.0, 22.0), (130.0, 22.0), (60.0, 125.0), (130.0, 125.0),
+        ];
+        for (ci, &(cx, cy)) in coords.iter().enumerate() {
+            let mut pads = Vec::new();
+            for k in 0..4 {
+                let net = nets[(ci * 2 + k) % nets.len()];
+                pads.push(PcbPad {
+                    pin: format!("{}", k + 1),
+                    net: net.into(),
+                    x: -3.0 + (k as f32) * 2.0,
+                    y: 0.0,
+                    w: 1.0,
+                    h: 1.0,
+                    layer: PadLayer::Top,
+                    drill_mm: 0.0,
+                    slot_len_mm: 0.0,
+                });
+            }
+            board.footprints.push(PcbFootprint {
+                refdes: format!("J{}", ci + 1),
+                component: "header".into(),
+                footprint: "HDR-4".into(),
+                lcsc: String::new(),
+                x: cx,
+                y: cy,
+                rotation_deg: 0.0,
+                side: PcbLayer::Top,
+                body_w: 10.0,
+                body_h: 4.0,
+                pads,
+                model_3d: Model3DSpec::default(),
+            });
+        }
+
+        let stats = autoroute(&mut board);
+        assert_eq!(stats.routed_links, stats.total_links, "ESP32 扇出应 100% 布通: {:?}", stats);
+        let drc = board.check_drc();
+        assert!(drc.is_empty(), "ESP32 1.27mm 扇出 DRC 应为 0，实际 ({} 项): {:?}", drc.len(), drc);
     }
 }
