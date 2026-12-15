@@ -1,0 +1,14 @@
+schema_version: "1.0"
+outputs:
+  vout: "(pin('vin') >= 3.6 && high('en')) ? 3.30 : 0.0"
+surface:
+  - kind: "rect"
+    rect: [0.16, 0.22, 0.68, 0.56]
+    color: "#0b1017"
+    border: "#22c55e"
+  - kind: "text"
+    x: 0.20
+    y: 0.44
+    size: 0.22
+    color: "#4ade80"
+    text: "{pin('vout'):.2f}V"

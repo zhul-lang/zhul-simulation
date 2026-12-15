@@ -1,0 +1,20 @@
+schema_version: "1.0"
+controls:
+  - id: "tilt"
+    label: "倾斜中断触发"
+    kind: "toggle"
+    default: 0.0
+outputs:
+  int1: "(high('vdd') && ctrl('tilt') > 0.5) ? 3.3 : 0.0"
+  sdo: "(high('vdd') && low('cs')) ? 3.3 : 0.0"
+surface:
+  - kind: "rect"
+    rect: [0.14, 0.16, 0.72, 0.68]
+    color: "#0f172a"
+    border: "#818cf8"
+  - kind: "text"
+    x: 0.18
+    y: 0.44
+    size: 0.18
+    color: "#c7d2fe"
+    text: "6-Axis IMU"

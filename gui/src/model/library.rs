@@ -50,6 +50,8 @@ pub struct PcbPadSpec {
     pub layer: String,
     #[serde(default)]
     pub drill: f32,
+    #[serde(default)]
+    pub slot_len: f32,
 }
 
 /// 同一个原理图器件的可选 PCB 封装变体（如 R_0402 / R_0603 / R_0805 / R_1206 / R_Axial_THT）。

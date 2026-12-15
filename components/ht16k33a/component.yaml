@@ -1,0 +1,78 @@
+schema_version: "1.0"
+component:
+  id: "display.ht16k33a"
+  name: "HT16K33A 16x8 LED Matrix Driver"
+  name_zh: "HT16K33A 16×8 LED 点阵驱动"
+  category: "display"
+  model_type: "behavioral"
+  version: "1.0.0"
+  license: "MIT"
+pins:
+  - { id: "vdd", name: "VDD", number: "1" }
+  - { id: "gnd", name: "GND", number: "2" }
+  - { id: "sda", name: "SDA", number: "3" }
+  - { id: "scl", name: "SCL", number: "4" }
+  - { id: "row0", name: "ROW0", number: "5" }
+  - { id: "row1", name: "ROW1", number: "6" }
+  - { id: "row2", name: "ROW2", number: "7" }
+  - { id: "row3", name: "ROW3", number: "8" }
+  - { id: "row4", name: "ROW4", number: "9" }
+  - { id: "row5", name: "ROW5", number: "10" }
+  - { id: "row6", name: "ROW6", number: "11" }
+  - { id: "row7", name: "ROW7", number: "12" }
+  - { id: "row8", name: "ROW8", number: "13" }
+  - { id: "row9", name: "ROW9", number: "14" }
+  - { id: "row10", name: "ROW10", number: "15" }
+  - { id: "row11", name: "ROW11", number: "16" }
+  - { id: "row12", name: "ROW12", number: "17" }
+  - { id: "row13", name: "ROW13", number: "18" }
+  - { id: "row14", name: "ROW14", number: "19" }
+  - { id: "row15", name: "ROW15", number: "20" }
+  - { id: "com0", name: "COM0", number: "21" }
+  - { id: "com1", name: "COM1", number: "22" }
+  - { id: "com2", name: "COM2", number: "23" }
+  - { id: "com3", name: "COM3", number: "24" }
+  - { id: "com4", name: "COM4", number: "25" }
+  - { id: "com5", name: "COM5", number: "26" }
+  - { id: "com6", name: "COM6", number: "27" }
+  - { id: "com7", name: "COM7", number: "28" }
+symbols:
+  - file: "symbols/ht16k33a.yaml"
+    name: "display.ht16k33a"
+pcb:
+  footprint: "SOP-28"
+  body_mm: [18.00, 7.50]
+  pads:
+    - { pin: "vdd", x: -8.26, y: -4.65, w: 0.65, h: 1.50, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "gnd", x: -6.99, y: -4.65, w: 0.65, h: 1.50, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "sda", x: -5.72, y: -4.65, w: 0.65, h: 1.50, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "scl", x: -4.45, y: -4.65, w: 0.65, h: 1.50, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "row0", x: -3.18, y: -4.65, w: 0.65, h: 1.50, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "row1", x: -1.91, y: -4.65, w: 0.65, h: 1.50, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "row2", x: -0.64, y: -4.65, w: 0.65, h: 1.50, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "row3", x: 0.63, y: -4.65, w: 0.65, h: 1.50, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "row4", x: 1.90, y: -4.65, w: 0.65, h: 1.50, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "row5", x: 3.17, y: -4.65, w: 0.65, h: 1.50, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "row6", x: 4.44, y: -4.65, w: 0.65, h: 1.50, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "row7", x: 5.71, y: -4.65, w: 0.65, h: 1.50, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "row8", x: 6.98, y: -4.65, w: 0.65, h: 1.50, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "row9", x: 8.26, y: -4.65, w: 0.65, h: 1.50, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "row10", x: 8.26, y: 4.65, w: 0.65, h: 1.50, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "row11", x: 6.99, y: 4.65, w: 0.65, h: 1.50, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "row12", x: 5.72, y: 4.65, w: 0.65, h: 1.50, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "row13", x: 4.45, y: 4.65, w: 0.65, h: 1.50, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "row14", x: 3.18, y: 4.65, w: 0.65, h: 1.50, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "row15", x: 1.91, y: 4.65, w: 0.65, h: 1.50, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "com0", x: 0.64, y: 4.65, w: 0.65, h: 1.50, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "com1", x: -0.63, y: 4.65, w: 0.65, h: 1.50, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "com2", x: -1.90, y: 4.65, w: 0.65, h: 1.50, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "com3", x: -3.17, y: 4.65, w: 0.65, h: 1.50, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "com4", x: -4.44, y: 4.65, w: 0.65, h: 1.50, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "com5", x: -5.71, y: 4.65, w: 0.65, h: 1.50, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "com6", x: -6.98, y: 4.65, w: 0.65, h: 1.50, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "com7", x: -8.26, y: 4.65, w: 0.65, h: 1.50, shape: "rect", layer: "top", drill: 0.00 }
+model_3d:
+  file: "3d/model.obj"
+  shape: "ic_soic"
+  size_mm: [18.00, 7.50, 2.30]
+  color: "#0f172a"

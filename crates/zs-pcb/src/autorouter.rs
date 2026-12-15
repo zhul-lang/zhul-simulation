@@ -70,9 +70,9 @@ pub fn autoroute(board: &mut PcbBoard) -> RouteStats {
         return st;
     }
 
-    // 自适应网格步长，确保大图也在毫秒~百毫秒级完成
-    let mut step = board.rules.grid_mm.max(0.4);
-    while ((board.width_mm / step) as usize) * ((board.height_mm / step) as usize) > 120_000 {
+    // 自适应网格步长：细间距板自动使用 0.25mm 精度，大图自适应避免内存爆炸
+    let mut step = board.rules.grid_mm.min(0.35).max(0.20);
+    while ((board.width_mm / step) as usize) * ((board.height_mm / step) as usize) > 160_000 {
         step *= 1.25;
     }
     let gw = ((board.width_mm / step).ceil() as usize).clamp(8, 512);
@@ -165,8 +165,42 @@ pub fn autoroute(board: &mut PcbBoard) -> RouteStats {
         let mut routed = 0usize;
         let mut failed: Vec<usize> = Vec::new();
 
+        // 4/6 层板内电层（如 In1=GND / In2=5V）直连过孔扇出：内电层网络的焊盘直接就地打过孔入内电层，释放信号层通道！
+        let plane_nets: Vec<String> = if board.layer_count >= 4 {
+            [board.inner1_plane_net.as_deref(), board.inner2_plane_net.as_deref()]
+                .into_iter()
+                .flatten()
+                .filter(|s| !s.trim().is_empty())
+                .map(|s| s.to_ascii_uppercase())
+                .collect()
+        } else {
+            Vec::new()
+        };
+
         for &li in &order {
             let link = &board.ratsnest[li];
+            if plane_nets.iter().any(|pn| pn == &link.net.to_ascii_uppercase()) {
+                routed += 1;
+                if link.a_layer != PadLayer::Through {
+                    vias.push(PcbVia {
+                        net: link.net.clone(),
+                        x: link.a.0,
+                        y: link.a.1,
+                        outer_mm: board.rules.via_outer_mm,
+                        drill_mm: board.rules.via_drill_mm,
+                    });
+                }
+                if link.b_layer != PadLayer::Through {
+                    vias.push(PcbVia {
+                        net: link.net.clone(),
+                        x: link.b.0,
+                        y: link.b.1,
+                        outer_mm: board.rules.via_outer_mm,
+                        drill_mm: board.rules.via_drill_mm,
+                    });
+                }
+                continue;
+            }
             let nid = net_ids[&link.net];
             let (sx, sy) = to_grid(link.a.0, link.a.1);
             let (tx, ty) = to_grid(link.b.0, link.b.1);
@@ -517,6 +551,7 @@ mod tests {
                 h: 1.0,
                 layer: PadLayer::Top,
                 drill_mm: 0.0,
+                slot_len_mm: 0.0,
             }],
             model_3d: Model3DSpec::default(),
         };

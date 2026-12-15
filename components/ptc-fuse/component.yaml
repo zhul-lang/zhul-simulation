@@ -1,0 +1,26 @@
+schema_version: "1.0"
+component:
+  id: "protection.ptc_fuse"
+  name: "PTC Resettable Fuse 0.75A"
+  name_zh: "自恢复保险丝 (PTC 0.75A)"
+  category: "passive"
+  model_type: "behavioral"
+  version: "1.0.0"
+  license: "MIT"
+pins:
+  - { id: "a", name: "1", number: "1" }
+  - { id: "b", name: "2", number: "2" }
+symbols:
+  - file: "symbols/ptc-fuse.yaml"
+    name: "protection.ptc_fuse"
+pcb:
+  footprint: "SMD_1206"
+  body_mm: [3.20, 1.60]
+  pads:
+    - { pin: "a", x: -1.55, y: 0.00, w: 1.10, h: 1.60, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "b", x: 1.55, y: 0.00, w: 1.10, h: 1.60, shape: "rect", layer: "top", drill: 0.00 }
+model_3d:
+  file: "3d/model.obj"
+  shape: "ic_soic"
+  size_mm: [3.20, 1.60, 0.80]
+  color: "#d97706"

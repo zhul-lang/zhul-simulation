@@ -1,0 +1,44 @@
+schema_version: "1.0"
+component:
+  id: "sensor.lsm6ds3tr_c"
+  name: "LSM6DS3TR-C 6-Axis IMU (SPI/I2C)"
+  name_zh: "LSM6DS3TR-C 六轴 IMU"
+  category: "sensor"
+  model_type: "behavioral"
+  version: "1.0.0"
+  license: "MIT"
+pins:
+  - { id: "sdo", name: "SDO/SA0", number: "1" }
+  - { id: "sdx", name: "SDx", number: "2" }
+  - { id: "scx", name: "SCx", number: "3" }
+  - { id: "int1", name: "INT1", number: "4" }
+  - { id: "vddio", name: "VDDIO", number: "5" }
+  - { id: "gnd", name: "GND", number: "6" }
+  - { id: "vdd", name: "VDD", number: "7" }
+  - { id: "int2", name: "INT2", number: "8" }
+  - { id: "cs", name: "CS", number: "9" }
+  - { id: "scl", name: "SCL/SPC", number: "10" }
+  - { id: "sda", name: "SDA/SDI", number: "11" }
+symbols:
+  - file: "symbols/lsm6ds3tr-c.yaml"
+    name: "sensor.lsm6ds3tr_c"
+pcb:
+  footprint: "LGA-14_2.5x3.0mm"
+  body_mm: [2.50, 3.00]
+  pads:
+    - { pin: "sdo", x: -1.10, y: -1.25, w: 0.55, h: 0.30, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "sdx", x: -1.10, y: -0.75, w: 0.55, h: 0.30, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "scx", x: -1.10, y: -0.25, w: 0.55, h: 0.30, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "int1", x: -1.10, y: 0.25, w: 0.55, h: 0.30, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "vddio", x: -1.10, y: 0.75, w: 0.55, h: 0.30, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "gnd", x: -1.10, y: 1.25, w: 0.55, h: 0.30, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "vdd", x: 1.10, y: 1.00, w: 0.55, h: 0.30, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "int2", x: 1.10, y: 0.50, w: 0.55, h: 0.30, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "cs", x: 1.10, y: 0.00, w: 0.55, h: 0.30, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "scl", x: 1.10, y: -0.50, w: 0.55, h: 0.30, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "sda", x: 1.10, y: -1.00, w: 0.55, h: 0.30, shape: "rect", layer: "top", drill: 0.00 }
+model_3d:
+  file: "3d/model.obj"
+  shape: "ic_soic"
+  size_mm: [2.50, 3.00, 0.86]
+  color: "#1e293b"

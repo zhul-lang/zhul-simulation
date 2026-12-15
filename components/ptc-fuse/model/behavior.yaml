@@ -1,0 +1,14 @@
+schema_version: "1.0"
+outputs:
+  b: "pin('a')"
+surface:
+  - kind: "rect"
+    rect: [0.18, 0.26, 0.64, 0.48]
+    color: "#451a03"
+    border: "#f59e0b"
+  - kind: "text"
+    x: 0.22
+    y: 0.44
+    size: 0.20
+    color: "#fcd34d"
+    text: "PTC 0.75A"

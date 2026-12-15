@@ -710,6 +710,38 @@ impl Editor {
                     .child(pill(self.t("4 层板"), cur_layers == 4, cx, |this, cx| { this.pcb.board.layer_count = 4; cx.notify(); }))
                     .child(pill(self.t("6 层板"), cur_layers == 6, cx, |this, cx| { this.pcb.board.layer_count = 6; cx.notify(); })),
             )
+            // 4/6 层内电层整面铺铜配置（如 In1=GND / In2=5V）
+            .when(cur_layers >= 4, |d| {
+                let in1_gnd = self.pcb.board.inner1_plane_net.as_deref() == Some("GND");
+                let in2 = self.pcb.board.inner2_plane_net.as_deref().unwrap_or("");
+                d.child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT3())).child(self.t("内电层铺铜")))
+                    .child(
+                        div()
+                            .flex()
+                            .flex_wrap()
+                            .gap_1()
+                            .child(pill("In1: GND".into(), in1_gnd, cx, |this, cx| {
+                                this.pcb.board.inner1_plane_net = Some("GND".into());
+                                cx.notify();
+                            }))
+                            .child(pill(format!("In1: {}", self.t("信号层")), !in1_gnd, cx, |this, cx| {
+                                this.pcb.board.inner1_plane_net = None;
+                                cx.notify();
+                            }))
+                            .child(pill("In2: 5V".into(), in2 == "V5" || in2 == "5V", cx, |this, cx| {
+                                this.pcb.board.inner2_plane_net = Some("V5".into());
+                                cx.notify();
+                            }))
+                            .child(pill("In2: 3V3".into(), in2 == "V33" || in2 == "3V3", cx, |this, cx| {
+                                this.pcb.board.inner2_plane_net = Some("V33".into());
+                                cx.notify();
+                            }))
+                            .child(pill(format!("In2: {}", self.t("信号层")), in2.is_empty(), cx, |this, cx| {
+                                this.pcb.board.inner2_plane_net = None;
+                                cx.notify();
+                            })),
+                    )
+            })
             // 基板材质（FR-4 / 铝基板 / 罗杰斯 / 柔性板）
             .child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT3())).child(format!("{} (Er={:.2})", self.t("基板材质"), cur_mat.er())))
             .child(

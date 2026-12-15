@@ -176,6 +176,8 @@ const DICT: &[Row8] = &[
     ("按容量分页(≤10)", "按容量分頁(≤10)", "Split by Count (≤10)", "部品数分割 (≤10)", "부품 수 분할 (≤10)", "Nach Anzahl (≤10)", "Diviser par nb (≤10)", "Dividir por cant (≤10)"),
     ("已完成学术化模块排布与分页", "已完成學術化模組排佈與分頁", "Applied academic module layout & pagination", "学術モジュール配置とページ分割を適用", "학술 모듈 배치 및 페이지 분할 완료", "Akademisches Modul-Layout angewendet", "Mise en page modulaire appliquée", "Diseño modular académico aplicado"),
     ("页", "頁", "pages", "ページ", "페이지", "Seiten", "pages", "páginas"),
+    ("内电层铺铜", "內電層鋪銅", "Inner Power Planes", "内層プレーン", "내부 전원 플레인", "Innenlagen-Flächen", "Plans d'alimentation", "Planos internos"),
+    ("信号层", "信號層", "Signal", "信号層", "신호층", "Signal", "Signal", "Señal"),
     ("已加载仿真剧本", "已載入模擬劇本", "Loaded simulation scenario", "シナリオを読み込みました", "시나리오를 불러왔습니다", "Szenario geladen", "Scénario chargé", "Escenario cargado"),
     ("加载剧本失败", "載入劇本失敗", "Failed to load scenario", "シナリオ読込失敗", "시나리오 불러오기 실패", "Szenario laden fehlgeschlagen", "Échec chargement scénario", "Error al cargar escenario"),
     ("L1 编译模型", "L1 編譯模型", "L1 Behavior VM", "L1 挙動VM", "L1 동작 VM", "L1 Verhaltens-VM", "VM Comportement L1", "VM Comportamiento L1"),
@@ -667,6 +669,11 @@ const COMPONENT_NAMES: &[CompRow] = &[
     ("microchip.attiny85", "mcu.attiny85", "ATtiny85 微控制器", "ATtiny85 微控制器", "ATtiny85 MCU", "ATtiny85 マイコン", "ATtiny85 마이크로컨트롤러", "ATtiny85 Mikrocontroller", "ATtiny85 Microcontrôleur", "ATtiny85 Microcontrolador"),
     ("plugin.wasm_comparator", "wasm-plugin-template", "WASM 电压比较器", "WASM 電壓比較器", "WASM Voltage Comparator", "WASM 電圧コンパレータ", "WASM 전압 비교기", "WASM-Spannungskomparator", "Comparateur de tension WASM", "Comparador de voltaje WASM"),
     ("plugin.wasm_comparator", "wasm-comparator", "WASM 电压比较器", "WASM 電壓比較器", "WASM Voltage Comparator", "WASM 電圧コンパレータ", "WASM 전압 비교기", "WASM-Spannungskomparator", "Comparateur de tension WASM", "Comparador de voltaje WASM"),
+    ("display.ht16k33a", "ht16k33a", "HT16K33A 16×8 LED 点阵驱动", "HT16K33A 16×8 LED 點陣驅動", "HT16K33A 16x8 LED Matrix Driver", "HT16K33A LEDマトリクスドライバ", "HT16K33A LED 매트릭스 드라이버", "HT16K33A LED-Matrixtreiber", "Pilote matrice LED HT16K33A", "Controlador matriz LED HT16K33A"),
+    ("power.me6211", "me6211", "ME6211 3.3V 稳压 LDO", "ME6211 3.3V 穩壓 LDO", "ME6211C33 3.3V 500mA LDO", "ME6211 3.3V LDOレギュレータ", "ME6211 3.3V LDO 레귤레이터", "ME6211 3,3V-LDO-Regler", "Régulateur LDO 3,3V ME6211", "Regulador LDO 3.3V ME6211"),
+    ("sensor.lsm6ds3tr_c", "lsm6ds3tr-c", "LSM6DS3TR-C 六轴 IMU", "LSM6DS3TR-C 六軸 IMU", "LSM6DS3TR-C 6-Axis IMU", "LSM6DS3TR-C 6軸IMUセンサ", "LSM6DS3TR-C 6축 IMU 센서", "LSM6DS3TR-C 6-Achsen-IMU", "IMU 6 axes LSM6DS3TR-C", "IMU 6 ejes LSM6DS3TR-C"),
+    ("protection.ptc_fuse", "ptc-fuse", "自恢复保险丝 (PTC 0.75A)", "自恢復保險絲 (PTC 0.75A)", "PTC Resettable Fuse 0.75A", "PTCリセッタブルヒューズ 0.75A", "PTC 자가복구 퓨즈 0.75A", "PTC-Selbstrückstellende Sicherung", "Fusible réarmable PTC 0,75A", "Fusible rearmable PTC 0.75A"),
+    ("wch.ch32v203c8t6", "mcu.ch32v203c8t6", "CH32V203C8T6 微控制器", "CH32V203C8T6 微控制器", "CH32V203C8T6 MCU", "CH32V203C8T6 マイコン", "CH32V203C8T6 마이크로컨트롤러", "CH32V203C8T6 Mikrocontroller", "Microcontrôleur CH32V203C8T6", "Microcontrolador CH32V203C8T6"),
 ];
 
 /// 组件名称全 8 语种本地化：覆盖全部 93 个组件包 + 14 个内置 MCU + WASM 示例插件。

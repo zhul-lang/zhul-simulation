@@ -195,6 +195,20 @@ pub const MCU_SPECS: &[McuSpec] = &[
         ],
     },
     McuSpec {
+        dir: "mcu.ch32v203c8t6",
+        id: "wch.ch32v203c8t6",
+        zs_model: "wch/ch32v307vct6",
+        name: "CH32V203C8T6",
+        arch: "RISC-V RV32IMAC QingKe V4B · 144 MHz · LQFP-48",
+        clock_hz: 144_000_000,
+        io_v: 3.3,
+        default_pins: &[
+            "VDD", "GND", "NRST", "BOOT0", "OSCIN", "OSCOUT", "PA11", "PA12",
+            "PB6", "PB7", "PB10", "PB11", "PA4", "PA5", "PA6", "PA7",
+            "PA13", "PA14", "PB0", "PC13",
+        ],
+    },
+    McuSpec {
         dir: "mcu.attiny85",
         id: "microchip.attiny85",
         zs_model: "microchip/atmega328p",

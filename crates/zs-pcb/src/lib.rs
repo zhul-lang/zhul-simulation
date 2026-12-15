@@ -81,6 +81,8 @@ pub struct PcbPad {
     pub h: f32,
     pub layer: PadLayer,
     pub drill_mm: f32,
+    /// 若 > 0，表示为机械椭圆形槽孔（如 USB-C 屏蔽脚，Excellon 输出 G85 槽孔路由指令）。
+    pub slot_len_mm: f32,
 }
 
 /// 3D 外形描述（用于 3D 渲染与整板 OBJ 导出）。
@@ -218,6 +220,12 @@ pub struct PcbBoard {
     pub thickness_mm: f32,
     /// 铜层数：2 / 4 / 6。
     pub layer_count: u8,
+    /// 内电层 1 整面铺铜网络（如 `Some("GND")`，None 表示普通信号走线层）。
+    pub inner1_plane_net: Option<String>,
+    /// 内电层 2 整面铺铜网络（如 `Some("V5")` 或 `Some("V33")`，None 表示普通信号走线层）。
+    pub inner2_plane_net: Option<String>,
+    /// 阻焊开窗单边膨胀量（默认 0.05 mm，符合嘉立创工艺标准）。
+    pub mask_expansion_mm: f32,
     pub material: BoardMaterial,
     pub finish: SurfaceFinish,
     pub rules: PcbRules,
@@ -236,6 +244,9 @@ impl PcbBoard {
             height_mm: height_mm.max(20.0),
             thickness_mm: 1.6,
             layer_count: 2,
+            inner1_plane_net: Some("GND".into()),
+            inner2_plane_net: Some("V5".into()),
+            mask_expansion_mm: 0.05,
             material: BoardMaterial::Fr4,
             finish: SurfaceFinish::EnigGold,
             rules: PcbRules::default(),
@@ -293,10 +304,26 @@ impl PcbBoard {
         self.ratsnest = links;
     }
 
-    /// 执行 PCB DRC 规则检查。
+    /// 执行生产级 PCB DRC 规则检查（板框越界、未布通飞线、工艺极限、异网焊盘/走线真实欧氏间距）。
     pub fn check_drc(&self) -> Vec<PcbDrcIssue> {
         let mut issues = Vec::new();
-        // 1. 器件越出板框检查
+        // 1. 工艺制造极限检查（嘉立创最小线宽 0.09mm、最小孔径 0.15mm）
+        if self.rules.track_width_mm < 0.09 {
+            issues.push(PcbDrcIssue {
+                severity: "error",
+                msg: format!("信号线宽 {:.2}mm 小于工艺极限 0.09mm", self.rules.track_width_mm),
+                at: None,
+            });
+        }
+        if self.rules.via_drill_mm < 0.15 {
+            issues.push(PcbDrcIssue {
+                severity: "error",
+                msg: format!("过孔钻径 {:.2}mm 小于工艺极限 0.15mm", self.rules.via_drill_mm),
+                at: None,
+            });
+        }
+
+        // 2. 器件越出板框检查
         for fp in &self.footprints {
             let hw = fp.body_w * 0.5;
             let hh = fp.body_h * 0.5;
@@ -308,7 +335,86 @@ impl PcbBoard {
                 });
             }
         }
-        // 2. 未布通飞线检查
+
+        // 3. 异网焊盘-焊盘真实欧氏间距检查（忽略空网与同网）
+        struct WorldPad<'a> {
+            refdes: &'a str,
+            pin: &'a str,
+            net: &'a str,
+            x: f32,
+            y: f32,
+            r: f32,
+            layer: PadLayer,
+        }
+        let mut wpads = Vec::new();
+        for fp in &self.footprints {
+            for p in &fp.pads {
+                let (wx, wy) = fp.pad_world_pos(p);
+                wpads.push(WorldPad {
+                    refdes: &fp.refdes,
+                    pin: &p.pin,
+                    net: &p.net,
+                    x: wx,
+                    y: wy,
+                    r: p.w.min(p.h) * 0.5,
+                    layer: p.layer,
+                });
+            }
+        }
+        let min_clr = self.rules.clearance_mm.max(0.08);
+        'pad_loop: for i in 0..wpads.len() {
+            for j in (i + 1)..wpads.len() {
+                let (a, b) = (&wpads[i], &wpads[j]);
+                if a.refdes == b.refdes { continue; }
+                if !a.net.is_empty() && a.net == b.net { continue; }
+                let same_layer = a.layer == b.layer || a.layer == PadLayer::Through || b.layer == PadLayer::Through;
+                if !same_layer { continue; }
+                let gap = (a.x - b.x).hypot(a.y - b.y) - (a.r + b.r);
+                if gap < min_clr * 0.85 {
+                    issues.push(PcbDrcIssue {
+                        severity: "error",
+                        msg: format!("焊盘间距违规：{}.{} 与 {}.{} 间距 {:.2}mm < {:.2}mm", a.refdes, a.pin, b.refdes, b.pin, gap.max(0.0), min_clr),
+                        at: Some(((a.x + b.x) * 0.5, (a.y + b.y) * 0.5)),
+                    });
+                    if issues.len() >= 32 { break 'pad_loop; }
+                }
+            }
+        }
+
+        // 4. 同层异网走线段-走线段真实欧氏最小间距检查
+        let mut segs: Vec<(&str, PcbLayer, f32, (f32, f32), (f32, f32))> = Vec::new();
+        for tr in &self.tracks {
+            for w in tr.points.windows(2) {
+                segs.push((&tr.net, tr.layer, tr.width_mm, w[0], w[1]));
+            }
+        }
+        'seg_loop: for i in 0..segs.len() {
+            for j in (i + 1)..segs.len() {
+                let (na, la, wa, a0, a1) = segs[i];
+                let (nb, lb, wb, b0, b1) = segs[j];
+                if la != lb || na == nb { continue; }
+                // 快速包围盒过滤
+                let pad_m = (wa + wb) * 0.5 + min_clr;
+                if a0.0.max(a1.0) + pad_m < b0.0.min(b1.0)
+                    || b0.0.max(b1.0) + pad_m < a0.0.min(a1.0)
+                    || a0.1.max(a1.1) + pad_m < b0.1.min(b1.1)
+                    || b0.1.max(b1.1) + pad_m < a0.1.min(a1.1)
+                {
+                    continue;
+                }
+                let d = seg_seg_dist(a0, a1, b0, b1) - (wa + wb) * 0.5;
+                if d < min_clr * 0.80 {
+                    issues.push(PcbDrcIssue {
+                        severity: "error",
+                        msg: format!("走线间距违规：{na} 与 {nb} 在 {:?} 间距 {:.2}mm < {:.2}mm", la, d.max(0.0), min_clr),
+                        at: Some(((a0.0 + a1.0) * 0.5, (a0.1 + a1.1) * 0.5)),
+                    });
+                    if issues.len() >= 48 { break 'seg_loop; }
+                }
+            }
+        }
+
+        // 5. 未布通飞线检查
         if let Some(st) = &self.last_route_stats {
             if st.routed_links < st.total_links {
                 issues.push(PcbDrcIssue {
@@ -326,4 +432,34 @@ impl PcbBoard {
         }
         issues
     }
+}
+
+fn pt_seg_dist(p: (f32, f32), a: (f32, f32), b: (f32, f32)) -> f32 {
+    let dx = b.0 - a.0;
+    let dy = b.1 - a.1;
+    let l2 = dx * dx + dy * dy;
+    if l2 < 1e-8 {
+        return (p.0 - a.0).hypot(p.1 - a.1);
+    }
+    let t = (((p.0 - a.0) * dx + (p.1 - a.1) * dy) / l2).clamp(0.0, 1.0);
+    let qx = a.0 + t * dx;
+    let qy = a.1 + t * dy;
+    (p.0 - qx).hypot(p.1 - qy)
+}
+
+fn seg_seg_dist(a0: (f32, f32), a1: (f32, f32), b0: (f32, f32), b1: (f32, f32)) -> f32 {
+    let orient = |p: (f32, f32), q: (f32, f32), r: (f32, f32)| -> f32 {
+        (q.0 - p.0) * (r.1 - p.1) - (q.1 - p.1) * (r.0 - p.0)
+    };
+    let o1 = orient(a0, a1, b0);
+    let o2 = orient(a0, a1, b1);
+    let o3 = orient(b0, b1, a0);
+    let o4 = orient(b0, b1, a1);
+    if o1 * o2 < 0.0 && o3 * o4 < 0.0 {
+        return 0.0;
+    }
+    pt_seg_dist(a0, b0, b1)
+        .min(pt_seg_dist(a1, b0, b1))
+        .min(pt_seg_dist(b0, a0, a1))
+        .min(pt_seg_dist(b1, a0, a1))
 }

@@ -153,6 +153,7 @@ impl Editor {
                             h: pd.h.max(0.5),
                             layer: parse_pad_layer(&pd.layer),
                             drill_mm: pd.drill,
+                            slot_len_mm: pd.slot_len,
                         })
                         .collect();
                     let bw = var.body_mm[0].max(1.0);
@@ -178,6 +179,7 @@ impl Editor {
                             h: pd.h.max(0.5),
                             layer: parse_pad_layer(&pd.layer),
                             drill_mm: pd.drill,
+                            slot_len_mm: pd.slot_len,
                         })
                         .collect();
                     let bw = pcb_spec.body_mm[0].max(1.0);
@@ -221,6 +223,7 @@ impl Editor {
                         h: 0.75,
                         layer: PadLayer::Top,
                         drill_mm: 0.0,
+                        slot_len_mm: 0.0,
                     });
                 }
                 let fp_label = if !desired_fp.is_empty() {
@@ -255,6 +258,7 @@ impl Editor {
                         h: 1.4,
                         layer: PadLayer::Through,
                         drill_mm: 0.8,
+                        slot_len_mm: 0.0,
                     });
                 }
             }
@@ -369,6 +373,7 @@ impl Editor {
                     h: pd.h.max(0.5),
                     layer,
                     drill_mm: pd.drill,
+                    slot_len_mm: pd.slot_len,
                 }
             })
             .collect();
@@ -441,7 +446,7 @@ impl Editor {
         cx.notify();
     }
 
-    /// 一键导出生产制造文件包（Gerber F.Cu / In1 / In2 / B.Cu / Edge.Cuts + Excellon 钻孔 + 嘉立创 CPL + 3D OBJ）。
+    /// 一键导出嘉立创 SMT 完整生产包（`gerber.zip` + 全套铜皮/阻焊/锡膏/丝印/板框/钻孔 + `BOM_JLC.csv` + `CPL.csv` + `board_3d.obj`）。
     pub(crate) fn export_pcb_manufacturing(&mut self, cx: &mut Context<Self>) {
         let dir = self
             .scene_path
@@ -453,8 +458,15 @@ impl Editor {
         let mut files = vec![
             ("F_Cu.gbr", zs_pcb::export::export_gerber_copper(b, PcbLayer::Top)),
             ("B_Cu.gbr", zs_pcb::export::export_gerber_copper(b, PcbLayer::Bottom)),
+            ("F_Mask.gbr", zs_pcb::export::export_gerber_mask(b, PcbLayer::Top)),
+            ("B_Mask.gbr", zs_pcb::export::export_gerber_mask(b, PcbLayer::Bottom)),
+            ("F_Paste.gbr", zs_pcb::export::export_gerber_paste(b, PcbLayer::Top)),
+            ("B_Paste.gbr", zs_pcb::export::export_gerber_paste(b, PcbLayer::Bottom)),
+            ("F_SilkS.gbr", zs_pcb::export::export_gerber_silkscreen(b, PcbLayer::Top)),
+            ("B_SilkS.gbr", zs_pcb::export::export_gerber_silkscreen(b, PcbLayer::Bottom)),
             ("Edge_Cuts.gbr", zs_pcb::export::export_gerber_edge_cuts(b)),
             ("drill.drl", zs_pcb::export::export_excellon_drill(b)),
+            ("BOM_JLC.csv", zs_pcb::export::export_bom_jlc_csv(b)),
             ("CPL.csv", zs_pcb::export::export_cpl_csv(b)),
             ("board_3d.obj", zs_pcb::export::export_board_obj(b)),
         ];
@@ -469,6 +481,13 @@ impl Editor {
                 cx.notify();
                 return;
             }
+        }
+        let zip_bytes = zs_pcb::export::export_gerber_zip(b);
+        if let Err(e) = std::fs::write(dir.join("gerber.zip"), zip_bytes) {
+            let msg = format!("{}: {e}", self.t("导出制造文件失败"));
+            self.show_toast(msg, t::POWER(), cx);
+            cx.notify();
+            return;
         }
         let msg = format!("{} {}", self.t("已导出 Gerber/钻孔/CPL/3D 到"), dir.display());
         self.status = msg.clone();
