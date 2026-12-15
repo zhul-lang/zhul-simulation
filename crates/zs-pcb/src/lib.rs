@@ -2,6 +2,7 @@
 
 pub mod autoplace;
 pub mod autorouter;
+pub mod connectors;
 pub mod export;
 
 use std::collections::BTreeMap;

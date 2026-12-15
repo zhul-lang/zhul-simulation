@@ -1,6 +1,7 @@
 //! PCB 2D 交互画布（`Cmd+3`）、360° 双面稳定 3D 渲染视图（`Cmd+4`）与 PCB/3D 专属右侧属性面板。
 
 use gpui_kit::{Bounds, PathBuilder, Pixels, canvas, fill, point};
+use zs_pcb::connectors::ConnectorKind;
 use zs_pcb::{BoardMaterial, PadLayer, PcbLayer, SurfaceFinish};
 
 use crate::prelude::*;
@@ -674,7 +675,8 @@ impl Editor {
                                 }
                                 let (sr, cr) = fp.rotation_deg.to_radians().sin_cos();
                                 let (x0, x1, y0, y1) = mesh_cache
-                                    .get(&fp.component)
+                                    .get(&fp.footprint)
+                                    .or_else(|| mesh_cache.get(&fp.component))
                                     .filter(|m| m.aligned)
                                     .map(|m| (m.bounds_xy[0] - 0.35, m.bounds_xy[1] + 0.35, m.bounds_xy[2] - 0.35, m.bounds_xy[3] + 0.35))
                                     .unwrap_or((-fp.body_w * 0.5 - 0.35, fp.body_w * 0.5 + 0.35, -fp.body_h * 0.5 - 0.35, fp.body_h * 0.5 + 0.35));
@@ -772,7 +774,7 @@ impl Editor {
 
                             for (_, i) in indices {
                                 let fp = &board.footprints[i];
-                                if let Some(mesh) = mesh_cache.get(&fp.component) {
+                                if let Some(mesh) = mesh_cache.get(&fp.footprint).or_else(|| mesh_cache.get(&fp.component)) {
                                     // 真实立创 EDA / Wavefront 3D 矢量 OBJ 网格渲染
                                     let (sr, cr) = fp.rotation_deg.to_radians().sin_cos();
                                     // 已按立创 EDA 真实焊盘对齐的模型严格 1:1 渲染；未对齐模型才按封装比例微调
@@ -855,9 +857,10 @@ impl Editor {
                                     );
                                 }
 
-                                // 芯片 / 模组 / 继电器顶面激光镭雕型号文字（仅在面向相机的一侧显示，随 3D 透视旋转）
+                                // 芯片 / 模组 / 继电器顶面激光镭雕型号文字（接插件不浮空绘字，仅在面向相机的一侧显示）
                                 let show_top_mark = (side == PcbLayer::Top && looking_top) || (side == PcbLayer::Bottom && !looking_top);
-                                let is_ic_like = fp.body_w.max(fp.body_h) >= 3.2 && fp.pads.len() >= 3;
+                                let is_connector = ConnectorKind::detect_from_name(&fp.footprint).is_some();
+                                let is_ic_like = !is_connector && fp.body_w.max(fp.body_h) >= 3.2 && fp.pads.len() >= 3;
                                 if show_top_mark && is_ic_like {
                                     let top_h = mesh_cache
                                         .get(&fp.component)
@@ -1022,6 +1025,31 @@ impl Editor {
                         d.child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT3())).child(self.t("封装变体")))
                             .child(div().flex().flex_wrap().gap_1().children(var_pills))
                     })
+                    .child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT3())).child(self.t("指派板载接插件")))
+                    .child(
+                        div()
+                            .flex()
+                            .flex_wrap()
+                            .gap_1()
+                            .child(pill(self.t("单排针"), ConnectorKind::detect_from_name(&fp.footprint) == Some(ConnectorKind::PinHeader1x), cx, |this, cx| {
+                                this.assign_connector_to_selected(ConnectorKind::PinHeader1x, cx);
+                            }))
+                            .child(pill(self.t("单排母"), ConnectorKind::detect_from_name(&fp.footprint) == Some(ConnectorKind::PinSocket1x), cx, |this, cx| {
+                                this.assign_connector_to_selected(ConnectorKind::PinSocket1x, cx);
+                            }))
+                            .child(pill(self.t("双排针"), ConnectorKind::detect_from_name(&fp.footprint) == Some(ConnectorKind::PinHeader2x), cx, |this, cx| {
+                                this.assign_connector_to_selected(ConnectorKind::PinHeader2x, cx);
+                            }))
+                            .child(pill(self.t("FPC 软排线"), ConnectorKind::detect_from_name(&fp.footprint) == Some(ConnectorKind::FpcZif), cx, |this, cx| {
+                                this.assign_connector_to_selected(ConnectorKind::FpcZif, cx);
+                            }))
+                            .child(pill("JST-PH".into(), ConnectorKind::detect_from_name(&fp.footprint) == Some(ConnectorKind::JstPh), cx, |this, cx| {
+                                this.assign_connector_to_selected(ConnectorKind::JstPh, cx);
+                            }))
+                            .child(pill(self.t("接线端子"), ConnectorKind::detect_from_name(&fp.footprint) == Some(ConnectorKind::ScrewTerminal), cx, |this, cx| {
+                                this.assign_connector_to_selected(ConnectorKind::ScrewTerminal, cx);
+                            })),
+                    )
                     .child(div().h(px(1.0)).bg(rgb(t::LINE())).my_1());
             }
         }

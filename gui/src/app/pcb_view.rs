@@ -10,6 +10,7 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::rc::Rc;
 
+use zs_pcb::connectors::{build_connector_footprint, ConnectorKind};
 use zs_pcb::{Model3DSpec, PadLayer, PcbBoard, PcbDrcIssue, PcbFootprint, PcbLayer, PcbPad};
 
 use crate::prelude::*;
@@ -222,6 +223,111 @@ pub(crate) fn load_mcu_real_footprint(
     Some((fp.footprint, fp.body_mm[0].max(4.0), fp.body_mm[1].max(4.0), out_pads, fp.size_3d_mm))
 }
 
+/// 为标准板载接插件（排针/排母/双排针/FPC 软排线座/JST-PH/KF301 接线端子）生成真实多材质 3D 矢量网格。
+pub(crate) fn build_connector_mesh_3d(kind: ConnectorKind, body_mm: [f32; 2], pads: &[PcbPad]) -> Mesh3D {
+    let mut verts: Vec<[f32; 3]> = Vec::new();
+    let mut tris: Vec<([u32; 3], u32, [f32; 3])> = Vec::new();
+
+    let push_box = |verts: &mut Vec<[f32; 3]>,
+                    tris: &mut Vec<([u32; 3], u32, [f32; 3])>,
+                    x0: f32,
+                    x1: f32,
+                    y0: f32,
+                    y1: f32,
+                    z0: f32,
+                    z1: f32,
+                    col: u32| {
+        let b = verts.len() as u32;
+        verts.extend_from_slice(&[
+            [x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0],
+            [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1],
+        ]);
+        let faces: [([u32; 4], [f32; 3]); 6] = [
+            ([b + 4, b + 5, b + 6, b + 7], [0.0, 0.0, 1.0]),  // +Z
+            ([b, b + 3, b + 2, b + 1], [0.0, 0.0, -1.0]),     // -Z
+            ([b, b + 1, b + 5, b + 4], [0.0, -1.0, 0.0]),     // -Y
+            ([b + 1, b + 2, b + 6, b + 5], [1.0, 0.0, 0.0]),  // +X
+            ([b + 2, b + 3, b + 7, b + 6], [0.0, 1.0, 0.0]),  // +Y
+            ([b + 3, b, b + 4, b + 7], [-1.0, 0.0, 0.0]),     // -X
+        ];
+        for ([i0, i1, i2, i3], n) in faces {
+            tris.push(([i0, i1, i2], col, n));
+            tris.push(([i0, i2, i3], col, n));
+        }
+    };
+
+    let hw = body_mm[0] * 0.5;
+    let hh = body_mm[1] * 0.5;
+    let max_z: f32;
+
+    match kind {
+        ConnectorKind::PinHeader1x | ConnectorKind::PinHeader2x => {
+            // 黑色绝缘塑胶底座 + 金色方形排针
+            push_box(&mut verts, &mut tris, -hw, hw, -hh, hh, 0.02, 2.55, 0x1e2430);
+            for p in pads {
+                push_box(&mut verts, &mut tris, p.x - 0.32, p.x + 0.32, p.y - 0.32, p.y + 0.32, 0.0, 8.2, 0xeab308);
+            }
+            max_z = 8.2;
+        }
+        ConnectorKind::PinSocket1x => {
+            // 黑色 2.54mm 母座胶壳 + 顶部金色插孔触点
+            push_box(&mut verts, &mut tris, -hw, hw, -hh, hh, 0.02, 8.3, 0x1a202c);
+            for p in pads {
+                push_box(&mut verts, &mut tris, p.x - 0.45, p.x + 0.45, p.y - 0.45, p.y + 0.45, 8.28, 8.5, 0x090d14);
+                push_box(&mut verts, &mut tris, p.x - 0.28, p.x + 0.28, p.y - 0.28, p.y + 0.28, 8.45, 8.6, 0xd4af37);
+            }
+            max_z = 8.6;
+        }
+        ConnectorKind::FpcZif => {
+            // 奶白色 FPC 翻盖座本体 + 深棕色翻盖锁扣 + 左右银色固定耳 + 细间距金色贴片脚
+            push_box(&mut verts, &mut tris, -hw + 0.3, hw - 0.3, -1.35, 1.85, 0.05, 1.65, 0xf1f5f9);
+            push_box(&mut verts, &mut tris, -hw + 1.2, hw - 1.2, 0.65, 2.15, 1.45, 2.05, 0x292524);
+            for p in pads {
+                if p.pin.starts_with("MP") {
+                    push_box(&mut verts, &mut tris, p.x - 0.75, p.x + 0.75, p.y - 0.95, p.y + 0.95, 0.0, 0.9, 0xcbd5e1);
+                } else {
+                    push_box(&mut verts, &mut tris, p.x - 0.13, p.x + 0.13, p.y - 0.65, p.y + 0.55, 0.0, 0.35, 0xeab308);
+                }
+            }
+            max_z = 2.05;
+        }
+        ConnectorKind::JstPh => {
+            // 奶白色 JST-PH 2.0mm 防呆胶壳（四壁围框）+ 内部金色针脚
+            let t = 0.65f32;
+            push_box(&mut verts, &mut tris, -hw, hw, -hh, hh, 0.02, 1.2, 0xf8fafc);
+            push_box(&mut verts, &mut tris, -hw, hw, -hh, -hh + t, 1.2, 6.0, 0xf1f5f9);
+            push_box(&mut verts, &mut tris, -hw, hw, hh - t, hh, 1.2, 6.0, 0xf1f5f9);
+            push_box(&mut verts, &mut tris, -hw, -hw + t, -hh, hh, 1.2, 6.0, 0xe2e8f0);
+            push_box(&mut verts, &mut tris, hw - t, hw, -hh, hh, 1.2, 6.0, 0xe2e8f0);
+            for p in pads {
+                push_box(&mut verts, &mut tris, p.x - 0.25, p.x + 0.25, p.y - 0.25, p.y + 0.25, 0.0, 5.2, 0xeab308);
+            }
+            max_z = 6.0;
+        }
+        ConnectorKind::ScrewTerminal => {
+            // 经典翠绿 KF301-5.08mm 接线端子外壳 + 顶部银色一字螺丝头 + 前方进线口
+            push_box(&mut verts, &mut tris, -hw, hw, -hh, hh, 0.05, 9.8, 0x15803d);
+            for p in pads {
+                // 银色金属螺丝顶盖
+                push_box(&mut verts, &mut tris, p.x - 1.35, p.x + 1.35, p.y - 1.35, p.y + 1.35, 9.75, 10.35, 0xd4d4d8);
+                // 螺丝一字槽
+                push_box(&mut verts, &mut tris, p.x - 1.1, p.x + 1.1, p.y - 0.22, p.y + 0.22, 10.32, 10.42, 0x475569);
+                // 底部焊针
+                push_box(&mut verts, &mut tris, p.x - 0.45, p.x + 0.45, p.y - 0.45, p.y + 0.45, 0.0, 0.2, 0xd4d4d8);
+            }
+            max_z = 10.42;
+        }
+    }
+
+    Mesh3D {
+        verts,
+        tris,
+        size_mm: [body_mm[0], body_mm[1], max_z],
+        bounds_xy: [-hw, hw, -hh, hh],
+        aligned: true,
+    }
+}
+
 /// 根据元件标识在所有根目录下解析对应的 3D `.obj` 文件路径（优先匹配 `components/mcu-3d/*.obj` 与 `components/<comp>/3d/model.obj`）。
 pub fn resolve_component_obj_path(roots: &[std::path::PathBuf], component: &str, obj_rel: Option<&str>) -> Option<std::path::PathBuf> {
     let lower = component.to_ascii_lowercase();
@@ -388,8 +494,33 @@ impl Editor {
         for (idx, el) in flat.elements.iter().enumerate() {
             let pkg = self.lib.get(&el.component);
             let desired_fp = el.footprint.as_deref().unwrap_or("").trim();
+            let ordered_pins: Vec<(String, String)> = el
+                .pins
+                .iter()
+                .map(|(k, v)| (k.clone(), v.clone()))
+                .collect();
 
-            let (fp_name, body_w, body_h, mut pads, model_3d) = if let Some((p, pcb_spec)) = pkg.and_then(|p| p.pcb.as_ref().map(|spec| (p, spec))) {
+            // 嘉立创 / KiCad 封装映射策略：
+            // 1. 用户显式指定了标准接插件（如 FPC-24P-0.5mm / PinHeader_1x8 / KF301-2P）
+            // 2. 板外模组（OV2640 / RC522 / Keypad-4x4 / Speaker / Solenoid-Lock / DC-Source）自动映射为真实板载接插件（绝不放黑砖块！）
+            let forced_conn = ConnectorKind::detect_from_name(desired_fp)
+                .or_else(|| ConnectorKind::recommend_for_component(&el.component, ordered_pins.len()));
+
+            let (fp_name, body_w, body_h, mut pads, model_3d) = if let Some(kind) = forced_conn {
+                let (fn_name, b_mm, sz3, c_pads) = build_connector_footprint(kind, &ordered_pins);
+                (
+                    fn_name,
+                    b_mm[0],
+                    b_mm[1],
+                    c_pads,
+                    Model3DSpec {
+                        shape: "connector".into(),
+                        size_mm: sz3,
+                        color_rgb: 0x1e2430,
+                        obj_rel_path: None,
+                    },
+                )
+            } else if let Some((p, pcb_spec)) = pkg.and_then(|p| p.pcb.as_ref().map(|spec| (p, spec))) {
                 let color_rgb = p
                     .model_3d
                     .as_ref()
@@ -605,10 +736,13 @@ impl Editor {
         }
         let fp_cnt = board.footprints.len();
         let rat_cnt = board.ratsnest.len();
-        // 预加载所有已出现元器件的真实 3D 矢量 OBJ 模型并缓存
+        // 预加载所有已出现元器件的真实 3D 矢量模型并缓存（标准接插件按 footprint 生成真实多材质 3D 网格）
         let mut cache = (*self.pcb.mesh_cache).clone();
         for fp in &board.footprints {
-            if !cache.contains_key(&fp.component) {
+            if let Some(kind) = ConnectorKind::detect_from_name(&fp.footprint) {
+                let mesh = build_connector_mesh_3d(kind, [fp.body_w, fp.body_h], &fp.pads);
+                cache.insert(fp.footprint.clone(), Rc::new(mesh));
+            } else if !cache.contains_key(&fp.component) {
                 if let Some(p) = resolve_component_obj_path(
                     std::slice::from_ref(&self.roots),
                     &fp.component,
@@ -628,6 +762,38 @@ impl Editor {
         let msg = format!("{} ({fp_cnt} {}, {rat_cnt} {})", self.t("已同步原理图到 PCB"), self.t("封装"), self.t("飞线"));
         self.status = msg.clone();
         self.show_toast(msg, t::OK(), cx);
+        cx.notify();
+    }
+
+    /// KiCad / 嘉立创模式：为当前选中的 PCB 封装一键指派/替换板载标准接插件（排针 / 排母 / 双排针 / FPC 软排线 / JST-PH / 接线端子），实时同步 2D 焊盘与 3D 矢量模型。
+    pub(crate) fn assign_connector_to_selected(&mut self, kind: ConnectorKind, cx: &mut Context<Self>) {
+        let Some(idx) = self.pcb.selected_fp else { return };
+        let Some(fp) = self.pcb.board.footprints.get_mut(idx) else { return };
+        let sig_pins: Vec<(String, String)> = fp
+            .pads
+            .iter()
+            .filter(|p| !p.pin.starts_with("MP") && !p.pin.starts_with("EP_"))
+            .map(|p| (p.pin.clone(), p.net.clone()))
+            .collect();
+        let (fn_name, b_mm, sz3, new_pads) = build_connector_footprint(kind, &sig_pins);
+        let refdes = fp.refdes.clone();
+        fp.footprint = fn_name.clone();
+        fp.body_w = b_mm[0];
+        fp.body_h = b_mm[1];
+        fp.pads = new_pads.clone();
+        fp.model_3d.size_mm = sz3;
+        fp.model_3d.shape = "connector".into();
+        // 同步回原理图元件的 footprint 字段，保证后续再次同步不丢失
+        if let Some(el) = self.scene.elements.iter_mut().find(|e| e.id == refdes) {
+            el.footprint = Some(fn_name.clone());
+        }
+        let mesh = build_connector_mesh_3d(kind, b_mm, &new_pads);
+        let mut cache = (*self.pcb.mesh_cache).clone();
+        cache.insert(fn_name.clone(), Rc::new(mesh));
+        self.pcb.mesh_cache = Rc::new(cache);
+        self.pcb.board.rebuild_ratsnest();
+        self.pcb.drc_issues = self.pcb.board.check_drc();
+        self.show_toast(format!("{refdes} → {fn_name}"), t::OK(), cx);
         cx.notify();
     }
 
