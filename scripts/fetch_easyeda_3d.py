@@ -49,7 +49,6 @@ COMPONENT_LCSC_MAP = {
     # 传感器与接口
     "pcf8574": "C86832",                # PCF8574 SOIC-16
     "max98357a": "C910544",             # MAX98357A QFN-16
-    "inmp441": "C527549",               # MEMS 麦克风
     # 交互、接插件与执行器
     "push-button": "C318884",           # 贴片轻触按键
     "usb-c": "C2765186",                # USB-C 16P 母座

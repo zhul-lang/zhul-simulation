@@ -20,18 +20,20 @@ symbols:
     name: "audio.inmp441"
 
 pcb:
-  footprint: "TO-263-7_L10.2-W10.4-P1.27-LS14.4-BR"
-  lcsc: "C527549"
-  body_mm: [17.99, 10.80]
+  footprint: "MIC-SMD_INMP441"
+  lcsc: "C5438445"
+  body_mm: [4.72, 4.48]
   pads:
-    - { pin: "vdd", x: 4.995, y: 3.810, w: 3.500, h: 0.850, layer: "top" }
-    - { pin: "gnd", x: 4.995, y: 2.540, w: 3.500, h: 0.850, layer: "top" }
-    - { pin: "lr", x: 4.995, y: 1.270, w: 3.500, h: 0.850, layer: "top" }
-    - { pin: "sck", x: 4.995, y: 0.000, w: 3.500, h: 0.850, layer: "top" }
-    - { pin: "ws", x: 4.995, y: -1.270, w: 3.500, h: 0.850, layer: "top" }
-    - { pin: "sd", x: 4.995, y: -2.540, w: 3.500, h: 0.850, layer: "top" }
-    - { pin: "pad_7", x: 4.995, y: -3.810, w: 3.500, h: 0.850, layer: "top" }
-    - { pin: "pad_8", x: -4.995, y: 0.000, w: 8.000, h: 10.800, layer: "top" }
+    - { pin: "vdd", x: -1.330, y: -1.575, w: 0.600, h: 0.400, layer: "top" }
+    - { pin: "gnd", x: -1.330, y: -0.525, w: 0.600, h: 0.400, layer: "top" }
+    - { pin: "lr", x: -1.330, y: 0.525, w: 0.600, h: 0.400, layer: "top" }
+    - { pin: "sck", x: -1.330, y: 1.575, w: 0.600, h: 0.400, layer: "top" }
+    - { pin: "ws", x: -0.662, y: 1.575, w: 0.663, h: 1.326, layer: "top" }
+    - { pin: "sd", x: 0.664, y: 1.575, w: 0.663, h: 1.326, layer: "top" }
+    - { pin: "pad_7", x: 1.330, y: 1.575, w: 0.600, h: 0.400, layer: "top" }
+    - { pin: "pad_8", x: 1.330, y: 0.525, w: 0.600, h: 0.400, layer: "top" }
+    - { pin: "pad_8", x: 1.330, y: -0.525, w: 0.600, h: 0.400, layer: "top" }
+    - { pin: "pad_9", x: 1.330, y: -1.575, w: 0.600, h: 0.400, layer: "top" }
 model_3d:
   file: "3d/model.obj"
   shape: "ic_soic"
