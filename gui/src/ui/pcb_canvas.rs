@@ -352,17 +352,65 @@ impl Editor {
             )
         };
 
-        let fp_labels: Vec<(f32, f32, String, bool)> = if show_silk {
-            board
-                .footprints
-                .iter()
-                .map(|fp| {
-                    let sx = pan.0 + fp.x * zoom;
-                    let sy = pan.1 + (fp.y - fp.body_h * 0.5) * zoom - 12.0;
-                    let side_tag = if fp.side == PcbLayer::Bottom { " [B]" } else { "" };
-                    (sx - 18.0, sy, format!("{} {}{side_tag}", fp.refdes, fp.footprint), fp.side == PcbLayer::Bottom)
+        // 2D PCB 丝印标签：按缩放自适应字号 + 图层显隐过滤 + 器件面积优先级 + 屏幕空间 AABB 防碰撞剔除（彻底消灭密集压字）
+        let font_px = (zoom * 1.15).clamp(8.0, 11.0);
+        let (_, _, vw, vh) = bounds_cell.get();
+        let fp_labels: Vec<(f32, f32, String, bool, bool)> = if show_silk {
+            let mut order: Vec<usize> = (0..board.footprints.len()).collect();
+            order.sort_by(|&a, &b| {
+                let sa = sel_fp == Some(a);
+                let sb = sel_fp == Some(b);
+                sb.cmp(&sa).then_with(|| {
+                    let fa = &board.footprints[a];
+                    let fb = &board.footprints[b];
+                    let aa = fa.body_w * fa.body_h;
+                    let ab = fb.body_w * fb.body_h;
+                    ab.partial_cmp(&aa).unwrap_or(std::cmp::Ordering::Equal)
                 })
-                .collect()
+            });
+            let mut placed_boxes: Vec<(f32, f32, f32, f32)> = Vec::new();
+            let mut out = Vec::new();
+            for fi in order {
+                let fp = &board.footprints[fi];
+                let is_sel = sel_fp == Some(fi);
+                let is_bot = fp.side == PcbLayer::Bottom;
+                // 尊重正/背面图层显隐
+                if !is_sel && ((is_bot && !show_bot) || (!is_bot && !show_top)) {
+                    continue;
+                }
+                // 缩小时自动隐藏 0402/0603 微小贴片位号，放大后自动显现
+                let is_tiny = fp.body_w.max(fp.body_h) <= 2.2;
+                if !is_sel && is_tiny && zoom < 10.0 {
+                    continue;
+                }
+                let side_tag = if is_bot { " [B]" } else { "" };
+                let txt = if is_sel || zoom >= 16.0 {
+                    format!("{} {}{side_tag}", fp.refdes, fp.footprint)
+                } else {
+                    format!("{}{side_tag}", fp.refdes)
+                };
+                let est_w = (txt.chars().count() as f32 * font_px * 0.62).max(16.0);
+                let est_h = font_px + 2.0;
+                let cx_l = pan.0 + fp.x * zoom;
+                let sx = cx_l - est_w * 0.5;
+                let sy = pan.1 + (fp.y - fp.body_h * 0.5) * zoom - est_h - 1.0;
+                // 视口裁剪
+                if vw > 10.0 && vh > 10.0 && (sx + est_w < -20.0 || sx > vw + 20.0 || sy + est_h < -20.0 || sy > vh + 20.0) {
+                    continue;
+                }
+                // 屏幕空间 AABB 防重叠检测（选中器件始终优先显示）
+                let pad = 3.0;
+                let bx0 = sx - pad;
+                let by0 = sy - pad;
+                let bx1 = sx + est_w + pad;
+                let by1 = sy + est_h + pad;
+                if !is_sel && placed_boxes.iter().any(|&(ax0, ay0, ax1, ay1)| bx0 < ax1 && bx1 > ax0 && by0 < ay1 && by1 > ay0) {
+                    continue;
+                }
+                placed_boxes.push((bx0, by0, bx1, by1));
+                out.push((sx, sy, txt, is_bot, is_sel));
+            }
+            out
         } else {
             Vec::new()
         };
@@ -567,13 +615,19 @@ impl Editor {
                 )
                 .size_full(),
             )
-            .children(fp_labels.into_iter().map(|(sx, sy, txt, is_bot)| {
+            .children(fp_labels.into_iter().map(|(sx, sy, txt, is_bot, is_sel)| {
                 div()
                     .absolute()
                     .left(px(sx))
                     .top(px(sy))
-                    .text_size(px(10.0))
-                    .text_color(rgb(if is_bot { 0x93c5fd } else { 0xf8fafc }))
+                    .text_size(px(font_px))
+                    .text_color(rgb(if is_sel {
+                        0x38bdf8
+                    } else if is_bot {
+                        0x93c5fd
+                    } else {
+                        0xf8fafc
+                    }))
                     .child(txt)
             }))
             .child(

@@ -711,7 +711,7 @@ pub fn bake_board_mesh_3d(board: &PcbBoard, mesh_cache: &HashMap<String, Rc<Mesh
             && fp.pads.len() == 2
             && (c_low.contains("led") || c_low.contains("resistor") || c_low.contains("capacitor"));
 
-        let mut part_h = fp.model_3d.size_mm[2].max(0.5);
+        let part_h;
         if is_micro_smd {
             // 密集 0402/0603 微贴片 LOD：三段式高精度实体（左锡帽 + 本体/红色 LED 晶粒 + 右锡帽），单颗仅 36 三角面！
             let hw = fp.body_w * 0.5;
