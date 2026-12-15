@@ -862,8 +862,8 @@ impl Editor {
                                 .iter()
                                 .map(|&[vx, vy, vz]| proj(vx, vy, 0.04 + vz))
                                 .collect();
-                            let mut vis: Vec<(f32, [(f32, f32); 3], u32)> = Vec::new();
-                            for &([i0, i1, i2], base_col, [nx, ny, nz]) in &mesh.tris {
+                            let mut vis: Vec<(u8, f32, [(f32, f32); 3], u32)> = Vec::new();
+                            for &([i0, i1, i2], base_col, [nx, ny, nz], tier) in &mesh.tris {
                                 let (pa, za) = pv[i0 as usize];
                                 let (pb, zb) = pv[i1 as usize];
                                 let (pc, zc) = pv[i2 as usize];
@@ -873,10 +873,10 @@ impl Editor {
                                 }
                                 let ndl = (nx * lx + ny * ly + nz * lz).clamp(-0.3, 1.0);
                                 let factor = (0.56 + 0.50 * ndl.max(0.0)).clamp(0.45, 1.12);
-                                vis.push(((za + zb + zc) / 3.0, [pa, pb, pc], preview_shade_rgb(base_col, factor)));
+                                vis.push((tier, (za + zb + zc) / 3.0, [pa, pb, pc], preview_shade_rgb(base_col, factor)));
                             }
-                            vis.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
-                            for (_, tri_pts, lit) in vis {
+                            vis.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.partial_cmp(&b.1).unwrap_or(std::cmp::Ordering::Equal)));
+                            for (_, _, tri_pts, lit) in vis {
                                 preview_fill_tri(w, tri_pts, lit, 1.0);
                             }
                         } else {

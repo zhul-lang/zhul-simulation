@@ -19,8 +19,8 @@ use crate::prelude::*;
 #[derive(Clone)]
 pub struct Mesh3D {
     pub verts: Vec<[f32; 3]>,
-    /// `(顶点索引 [i0, i1, i2], 材质基色 RGB, 单位法向量)`
-    pub tris: Vec<([u32; 3], u32, [f32; 3])>,
+    /// `(顶点索引 [i0, i1, i2], 材质基色 RGB, 单位法向量, 分层优先级 z_tier: 0=底座 1=主体 2=顶面细节/针脚/螺丝)`
+    pub tris: Vec<([u32; 3], u32, [f32; 3], u8)>,
     pub size_mm: [f32; 3],
     /// 局部 XY 外包框 `[min_x, max_x, min_y, max_y]`（用于非对称天线模组如 ESP32-S3 的丝印框精确贴合）。
     pub bounds_xy: [f32; 4],
@@ -156,7 +156,7 @@ pub fn load_obj_mesh(path: &Path, fallback_rgb: u32) -> Option<Mesh3D> {
         if len < 1e-6 {
             continue;
         }
-        tris.push(([i0, i1, i2], col, [nx / len, ny / len, nz / len]));
+        tris.push(([i0, i1, i2], col, [nx / len, ny / len, nz / len], 0));
     }
     if tris.is_empty() {
         return None;
@@ -223,20 +223,21 @@ pub(crate) fn load_mcu_real_footprint(
     Some((fp.footprint, fp.body_mm[0].max(4.0), fp.body_mm[1].max(4.0), out_pads, fp.size_3d_mm))
 }
 
-/// 为标准板载接插件（排针/排母/双排针/FPC 软排线座/JST-PH/KF301 接线端子）生成真实多材质 3D 矢量网格。
+/// 为标准板载接插件（排针/排母/双排针/FPC 软排线座/JST-PH/KF301 接线端子）生成高保真多材质分层 3D 矢量网格（杜绝穿模与剪裁）。
 pub(crate) fn build_connector_mesh_3d(kind: ConnectorKind, body_mm: [f32; 2], pads: &[PcbPad]) -> Mesh3D {
     let mut verts: Vec<[f32; 3]> = Vec::new();
-    let mut tris: Vec<([u32; 3], u32, [f32; 3])> = Vec::new();
+    let mut tris: Vec<([u32; 3], u32, [f32; 3], u8)> = Vec::new();
 
     let push_box = |verts: &mut Vec<[f32; 3]>,
-                    tris: &mut Vec<([u32; 3], u32, [f32; 3])>,
+                    tris: &mut Vec<([u32; 3], u32, [f32; 3], u8)>,
                     x0: f32,
                     x1: f32,
                     y0: f32,
                     y1: f32,
                     z0: f32,
                     z1: f32,
-                    col: u32| {
+                    col: u32,
+                    tier: u8| {
         let b = verts.len() as u32;
         verts.extend_from_slice(&[
             [x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0],
@@ -251,8 +252,43 @@ pub(crate) fn build_connector_mesh_3d(kind: ConnectorKind, body_mm: [f32; 2], pa
             ([b + 3, b, b + 4, b + 7], [-1.0, 0.0, 0.0]),     // -X
         ];
         for ([i0, i1, i2, i3], n) in faces {
-            tris.push(([i0, i1, i2], col, n));
-            tris.push(([i0, i2, i3], col, n));
+            tris.push(([i0, i1, i2], col, n, tier));
+            tris.push(([i0, i2, i3], col, n, tier));
+        }
+    };
+
+    let push_cyl = |verts: &mut Vec<[f32; 3]>,
+                    tris: &mut Vec<([u32; 3], u32, [f32; 3], u8)>,
+                    cx: f32,
+                    cy: f32,
+                    r: f32,
+                    z0: f32,
+                    z1: f32,
+                    segs: usize,
+                    col: u32,
+                    tier: u8| {
+        let top_c = verts.len() as u32;
+        verts.push([cx, cy, z1]);
+        let base_idx = verts.len() as u32;
+        for i in 0..segs {
+            let ang = (i as f32) * std::f32::consts::TAU / (segs as f32);
+            let (s, c) = ang.sin_cos();
+            verts.push([cx + r * c, cy + r * s, z0]);
+            verts.push([cx + r * c, cy + r * s, z1]);
+        }
+        for i in 0..segs {
+            let next = (i + 1) % segs;
+            let b0 = base_idx + (i * 2) as u32;
+            let t0 = b0 + 1;
+            let b1 = base_idx + (next * 2) as u32;
+            let t1 = b1 + 1;
+            let ang = ((i as f32) + 0.5) * std::f32::consts::TAU / (segs as f32);
+            let (sn, cn) = ang.sin_cos();
+            // 顶面扇形
+            tris.push(([top_c, t0, t1], col, [0.0, 0.0, 1.0], tier));
+            // 侧面矩形
+            tris.push(([b0, b1, t1], col, [cn, sn, 0.0], tier));
+            tris.push(([b0, t1, t0], col, [cn, sn, 0.0], tier));
         }
     };
 
@@ -262,60 +298,67 @@ pub(crate) fn build_connector_mesh_3d(kind: ConnectorKind, body_mm: [f32; 2], pa
 
     match kind {
         ConnectorKind::PinHeader1x | ConnectorKind::PinHeader2x => {
-            // 黑色绝缘塑胶底座 + 金色方形排针
-            push_box(&mut verts, &mut tris, -hw, hw, -hh, hh, 0.02, 2.55, 0x1e2430);
+            // Tier 0: 黑色绝缘塑胶底座（分节导角质感）
+            push_box(&mut verts, &mut tris, -hw, hw, -hh, hh, 0.04, 2.50, 0x1e2430, 0);
+            // Tier 1: 高精度金色方形排针（从胶座顶面垂直拔起，绝不被胶座遮挡穿模）
             for p in pads {
-                push_box(&mut verts, &mut tris, p.x - 0.32, p.x + 0.32, p.y - 0.32, p.y + 0.32, 0.0, 8.2, 0xeab308);
+                push_box(&mut verts, &mut tris, p.x - 0.32, p.x + 0.32, p.y - 0.32, p.y + 0.32, 2.50, 8.20, 0xeab308, 1);
+                // 针尖倒角金帽
+                push_box(&mut verts, &mut tris, p.x - 0.22, p.x + 0.22, p.y - 0.22, p.y + 0.22, 8.20, 8.55, 0xfacc15, 2);
             }
-            max_z = 8.2;
+            max_z = 8.55;
         }
         ConnectorKind::PinSocket1x => {
-            // 黑色 2.54mm 母座胶壳 + 顶部金色插孔触点
-            push_box(&mut verts, &mut tris, -hw, hw, -hh, hh, 0.02, 8.3, 0x1a202c);
+            // Tier 0: 黑色 2.54mm 母座本体
+            push_box(&mut verts, &mut tris, -hw, hw, -hh, hh, 0.04, 8.30, 0x1a202c, 0);
+            // Tier 1/2: 顶面深黑插孔凹槽 + 内部金色簧片
             for p in pads {
-                push_box(&mut verts, &mut tris, p.x - 0.45, p.x + 0.45, p.y - 0.45, p.y + 0.45, 8.28, 8.5, 0x090d14);
-                push_box(&mut verts, &mut tris, p.x - 0.28, p.x + 0.28, p.y - 0.28, p.y + 0.28, 8.45, 8.6, 0xd4af37);
+                push_box(&mut verts, &mut tris, p.x - 0.48, p.x + 0.48, p.y - 0.48, p.y + 0.48, 8.30, 8.42, 0x090d14, 1);
+                push_box(&mut verts, &mut tris, p.x - 0.24, p.x + 0.24, p.y - 0.24, p.y + 0.24, 8.42, 8.52, 0xeab308, 2);
             }
-            max_z = 8.6;
+            max_z = 8.52;
         }
         ConnectorKind::FpcZif => {
-            // 奶白色 FPC 翻盖座本体 + 深棕色翻盖锁扣 + 左右银色固定耳 + 细间距金色贴片脚
-            push_box(&mut verts, &mut tris, -hw + 0.3, hw - 0.3, -1.35, 1.85, 0.05, 1.65, 0xf1f5f9);
-            push_box(&mut verts, &mut tris, -hw + 1.2, hw - 1.2, 0.65, 2.15, 1.45, 2.05, 0x292524);
+            // Tier 0: 奶白色 FPC 翻盖座本体 + 细间距金色贴片脚 + 左右银色固定耳
+            push_box(&mut verts, &mut tris, -hw + 0.3, hw - 0.3, -1.35, 1.85, 0.05, 1.55, 0xf1f5f9, 0);
             for p in pads {
                 if p.pin.starts_with("MP") {
-                    push_box(&mut verts, &mut tris, p.x - 0.75, p.x + 0.75, p.y - 0.95, p.y + 0.95, 0.0, 0.9, 0xcbd5e1);
+                    push_box(&mut verts, &mut tris, p.x - 0.75, p.x + 0.75, p.y - 0.95, p.y + 0.95, 0.02, 0.95, 0xcbd5e1, 1);
                 } else {
-                    push_box(&mut verts, &mut tris, p.x - 0.13, p.x + 0.13, p.y - 0.65, p.y + 0.55, 0.0, 0.35, 0xeab308);
+                    push_box(&mut verts, &mut tris, p.x - 0.13, p.x + 0.13, p.y - 0.65, p.y + 0.45, 0.02, 0.36, 0xeab308, 1);
                 }
             }
-            max_z = 2.05;
+            // Tier 2: 深棕色翻盖锁扣条（位于顶面之上，绝不与白壳穿模）
+            push_box(&mut verts, &mut tris, -hw + 1.1, hw - 1.1, 0.65, 2.10, 1.55, 2.08, 0x292524, 2);
+            max_z = 2.08;
         }
         ConnectorKind::JstPh => {
-            // 奶白色 JST-PH 2.0mm 防呆胶壳（四壁围框）+ 内部金色针脚
-            let t = 0.65f32;
-            push_box(&mut verts, &mut tris, -hw, hw, -hh, hh, 0.02, 1.2, 0xf8fafc);
-            push_box(&mut verts, &mut tris, -hw, hw, -hh, -hh + t, 1.2, 6.0, 0xf1f5f9);
-            push_box(&mut verts, &mut tris, -hw, hw, hh - t, hh, 1.2, 6.0, 0xf1f5f9);
-            push_box(&mut verts, &mut tris, -hw, -hw + t, -hh, hh, 1.2, 6.0, 0xe2e8f0);
-            push_box(&mut verts, &mut tris, hw - t, hw, -hh, hh, 1.2, 6.0, 0xe2e8f0);
+            // Tier 0: 奶白色 JST-PH 2.0mm 底板
+            let t = 0.62f32;
+            push_box(&mut verts, &mut tris, -hw, hw, -hh, hh, 0.04, 1.25, 0xf8fafc, 0);
+            // Tier 1: 内部金色针脚
             for p in pads {
-                push_box(&mut verts, &mut tris, p.x - 0.25, p.x + 0.25, p.y - 0.25, p.y + 0.25, 0.0, 5.2, 0xeab308);
+                push_box(&mut verts, &mut tris, p.x - 0.25, p.x + 0.25, p.y - 0.25, p.y + 0.25, 1.25, 5.10, 0xeab308, 1);
             }
-            max_z = 6.0;
+            // Tier 2: 四周奶白色防呆围壁
+            push_box(&mut verts, &mut tris, -hw, hw, -hh, -hh + t, 1.25, 6.00, 0xf1f5f9, 2);
+            push_box(&mut verts, &mut tris, -hw, hw, hh - t, hh, 1.25, 6.00, 0xf1f5f9, 2);
+            push_box(&mut verts, &mut tris, -hw, -hw + t, -hh + t, hh - t, 1.25, 6.00, 0xe2e8f0, 2);
+            push_box(&mut verts, &mut tris, hw - t, hw, -hh + t, hh - t, 1.25, 6.00, 0xe2e8f0, 2);
+            max_z = 6.00;
         }
         ConnectorKind::ScrewTerminal => {
-            // 经典翠绿 KF301-5.08mm 接线端子外壳 + 顶部银色一字螺丝头 + 前方进线口
-            push_box(&mut verts, &mut tris, -hw, hw, -hh, hh, 0.05, 9.8, 0x15803d);
+            // Tier 0: 经典翠绿 KF301-5.08mm 接线端子外壳
+            push_box(&mut verts, &mut tris, -hw, hw, -hh, hh, 0.06, 9.60, 0x15803d, 0);
+            // Tier 1: 顶部深绿凹坑 + 12 边形银色金属圆头螺丝
+            // Tier 2: 螺丝十字/一字槽（严格置于螺丝顶面之上，零穿模！）
             for p in pads {
-                // 银色金属螺丝顶盖
-                push_box(&mut verts, &mut tris, p.x - 1.35, p.x + 1.35, p.y - 1.35, p.y + 1.35, 9.75, 10.35, 0xd4d4d8);
-                // 螺丝一字槽
-                push_box(&mut verts, &mut tris, p.x - 1.1, p.x + 1.1, p.y - 0.22, p.y + 0.22, 10.32, 10.42, 0x475569);
-                // 底部焊针
-                push_box(&mut verts, &mut tris, p.x - 0.45, p.x + 0.45, p.y - 0.45, p.y + 0.45, 0.0, 0.2, 0xd4d4d8);
+                push_cyl(&mut verts, &mut tris, p.x, p.y, 1.75, 9.60, 9.75, 12, 0x0f5132, 1);
+                push_cyl(&mut verts, &mut tris, p.x, p.y, 1.42, 9.75, 10.35, 12, 0xd4d4d8, 2);
+                push_box(&mut verts, &mut tris, p.x - 1.15, p.x + 1.15, p.y - 0.20, p.y + 0.20, 10.35, 10.45, 0x475569, 3);
+                push_box(&mut verts, &mut tris, p.x - 0.20, p.x + 0.20, p.y - 1.15, p.y + 1.15, 10.35, 10.45, 0x475569, 3);
             }
-            max_z = 10.42;
+            max_z = 10.45;
         }
     }
 

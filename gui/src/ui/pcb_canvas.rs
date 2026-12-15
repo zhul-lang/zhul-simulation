@@ -106,11 +106,25 @@ fn stroke_quad(w: &mut Window, pts: [(f32, f32); 4], width: f32, color: u32, alp
     }
 }
 
-fn shade_rgb(rgb_hex: u32, factor: f32) -> u32 {
-    let r = (((rgb_hex >> 16) & 0xFF) as f32 * factor).clamp(0.0, 255.0) as u32;
-    let g = (((rgb_hex >> 8) & 0xFF) as f32 * factor).clamp(0.0, 255.0) as u32;
-    let b = ((rgb_hex & 0xFF) as f32 * factor).clamp(0.0, 255.0) as u32;
+fn shade_rgb_pbr(rgb_hex: u32, diffuse: f32, spec: f32) -> u32 {
+    let r = (((rgb_hex >> 16) & 0xFF) as f32 * diffuse + spec * 255.0).clamp(0.0, 255.0) as u32;
+    let g = (((rgb_hex >> 8) & 0xFF) as f32 * diffuse + spec * 255.0).clamp(0.0, 255.0) as u32;
+    let b = ((rgb_hex & 0xFF) as f32 * diffuse + spec * 255.0).clamp(0.0, 255.0) as u32;
     (r << 16) | (g << 8) | b
+}
+
+fn shade_rgb(rgb_hex: u32, factor: f32) -> u32 {
+    shade_rgb_pbr(rgb_hex, factor, 0.0)
+}
+
+/// 判断基色是否属于金属（沉金/镀锡/屏蔽壳/螺丝），用于高保真 Blinn-Phong 镜面高光。
+fn is_metallic_rgb(c: u32) -> bool {
+    let r = ((c >> 16) & 0xFF) as i32;
+    let g = ((c >> 8) & 0xFF) as i32;
+    let b = (c & 0xFF) as i32;
+    let is_gold = r > 170 && g > 130 && b < 110;
+    let is_silver = r > 155 && g > 155 && b > 155 && (r - b).abs() < 28 && r < 235;
+    is_gold || is_silver
 }
 
 /// 工业级单线矢量丝印字库（A-Z / 0-9 / 符号，归一化在 [0..1]×[0..1]，用于 3D 透视投影板面丝印钢印与芯片顶面镭雕型号）。
@@ -658,11 +672,41 @@ impl Editor {
                             }
                             for v in &board.vias {
                                 let r = v.outer_mm * 0.5;
-                                let p0 = proj(v.x - r, v.y - r, z_surf).0;
-                                let p1 = proj(v.x + r, v.y - r, z_surf).0;
-                                let p2 = proj(v.x + r, v.y + r, z_surf).0;
-                                let p3 = proj(v.x - r, v.y + r, z_surf).0;
-                                fill_quad(w, [p0, p1, p2, p3], pad_metal, 0.95);
+                                let (vc, _) = proj(v.x, v.y, z_surf);
+                                fill_circle(w, vc, (r * zoom_3d).max(1.8), pad_metal, 0.96);
+                                fill_circle(w, vc, (v.drill_mm * 0.5 * zoom_3d).max(0.9), 0x0b111b, 1.0);
+                            }
+
+                            // 四角工业 M3 安装定位孔（沉金铜环 + 通孔）
+                            let mh_off = 4.0f32.min(bw * 0.08).min(bh * 0.08);
+                            for (mx, my) in [(mh_off, mh_off), (bw - mh_off, mh_off), (bw - mh_off, bh - mh_off), (mh_off, bh - mh_off)] {
+                                let (mc, _) = proj(mx, my, z_surf);
+                                fill_circle(w, mc, (2.6 * zoom_3d).max(3.5), pad_metal, 0.95);
+                                fill_circle(w, mc, (1.6 * zoom_3d).max(2.0), 0x0b111b, 1.0);
+                            }
+
+                            // 器件接地投影（柔和接触阴影，增强贴装立体真实感）
+                            let z_shadow = if side == PcbLayer::Top { 0.03 } else { -th - 0.03 };
+                            for fp in &board.footprints {
+                                if fp.side != side {
+                                    continue;
+                                }
+                                let (sr, cr) = fp.rotation_deg.to_radians().sin_cos();
+                                let (x0, x1, y0, y1) = mesh_cache
+                                    .get(&fp.footprint)
+                                    .or_else(|| mesh_cache.get(&fp.component))
+                                    .filter(|m| m.aligned)
+                                    .map(|m| (m.bounds_xy[0], m.bounds_xy[1], m.bounds_xy[2], m.bounds_xy[3]))
+                                    .unwrap_or((-fp.body_w * 0.5, fp.body_w * 0.5, -fp.body_h * 0.5, fp.body_h * 0.5));
+                                let sh_ox = 0.55f32;
+                                let sh_oy = 0.65f32;
+                                let sq = [
+                                    proj(fp.x + sh_ox + x0 * cr - y0 * sr, fp.y + sh_oy + x0 * sr + y0 * cr, z_shadow).0,
+                                    proj(fp.x + sh_ox + x1 * cr - y0 * sr, fp.y + sh_oy + x1 * sr + y0 * cr, z_shadow).0,
+                                    proj(fp.x + sh_ox + x1 * cr - y1 * sr, fp.y + sh_oy + x1 * sr + y1 * cr, z_shadow).0,
+                                    proj(fp.x + sh_ox + x0 * cr - y1 * sr, fp.y + sh_oy + x0 * sr + y1 * cr, z_shadow).0,
+                                ];
+                                fill_quad(w, sq, 0x030c07, 0.34);
                             }
 
                             // 3D 板面白色丝印钢印（器件丝印框 + 1 脚极性圆点 + 位号文本 + 板边工艺钢印）
@@ -765,19 +809,21 @@ impl Editor {
                                 })
                                 .collect();
                             indices.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
-                            // 主光源方向（归一化，用于矢量面 Lambert 漫反射着色）
-                            let lx = 0.36f32;
+                            // 主光源与半程向量（Blinn-Phong 高保真漫反射 + 金属镜面高光）
+                            let lx = 0.34f32;
                             let ly = -0.44f32;
-                            let lz = 0.82f32;
+                            let lz = 0.83f32;
+                            let hx = 0.18f32;
+                            let hy = -0.23f32;
+                            let hz = 0.95f32;
                             let mut proj_verts: Vec<((f32, f32), f32)> = Vec::new();
-                            let mut vis_tris: Vec<(f32, [(f32, f32); 3], u32)> = Vec::new();
+                            let mut vis_tris: Vec<(u8, f32, [(f32, f32); 3], u32)> = Vec::new();
 
                             for (_, i) in indices {
                                 let fp = &board.footprints[i];
                                 if let Some(mesh) = mesh_cache.get(&fp.footprint).or_else(|| mesh_cache.get(&fp.component)) {
-                                    // 真实立创 EDA / Wavefront 3D 矢量 OBJ 网格渲染
+                                    // 真实立创 EDA / 高保真分层 3D 矢量网格渲染
                                     let (sr, cr) = fp.rotation_deg.to_radians().sin_cos();
-                                    // 已按立创 EDA 真实焊盘对齐的模型严格 1:1 渲染；未对齐模型才按封装比例微调
                                     let (sx, sy, sz) = if mesh.aligned {
                                         (1.0f32, 1.0f32, 1.0f32)
                                     } else {
@@ -807,31 +853,40 @@ impl Editor {
                                     }
 
                                     vis_tris.clear();
-                                    for &([i0, i1, i2], base_col, [nx, ny, nz]) in &mesh.tris {
+                                    for &([i0, i1, i2], base_col, [nx, ny, nz], tier) in &mesh.tris {
                                         let (pa, za) = proj_verts[i0 as usize];
                                         let (pb, zb) = proj_verts[i1 as usize];
                                         let (pc, zc) = proj_verts[i2 as usize];
-                                        // 背面剔除（Bottom 面沿 Z 镜像后绕序反转）
                                         let area = if is_bot {
                                             signed_area_tri(pa, pc, pb)
                                         } else {
                                             signed_area_tri(pa, pb, pc)
                                         };
-                                        if area <= 0.18 {
+                                        if area <= 0.16 {
                                             continue;
                                         }
-                                        // 世界空间法线旋转 + Lambert 光照
                                         let rnx = nx * cr - ny * sr;
                                         let rny = nx * sr + ny * cr;
                                         let rnz = if is_bot { -nz } else { nz };
                                         let ndl = (rnx * lx + rny * ly + rnz * lz).clamp(-0.3, 1.0);
-                                        let factor = (0.56 + 0.50 * ndl.max(0.0)).clamp(0.45, 1.12);
-                                        let lit = shade_rgb(base_col, factor);
+                                        let diffuse = (0.52 + 0.52 * ndl.max(0.0)).clamp(0.42, 1.08);
+                                        let spec = if is_metallic_rgb(base_col) {
+                                            let ndh = (rnx * hx + rny * hy + rnz * hz).max(0.0);
+                                            ndh.powi(18) * 0.34
+                                        } else {
+                                            let ndh = (rnx * hx + rny * hy + rnz * hz).max(0.0);
+                                            ndh.powi(24) * 0.08
+                                        };
+                                        let lit = shade_rgb_pbr(base_col, diffuse, spec);
                                         let avg_z = (za + zb + zc) * (1.0 / 3.0);
-                                        vis_tris.push((avg_z, [pa, pb, pc], lit));
+                                        vis_tris.push((tier, avg_z, [pa, pb, pc], lit));
                                     }
-                                    vis_tris.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
-                                    for (_, tri_pts, lit) in &vis_tris {
+                                    // 严格按 (分层优先级 tier, 相机深度 avg_z) 排序，彻底杜绝螺丝/针脚/锁扣被大底面剪裁穿模！
+                                    vis_tris.sort_by(|a, b| {
+                                        a.0.cmp(&b.0)
+                                            .then_with(|| a.1.partial_cmp(&b.1).unwrap_or(std::cmp::Ordering::Equal))
+                                    });
+                                    for (_, _, tri_pts, lit) in &vis_tris {
                                         fill_tri(w, *tri_pts, *lit, 1.0);
                                     }
                                 } else {
@@ -857,10 +912,20 @@ impl Editor {
                                     );
                                 }
 
-                                // 芯片 / 模组 / 继电器顶面激光镭雕型号文字（接插件不浮空绘字，仅在面向相机的一侧显示）
+                                // 芯片 / 模组 / 继电器顶面激光镭雕型号文字（绝不画在按键、LED 透镜、保险丝、微小芯片或接插件上！）
                                 let show_top_mark = (side == PcbLayer::Top && looking_top) || (side == PcbLayer::Bottom && !looking_top);
                                 let is_connector = ConnectorKind::detect_from_name(&fp.footprint).is_some();
-                                let is_ic_like = !is_connector && fp.body_w.max(fp.body_h) >= 3.2 && fp.pads.len() >= 3;
+                                let c_low = fp.component.to_ascii_lowercase();
+                                let skip_mark = is_connector
+                                    || c_low.contains("button")
+                                    || c_low.contains("switch")
+                                    || c_low.contains("led")
+                                    || c_low.contains("ws2812")
+                                    || c_low.contains("fuse")
+                                    || c_low.contains("resistor")
+                                    || c_low.contains("capacitor")
+                                    || c_low.contains("diode");
+                                let is_ic_like = !skip_mark && fp.body_w.min(fp.body_h) >= 3.6 && fp.pads.len() >= 4;
                                 if show_top_mark && is_ic_like {
                                     let top_h = mesh_cache
                                         .get(&fp.component)
