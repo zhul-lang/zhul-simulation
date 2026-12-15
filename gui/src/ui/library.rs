@@ -7,10 +7,19 @@ use crate::prelude::*;
 use crate::render::{paint_prims, Prim};
 
 fn preview_fill_tri(w: &mut Window, pts: [(f32, f32); 3], color: u32, alpha: f32) {
+    let cx = (pts[0].0 + pts[1].0 + pts[2].0) * (1.0 / 3.0);
+    let cy = (pts[0].1 + pts[1].1 + pts[2].1) * (1.0 / 3.0);
+    let bleed = 0.40f32;
+    let exp = pts.map(|(x, y)| {
+        let dx = x - cx;
+        let dy = y - cy;
+        let d = dx.hypot(dy).max(1e-3);
+        (x + dx / d * bleed, y + dy / d * bleed)
+    });
     let mut pb = PathBuilder::fill();
-    pb.move_to(point(px(pts[0].0), px(pts[0].1)));
-    pb.line_to(point(px(pts[1].0), px(pts[1].1)));
-    pb.line_to(point(px(pts[2].0), px(pts[2].1)));
+    pb.move_to(point(px(exp[0].0), px(exp[0].1)));
+    pb.line_to(point(px(exp[1].0), px(exp[1].1)));
+    pb.line_to(point(px(exp[2].0), px(exp[2].1)));
     pb.close();
     if let Ok(path) = pb.build() {
         let mut c: gpui_kit::Hsla = rgb(color).into();
@@ -585,7 +594,7 @@ impl Editor {
         // 解析当前预览的 PCB 焊盘、板体尺寸与变体列表
         let mut variants: Vec<String> = Vec::new();
         let mut fp_name = String::new();
-        let mut lcsc = String::new();
+        let lcsc = String::new();
         let mut body_mm = [6.0f32, 4.0f32];
         let mut size_3d = pkg
             .model_3d

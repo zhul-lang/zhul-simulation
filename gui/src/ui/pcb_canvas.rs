@@ -59,10 +59,20 @@ fn stroke_copper_polyline(w: &mut Window, pts: &[(f32, f32)], width: f32, color:
 }
 
 fn fill_tri(w: &mut Window, pts: [(f32, f32); 3], color: u32, alpha: f32) {
+    // 沿重心向外微扩 0.40px，彻底消除相邻共面三角面之间抗锯齿造成的亚像素裂纹/锯齿缝
+    let cx = (pts[0].0 + pts[1].0 + pts[2].0) * (1.0 / 3.0);
+    let cy = (pts[0].1 + pts[1].1 + pts[2].1) * (1.0 / 3.0);
+    let bleed = 0.40f32;
+    let exp = pts.map(|(x, y)| {
+        let dx = x - cx;
+        let dy = y - cy;
+        let d = dx.hypot(dy).max(1e-3);
+        (x + dx / d * bleed, y + dy / d * bleed)
+    });
     let mut pb = PathBuilder::fill();
-    pb.move_to(point(px(pts[0].0), px(pts[0].1)));
-    pb.line_to(point(px(pts[1].0), px(pts[1].1)));
-    pb.line_to(point(px(pts[2].0), px(pts[2].1)));
+    pb.move_to(point(px(exp[0].0), px(exp[0].1)));
+    pb.line_to(point(px(exp[1].0), px(exp[1].1)));
+    pb.line_to(point(px(exp[2].0), px(exp[2].1)));
     pb.close();
     if let Ok(path) = pb.build() {
         let mut c: gpui_kit::Hsla = rgb(color).into();

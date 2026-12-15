@@ -43,23 +43,17 @@ COMPONENT_LCSC_MAP = {
     "ptc-fuse": "C70058",               # 1206 自恢复保险丝
     # 电源管理
     "me6211": "C82942",                 # ME6211C33M5G SOT-23-5
-    "tps563201": "C155013",             # TPS563201 SOT-23-6 Buck
-    "dc-source": "C319146",             # DC-005 电源插座
     # 显示、LED 与指示
     "led": "C2286",                     # 0603 红色 LED
     "ws2812b": "C114586",               # WS2812B-5050 RGB LED
-    "ht16k33a": "C510346",              # HT16K33A SOP-28
     # 传感器与接口
-    "pc817": "C6640",                   # PC817 光耦 SOP-4
     "pcf8574": "C86832",                # PCF8574 SOIC-16
     "max98357a": "C910544",             # MAX98357A QFN-16
     "inmp441": "C527549",               # MEMS 麦克风
-    "ov2640": "C2687402",               # FPC 24P 摄像头座
     # 交互、接插件与执行器
     "push-button": "C318884",           # 贴片轻触按键
     "usb-c": "C2765186",                # USB-C 16P 母座
     "relay-5v": "C35449",               # SRD-05VDC 5V 继电器
-    "speaker": "C2763638",              # 扬声器/端子
     "uart-sim": "C124375",              # 1x2/UART 排针座
 }
 
@@ -165,11 +159,15 @@ def fetch_easyeda_package(lcsc: str):
     if not uuid:
         return fp_name, pads, None, None, 0.0, 0.0, rot_xyz
 
-    # 保护：若 EasyEDA 老封装的 c_origin 偏离焊盘超过 25mm（异常坐标），回退到焊盘几何中心
+    # 保护：若 EasyEDA 老封装的 c_origin 偏离焊盘几何中心过大（超过焊盘跨度 55% 且 > 2mm），回退到焊盘中心
     if pads:
-        pad_cx = (min(p["x"] for p in pads) + max(p["x"] for p in pads)) * 0.5
-        pad_cy = (min(p["y"] for p in pads) + max(p["y"] for p in pads)) * 0.5
-        if math.hypot(ox_mm - pad_cx, oy_mm - pad_cy) > 25.0:
+        pad_xs = [p["x"] for p in pads]
+        pad_ys = [p["y"] for p in pads]
+        pad_cx = (min(pad_xs) + max(pad_xs)) * 0.5
+        pad_cy = (min(pad_ys) + max(pad_ys)) * 0.5
+        span_x = max(pad_xs) - min(pad_xs)
+        span_y = max(pad_ys) - min(pad_ys)
+        if abs(ox_mm - pad_cx) > max(span_x * 0.55, 2.0) or abs(oy_mm - pad_cy) > max(span_y * 0.55, 2.0):
             ox_mm, oy_mm = pad_cx, pad_cy
 
     obj_text = curl_get(f"https://modules.easyeda.com/3dmodel/{uuid}", timeout=15).decode("utf-8", errors="ignore")
@@ -196,7 +194,7 @@ def rotate_xyz(x: float, y: float, z: float, rx_deg: float, ry_deg: float, rz_de
     return x, y, z
 
 
-def build_aligned_obj(obj_text: str, lcsc: str, uuid: str, ox_mm: float, oy_mm: float, rot_xyz, max_tris: int = 650):
+def build_aligned_obj(obj_text: str, lcsc: str, uuid: str, ox_mm: float, oy_mm: float, rot_xyz, max_tris: int = 1100):
     """解析 EasyEDA OBJ，施加精确 c_rotation、Y 翻转到 PCB 坐标系并叠加 (ox_mm, oy_mm)，返回 (obj_str, size_xyz)。"""
     verts = []
     materials = {"default": (0.35, 0.38, 0.44)}
@@ -274,22 +272,29 @@ def build_aligned_obj(obj_text: str, lcsc: str, uuid: str, ox_mm: float, oy_mm: 
     # 因为做了单轴镜像 (Y -> -Y)，翻转三角面绕序以保持外法线朝外
     tris = [(a, c, b, m) for (a, b, c, m) in tris]
 
-    # 4. 保形体素聚类简化（保持实时 60FPS 矢量绘制）
+    # 4. 保形顶点均值聚类简化（绝不强制吸附到粗网格角点，保持 CAD 平面 100% 平整无锯齿）
     diag = math.sqrt(sx * sx + sy * sy + sz * sz)
     if len(tris) > max_tris and diag > 1e-4:
-        q = diag / 36.0
-        for _ in range(8):
-            grid_map = {}
-            new_verts = []
+        q = diag / 96.0
+        for _ in range(10):
+            buckets = {}
             v_remap = [0] * len(verts)
+            bucket_list = []
             for i, (x, y, z) in enumerate(verts):
                 key = (round(x / q), round(y / q), round(z / q))
-                ni = grid_map.get(key)
+                ni = buckets.get(key)
                 if ni is None:
-                    ni = len(new_verts)
-                    grid_map[key] = ni
-                    new_verts.append((key[0] * q, key[1] * q, key[2] * q))
+                    ni = len(bucket_list)
+                    buckets[key] = ni
+                    bucket_list.append([x, y, z, 1])
+                else:
+                    b = bucket_list[ni]
+                    b[0] += x
+                    b[1] += y
+                    b[2] += z
+                    b[3] += 1
                 v_remap[i] = ni
+            new_verts = [(b[0] / b[3], b[1] / b[3], b[2] / b[3]) for b in bucket_list]
             seen = set()
             new_tris = []
             for a, b, c, m in tris:
@@ -301,10 +306,10 @@ def build_aligned_obj(obj_text: str, lcsc: str, uuid: str, ox_mm: float, oy_mm: 
                     continue
                 seen.add(tkey)
                 new_tris.append((na, nb, nc, m))
-            if len(new_tris) <= max_tris or len(new_tris) < 60:
+            if len(new_tris) <= max_tris or len(new_tris) < 80:
                 verts, tris = new_verts, new_tris
                 break
-            q *= 1.32
+            q *= 1.25
         else:
             verts, tris = new_verts, new_tris
 
