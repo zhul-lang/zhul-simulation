@@ -583,6 +583,150 @@ pub fn resolve_component_obj_path(roots: &[std::path::PathBuf], component: &str,
     None
 }
 
+/// 预烘焙的整面聚合 3D 单模型（全部器件已变换到板卡世界坐标，旋转缩放零三角函数与零哈希查找开销）。
+#[derive(Clone, Default)]
+pub struct BakedSideMesh {
+    pub verts: Vec<[f32; 3]>,
+    pub tris: Vec<([u32; 3], u32, [f32; 3], u8)>,
+}
+
+/// 整板预烘焙聚合 3D 场景（正面 Top + 背面 Bottom 各合并为一个单模型，大幅提升 200+ 器件板卡帧率）。
+#[derive(Clone, Default)]
+pub struct BakedBoardMesh3D {
+    pub top: BakedSideMesh,
+    pub bottom: BakedSideMesh,
+    pub total_tris: usize,
+}
+
+/// 将整板所有封装预烘焙聚合为正面/背面两个世界坐标单模型（密集小封装自动启用微贴片 LOD，英雄器件保留完整精模）。
+pub fn bake_board_mesh_3d(board: &PcbBoard, mesh_cache: &HashMap<String, Rc<Mesh3D>>) -> BakedBoardMesh3D {
+    let mut top = BakedSideMesh::default();
+    let mut bottom = BakedSideMesh::default();
+    let th = board.thickness_mm;
+    let dense_board = board.footprints.len() >= 48;
+
+    let push_world_box = |side_mesh: &mut BakedSideMesh,
+                          fp: &PcbFootprint,
+                          lx0: f32,
+                          lx1: f32,
+                          ly0: f32,
+                          ly1: f32,
+                          lz0: f32,
+                          lz1: f32,
+                          col: u32,
+                          tier: u8,
+                          is_bot: bool| {
+        let (sr, cr) = fp.rotation_deg.to_radians().sin_cos();
+        let b = side_mesh.verts.len() as u32;
+        let to_w = |x: f32, y: f32, z: f32| -> [f32; 3] {
+            let wx = fp.x + x * cr - y * sr;
+            let wy = fp.y + x * sr + y * cr;
+            let wz = if is_bot { -th - 0.04 - z } else { 0.04 + z };
+            [wx, wy, wz]
+        };
+        side_mesh.verts.extend_from_slice(&[
+            to_w(lx0, ly0, lz0), to_w(lx1, ly0, lz0), to_w(lx1, ly1, lz0), to_w(lx0, ly1, lz0),
+            to_w(lx0, ly0, lz1), to_w(lx1, ly0, lz1), to_w(lx1, ly1, lz1), to_w(lx0, ly1, lz1),
+        ]);
+        let faces: [([u32; 4], [f32; 3]); 6] = [
+            ([b + 4, b + 5, b + 6, b + 7], [0.0, 0.0, 1.0]),
+            ([b, b + 3, b + 2, b + 1], [0.0, 0.0, -1.0]),
+            ([b, b + 1, b + 5, b + 4], [0.0, -1.0, 0.0]),
+            ([b + 1, b + 2, b + 6, b + 5], [1.0, 0.0, 0.0]),
+            ([b + 2, b + 3, b + 7, b + 6], [0.0, 1.0, 0.0]),
+            ([b + 3, b, b + 4, b + 7], [-1.0, 0.0, 0.0]),
+        ];
+        for ([i0, i1, i2, i3], [nx, ny, nz]) in faces {
+            let rnx = nx * cr - ny * sr;
+            let rny = nx * sr + ny * cr;
+            let rnz = if is_bot { -nz } else { nz };
+            if is_bot {
+                side_mesh.tris.push(([i0, i2, i1], col, [rnx, rny, rnz], tier));
+                side_mesh.tris.push(([i0, i3, i2], col, [rnx, rny, rnz], tier));
+            } else {
+                side_mesh.tris.push(([i0, i1, i2], col, [rnx, rny, rnz], tier));
+                side_mesh.tris.push(([i0, i2, i3], col, [rnx, rny, rnz], tier));
+            }
+        }
+    };
+
+    for fp in &board.footprints {
+        let is_bot = fp.side == PcbLayer::Bottom;
+        let target = if is_bot { &mut bottom } else { &mut top };
+        let c_low = fp.component.to_ascii_lowercase();
+        let is_micro_smd = dense_board
+            && fp.body_w.max(fp.body_h) <= 2.2
+            && fp.pads.len() == 2
+            && (c_low.contains("led") || c_low.contains("resistor") || c_low.contains("capacitor"));
+
+        if is_micro_smd {
+            // 密集 0402/0603 微贴片 LOD：三段式高精度实体（左锡帽 + 本体/红色 LED 晶粒 + 右锡帽），单颗仅 36 三角面！
+            let hw = fp.body_w * 0.5;
+            let hh = fp.body_h * 0.5;
+            let h = fp.model_3d.size_mm[2].clamp(0.35, 0.75);
+            let cap_w = (fp.body_w * 0.24).max(0.18);
+            let body_col = if c_low.contains("led") {
+                0xef4444
+            } else if c_low.contains("capacitor") {
+                0xb45309
+            } else {
+                0x1e293b
+            };
+            push_world_box(target, fp, -hw, -hw + cap_w, -hh, hh, 0.0, h, 0xd4d4d8, 0, is_bot);
+            push_world_box(target, fp, hw - cap_w, hw, -hh, hh, 0.0, h, 0xd4d4d8, 0, is_bot);
+            push_world_box(target, fp, -hw + cap_w, hw - cap_w, -hh * 0.94, hh * 0.94, 0.02, h * 0.96, body_col, 0, is_bot);
+            if c_low.contains("led") {
+                // 0402 红色 LED 顶部发光透镜
+                push_world_box(target, fp, -hw * 0.36, hw * 0.36, -hh * 0.65, hh * 0.65, h * 0.96, h + 0.18, 0xf87171, 1, is_bot);
+            }
+            continue;
+        }
+
+        if let Some(mesh) = mesh_cache.get(&fp.footprint).or_else(|| mesh_cache.get(&fp.component)) {
+            let (sr, cr) = fp.rotation_deg.to_radians().sin_cos();
+            let (sx, sy, sz) = if mesh.aligned {
+                (1.0f32, 1.0f32, 1.0f32)
+            } else {
+                let rx = fp.body_w / mesh.size_mm[0].max(0.2);
+                let ry = fp.body_h / mesh.size_mm[1].max(0.2);
+                if (0.55..=1.65).contains(&rx) && (0.55..=1.65).contains(&ry) {
+                    (1.0, 1.0, 1.0)
+                } else {
+                    let u = rx.min(ry).clamp(0.45, 2.2);
+                    (u, u, u.clamp(0.65, 1.6))
+                }
+            };
+            let v_off = target.verts.len() as u32;
+            target.verts.reserve(mesh.verts.len());
+            for &[vx, vy, vz] in &mesh.verts {
+                let lx0 = vx * sx;
+                let ly0 = vy * sy;
+                let wx = fp.x + lx0 * cr - ly0 * sr;
+                let wy = fp.y + lx0 * sr + ly0 * cr;
+                let wz = if is_bot { -th - 0.04 - vz * sz } else { 0.04 + vz * sz };
+                target.verts.push([wx, wy, wz]);
+            }
+            target.tris.reserve(mesh.tris.len());
+            for &([i0, i1, i2], col, [nx, ny, nz], tier) in &mesh.tris {
+                let rnx = nx * cr - ny * sr;
+                let rny = nx * sr + ny * cr;
+                let rnz = if is_bot { -nz } else { nz };
+                if is_bot {
+                    target.tris.push(([v_off + i0, v_off + i2, v_off + i1], col, [rnx, rny, rnz], tier));
+                } else {
+                    target.tris.push(([v_off + i0, v_off + i1, v_off + i2], col, [rnx, rny, rnz], tier));
+                }
+            }
+        } else {
+            let [sw, sd, sh] = fp.model_3d.size_mm;
+            push_world_box(target, fp, -sw * 0.5, sw * 0.5, -sd * 0.5, sd * 0.5, 0.04, 0.04 + sh.max(0.45), fp.model_3d.color_rgb, 0, is_bot);
+        }
+    }
+
+    let total_tris = top.tris.len() + bottom.tris.len();
+    BakedBoardMesh3D { top, bottom, total_tris }
+}
+
 /// PCB 2D 与 3D 视图共享状态。
 pub struct PcbViewState {
     pub board: PcbBoard,
@@ -608,6 +752,8 @@ pub struct PcbViewState {
     pub orbit_drag: Option<(f32, f32)>,
     /// 已解析缓存的 3D 矢量网格（按 component 键索引，避免每帧重复读盘）。
     pub mesh_cache: Rc<HashMap<String, Rc<Mesh3D>>>,
+    /// 整板预烘焙聚合 3D 单模型（仅在布局/封装变更时重建，旋转缩放零开销）。
+    pub baked_3d: Rc<BakedBoardMesh3D>,
 }
 
 impl Default for PcbViewState {
@@ -634,6 +780,7 @@ impl Default for PcbViewState {
             solder_mask: 0x14532d, // 经典嘉立创绿油
             orbit_drag: None,
             mesh_cache: Rc::new(HashMap::new()),
+            baked_3d: Rc::new(BakedBoardMesh3D::default()),
         }
     }
 }
@@ -652,6 +799,11 @@ fn parse_pad_layer(s: &str) -> PadLayer {
 }
 
 impl Editor {
+    /// 重新烘焙整板 3D 聚合单模型（仅在同步/排版/旋转/翻面/换封装后调用一次）。
+    pub(crate) fn rebake_pcb_3d(&mut self) {
+        self.pcb.baked_3d = Rc::new(bake_board_mesh_3d(&self.pcb.board, &self.pcb.mesh_cache));
+    }
+
     /// 按需加载并缓存单个器件的真实 3D 矢量 OBJ 网格（供器件库 3D 预览与 3D 视图共享）。
     pub(crate) fn ensure_mesh_cached(&mut self, comp_dir: &str, obj_rel: Option<&str>, fallback_rgb: u32) {
         if self.pcb.mesh_cache.contains_key(comp_dir) {
@@ -666,10 +818,14 @@ impl Editor {
         }
     }
 
-    /// 从当前原理图（自动展平层级子图）同步生成 PCB 板卡封装与飞线。
+    /// 从当前原理图（自动展平层级子图 + 合并所有多页原理图）同步生成 PCB 板卡封装与飞线。
     pub(crate) fn sync_pcb_from_schematic(&mut self, cx: &mut Context<Self>) {
         let base = self.scene_path.parent().unwrap_or_else(|| std::path::Path::new("."));
-        let flat = crate::model::sheet::flatten_hierarchy(&self.scene, base).unwrap_or_else(|_| self.scene.clone());
+        let mut flat = crate::model::sheet::flatten_hierarchy(&self.scene, base).unwrap_or_else(|_| self.scene.clone());
+        // 合并多页原理图（extra_pages）中的全部元件，保证分页原理图（如第 2 页 256 颗 LED）完整同步到同一块 PCB
+        for pg in &self.scene.extra_pages {
+            flat.elements.extend(pg.elements.iter().cloned());
+        }
 
         let name = self
             .scene_path
@@ -996,6 +1152,7 @@ impl Editor {
         }
         self.pcb.mesh_cache = Rc::new(cache);
         self.pcb.board = board;
+        self.rebake_pcb_3d();
         self.pcb.drc_issues.clear();
         self.pcb.selected_fp = None;
         self.pcb.selected_track = None;
@@ -1032,6 +1189,7 @@ impl Editor {
         cache.insert(fn_name.clone(), Rc::new(mesh));
         self.pcb.mesh_cache = Rc::new(cache);
         self.pcb.board.rebuild_ratsnest();
+        self.rebake_pcb_3d();
         self.pcb.drc_issues = self.pcb.board.check_drc();
         self.show_toast(format!("{refdes} → {fn_name}"), t::OK(), cx);
         cx.notify();
@@ -1043,6 +1201,7 @@ impl Editor {
             if let Some(fp) = self.pcb.board.footprints.get_mut(idx) {
                 fp.rotate_cw_90();
                 self.pcb.board.rebuild_ratsnest();
+                self.rebake_pcb_3d();
                 cx.notify();
             }
         }
@@ -1058,6 +1217,7 @@ impl Editor {
                 let side_lbl = if is_bot { self.t("背面") } else { self.t("正面") };
                 let msg = format!("{refdes} -> {side_lbl}");
                 self.pcb.board.rebuild_ratsnest();
+                self.rebake_pcb_3d();
                 self.show_toast(msg, t::ACCENT(), cx);
                 cx.notify();
             }
@@ -1133,6 +1293,7 @@ impl Editor {
             self.sync_pcb_from_schematic(cx);
         }
         zs_pcb::autoplace::autoplace(&mut self.pcb.board, compact);
+        self.rebake_pcb_3d();
         self.pcb.drc_issues = self.pcb.board.check_drc();
         self.pcb.selected_fp = None;
         self.pcb.pan = (40.0, 32.0);
