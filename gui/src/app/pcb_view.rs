@@ -122,7 +122,7 @@ impl Editor {
             let pkg = self.lib.get(&el.component);
             let desired_fp = el.footprint.as_deref().unwrap_or("").trim();
 
-            let (fp_name, body_w, body_h, mut pads, model_3d) = if let Some(p) = pkg {
+            let (fp_name, body_w, body_h, mut pads, model_3d) = if let Some((p, pcb_spec)) = pkg.and_then(|p| p.pcb.as_ref().map(|spec| (p, spec))) {
                 let color_rgb = p
                     .model_3d
                     .as_ref()
@@ -136,74 +136,64 @@ impl Editor {
                     .unwrap_or_else(|| "ic_soic".into());
                 let obj_rel = p.model_3d.as_ref().map(|m| m.file.clone()).filter(|s| !s.is_empty());
 
-                if let Some(pcb_spec) = &p.pcb {
-                    if let Some(var) = pcb_spec
-                        .variants
+                if let Some(var) = pcb_spec
+                    .variants
+                    .iter()
+                    .find(|v| !desired_fp.is_empty() && v.footprint.eq_ignore_ascii_case(desired_fp))
+                {
+                    let pads: Vec<PcbPad> = var
+                        .pads
                         .iter()
-                        .find(|v| !desired_fp.is_empty() && v.footprint.eq_ignore_ascii_case(desired_fp))
-                    {
-                        let pads: Vec<PcbPad> = var
-                            .pads
-                            .iter()
-                            .map(|pd| PcbPad {
-                                pin: pd.pin.clone(),
-                                net: el.pins.get(&pd.pin).cloned().unwrap_or_default(),
-                                x: pd.x,
-                                y: pd.y,
-                                w: pd.w.max(0.5),
-                                h: pd.h.max(0.5),
-                                layer: parse_pad_layer(&pd.layer),
-                                drill_mm: pd.drill,
-                            })
-                            .collect();
-                        let bw = var.body_mm[0].max(1.0);
-                        let bh = var.body_mm[1].max(0.5);
-                        let sz3 = var.size_3d_mm.unwrap_or([bw, bh, 1.2]);
-                        (
-                            var.footprint.clone(),
-                            bw,
-                            bh,
-                            pads,
-                            Model3DSpec { shape, size_mm: sz3, color_rgb, obj_rel_path: obj_rel },
-                        )
-                    } else {
-                        let pads: Vec<PcbPad> = pcb_spec
-                            .pads
-                            .iter()
-                            .map(|pd| PcbPad {
-                                pin: pd.pin.clone(),
-                                net: el.pins.get(&pd.pin).cloned().unwrap_or_default(),
-                                x: pd.x,
-                                y: pd.y,
-                                w: pd.w.max(0.5),
-                                h: pd.h.max(0.5),
-                                layer: parse_pad_layer(&pd.layer),
-                                drill_mm: pd.drill,
-                            })
-                            .collect();
-                        let bw = pcb_spec.body_mm[0].max(1.0);
-                        let bh = pcb_spec.body_mm[1].max(0.5);
-                        let sz3 = p.model_3d.as_ref().map(|m| m.size_mm).unwrap_or([bw, bh, 1.4]);
-                        let fp_label = if desired_fp.is_empty() {
-                            pcb_spec.footprint.clone()
-                        } else {
-                            desired_fp.to_string()
-                        };
-                        (
-                            fp_label,
-                            bw,
-                            bh,
-                            pads,
-                            Model3DSpec { shape, size_mm: sz3, color_rgb, obj_rel_path: obj_rel },
-                        )
-                    }
-                } else {
+                        .map(|pd| PcbPad {
+                            pin: pd.pin.clone(),
+                            net: el.pins.get(&pd.pin).cloned().unwrap_or_default(),
+                            x: pd.x,
+                            y: pd.y,
+                            w: pd.w.max(0.5),
+                            h: pd.h.max(0.5),
+                            layer: parse_pad_layer(&pd.layer),
+                            drill_mm: pd.drill,
+                        })
+                        .collect();
+                    let bw = var.body_mm[0].max(1.0);
+                    let bh = var.body_mm[1].max(0.5);
+                    let sz3 = var.size_3d_mm.unwrap_or([bw, bh, 1.2]);
                     (
-                        if desired_fp.is_empty() { "Custom_2P".into() } else { desired_fp.to_string() },
-                        6.0,
-                        4.0,
-                        Vec::new(),
-                        Model3DSpec::default(),
+                        var.footprint.clone(),
+                        bw,
+                        bh,
+                        pads,
+                        Model3DSpec { shape, size_mm: sz3, color_rgb, obj_rel_path: obj_rel },
+                    )
+                } else {
+                    let pads: Vec<PcbPad> = pcb_spec
+                        .pads
+                        .iter()
+                        .map(|pd| PcbPad {
+                            pin: pd.pin.clone(),
+                            net: el.pins.get(&pd.pin).cloned().unwrap_or_default(),
+                            x: pd.x,
+                            y: pd.y,
+                            w: pd.w.max(0.5),
+                            h: pd.h.max(0.5),
+                            layer: parse_pad_layer(&pd.layer),
+                            drill_mm: pd.drill,
+                        })
+                        .collect();
+                    let bw = pcb_spec.body_mm[0].max(1.0);
+                    let bh = pcb_spec.body_mm[1].max(0.5);
+                    let sz3 = p.model_3d.as_ref().map(|m| m.size_mm).unwrap_or([bw, bh, 1.4]);
+                    let fp_label = if desired_fp.is_empty() {
+                        pcb_spec.footprint.clone()
+                    } else {
+                        desired_fp.to_string()
+                    };
+                    (
+                        fp_label,
+                        bw,
+                        bh,
+                        pads,
+                        Model3DSpec { shape, size_mm: sz3, color_rgb, obj_rel_path: obj_rel },
                     )
                 }
             } else {
