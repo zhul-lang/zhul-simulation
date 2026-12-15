@@ -164,6 +164,24 @@ impl Editor {
                         cx,
                         |this, cx| this.add_module_box(cx),
                     ))
+                    .child(self.hdr_icon_btn(
+                        "act-auto-grid",
+                        IconName::LayoutGrid,
+                        self.t("单页共边网格"),
+                        false,
+                        false,
+                        cx,
+                        |this, cx| this.auto_layout_and_paginate(crate::app::scenario::PaginationPreset::SingleSheetGrid, cx),
+                    ))
+                    .child(self.hdr_icon_btn(
+                        "act-auto-page",
+                        IconName::BookOpen,
+                        self.t("按功能域分页"),
+                        false,
+                        false,
+                        cx,
+                        |this, cx| this.auto_layout_and_paginate(crate::app::scenario::PaginationPreset::ByFunctionalDomain, cx),
+                    ))
                     .child(sep())
                     .child(self.hdr_icon_btn(
                         "act-undo",

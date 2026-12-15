@@ -407,15 +407,11 @@ impl Editor {
         }
 
         let m = 28.0f32;
-        let sw = self.scene.sheet.w.max(2400.0);
-        let sh = self.scene.sheet.h.max(1680.0);
-        self.scene.sheet.w = sw;
-        self.scene.sheet.h = sh;
-        let inner_w = sw - 2.0 * m;
-        let inner_h = sh - 2.0 * m;
         let scale = self.scene.sheet.scale();
+        let mut req_sheet_w = self.scene.sheet.w.max(2600.0);
+        let mut req_sheet_h = self.scene.sheet.h.max(1800.0);
 
-        let build_page = |name: String, mods: Vec<(String, String, Vec<crate::model::scene::Element>)>| -> crate::model::scene::SheetPage {
+        let build_page = |name: String, mods: Vec<(String, String, Vec<crate::model::scene::Element>)>, sw: &mut f32, sh: &mut f32| -> crate::model::scene::SheetPage {
             let n_mods = mods.len().max(1);
             let cols = match n_mods {
                 1 => 1,
@@ -424,8 +420,54 @@ impl Editor {
                 _ => 3,
             };
             let rows = (n_mods + cols - 1) / cols;
-            let cell_w = inner_w / cols as f32;
-            let cell_h = inner_h / rows as f32;
+
+            // 先按每个模块内元件的真实包围盒（含引脚和远程标签留白）计算最小所需宽高
+            let mut mod_min_w = vec![480.0f32; n_mods];
+            let mut mod_min_h = vec![340.0f32; n_mods];
+            for (mi, (_, _, els)) in mods.iter().enumerate() {
+                let ec = els.len().max(1);
+                let e_cols = if ec <= 3 { ec } else { ((ec as f32).sqrt().ceil() as usize).max(2) };
+                let e_rows = (ec + e_cols - 1) / e_cols;
+                let mut max_ew = 140.0f32;
+                let mut max_eh = 120.0f32;
+                for el in els {
+                    let sym = self.lib.symbol_for(el);
+                    let (bx0, by0, bx1, by1) = el.bbox(&sym, scale);
+                    // 左右各留 90px 给引脚与远程标签，上下各留 45px 给位号与留白
+                    max_ew = max_ew.max((bx1 - bx0) + 180.0);
+                    max_eh = max_eh.max((by1 - by0) + 90.0);
+                }
+                let is_br = (mi / cols) + 1 == rows && ((mi % cols) + 1 == cols || mi + 1 == n_mods);
+                let tb_extra = if is_br { 170.0 } else { 0.0 };
+                mod_min_w[mi] = (e_cols as f32 * max_ew + 80.0).max(520.0);
+                mod_min_h[mi] = (e_rows as f32 * max_eh + 80.0 + tb_extra).max(360.0);
+            }
+
+            let mut col_w = vec![520.0f32; cols];
+            let mut row_h = vec![360.0f32; rows];
+            for mi in 0..n_mods {
+                let r = mi / cols;
+                let c = mi % cols;
+                col_w[c] = col_w[c].max(mod_min_w[mi]);
+                row_h[r] = row_h[r].max(mod_min_h[mi]);
+            }
+
+            let sum_w: f32 = col_w.iter().sum();
+            let sum_h: f32 = row_h.iter().sum();
+            let inner_w = (*sw - 2.0 * m).max(sum_w);
+            let inner_h = (*sh - 2.0 * m).max(sum_h);
+            *sw = (*sw).max(inner_w + 2.0 * m);
+            *sh = (*sh).max(inner_h + 2.0 * m);
+            // 按比例把多余空间分摊到各列与各行，保证严丝合缝贴合工程内框！
+            let scale_x = inner_w / sum_w.max(1.0);
+            let scale_y = inner_h / sum_h.max(1.0);
+            for w_c in &mut col_w { *w_c *= scale_x; }
+            for h_r in &mut row_h { *h_r *= scale_y; }
+
+            let mut col_x = vec![m; cols];
+            for c in 1..cols { col_x[c] = col_x[c - 1] + col_w[c - 1]; }
+            let mut row_y = vec![m; rows];
+            for r in 1..rows { row_y[r] = row_y[r - 1] + row_h[r - 1]; }
 
             let mut page_els = Vec::new();
             let mut page_mods = Vec::new();
@@ -434,13 +476,15 @@ impl Editor {
             for (mi, (title, sub, mut els)) in mods.into_iter().enumerate() {
                 let r = mi / cols;
                 let c = mi % cols;
-                // 最后一行若未填满，最后一个模块自动横向展宽紧贴右内框，做到严丝合缝连续共边！
                 let is_last = mi + 1 == n_mods;
-                let span_cols = if is_last && c + 1 < cols { cols - c } else { 1 };
-                let cx0 = m + c as f32 * cell_w;
-                let cy0 = m + r as f32 * cell_h;
-                let cw = cell_w * span_cols as f32;
-                let ch = cell_h;
+                let cx0 = col_x[c];
+                let cy0 = row_y[r];
+                let cw = if is_last && c + 1 < cols {
+                    (m + inner_w) - cx0
+                } else {
+                    col_w[c]
+                };
+                let ch = row_h[r];
 
                 page_mods.push(crate::model::scene::ModuleBox {
                     title: format!("{}. {title}", mi + 1),
@@ -453,15 +497,18 @@ impl Editor {
                     dashed: false,
                 });
 
-                // 在模块格安全内边距内规整排布每个元件（右下角格自动避让标题栏高度 156px）
-                let is_bottom_right = r + 1 == rows && (c + span_cols) == cols;
-                let usable_h = if is_bottom_right { (ch - 170.0).max(180.0) } else { ch - 60.0 };
-                let usable_w = (cw - 140.0).max(160.0);
+                // 在模块格安全内边距内规整排布每个元件（右下角格严格避让标题栏 165px）
+                let is_bottom_right = r + 1 == rows && (cx0 + cw >= m + inner_w - 1.0);
+                let pad_top = 46.0f32;
+                let pad_bot = if is_bottom_right { 172.0 } else { 36.0 };
+                let pad_side = 56.0f32;
+                let usable_w = (cw - 2.0 * pad_side).max(160.0);
+                let usable_h = (ch - pad_top - pad_bot).max(140.0);
                 let ec = els.len().max(1);
-                let e_cols = ((ec as f32).sqrt().ceil() as usize).max(1);
+                let e_cols = if ec <= 3 { ec } else { ((ec as f32).sqrt().ceil() as usize).max(2) };
                 let e_rows = (ec + e_cols - 1) / e_cols;
                 let step_x = usable_w / e_cols as f32;
-                let step_y = (usable_h - 40.0).max(120.0) / e_rows as f32;
+                let step_y = usable_h / e_rows as f32;
 
                 for (ei, el) in els.iter_mut().enumerate() {
                     let er = ei / e_cols;
@@ -470,12 +517,15 @@ impl Editor {
                     let (bx0, by0, bx1, by1) = el.bbox(&sym, scale);
                     let bw = bx1 - bx0;
                     let bh = by1 - by0;
-                    let target_cx = cx0 + 70.0 + (ec_i as f32 + 0.5) * step_x;
-                    let target_cy = cy0 + 56.0 + (er as f32 + 0.5) * step_y;
-                    let nx = target_cx.clamp(cx0 + bw * 0.5 + 36.0, (cx0 + cw - bw * 0.5 - 36.0).max(cx0 + 60.0));
-                    let ny = target_cy.clamp(cy0 + bh * 0.5 + 48.0, (cy0 + usable_h - bh * 0.5).max(cy0 + 60.0));
-                    el.x = (nx / 20.0).round() * 20.0;
-                    el.y = (ny / 20.0).round() * 20.0;
+                    // 注意：el.bbox 返回的是世界坐标包围盒，需要计算元素锚点到包围盒中心的偏移
+                    let off_cx = (bx0 + bx1) * 0.5 - el.x;
+                    let off_cy = (by0 + by1) * 0.5 - el.y;
+                    let target_cx = cx0 + pad_side + (ec_i as f32 + 0.5) * step_x;
+                    let target_cy = cy0 + pad_top + (er as f32 + 0.5) * step_y;
+                    let clamped_cx = target_cx.clamp(cx0 + bw * 0.5 + 80.0, (cx0 + cw - bw * 0.5 - 80.0).max(cx0 + bw * 0.5 + 80.0));
+                    let clamped_cy = target_cy.clamp(cy0 + pad_top + bh * 0.5 + 24.0, (cy0 + ch - pad_bot - bh * 0.5 - 20.0).max(cy0 + pad_top + bh * 0.5 + 24.0));
+                    el.x = ((clamped_cx - off_cx) / 20.0).round() * 20.0;
+                    el.y = ((clamped_cy - off_cy) / 20.0).round() * 20.0;
                     page_el_ids.insert(el.id.clone());
                 }
                 page_els.extend(els);
@@ -519,8 +569,10 @@ impl Editor {
 
         let mut built: Vec<crate::model::scene::SheetPage> = page_buckets
             .into_iter()
-            .map(|(name, mods)| build_page(name, mods))
+            .map(|(name, mods)| build_page(name, mods, &mut req_sheet_w, &mut req_sheet_h))
             .collect();
+        self.scene.sheet.w = req_sheet_w;
+        self.scene.sheet.h = req_sheet_h;
 
         if let Some(first) = built.first().cloned() {
             self.scene.page_name = first.name;
