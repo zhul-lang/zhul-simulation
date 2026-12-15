@@ -773,7 +773,23 @@ impl Editor {
 
         // 首次从原理图转 PCB 时，自动执行一次嘉立创模块化紧凑排版（避免满屏散落）
         if self.pcb.board.footprints.is_empty() && !board.footprints.is_empty() {
-            zs_pcb::autoplace::autoplace(&mut board, true);
+            let led_cnt = board.footprints.iter().filter(|f| f.component.eq_ignore_ascii_case("led")).count();
+            if led_cnt >= 64 {
+                // 32×8 提示符徽章类高密度点阵板：自动配置 96.5×49.5mm 四层板（L1 信号 / In1 GND / In2 5V / L4 信号）
+                board.width_mm = 96.5;
+                board.height_mm = 49.5;
+                board.layer_count = 4;
+                board.inner1_plane_net = Some("GND".into());
+                board.inner2_plane_net = Some("5V".into());
+                board.rules.track_width_mm = 0.15;
+                board.rules.power_track_width_mm = 0.30;
+                board.rules.clearance_mm = 0.12;
+                board.rules.via_outer_mm = 0.45;
+                board.rules.via_drill_mm = 0.20;
+                zs_pcb::autoplace::autoplace(&mut board, false);
+            } else {
+                zs_pcb::autoplace::autoplace(&mut board, true);
+            }
         } else {
             board.rebuild_ratsnest();
         }

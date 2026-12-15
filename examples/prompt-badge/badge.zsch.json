@@ -1,0 +1,5293 @@
+{
+  "schema": "zsch/1",
+  "name": "prompt-badge",
+  "title": "提示符徽章 · 32x8 0402 LED 点阵 (CH32V203C8T6 + 2xHT16K33A + LSM6DS3TR-C)",
+  "width": 2840,
+  "height": 1520,
+  "grid": 20,
+  "sheets": [
+    "1. 主控·供电·传感·驱动",
+    "2. 32×8 LED 点阵 (256×0402)"
+  ],
+  "module_boxes": [
+    {
+      "title": "1. USB-C POWER & 3V3 LDO (VBUS -> 0.75A PTC -> 5V -> ME6211 3V3)",
+      "x": 80,
+      "y": 80,
+      "w": 840,
+      "h": 420,
+      "sheet": 0
+    },
+    {
+      "title": "2. MCU CORE — CH32V203C8T6 (LQFP-48) + 12MHz XTAL",
+      "x": 920,
+      "y": 80,
+      "w": 880,
+      "h": 920,
+      "sheet": 0
+    },
+    {
+      "title": "3. DUAL I2C PULL-UPS (4.7k -> 5V) & DUAL HT16K33A LED DRIVERS",
+      "x": 1800,
+      "y": 80,
+      "w": 920,
+      "h": 920,
+      "sheet": 0
+    },
+    {
+      "title": "4. LSM6DS3TR-C 6-AXIS IMU (SPI)",
+      "x": 80,
+      "y": 500,
+      "w": 840,
+      "h": 500,
+      "sheet": 0
+    },
+    {
+      "title": "5. RESET / BOOT / MODE KEYS & 1x4 SWD DEBUG HEADER",
+      "x": 80,
+      "y": 1000,
+      "w": 2640,
+      "h": 420,
+      "sheet": 0
+    },
+    {
+      "title": "LEFT 16x8 RED LED MATRIX (128x 0402 C84256 -> U2 HT16K33A @ 0x70)",
+      "x": 60,
+      "y": 60,
+      "w": 1340,
+      "h": 1320,
+      "sheet": 1
+    },
+    {
+      "title": "RIGHT 16x8 RED LED MATRIX (128x 0402 C84256 -> U3 HT16K33A @ 0x71)",
+      "x": 1420,
+      "y": 60,
+      "w": 1340,
+      "h": 1320,
+      "sheet": 1
+    }
+  ],
+  "elements": [
+    {
+      "id": "J1",
+      "component": "usb-c",
+      "x": 220.0,
+      "y": 260.0,
+      "rotation": 0,
+      "pins": {
+        "vbus": "VBUS",
+        "gnd": "GND",
+        "cc1": "USB_CC1",
+        "cc2": "USB_CC2",
+        "dp": "USB_DP",
+        "dm": "USB_DM"
+      },
+      "params": {},
+      "sheet": 0,
+      "footprint": "USB-C-16P",
+      "lcsc": "C2765186"
+    },
+    {
+      "id": "R_CC1",
+      "component": "resistor",
+      "x": 360.0,
+      "y": 200.0,
+      "rotation": 0,
+      "pins": {
+        "a": "USB_CC1",
+        "b": "GND"
+      },
+      "params": {
+        "resistance": 5100
+      },
+      "sheet": 0,
+      "footprint": "R_0402",
+      "lcsc": "C25905"
+    },
+    {
+      "id": "R_CC2",
+      "component": "resistor",
+      "x": 360.0,
+      "y": 320.0,
+      "rotation": 0,
+      "pins": {
+        "a": "USB_CC2",
+        "b": "GND"
+      },
+      "params": {
+        "resistance": 5100
+      },
+      "sheet": 0,
+      "footprint": "R_0402",
+      "lcsc": "C25905"
+    },
+    {
+      "id": "F1",
+      "component": "ptc-fuse",
+      "x": 500.0,
+      "y": 220.0,
+      "rotation": 0,
+      "pins": {
+        "a": "VBUS",
+        "b": "5V"
+      },
+      "params": {
+        "hold_current": 0.75
+      },
+      "sheet": 0,
+      "footprint": "PTC_1206",
+      "lcsc": "C70058"
+    },
+    {
+      "id": "C_IN",
+      "component": "capacitor",
+      "x": 500.0,
+      "y": 360.0,
+      "rotation": 0,
+      "pins": {
+        "a": "5V",
+        "b": "GND"
+      },
+      "params": {
+        "capacitance": 1e-05
+      },
+      "sheet": 0,
+      "footprint": "C_0603",
+      "lcsc": "C15850"
+    },
+    {
+      "id": "U4",
+      "component": "me6211",
+      "x": 680.0,
+      "y": 260.0,
+      "rotation": 0,
+      "pins": {
+        "vin": "5V",
+        "gnd": "GND",
+        "en": "5V",
+        "vout": "3V3"
+      },
+      "params": {},
+      "sheet": 0,
+      "footprint": "SOT-23-5",
+      "lcsc": "C82942"
+    },
+    {
+      "id": "C_OUT",
+      "component": "capacitor",
+      "x": 820.0,
+      "y": 360.0,
+      "rotation": 0,
+      "pins": {
+        "a": "3V3",
+        "b": "GND"
+      },
+      "params": {
+        "capacitance": 1e-05
+      },
+      "sheet": 0,
+      "footprint": "C_0603",
+      "lcsc": "C15850"
+    },
+    {
+      "id": "U1",
+      "component": "mcu.ch32v203c8t6",
+      "x": 1360.0,
+      "y": 520.0,
+      "rotation": 0,
+      "pins": {
+        "vdd": "3V3",
+        "vss": "GND",
+        "osc_in": "XTAL_IN",
+        "osc_out": "XTAL_OUT",
+        "nrst": "NRST",
+        "boot0": "BOOT0",
+        "pa0": "KEY_MODE",
+        "pa4": "IMU_CS",
+        "pa5": "SPI_SCK",
+        "pa6": "SPI_MISO",
+        "pa7": "SPI_MOSI",
+        "pa11": "USB_DM",
+        "pa12": "USB_DP",
+        "pa13": "SWDIO",
+        "pa14": "SWCLK",
+        "pb6": "I2C1_SCL",
+        "pb7": "I2C1_SDA",
+        "pb10": "I2C2_SCL",
+        "pb11": "I2C2_SDA"
+      },
+      "params": {},
+      "sheet": 0,
+      "footprint": "LQFP-48",
+      "lcsc": "C3029601"
+    },
+    {
+      "id": "Y1",
+      "component": "crystal",
+      "x": 1080.0,
+      "y": 240.0,
+      "rotation": 0,
+      "pins": {
+        "x1": "XTAL_IN",
+        "x2": "XTAL_OUT",
+        "gnd": "GND"
+      },
+      "params": {
+        "freq_hz": 12000000
+      },
+      "sheet": 0,
+      "footprint": "SMD-3225",
+      "lcsc": "C13738"
+    },
+    {
+      "id": "C_X1",
+      "component": "capacitor",
+      "x": 1020.0,
+      "y": 380.0,
+      "rotation": 0,
+      "pins": {
+        "a": "XTAL_IN",
+        "b": "GND"
+      },
+      "params": {
+        "capacitance": 2e-11
+      },
+      "sheet": 0,
+      "footprint": "C_0402",
+      "lcsc": "C1648"
+    },
+    {
+      "id": "C_X2",
+      "component": "capacitor",
+      "x": 1140.0,
+      "y": 380.0,
+      "rotation": 0,
+      "pins": {
+        "a": "XTAL_OUT",
+        "b": "GND"
+      },
+      "params": {
+        "capacitance": 2e-11
+      },
+      "sheet": 0,
+      "footprint": "C_0402",
+      "lcsc": "C1648"
+    },
+    {
+      "id": "C_D1",
+      "component": "capacitor",
+      "x": 1090.0,
+      "y": 880.0,
+      "rotation": 0,
+      "pins": {
+        "a": "3V3",
+        "b": "GND"
+      },
+      "params": {
+        "capacitance": 1e-07
+      },
+      "sheet": 0,
+      "footprint": "C_0402",
+      "lcsc": "C1525"
+    },
+    {
+      "id": "C_D2",
+      "component": "capacitor",
+      "x": 1180.0,
+      "y": 880.0,
+      "rotation": 0,
+      "pins": {
+        "a": "3V3",
+        "b": "GND"
+      },
+      "params": {
+        "capacitance": 1e-07
+      },
+      "sheet": 0,
+      "footprint": "C_0402",
+      "lcsc": "C1525"
+    },
+    {
+      "id": "C_D3",
+      "component": "capacitor",
+      "x": 1270.0,
+      "y": 880.0,
+      "rotation": 0,
+      "pins": {
+        "a": "3V3",
+        "b": "GND"
+      },
+      "params": {
+        "capacitance": 1e-07
+      },
+      "sheet": 0,
+      "footprint": "C_0402",
+      "lcsc": "C1525"
+    },
+    {
+      "id": "C_D4",
+      "component": "capacitor",
+      "x": 1360.0,
+      "y": 880.0,
+      "rotation": 0,
+      "pins": {
+        "a": "3V3",
+        "b": "GND"
+      },
+      "params": {
+        "capacitance": 1e-07
+      },
+      "sheet": 0,
+      "footprint": "C_0402",
+      "lcsc": "C1525"
+    },
+    {
+      "id": "R_I2C1_SCL",
+      "component": "resistor",
+      "x": 1920.0,
+      "y": 180.0,
+      "rotation": 0,
+      "pins": {
+        "a": "5V",
+        "b": "I2C1_SCL"
+      },
+      "params": {
+        "resistance": 4700
+      },
+      "sheet": 0,
+      "footprint": "R_0402",
+      "lcsc": "C25900"
+    },
+    {
+      "id": "R_I2C1_SDA",
+      "component": "resistor",
+      "x": 2060.0,
+      "y": 180.0,
+      "rotation": 0,
+      "pins": {
+        "a": "5V",
+        "b": "I2C1_SDA"
+      },
+      "params": {
+        "resistance": 4700
+      },
+      "sheet": 0,
+      "footprint": "R_0402",
+      "lcsc": "C25900"
+    },
+    {
+      "id": "R_I2C2_SCL",
+      "component": "resistor",
+      "x": 2320.0,
+      "y": 180.0,
+      "rotation": 0,
+      "pins": {
+        "a": "5V",
+        "b": "I2C2_SCL"
+      },
+      "params": {
+        "resistance": 4700
+      },
+      "sheet": 0,
+      "footprint": "R_0402",
+      "lcsc": "C25900"
+    },
+    {
+      "id": "R_I2C2_SDA",
+      "component": "resistor",
+      "x": 2460.0,
+      "y": 180.0,
+      "rotation": 0,
+      "pins": {
+        "a": "5V",
+        "b": "I2C2_SDA"
+      },
+      "params": {
+        "resistance": 4700
+      },
+      "sheet": 0,
+      "footprint": "R_0402",
+      "lcsc": "C25900"
+    },
+    {
+      "id": "U2",
+      "component": "ht16k33a",
+      "x": 2020.0,
+      "y": 580.0,
+      "rotation": 0,
+      "pins": {
+        "vdd": "5V",
+        "vss": "GND",
+        "scl": "I2C1_SCL",
+        "sda": "I2C1_SDA",
+        "com0": "L_ROW0",
+        "com1": "L_ROW1",
+        "com2": "L_ROW2",
+        "com3": "L_ROW3",
+        "com4": "L_ROW4",
+        "com5": "L_ROW5",
+        "com6": "L_ROW6",
+        "com7": "L_ROW7",
+        "row0": "L_COL0",
+        "row1": "L_COL1",
+        "row2": "L_COL2",
+        "row3": "L_COL3",
+        "row4": "L_COL4",
+        "row5": "L_COL5",
+        "row6": "L_COL6",
+        "row7": "L_COL7",
+        "row8": "L_COL8",
+        "row9": "L_COL9",
+        "row10": "L_COL10",
+        "row11": "L_COL11",
+        "row12": "L_COL12",
+        "row13": "L_COL13",
+        "row14": "L_COL14",
+        "row15": "L_COL15"
+      },
+      "params": {
+        "i2c_addr": "0x70"
+      },
+      "sheet": 0,
+      "footprint": "SOP-28",
+      "lcsc": "C5145368"
+    },
+    {
+      "id": "U3",
+      "component": "ht16k33a",
+      "x": 2480.0,
+      "y": 580.0,
+      "rotation": 0,
+      "pins": {
+        "vdd": "5V",
+        "vss": "GND",
+        "scl": "I2C2_SCL",
+        "sda": "I2C2_SDA",
+        "com0": "R_ROW0",
+        "com1": "R_ROW1",
+        "com2": "R_ROW2",
+        "com3": "R_ROW3",
+        "com4": "R_ROW4",
+        "com5": "R_ROW5",
+        "com6": "R_ROW6",
+        "com7": "R_ROW7",
+        "row0": "R_COL0",
+        "row1": "R_COL1",
+        "row2": "R_COL2",
+        "row3": "R_COL3",
+        "row4": "R_COL4",
+        "row5": "R_COL5",
+        "row6": "R_COL6",
+        "row7": "R_COL7",
+        "row8": "R_COL8",
+        "row9": "R_COL9",
+        "row10": "R_COL10",
+        "row11": "R_COL11",
+        "row12": "R_COL12",
+        "row13": "R_COL13",
+        "row14": "R_COL14",
+        "row15": "R_COL15"
+      },
+      "params": {
+        "i2c_addr": "0x71"
+      },
+      "sheet": 0,
+      "footprint": "SOP-28",
+      "lcsc": "C5145368"
+    },
+    {
+      "id": "C_HT1",
+      "component": "capacitor",
+      "x": 2020.0,
+      "y": 920.0,
+      "rotation": 0,
+      "pins": {
+        "a": "5V",
+        "b": "GND"
+      },
+      "params": {
+        "capacitance": 1e-07
+      },
+      "sheet": 0,
+      "footprint": "C_0402",
+      "lcsc": "C1525"
+    },
+    {
+      "id": "C_HT2",
+      "component": "capacitor",
+      "x": 2480.0,
+      "y": 920.0,
+      "rotation": 0,
+      "pins": {
+        "a": "5V",
+        "b": "GND"
+      },
+      "params": {
+        "capacitance": 1e-07
+      },
+      "sheet": 0,
+      "footprint": "C_0402",
+      "lcsc": "C1525"
+    },
+    {
+      "id": "U5",
+      "component": "lsm6ds3tr-c",
+      "x": 460.0,
+      "y": 740.0,
+      "rotation": 0,
+      "pins": {
+        "vdd": "3V3",
+        "vddio": "3V3",
+        "gnd": "GND",
+        "cs": "IMU_CS",
+        "scl": "SPI_SCK",
+        "sda": "SPI_MOSI",
+        "sdo": "SPI_MISO"
+      },
+      "params": {},
+      "sheet": 0,
+      "footprint": "LGA-14",
+      "lcsc": "C365732"
+    },
+    {
+      "id": "C_IMU",
+      "component": "capacitor",
+      "x": 240.0,
+      "y": 740.0,
+      "rotation": 0,
+      "pins": {
+        "a": "3V3",
+        "b": "GND"
+      },
+      "params": {
+        "capacitance": 1e-07
+      },
+      "sheet": 0,
+      "footprint": "C_0402",
+      "lcsc": "C1525"
+    },
+    {
+      "id": "SW_RST",
+      "component": "push-button",
+      "x": 260.0,
+      "y": 1200.0,
+      "rotation": 0,
+      "pins": {
+        "a": "NRST",
+        "b": "GND"
+      },
+      "params": {},
+      "sheet": 0,
+      "footprint": "SW-SMD-4P",
+      "lcsc": "C318884"
+    },
+    {
+      "id": "R_RST",
+      "component": "resistor",
+      "x": 420.0,
+      "y": 1200.0,
+      "rotation": 0,
+      "pins": {
+        "a": "3V3",
+        "b": "NRST"
+      },
+      "params": {
+        "resistance": 10000
+      },
+      "sheet": 0,
+      "footprint": "R_0402",
+      "lcsc": "C25744"
+    },
+    {
+      "id": "SW_BOOT",
+      "component": "push-button",
+      "x": 760.0,
+      "y": 1200.0,
+      "rotation": 0,
+      "pins": {
+        "a": "BOOT0",
+        "b": "3V3"
+      },
+      "params": {},
+      "sheet": 0,
+      "footprint": "SW-SMD-4P",
+      "lcsc": "C318884"
+    },
+    {
+      "id": "R_BOOT",
+      "component": "resistor",
+      "x": 920.0,
+      "y": 1200.0,
+      "rotation": 0,
+      "pins": {
+        "a": "BOOT0",
+        "b": "GND"
+      },
+      "params": {
+        "resistance": 10000
+      },
+      "sheet": 0,
+      "footprint": "R_0402",
+      "lcsc": "C25744"
+    },
+    {
+      "id": "SW_MODE",
+      "component": "push-button",
+      "x": 1260.0,
+      "y": 1200.0,
+      "rotation": 0,
+      "pins": {
+        "a": "KEY_MODE",
+        "b": "GND"
+      },
+      "params": {},
+      "sheet": 0,
+      "footprint": "SW-SMD-4P",
+      "lcsc": "C318884"
+    },
+    {
+      "id": "R_MODE",
+      "component": "resistor",
+      "x": 1420.0,
+      "y": 1200.0,
+      "rotation": 0,
+      "pins": {
+        "a": "3V3",
+        "b": "KEY_MODE"
+      },
+      "params": {
+        "resistance": 10000
+      },
+      "sheet": 0,
+      "footprint": "R_0402",
+      "lcsc": "C25744"
+    },
+    {
+      "id": "J_SWD",
+      "component": "pin-header-4",
+      "x": 2100.0,
+      "y": 1200.0,
+      "rotation": 0,
+      "pins": {
+        "p1": "3V3",
+        "p2": "SWDIO",
+        "p3": "SWCLK",
+        "p4": "GND"
+      },
+      "params": {},
+      "sheet": 0,
+      "footprint": "PinHeader_1x4_P2.54mm",
+      "lcsc": "C492401"
+    },
+    {
+      "id": "D_R0_C0",
+      "component": "led",
+      "x": 120.0,
+      "y": 160.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW0",
+        "cathode": "L_COL0"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R0_C1",
+      "component": "led",
+      "x": 200.0,
+      "y": 160.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW0",
+        "cathode": "L_COL1"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R0_C2",
+      "component": "led",
+      "x": 280.0,
+      "y": 160.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW0",
+        "cathode": "L_COL2"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R0_C3",
+      "component": "led",
+      "x": 360.0,
+      "y": 160.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW0",
+        "cathode": "L_COL3"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R0_C4",
+      "component": "led",
+      "x": 440.0,
+      "y": 160.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW0",
+        "cathode": "L_COL4"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R0_C5",
+      "component": "led",
+      "x": 520.0,
+      "y": 160.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW0",
+        "cathode": "L_COL5"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R0_C6",
+      "component": "led",
+      "x": 600.0,
+      "y": 160.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW0",
+        "cathode": "L_COL6"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R0_C7",
+      "component": "led",
+      "x": 680.0,
+      "y": 160.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW0",
+        "cathode": "L_COL7"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R0_C8",
+      "component": "led",
+      "x": 760.0,
+      "y": 160.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW0",
+        "cathode": "L_COL8"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R0_C9",
+      "component": "led",
+      "x": 840.0,
+      "y": 160.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW0",
+        "cathode": "L_COL9"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R0_C10",
+      "component": "led",
+      "x": 920.0,
+      "y": 160.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW0",
+        "cathode": "L_COL10"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R0_C11",
+      "component": "led",
+      "x": 1000.0,
+      "y": 160.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW0",
+        "cathode": "L_COL11"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R0_C12",
+      "component": "led",
+      "x": 1080.0,
+      "y": 160.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW0",
+        "cathode": "L_COL12"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R0_C13",
+      "component": "led",
+      "x": 1160.0,
+      "y": 160.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW0",
+        "cathode": "L_COL13"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R0_C14",
+      "component": "led",
+      "x": 1240.0,
+      "y": 160.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW0",
+        "cathode": "L_COL14"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R0_C15",
+      "component": "led",
+      "x": 1320.0,
+      "y": 160.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW0",
+        "cathode": "L_COL15"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R0_C16",
+      "component": "led",
+      "x": 1480.0,
+      "y": 160.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW0",
+        "cathode": "R_COL0"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R0_C17",
+      "component": "led",
+      "x": 1560.0,
+      "y": 160.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW0",
+        "cathode": "R_COL1"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R0_C18",
+      "component": "led",
+      "x": 1640.0,
+      "y": 160.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW0",
+        "cathode": "R_COL2"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R0_C19",
+      "component": "led",
+      "x": 1720.0,
+      "y": 160.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW0",
+        "cathode": "R_COL3"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R0_C20",
+      "component": "led",
+      "x": 1800.0,
+      "y": 160.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW0",
+        "cathode": "R_COL4"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R0_C21",
+      "component": "led",
+      "x": 1880.0,
+      "y": 160.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW0",
+        "cathode": "R_COL5"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R0_C22",
+      "component": "led",
+      "x": 1960.0,
+      "y": 160.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW0",
+        "cathode": "R_COL6"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R0_C23",
+      "component": "led",
+      "x": 2040.0,
+      "y": 160.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW0",
+        "cathode": "R_COL7"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R0_C24",
+      "component": "led",
+      "x": 2120.0,
+      "y": 160.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW0",
+        "cathode": "R_COL8"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R0_C25",
+      "component": "led",
+      "x": 2200.0,
+      "y": 160.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW0",
+        "cathode": "R_COL9"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R0_C26",
+      "component": "led",
+      "x": 2280.0,
+      "y": 160.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW0",
+        "cathode": "R_COL10"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R0_C27",
+      "component": "led",
+      "x": 2360.0,
+      "y": 160.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW0",
+        "cathode": "R_COL11"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R0_C28",
+      "component": "led",
+      "x": 2440.0,
+      "y": 160.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW0",
+        "cathode": "R_COL12"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R0_C29",
+      "component": "led",
+      "x": 2520.0,
+      "y": 160.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW0",
+        "cathode": "R_COL13"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R0_C30",
+      "component": "led",
+      "x": 2600.0,
+      "y": 160.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW0",
+        "cathode": "R_COL14"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R0_C31",
+      "component": "led",
+      "x": 2680.0,
+      "y": 160.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW0",
+        "cathode": "R_COL15"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R1_C0",
+      "component": "led",
+      "x": 120.0,
+      "y": 310.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW1",
+        "cathode": "L_COL0"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R1_C1",
+      "component": "led",
+      "x": 200.0,
+      "y": 310.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW1",
+        "cathode": "L_COL1"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R1_C2",
+      "component": "led",
+      "x": 280.0,
+      "y": 310.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW1",
+        "cathode": "L_COL2"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R1_C3",
+      "component": "led",
+      "x": 360.0,
+      "y": 310.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW1",
+        "cathode": "L_COL3"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R1_C4",
+      "component": "led",
+      "x": 440.0,
+      "y": 310.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW1",
+        "cathode": "L_COL4"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R1_C5",
+      "component": "led",
+      "x": 520.0,
+      "y": 310.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW1",
+        "cathode": "L_COL5"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R1_C6",
+      "component": "led",
+      "x": 600.0,
+      "y": 310.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW1",
+        "cathode": "L_COL6"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R1_C7",
+      "component": "led",
+      "x": 680.0,
+      "y": 310.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW1",
+        "cathode": "L_COL7"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R1_C8",
+      "component": "led",
+      "x": 760.0,
+      "y": 310.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW1",
+        "cathode": "L_COL8"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R1_C9",
+      "component": "led",
+      "x": 840.0,
+      "y": 310.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW1",
+        "cathode": "L_COL9"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R1_C10",
+      "component": "led",
+      "x": 920.0,
+      "y": 310.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW1",
+        "cathode": "L_COL10"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R1_C11",
+      "component": "led",
+      "x": 1000.0,
+      "y": 310.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW1",
+        "cathode": "L_COL11"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R1_C12",
+      "component": "led",
+      "x": 1080.0,
+      "y": 310.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW1",
+        "cathode": "L_COL12"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R1_C13",
+      "component": "led",
+      "x": 1160.0,
+      "y": 310.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW1",
+        "cathode": "L_COL13"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R1_C14",
+      "component": "led",
+      "x": 1240.0,
+      "y": 310.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW1",
+        "cathode": "L_COL14"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R1_C15",
+      "component": "led",
+      "x": 1320.0,
+      "y": 310.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW1",
+        "cathode": "L_COL15"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R1_C16",
+      "component": "led",
+      "x": 1480.0,
+      "y": 310.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW1",
+        "cathode": "R_COL0"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R1_C17",
+      "component": "led",
+      "x": 1560.0,
+      "y": 310.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW1",
+        "cathode": "R_COL1"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R1_C18",
+      "component": "led",
+      "x": 1640.0,
+      "y": 310.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW1",
+        "cathode": "R_COL2"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R1_C19",
+      "component": "led",
+      "x": 1720.0,
+      "y": 310.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW1",
+        "cathode": "R_COL3"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R1_C20",
+      "component": "led",
+      "x": 1800.0,
+      "y": 310.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW1",
+        "cathode": "R_COL4"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R1_C21",
+      "component": "led",
+      "x": 1880.0,
+      "y": 310.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW1",
+        "cathode": "R_COL5"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R1_C22",
+      "component": "led",
+      "x": 1960.0,
+      "y": 310.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW1",
+        "cathode": "R_COL6"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R1_C23",
+      "component": "led",
+      "x": 2040.0,
+      "y": 310.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW1",
+        "cathode": "R_COL7"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R1_C24",
+      "component": "led",
+      "x": 2120.0,
+      "y": 310.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW1",
+        "cathode": "R_COL8"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R1_C25",
+      "component": "led",
+      "x": 2200.0,
+      "y": 310.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW1",
+        "cathode": "R_COL9"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R1_C26",
+      "component": "led",
+      "x": 2280.0,
+      "y": 310.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW1",
+        "cathode": "R_COL10"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R1_C27",
+      "component": "led",
+      "x": 2360.0,
+      "y": 310.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW1",
+        "cathode": "R_COL11"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R1_C28",
+      "component": "led",
+      "x": 2440.0,
+      "y": 310.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW1",
+        "cathode": "R_COL12"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R1_C29",
+      "component": "led",
+      "x": 2520.0,
+      "y": 310.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW1",
+        "cathode": "R_COL13"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R1_C30",
+      "component": "led",
+      "x": 2600.0,
+      "y": 310.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW1",
+        "cathode": "R_COL14"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R1_C31",
+      "component": "led",
+      "x": 2680.0,
+      "y": 310.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW1",
+        "cathode": "R_COL15"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R2_C0",
+      "component": "led",
+      "x": 120.0,
+      "y": 460.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW2",
+        "cathode": "L_COL0"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R2_C1",
+      "component": "led",
+      "x": 200.0,
+      "y": 460.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW2",
+        "cathode": "L_COL1"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R2_C2",
+      "component": "led",
+      "x": 280.0,
+      "y": 460.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW2",
+        "cathode": "L_COL2"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R2_C3",
+      "component": "led",
+      "x": 360.0,
+      "y": 460.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW2",
+        "cathode": "L_COL3"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R2_C4",
+      "component": "led",
+      "x": 440.0,
+      "y": 460.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW2",
+        "cathode": "L_COL4"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R2_C5",
+      "component": "led",
+      "x": 520.0,
+      "y": 460.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW2",
+        "cathode": "L_COL5"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R2_C6",
+      "component": "led",
+      "x": 600.0,
+      "y": 460.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW2",
+        "cathode": "L_COL6"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R2_C7",
+      "component": "led",
+      "x": 680.0,
+      "y": 460.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW2",
+        "cathode": "L_COL7"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R2_C8",
+      "component": "led",
+      "x": 760.0,
+      "y": 460.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW2",
+        "cathode": "L_COL8"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R2_C9",
+      "component": "led",
+      "x": 840.0,
+      "y": 460.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW2",
+        "cathode": "L_COL9"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R2_C10",
+      "component": "led",
+      "x": 920.0,
+      "y": 460.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW2",
+        "cathode": "L_COL10"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R2_C11",
+      "component": "led",
+      "x": 1000.0,
+      "y": 460.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW2",
+        "cathode": "L_COL11"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R2_C12",
+      "component": "led",
+      "x": 1080.0,
+      "y": 460.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW2",
+        "cathode": "L_COL12"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R2_C13",
+      "component": "led",
+      "x": 1160.0,
+      "y": 460.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW2",
+        "cathode": "L_COL13"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R2_C14",
+      "component": "led",
+      "x": 1240.0,
+      "y": 460.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW2",
+        "cathode": "L_COL14"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R2_C15",
+      "component": "led",
+      "x": 1320.0,
+      "y": 460.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW2",
+        "cathode": "L_COL15"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R2_C16",
+      "component": "led",
+      "x": 1480.0,
+      "y": 460.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW2",
+        "cathode": "R_COL0"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R2_C17",
+      "component": "led",
+      "x": 1560.0,
+      "y": 460.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW2",
+        "cathode": "R_COL1"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R2_C18",
+      "component": "led",
+      "x": 1640.0,
+      "y": 460.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW2",
+        "cathode": "R_COL2"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R2_C19",
+      "component": "led",
+      "x": 1720.0,
+      "y": 460.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW2",
+        "cathode": "R_COL3"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R2_C20",
+      "component": "led",
+      "x": 1800.0,
+      "y": 460.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW2",
+        "cathode": "R_COL4"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R2_C21",
+      "component": "led",
+      "x": 1880.0,
+      "y": 460.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW2",
+        "cathode": "R_COL5"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R2_C22",
+      "component": "led",
+      "x": 1960.0,
+      "y": 460.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW2",
+        "cathode": "R_COL6"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R2_C23",
+      "component": "led",
+      "x": 2040.0,
+      "y": 460.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW2",
+        "cathode": "R_COL7"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R2_C24",
+      "component": "led",
+      "x": 2120.0,
+      "y": 460.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW2",
+        "cathode": "R_COL8"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R2_C25",
+      "component": "led",
+      "x": 2200.0,
+      "y": 460.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW2",
+        "cathode": "R_COL9"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R2_C26",
+      "component": "led",
+      "x": 2280.0,
+      "y": 460.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW2",
+        "cathode": "R_COL10"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R2_C27",
+      "component": "led",
+      "x": 2360.0,
+      "y": 460.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW2",
+        "cathode": "R_COL11"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R2_C28",
+      "component": "led",
+      "x": 2440.0,
+      "y": 460.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW2",
+        "cathode": "R_COL12"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R2_C29",
+      "component": "led",
+      "x": 2520.0,
+      "y": 460.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW2",
+        "cathode": "R_COL13"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R2_C30",
+      "component": "led",
+      "x": 2600.0,
+      "y": 460.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW2",
+        "cathode": "R_COL14"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R2_C31",
+      "component": "led",
+      "x": 2680.0,
+      "y": 460.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW2",
+        "cathode": "R_COL15"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R3_C0",
+      "component": "led",
+      "x": 120.0,
+      "y": 610.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW3",
+        "cathode": "L_COL0"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R3_C1",
+      "component": "led",
+      "x": 200.0,
+      "y": 610.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW3",
+        "cathode": "L_COL1"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R3_C2",
+      "component": "led",
+      "x": 280.0,
+      "y": 610.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW3",
+        "cathode": "L_COL2"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R3_C3",
+      "component": "led",
+      "x": 360.0,
+      "y": 610.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW3",
+        "cathode": "L_COL3"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R3_C4",
+      "component": "led",
+      "x": 440.0,
+      "y": 610.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW3",
+        "cathode": "L_COL4"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R3_C5",
+      "component": "led",
+      "x": 520.0,
+      "y": 610.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW3",
+        "cathode": "L_COL5"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R3_C6",
+      "component": "led",
+      "x": 600.0,
+      "y": 610.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW3",
+        "cathode": "L_COL6"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R3_C7",
+      "component": "led",
+      "x": 680.0,
+      "y": 610.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW3",
+        "cathode": "L_COL7"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R3_C8",
+      "component": "led",
+      "x": 760.0,
+      "y": 610.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW3",
+        "cathode": "L_COL8"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R3_C9",
+      "component": "led",
+      "x": 840.0,
+      "y": 610.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW3",
+        "cathode": "L_COL9"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R3_C10",
+      "component": "led",
+      "x": 920.0,
+      "y": 610.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW3",
+        "cathode": "L_COL10"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R3_C11",
+      "component": "led",
+      "x": 1000.0,
+      "y": 610.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW3",
+        "cathode": "L_COL11"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R3_C12",
+      "component": "led",
+      "x": 1080.0,
+      "y": 610.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW3",
+        "cathode": "L_COL12"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R3_C13",
+      "component": "led",
+      "x": 1160.0,
+      "y": 610.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW3",
+        "cathode": "L_COL13"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R3_C14",
+      "component": "led",
+      "x": 1240.0,
+      "y": 610.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW3",
+        "cathode": "L_COL14"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R3_C15",
+      "component": "led",
+      "x": 1320.0,
+      "y": 610.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW3",
+        "cathode": "L_COL15"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R3_C16",
+      "component": "led",
+      "x": 1480.0,
+      "y": 610.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW3",
+        "cathode": "R_COL0"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R3_C17",
+      "component": "led",
+      "x": 1560.0,
+      "y": 610.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW3",
+        "cathode": "R_COL1"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R3_C18",
+      "component": "led",
+      "x": 1640.0,
+      "y": 610.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW3",
+        "cathode": "R_COL2"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R3_C19",
+      "component": "led",
+      "x": 1720.0,
+      "y": 610.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW3",
+        "cathode": "R_COL3"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R3_C20",
+      "component": "led",
+      "x": 1800.0,
+      "y": 610.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW3",
+        "cathode": "R_COL4"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R3_C21",
+      "component": "led",
+      "x": 1880.0,
+      "y": 610.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW3",
+        "cathode": "R_COL5"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R3_C22",
+      "component": "led",
+      "x": 1960.0,
+      "y": 610.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW3",
+        "cathode": "R_COL6"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R3_C23",
+      "component": "led",
+      "x": 2040.0,
+      "y": 610.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW3",
+        "cathode": "R_COL7"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R3_C24",
+      "component": "led",
+      "x": 2120.0,
+      "y": 610.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW3",
+        "cathode": "R_COL8"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R3_C25",
+      "component": "led",
+      "x": 2200.0,
+      "y": 610.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW3",
+        "cathode": "R_COL9"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R3_C26",
+      "component": "led",
+      "x": 2280.0,
+      "y": 610.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW3",
+        "cathode": "R_COL10"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R3_C27",
+      "component": "led",
+      "x": 2360.0,
+      "y": 610.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW3",
+        "cathode": "R_COL11"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R3_C28",
+      "component": "led",
+      "x": 2440.0,
+      "y": 610.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW3",
+        "cathode": "R_COL12"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R3_C29",
+      "component": "led",
+      "x": 2520.0,
+      "y": 610.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW3",
+        "cathode": "R_COL13"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R3_C30",
+      "component": "led",
+      "x": 2600.0,
+      "y": 610.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW3",
+        "cathode": "R_COL14"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R3_C31",
+      "component": "led",
+      "x": 2680.0,
+      "y": 610.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW3",
+        "cathode": "R_COL15"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R4_C0",
+      "component": "led",
+      "x": 120.0,
+      "y": 760.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW4",
+        "cathode": "L_COL0"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R4_C1",
+      "component": "led",
+      "x": 200.0,
+      "y": 760.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW4",
+        "cathode": "L_COL1"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R4_C2",
+      "component": "led",
+      "x": 280.0,
+      "y": 760.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW4",
+        "cathode": "L_COL2"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R4_C3",
+      "component": "led",
+      "x": 360.0,
+      "y": 760.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW4",
+        "cathode": "L_COL3"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R4_C4",
+      "component": "led",
+      "x": 440.0,
+      "y": 760.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW4",
+        "cathode": "L_COL4"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R4_C5",
+      "component": "led",
+      "x": 520.0,
+      "y": 760.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW4",
+        "cathode": "L_COL5"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R4_C6",
+      "component": "led",
+      "x": 600.0,
+      "y": 760.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW4",
+        "cathode": "L_COL6"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R4_C7",
+      "component": "led",
+      "x": 680.0,
+      "y": 760.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW4",
+        "cathode": "L_COL7"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R4_C8",
+      "component": "led",
+      "x": 760.0,
+      "y": 760.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW4",
+        "cathode": "L_COL8"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R4_C9",
+      "component": "led",
+      "x": 840.0,
+      "y": 760.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW4",
+        "cathode": "L_COL9"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R4_C10",
+      "component": "led",
+      "x": 920.0,
+      "y": 760.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW4",
+        "cathode": "L_COL10"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R4_C11",
+      "component": "led",
+      "x": 1000.0,
+      "y": 760.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW4",
+        "cathode": "L_COL11"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R4_C12",
+      "component": "led",
+      "x": 1080.0,
+      "y": 760.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW4",
+        "cathode": "L_COL12"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R4_C13",
+      "component": "led",
+      "x": 1160.0,
+      "y": 760.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW4",
+        "cathode": "L_COL13"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R4_C14",
+      "component": "led",
+      "x": 1240.0,
+      "y": 760.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW4",
+        "cathode": "L_COL14"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R4_C15",
+      "component": "led",
+      "x": 1320.0,
+      "y": 760.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW4",
+        "cathode": "L_COL15"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R4_C16",
+      "component": "led",
+      "x": 1480.0,
+      "y": 760.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW4",
+        "cathode": "R_COL0"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R4_C17",
+      "component": "led",
+      "x": 1560.0,
+      "y": 760.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW4",
+        "cathode": "R_COL1"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R4_C18",
+      "component": "led",
+      "x": 1640.0,
+      "y": 760.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW4",
+        "cathode": "R_COL2"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R4_C19",
+      "component": "led",
+      "x": 1720.0,
+      "y": 760.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW4",
+        "cathode": "R_COL3"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R4_C20",
+      "component": "led",
+      "x": 1800.0,
+      "y": 760.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW4",
+        "cathode": "R_COL4"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R4_C21",
+      "component": "led",
+      "x": 1880.0,
+      "y": 760.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW4",
+        "cathode": "R_COL5"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R4_C22",
+      "component": "led",
+      "x": 1960.0,
+      "y": 760.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW4",
+        "cathode": "R_COL6"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R4_C23",
+      "component": "led",
+      "x": 2040.0,
+      "y": 760.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW4",
+        "cathode": "R_COL7"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R4_C24",
+      "component": "led",
+      "x": 2120.0,
+      "y": 760.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW4",
+        "cathode": "R_COL8"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R4_C25",
+      "component": "led",
+      "x": 2200.0,
+      "y": 760.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW4",
+        "cathode": "R_COL9"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R4_C26",
+      "component": "led",
+      "x": 2280.0,
+      "y": 760.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW4",
+        "cathode": "R_COL10"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R4_C27",
+      "component": "led",
+      "x": 2360.0,
+      "y": 760.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW4",
+        "cathode": "R_COL11"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R4_C28",
+      "component": "led",
+      "x": 2440.0,
+      "y": 760.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW4",
+        "cathode": "R_COL12"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R4_C29",
+      "component": "led",
+      "x": 2520.0,
+      "y": 760.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW4",
+        "cathode": "R_COL13"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R4_C30",
+      "component": "led",
+      "x": 2600.0,
+      "y": 760.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW4",
+        "cathode": "R_COL14"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R4_C31",
+      "component": "led",
+      "x": 2680.0,
+      "y": 760.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW4",
+        "cathode": "R_COL15"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R5_C0",
+      "component": "led",
+      "x": 120.0,
+      "y": 910.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW5",
+        "cathode": "L_COL0"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R5_C1",
+      "component": "led",
+      "x": 200.0,
+      "y": 910.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW5",
+        "cathode": "L_COL1"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R5_C2",
+      "component": "led",
+      "x": 280.0,
+      "y": 910.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW5",
+        "cathode": "L_COL2"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R5_C3",
+      "component": "led",
+      "x": 360.0,
+      "y": 910.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW5",
+        "cathode": "L_COL3"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R5_C4",
+      "component": "led",
+      "x": 440.0,
+      "y": 910.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW5",
+        "cathode": "L_COL4"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R5_C5",
+      "component": "led",
+      "x": 520.0,
+      "y": 910.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW5",
+        "cathode": "L_COL5"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R5_C6",
+      "component": "led",
+      "x": 600.0,
+      "y": 910.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW5",
+        "cathode": "L_COL6"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R5_C7",
+      "component": "led",
+      "x": 680.0,
+      "y": 910.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW5",
+        "cathode": "L_COL7"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R5_C8",
+      "component": "led",
+      "x": 760.0,
+      "y": 910.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW5",
+        "cathode": "L_COL8"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R5_C9",
+      "component": "led",
+      "x": 840.0,
+      "y": 910.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW5",
+        "cathode": "L_COL9"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R5_C10",
+      "component": "led",
+      "x": 920.0,
+      "y": 910.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW5",
+        "cathode": "L_COL10"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R5_C11",
+      "component": "led",
+      "x": 1000.0,
+      "y": 910.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW5",
+        "cathode": "L_COL11"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R5_C12",
+      "component": "led",
+      "x": 1080.0,
+      "y": 910.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW5",
+        "cathode": "L_COL12"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R5_C13",
+      "component": "led",
+      "x": 1160.0,
+      "y": 910.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW5",
+        "cathode": "L_COL13"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R5_C14",
+      "component": "led",
+      "x": 1240.0,
+      "y": 910.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW5",
+        "cathode": "L_COL14"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R5_C15",
+      "component": "led",
+      "x": 1320.0,
+      "y": 910.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW5",
+        "cathode": "L_COL15"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R5_C16",
+      "component": "led",
+      "x": 1480.0,
+      "y": 910.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW5",
+        "cathode": "R_COL0"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R5_C17",
+      "component": "led",
+      "x": 1560.0,
+      "y": 910.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW5",
+        "cathode": "R_COL1"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R5_C18",
+      "component": "led",
+      "x": 1640.0,
+      "y": 910.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW5",
+        "cathode": "R_COL2"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R5_C19",
+      "component": "led",
+      "x": 1720.0,
+      "y": 910.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW5",
+        "cathode": "R_COL3"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R5_C20",
+      "component": "led",
+      "x": 1800.0,
+      "y": 910.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW5",
+        "cathode": "R_COL4"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R5_C21",
+      "component": "led",
+      "x": 1880.0,
+      "y": 910.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW5",
+        "cathode": "R_COL5"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R5_C22",
+      "component": "led",
+      "x": 1960.0,
+      "y": 910.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW5",
+        "cathode": "R_COL6"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R5_C23",
+      "component": "led",
+      "x": 2040.0,
+      "y": 910.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW5",
+        "cathode": "R_COL7"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R5_C24",
+      "component": "led",
+      "x": 2120.0,
+      "y": 910.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW5",
+        "cathode": "R_COL8"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R5_C25",
+      "component": "led",
+      "x": 2200.0,
+      "y": 910.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW5",
+        "cathode": "R_COL9"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R5_C26",
+      "component": "led",
+      "x": 2280.0,
+      "y": 910.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW5",
+        "cathode": "R_COL10"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R5_C27",
+      "component": "led",
+      "x": 2360.0,
+      "y": 910.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW5",
+        "cathode": "R_COL11"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R5_C28",
+      "component": "led",
+      "x": 2440.0,
+      "y": 910.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW5",
+        "cathode": "R_COL12"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R5_C29",
+      "component": "led",
+      "x": 2520.0,
+      "y": 910.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW5",
+        "cathode": "R_COL13"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R5_C30",
+      "component": "led",
+      "x": 2600.0,
+      "y": 910.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW5",
+        "cathode": "R_COL14"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R5_C31",
+      "component": "led",
+      "x": 2680.0,
+      "y": 910.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW5",
+        "cathode": "R_COL15"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R6_C0",
+      "component": "led",
+      "x": 120.0,
+      "y": 1060.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW6",
+        "cathode": "L_COL0"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R6_C1",
+      "component": "led",
+      "x": 200.0,
+      "y": 1060.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW6",
+        "cathode": "L_COL1"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R6_C2",
+      "component": "led",
+      "x": 280.0,
+      "y": 1060.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW6",
+        "cathode": "L_COL2"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R6_C3",
+      "component": "led",
+      "x": 360.0,
+      "y": 1060.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW6",
+        "cathode": "L_COL3"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R6_C4",
+      "component": "led",
+      "x": 440.0,
+      "y": 1060.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW6",
+        "cathode": "L_COL4"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R6_C5",
+      "component": "led",
+      "x": 520.0,
+      "y": 1060.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW6",
+        "cathode": "L_COL5"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R6_C6",
+      "component": "led",
+      "x": 600.0,
+      "y": 1060.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW6",
+        "cathode": "L_COL6"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R6_C7",
+      "component": "led",
+      "x": 680.0,
+      "y": 1060.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW6",
+        "cathode": "L_COL7"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R6_C8",
+      "component": "led",
+      "x": 760.0,
+      "y": 1060.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW6",
+        "cathode": "L_COL8"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R6_C9",
+      "component": "led",
+      "x": 840.0,
+      "y": 1060.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW6",
+        "cathode": "L_COL9"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R6_C10",
+      "component": "led",
+      "x": 920.0,
+      "y": 1060.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW6",
+        "cathode": "L_COL10"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R6_C11",
+      "component": "led",
+      "x": 1000.0,
+      "y": 1060.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW6",
+        "cathode": "L_COL11"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R6_C12",
+      "component": "led",
+      "x": 1080.0,
+      "y": 1060.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW6",
+        "cathode": "L_COL12"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R6_C13",
+      "component": "led",
+      "x": 1160.0,
+      "y": 1060.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW6",
+        "cathode": "L_COL13"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R6_C14",
+      "component": "led",
+      "x": 1240.0,
+      "y": 1060.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW6",
+        "cathode": "L_COL14"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R6_C15",
+      "component": "led",
+      "x": 1320.0,
+      "y": 1060.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW6",
+        "cathode": "L_COL15"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R6_C16",
+      "component": "led",
+      "x": 1480.0,
+      "y": 1060.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW6",
+        "cathode": "R_COL0"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R6_C17",
+      "component": "led",
+      "x": 1560.0,
+      "y": 1060.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW6",
+        "cathode": "R_COL1"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R6_C18",
+      "component": "led",
+      "x": 1640.0,
+      "y": 1060.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW6",
+        "cathode": "R_COL2"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R6_C19",
+      "component": "led",
+      "x": 1720.0,
+      "y": 1060.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW6",
+        "cathode": "R_COL3"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R6_C20",
+      "component": "led",
+      "x": 1800.0,
+      "y": 1060.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW6",
+        "cathode": "R_COL4"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R6_C21",
+      "component": "led",
+      "x": 1880.0,
+      "y": 1060.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW6",
+        "cathode": "R_COL5"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R6_C22",
+      "component": "led",
+      "x": 1960.0,
+      "y": 1060.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW6",
+        "cathode": "R_COL6"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R6_C23",
+      "component": "led",
+      "x": 2040.0,
+      "y": 1060.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW6",
+        "cathode": "R_COL7"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R6_C24",
+      "component": "led",
+      "x": 2120.0,
+      "y": 1060.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW6",
+        "cathode": "R_COL8"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R6_C25",
+      "component": "led",
+      "x": 2200.0,
+      "y": 1060.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW6",
+        "cathode": "R_COL9"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R6_C26",
+      "component": "led",
+      "x": 2280.0,
+      "y": 1060.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW6",
+        "cathode": "R_COL10"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R6_C27",
+      "component": "led",
+      "x": 2360.0,
+      "y": 1060.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW6",
+        "cathode": "R_COL11"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R6_C28",
+      "component": "led",
+      "x": 2440.0,
+      "y": 1060.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW6",
+        "cathode": "R_COL12"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R6_C29",
+      "component": "led",
+      "x": 2520.0,
+      "y": 1060.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW6",
+        "cathode": "R_COL13"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R6_C30",
+      "component": "led",
+      "x": 2600.0,
+      "y": 1060.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW6",
+        "cathode": "R_COL14"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R6_C31",
+      "component": "led",
+      "x": 2680.0,
+      "y": 1060.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW6",
+        "cathode": "R_COL15"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R7_C0",
+      "component": "led",
+      "x": 120.0,
+      "y": 1210.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW7",
+        "cathode": "L_COL0"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R7_C1",
+      "component": "led",
+      "x": 200.0,
+      "y": 1210.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW7",
+        "cathode": "L_COL1"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R7_C2",
+      "component": "led",
+      "x": 280.0,
+      "y": 1210.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW7",
+        "cathode": "L_COL2"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R7_C3",
+      "component": "led",
+      "x": 360.0,
+      "y": 1210.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW7",
+        "cathode": "L_COL3"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R7_C4",
+      "component": "led",
+      "x": 440.0,
+      "y": 1210.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW7",
+        "cathode": "L_COL4"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R7_C5",
+      "component": "led",
+      "x": 520.0,
+      "y": 1210.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW7",
+        "cathode": "L_COL5"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R7_C6",
+      "component": "led",
+      "x": 600.0,
+      "y": 1210.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW7",
+        "cathode": "L_COL6"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R7_C7",
+      "component": "led",
+      "x": 680.0,
+      "y": 1210.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW7",
+        "cathode": "L_COL7"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R7_C8",
+      "component": "led",
+      "x": 760.0,
+      "y": 1210.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW7",
+        "cathode": "L_COL8"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R7_C9",
+      "component": "led",
+      "x": 840.0,
+      "y": 1210.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW7",
+        "cathode": "L_COL9"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R7_C10",
+      "component": "led",
+      "x": 920.0,
+      "y": 1210.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW7",
+        "cathode": "L_COL10"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R7_C11",
+      "component": "led",
+      "x": 1000.0,
+      "y": 1210.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW7",
+        "cathode": "L_COL11"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R7_C12",
+      "component": "led",
+      "x": 1080.0,
+      "y": 1210.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW7",
+        "cathode": "L_COL12"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R7_C13",
+      "component": "led",
+      "x": 1160.0,
+      "y": 1210.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW7",
+        "cathode": "L_COL13"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R7_C14",
+      "component": "led",
+      "x": 1240.0,
+      "y": 1210.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW7",
+        "cathode": "L_COL14"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R7_C15",
+      "component": "led",
+      "x": 1320.0,
+      "y": 1210.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "L_ROW7",
+        "cathode": "L_COL15"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R7_C16",
+      "component": "led",
+      "x": 1480.0,
+      "y": 1210.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW7",
+        "cathode": "R_COL0"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R7_C17",
+      "component": "led",
+      "x": 1560.0,
+      "y": 1210.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW7",
+        "cathode": "R_COL1"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R7_C18",
+      "component": "led",
+      "x": 1640.0,
+      "y": 1210.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW7",
+        "cathode": "R_COL2"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R7_C19",
+      "component": "led",
+      "x": 1720.0,
+      "y": 1210.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW7",
+        "cathode": "R_COL3"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R7_C20",
+      "component": "led",
+      "x": 1800.0,
+      "y": 1210.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW7",
+        "cathode": "R_COL4"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R7_C21",
+      "component": "led",
+      "x": 1880.0,
+      "y": 1210.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW7",
+        "cathode": "R_COL5"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R7_C22",
+      "component": "led",
+      "x": 1960.0,
+      "y": 1210.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW7",
+        "cathode": "R_COL6"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R7_C23",
+      "component": "led",
+      "x": 2040.0,
+      "y": 1210.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW7",
+        "cathode": "R_COL7"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R7_C24",
+      "component": "led",
+      "x": 2120.0,
+      "y": 1210.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW7",
+        "cathode": "R_COL8"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R7_C25",
+      "component": "led",
+      "x": 2200.0,
+      "y": 1210.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW7",
+        "cathode": "R_COL9"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R7_C26",
+      "component": "led",
+      "x": 2280.0,
+      "y": 1210.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW7",
+        "cathode": "R_COL10"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R7_C27",
+      "component": "led",
+      "x": 2360.0,
+      "y": 1210.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW7",
+        "cathode": "R_COL11"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R7_C28",
+      "component": "led",
+      "x": 2440.0,
+      "y": 1210.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW7",
+        "cathode": "R_COL12"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R7_C29",
+      "component": "led",
+      "x": 2520.0,
+      "y": 1210.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW7",
+        "cathode": "R_COL13"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R7_C30",
+      "component": "led",
+      "x": 2600.0,
+      "y": 1210.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW7",
+        "cathode": "R_COL14"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    },
+    {
+      "id": "D_R7_C31",
+      "component": "led",
+      "x": 2680.0,
+      "y": 1210.0,
+      "rotation": 0,
+      "pins": {
+        "anode": "R_ROW7",
+        "cathode": "R_COL15"
+      },
+      "params": {
+        "color": "red",
+        "vf": 2.0
+      },
+      "sheet": 1,
+      "footprint": "LED_0402",
+      "lcsc": "C84256"
+    }
+  ],
+  "wires": [],
+  "labels": []
+}

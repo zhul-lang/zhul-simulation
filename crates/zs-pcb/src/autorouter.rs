@@ -253,6 +253,66 @@ pub fn autoroute(board: &mut PcbBoard) -> RouteStats {
             };
             let my_hw = w_mm * 0.5;
 
+            // 点阵行列直连总线快速通道：
+            // 1) 同层水平相邻点阵行线（|dy| < 0.08mm, dx <= 4.5mm）→ L1 (Top) 直线直连
+            // 2) 同层垂直相邻点阵列线（|dx| < 0.08mm, dy <= 7.0mm）→ 微过孔落 L4 (Bottom) 直线直连
+            let dx_mm = (link.a.0 - link.b.0).abs();
+            let dy_mm = (link.a.1 - link.b.1).abs();
+            if link.a_layer == PadLayer::Top && link.b_layer == PadLayer::Top && dy_mm < 0.08 && dx_mm > 0.2 && dx_mm <= 4.5 {
+                let cand = vec![PcbTrack {
+                    net: link.net.clone(),
+                    layer: PcbLayer::Top,
+                    width_mm: w_mm.min(0.20),
+                    points: vec![link.a, link.b],
+                }];
+                let min_clr = board.rules.clearance_mm.max(0.08) * 0.85;
+                if tracks_clear_of_existing(&cand, &tracks, min_clr) {
+                    routed += 1;
+                    let (gx0, gy0) = to_grid(link.a.0, link.a.1);
+                    let (gx1, _) = to_grid(link.b.0, link.b.1);
+                    for gx in gx0.min(gx1)..=gx0.max(gx1) {
+                        occ[0][gy0 * gw + gx] = nid;
+                        copper_hw[0][gy0 * gw + gx] = copper_hw[0][gy0 * gw + gx].max(my_hw);
+                    }
+                    tracks.extend(cand);
+                    continue;
+                }
+            }
+            if link.a_layer == PadLayer::Top && link.b_layer == PadLayer::Top && dx_mm < 0.08 && dy_mm > 0.2 && dy_mm <= 7.0 {
+                let bot_layer = layer_from_idx(bot_idx);
+                let cand = vec![PcbTrack {
+                    net: link.net.clone(),
+                    layer: bot_layer,
+                    width_mm: w_mm.min(0.20),
+                    points: vec![link.a, link.b],
+                }];
+                let min_clr = board.rules.clearance_mm.max(0.08) * 0.85;
+                if tracks_clear_of_existing(&cand, &tracks, min_clr) {
+                    routed += 1;
+                    let (gx0, gy0) = to_grid(link.a.0, link.a.1);
+                    let (_, gy1) = to_grid(link.b.0, link.b.1);
+                    for gy in gy0.min(gy1)..=gy0.max(gy1) {
+                        occ[bot_idx as usize][gy * gw + gx0] = nid;
+                        copper_hw[bot_idx as usize][gy * gw + gx0] = copper_hw[bot_idx as usize][gy * gw + gx0].max(my_hw);
+                    }
+                    for pt in [link.a, link.b] {
+                        let qk = ((pt.0 * 10.0).round() as i32, (pt.1 * 10.0).round() as i32);
+                        if !placed_plane_vias.contains(&qk) {
+                            placed_plane_vias.push(qk);
+                            vias.push(PcbVia {
+                                net: link.net.clone(),
+                                x: pt.0,
+                                y: pt.1,
+                                outer_mm: board.rules.via_outer_mm.min(0.45),
+                                drill_mm: board.rules.via_drill_mm.min(0.20),
+                            });
+                        }
+                    }
+                    tracks.extend(cand);
+                    continue;
+                }
+            }
+
             if let Some(path) = astar_multilayer(
                 gw,
                 gh,

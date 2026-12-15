@@ -548,4 +548,255 @@ mod tests {
         assert!(zip.starts_with(b"PK\x03\x04") && zip.len() > 1000);
         assert!(board.check_drc().is_empty(), "DRC issues: {:?}", board.check_drc());
     }
+
+    #[test]
+    fn prompt_badge_4layer_96x49_end_to_end_export() {
+        use crate::autoplace::autoplace;
+        use crate::autorouter::autoroute;
+        use crate::connectors::{build_connector_footprint, ConnectorKind};
+
+        // 完整压测：四层板 96.5 × 49.5 mm（L1 信号 / In1 GND / In2 5V / L4 信号）
+        let mut board = PcbBoard::new("prompt-badge", 96.5, 49.5);
+        board.layer_count = 4;
+        board.inner1_plane_net = Some("GND".into());
+        board.inner2_plane_net = Some("5V".into());
+        board.rules.track_width_mm = 0.15;
+        board.rules.power_track_width_mm = 0.30;
+        board.rules.clearance_mm = 0.12;
+        board.rules.via_outer_mm = 0.45;
+        board.rules.via_drill_mm = 0.20;
+        board.rules.grid_mm = 0.25;
+
+        // 1) 256 颗 0402 红色 LED（32×8 点阵，C84256）
+        for r in 0..8usize {
+            for c in 0..32usize {
+                let (row_net, col_net) = if c < 16 {
+                    (format!("L_ROW{r}"), format!("L_COL{c}"))
+                } else {
+                    (format!("R_ROW{r}"), format!("R_COL{}", c - 16))
+                };
+                board.footprints.push(PcbFootprint {
+                    refdes: format!("D_R{r}_C{c}"),
+                    component: "led".into(),
+                    footprint: "LED_0402".into(),
+                    lcsc: "C84256".into(),
+                    x: 10.0,
+                    y: 10.0,
+                    rotation_deg: 0.0,
+                    side: PcbLayer::Top,
+                    body_w: 1.0,
+                    body_h: 0.5,
+                    pads: vec![
+                        PcbPad { pin: "anode".into(), net: row_net, x: -0.50, y: 0.0, w: 0.50, h: 0.55, layer: PadLayer::Top, drill_mm: 0.0, slot_len_mm: 0.0 },
+                        PcbPad { pin: "cathode".into(), net: col_net, x: 0.50, y: 0.0, w: 0.50, h: 0.55, layer: PadLayer::Top, drill_mm: 0.0, slot_len_mm: 0.0 },
+                    ],
+                    model_3d: Model3DSpec { shape: "smd_chip".into(), size_mm: [1.0, 0.5, 0.45], color_rgb: 0xdc2626, obj_rel_path: None },
+                });
+            }
+        }
+
+        // 2) 两颗 HT16K33A (SOP-28, C5145368) 各管半屏，各走一路 I2C
+        for (refdes, prefix, scl, sda) in [("U2", "L", "I2C1_SCL", "I2C1_SDA"), ("U3", "R", "I2C2_SCL", "I2C2_SDA")] {
+            let mut pads = Vec::new();
+            let mut nets: Vec<String> = vec!["5V".into(), "GND".into(), scl.into(), sda.into()];
+            for r in 0..8 { nets.push(format!("{prefix}_ROW{r}")); }
+            for c in 0..16 { nets.push(format!("{prefix}_COL{c}")); }
+            for (i, net) in nets.into_iter().enumerate() {
+                let (px, py) = if i < 14 {
+                    (-8.255 + i as f32 * 1.27, 4.75)
+                } else {
+                    (8.255 - (i - 14) as f32 * 1.27, -4.75)
+                };
+                pads.push(PcbPad { pin: format!("{}", i + 1), net, x: px, y: py, w: 0.60, h: 1.80, layer: PadLayer::Top, drill_mm: 0.0, slot_len_mm: 0.0 });
+            }
+            board.footprints.push(PcbFootprint {
+                refdes: refdes.into(),
+                component: "ht16k33a".into(),
+                footprint: "SOP-28".into(),
+                lcsc: "C5145368".into(),
+                x: 20.0,
+                y: 25.0,
+                rotation_deg: 0.0,
+                side: PcbLayer::Top,
+                body_w: 17.9,
+                body_h: 7.5,
+                pads,
+                model_3d: Model3DSpec { shape: "ic_soic".into(), size_mm: [17.9, 7.5, 2.3], color_rgb: 0x1e293b, obj_rel_path: None },
+            });
+        }
+
+        // 3) 主控 CH32V203C8T6 (LQFP-48, C3029601)
+        let mcu_nets = [
+            "3V3", "GND", "XTAL_IN", "XTAL_OUT", "NRST", "BOOT0", "KEY_MODE",
+            "IMU_CS", "SPI_SCK", "SPI_MISO", "SPI_MOSI", "USB_DM", "USB_DP",
+            "SWDIO", "SWCLK", "I2C1_SCL", "I2C1_SDA", "I2C2_SCL", "I2C2_SDA",
+        ];
+        let mcu_pads: Vec<PcbPad> = mcu_nets
+            .iter()
+            .enumerate()
+            .map(|(i, &net)| {
+                let side = i / 5;
+                let k = (i % 5) as f32 - 2.0;
+                let (px, py) = match side {
+                    0 => (-4.2, k * 1.0),
+                    1 => (k * 1.0, 4.2),
+                    2 => (4.2, -k * 1.0),
+                    _ => (-k * 1.0, -4.2),
+                };
+                PcbPad { pin: format!("P{i}"), net: net.into(), x: px, y: py, w: 0.45, h: 0.90, layer: PadLayer::Top, drill_mm: 0.0, slot_len_mm: 0.0 }
+            })
+            .collect();
+        board.footprints.push(PcbFootprint {
+            refdes: "U1".into(),
+            component: "mcu.ch32v203c8t6".into(),
+            footprint: "LQFP-48".into(),
+            lcsc: "C3029601".into(),
+            x: 48.0,
+            y: 25.0,
+            rotation_deg: 0.0,
+            side: PcbLayer::Top,
+            body_w: 7.0,
+            body_h: 7.0,
+            pads: mcu_pads,
+            model_3d: Model3DSpec { shape: "ic_qfp".into(), size_mm: [7.0, 7.0, 1.4], color_rgb: 0x0f172a, obj_rel_path: None },
+        });
+
+        // 4) USB-C (C2765186, 含 G85 槽孔) + 0.75A PTC (C70058) + ME6211 (C82942) + 12MHz 晶振 (C13738) + LSM6DS3TR-C (C365732)
+        board.footprints.push(PcbFootprint {
+            refdes: "J1".into(),
+            component: "usb-c".into(),
+            footprint: "USB-C-16P".into(),
+            lcsc: "C2765186".into(),
+            x: 48.0,
+            y: 6.0,
+            rotation_deg: 0.0,
+            side: PcbLayer::Top,
+            body_w: 9.0,
+            body_h: 7.3,
+            pads: vec![
+                PcbPad { pin: "VBUS".into(), net: "VBUS".into(), x: -2.5, y: 2.0, w: 0.6, h: 1.2, layer: PadLayer::Top, drill_mm: 0.0, slot_len_mm: 0.0 },
+                PcbPad { pin: "DM".into(), net: "USB_DM".into(), x: -0.5, y: 2.0, w: 0.4, h: 1.2, layer: PadLayer::Top, drill_mm: 0.0, slot_len_mm: 0.0 },
+                PcbPad { pin: "DP".into(), net: "USB_DP".into(), x: 0.5, y: 2.0, w: 0.4, h: 1.2, layer: PadLayer::Top, drill_mm: 0.0, slot_len_mm: 0.0 },
+                PcbPad { pin: "GND".into(), net: "GND".into(), x: 2.5, y: 2.0, w: 0.6, h: 1.2, layer: PadLayer::Top, drill_mm: 0.0, slot_len_mm: 0.0 },
+                PcbPad { pin: "SH1".into(), net: "GND".into(), x: -4.32, y: 0.0, w: 1.0, h: 2.0, layer: PadLayer::Through, drill_mm: 0.6, slot_len_mm: 1.6 },
+                PcbPad { pin: "SH2".into(), net: "GND".into(), x: 4.32, y: 0.0, w: 1.0, h: 2.0, layer: PadLayer::Through, drill_mm: 0.6, slot_len_mm: 1.6 },
+            ],
+            model_3d: Model3DSpec { shape: "connector".into(), size_mm: [9.0, 7.3, 3.2], color_rgb: 0x94a3b8, obj_rel_path: None },
+        });
+        let mk_2p = |refdes: &str, comp: &str, fp: &str, lcsc: &str, na: &str, nb: &str| PcbFootprint {
+            refdes: refdes.into(),
+            component: comp.into(),
+            footprint: fp.into(),
+            lcsc: lcsc.into(),
+            x: 30.0,
+            y: 10.0,
+            rotation_deg: 0.0,
+            side: PcbLayer::Top,
+            body_w: 1.6,
+            body_h: 0.8,
+            pads: vec![
+                PcbPad { pin: "1".into(), net: na.into(), x: -0.75, y: 0.0, w: 0.6, h: 0.8, layer: PadLayer::Top, drill_mm: 0.0, slot_len_mm: 0.0 },
+                PcbPad { pin: "2".into(), net: nb.into(), x: 0.75, y: 0.0, w: 0.6, h: 0.8, layer: PadLayer::Top, drill_mm: 0.0, slot_len_mm: 0.0 },
+            ],
+            model_3d: Model3DSpec::default(),
+        };
+        board.footprints.push(mk_2p("F1", "ptc-fuse", "PTC_1206", "C70058", "VBUS", "5V"));
+        board.footprints.push(mk_2p("R_I2C1_SCL", "resistor", "R_0402", "C25900", "5V", "I2C1_SCL"));
+        board.footprints.push(mk_2p("R_I2C1_SDA", "resistor", "R_0402", "C25900", "5V", "I2C1_SDA"));
+        board.footprints.push(mk_2p("R_I2C2_SCL", "resistor", "R_0402", "C25900", "5V", "I2C2_SCL"));
+        board.footprints.push(mk_2p("R_I2C2_SDA", "resistor", "R_0402", "C25900", "5V", "I2C2_SDA"));
+        board.footprints.push(mk_2p("Y1", "crystal", "SMD-3225", "C13738", "XTAL_IN", "XTAL_OUT"));
+        board.footprints.push(mk_2p("SW_RST", "push-button", "SW-SMD-4P", "C318884", "NRST", "GND"));
+        board.footprints.push(mk_2p("SW_BOOT", "push-button", "SW-SMD-4P", "C318884", "BOOT0", "3V3"));
+        board.footprints.push(mk_2p("SW_MODE", "push-button", "SW-SMD-4P", "C318884", "KEY_MODE", "GND"));
+        board.footprints.push(PcbFootprint {
+            refdes: "U4".into(),
+            component: "me6211".into(),
+            footprint: "SOT-23-5".into(),
+            lcsc: "C82942".into(),
+            x: 35.0,
+            y: 12.0,
+            rotation_deg: 0.0,
+            side: PcbLayer::Top,
+            body_w: 2.9,
+            body_h: 2.8,
+            pads: vec![
+                PcbPad { pin: "VIN".into(), net: "5V".into(), x: -0.95, y: 1.1, w: 0.6, h: 0.9, layer: PadLayer::Top, drill_mm: 0.0, slot_len_mm: 0.0 },
+                PcbPad { pin: "GND".into(), net: "GND".into(), x: 0.0, y: 1.1, w: 0.6, h: 0.9, layer: PadLayer::Top, drill_mm: 0.0, slot_len_mm: 0.0 },
+                PcbPad { pin: "VOUT".into(), net: "3V3".into(), x: 0.95, y: -1.1, w: 0.6, h: 0.9, layer: PadLayer::Top, drill_mm: 0.0, slot_len_mm: 0.0 },
+            ],
+            model_3d: Model3DSpec::default(),
+        });
+        board.footprints.push(PcbFootprint {
+            refdes: "U5".into(),
+            component: "lsm6ds3tr-c".into(),
+            footprint: "LGA-14".into(),
+            lcsc: "C365732".into(),
+            x: 60.0,
+            y: 36.0,
+            rotation_deg: 0.0,
+            side: PcbLayer::Top,
+            body_w: 2.5,
+            body_h: 3.0,
+            pads: vec![
+                PcbPad { pin: "VDD".into(), net: "3V3".into(), x: -1.0, y: -1.0, w: 0.35, h: 0.45, layer: PadLayer::Top, drill_mm: 0.0, slot_len_mm: 0.0 },
+                PcbPad { pin: "GND".into(), net: "GND".into(), x: -1.0, y: 0.0, w: 0.35, h: 0.45, layer: PadLayer::Top, drill_mm: 0.0, slot_len_mm: 0.0 },
+                PcbPad { pin: "CS".into(), net: "IMU_CS".into(), x: -1.0, y: 1.0, w: 0.35, h: 0.45, layer: PadLayer::Top, drill_mm: 0.0, slot_len_mm: 0.0 },
+                PcbPad { pin: "SCK".into(), net: "SPI_SCK".into(), x: 1.0, y: -1.0, w: 0.35, h: 0.45, layer: PadLayer::Top, drill_mm: 0.0, slot_len_mm: 0.0 },
+                PcbPad { pin: "MOSI".into(), net: "SPI_MOSI".into(), x: 1.0, y: 0.0, w: 0.35, h: 0.45, layer: PadLayer::Top, drill_mm: 0.0, slot_len_mm: 0.0 },
+                PcbPad { pin: "MISO".into(), net: "SPI_MISO".into(), x: 1.0, y: 1.0, w: 0.35, h: 0.45, layer: PadLayer::Top, drill_mm: 0.0, slot_len_mm: 0.0 },
+            ],
+            model_3d: Model3DSpec::default(),
+        });
+        let (swd_fp, swd_b, swd_sz, swd_pads) = build_connector_footprint(
+            ConnectorKind::PinHeader1x,
+            &[("1".into(), "3V3".into()), ("2".into(), "SWDIO".into()), ("3".into(), "SWCLK".into()), ("4".into(), "GND".into())],
+        );
+        board.footprints.push(PcbFootprint {
+            refdes: "J_SWD".into(),
+            component: "pin-header-4".into(),
+            footprint: swd_fp,
+            lcsc: "C492401".into(),
+            x: 78.0,
+            y: 42.0,
+            rotation_deg: 0.0,
+            side: PcbLayer::Top,
+            body_w: swd_b[0],
+            body_h: swd_b[1],
+            pads: swd_pads,
+            model_3d: Model3DSpec { shape: "connector".into(), size_mm: swd_sz, color_rgb: 0x1e2430, obj_rel_path: None },
+        });
+
+        // 执行双面自动排版 + 四层板自动布线
+        autoplace(&mut board, false);
+        let stats = autoroute(&mut board);
+        let drc = board.check_drc();
+        eprintln!(
+            "Prompt Badge 4L 96.5x49.5mm: routed {}/{} links, {} tracks, {} vias, {} DRC issues",
+            stats.routed_links, stats.total_links, stats.track_count, stats.via_count, drc.len()
+        );
+        for iss in drc.iter().take(10) {
+            eprintln!("  DRC: {}", iss.msg);
+        }
+
+        // 导出真实嘉立创下单文件到 examples/prompt-badge/manufacturing/
+        let out_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .unwrap()
+            .parent()
+            .unwrap()
+            .join("examples/prompt-badge/manufacturing");
+        let _ = std::fs::create_dir_all(&out_dir);
+        let _ = std::fs::write(out_dir.join("gerber.zip"), export_gerber_zip(&board));
+        let _ = std::fs::write(out_dir.join("BOM_JLC.csv"), export_bom_jlc_csv(&board));
+        let _ = std::fs::write(out_dir.join("CPL.csv"), export_cpl_csv(&board));
+        let _ = std::fs::write(out_dir.join("board_3d.obj"), export_board_obj(&board));
+
+        assert_eq!(stats.routed_links, stats.total_links, "应 100% 布通全部 555 条连接: {:?}", stats);
+        assert!(drc.is_empty(), "提示符徽章四层板 DRC 必须清零，实际: {:?}", drc);
+        assert!(export_bom_jlc_csv(&board).contains("C84256"));
+        assert!(export_bom_jlc_csv(&board).contains("C5145368"));
+        assert!(export_bom_jlc_csv(&board).contains("C3029601"));
+        assert!(export_excellon_drill(&board).contains("G85"));
+    }
 }

@@ -8,7 +8,165 @@
 
 use std::collections::{BTreeMap, HashMap};
 
-use crate::{PcbBoard, PcbFootprint};
+use crate::{PadLayer, PcbBoard, PcbFootprint, PcbLayer};
+
+/// 解析规则点阵 LED 位号（如 `D_R0_C15` / `LED_R3_C20` / `L2_14`），返回 `(row, col)`。
+fn parse_matrix_led_rc(fp: &PcbFootprint) -> Option<(usize, usize)> {
+    let c = fp.component.to_ascii_lowercase();
+    if !c.contains("led") {
+        return None;
+    }
+    let u = fp.refdes.to_ascii_uppercase();
+    // 支持 D_R{r}_C{c} / LED_R{r}_C{c} / L{r}_{c}
+    if let Some(rest) = u.split("_R").nth(1) {
+        let mut parts = rest.split("_C");
+        let r = parts.next()?.parse::<usize>().ok()?;
+        let col = parts.next()?.parse::<usize>().ok()?;
+        return Some((r, col));
+    }
+    if let Some(rest) = u.strip_prefix('L').or_else(|| u.strip_prefix('D')) {
+        let mut parts = rest.split('_');
+        let r = parts.next()?.parse::<usize>().ok()?;
+        let col = parts.next()?.parse::<usize>().ok()?;
+        return Some((r, col));
+    }
+    None
+}
+
+/// 将封装翻到背面（Bottom），同步镜像 SMD 焊盘至底层。
+fn set_footprint_side(fp: &mut PcbFootprint, side: PcbLayer) {
+    if fp.side == side {
+        return;
+    }
+    fp.side = side;
+    for pad in &mut fp.pads {
+        pad.x = -pad.x;
+        pad.layer = match pad.layer {
+            PadLayer::Top => PadLayer::Bottom,
+            PadLayer::Bottom => PadLayer::Top,
+            PadLayer::Through => PadLayer::Through,
+        };
+    }
+}
+
+/// 双面 LED 点阵徽章专用排版：正面（Top）严格等距排布 `rows×cols` 点阵，背面（Bottom）分区排布主控/驱动/电源/按键/接插件。
+fn autoplace_dual_sided_matrix(board: &mut PcbBoard, led_indices: &[(usize, usize, usize)], compact_outline: bool) {
+    let max_r = led_indices.iter().map(|&(_, r, _)| r).max().unwrap_or(0);
+    let max_c = led_indices.iter().map(|&(_, _, c)| c).max().unwrap_or(0);
+    let rows = max_r + 1;
+    let cols = max_c + 1;
+
+    if compact_outline && (board.width_mm > 120.0 || board.width_mm < cols as f32 * 2.2) {
+        board.width_mm = ((cols as f32 * 2.8 + 8.0) * 2.0).round() * 0.5;
+        board.height_mm = ((rows as f32 * 5.2 + 8.0) * 2.0).round() * 0.5;
+    }
+    let bw = board.width_mm;
+    let bh = board.height_mm;
+
+    // 1. 正面（Top）：严格等距点阵，四周留出工艺边与四角 M3 孔空间
+    let mx = 5.5f32.min(bw * 0.08);
+    let my = 6.5f32.min(bh * 0.14);
+    let px = if cols > 1 { (bw - 2.0 * mx) / (cols - 1) as f32 } else { 0.0 };
+    let py = if rows > 1 { (bh - 2.0 * my) / (rows - 1) as f32 } else { 0.0 };
+    let mut is_led = vec![false; board.footprints.len()];
+    for &(idx, r, c) in led_indices {
+        is_led[idx] = true;
+        let fp = &mut board.footprints[idx];
+        set_footprint_side(fp, PcbLayer::Top);
+        // 0402 点阵灯珠统一竖排 90°（阳极在上、阴极在下），使行总线在 L1 水平直连、列总线经微过孔在底层垂直直连，零交叉！
+        fp.rotation_deg = 90.0;
+        fp.x = ((mx + c as f32 * px) * 20.0).round() * 0.05;
+        fp.y = ((my + r as f32 * py) * 20.0).round() * 0.05;
+    }
+
+    // 2. 背面（Bottom）：所有驱动 IC / MCU / 电源 / IMU / 按键 / 接口翻到背面，按功能分区紧凑防重叠排布
+    let mut back_indices: Vec<usize> = (0..board.footprints.len()).filter(|&i| !is_led[i]).collect();
+    back_indices.sort_by(|&a, &b| {
+        let area_a = board.footprints[a].body_w * board.footprints[a].body_h;
+        let area_b = board.footprints[b].body_w * board.footprints[b].body_h;
+        area_b.partial_cmp(&area_a).unwrap_or(std::cmp::Ordering::Equal)
+    });
+
+    let margin = 4.2f32;
+    let clr = 2.2f32;
+    let mut placed: Vec<(f32, f32, f32, f32)> = Vec::new();
+    let collides = |x: f32, y: f32, hw: f32, hh: f32, my_lim: f32, placed: &[(f32, f32, f32, f32)]| -> bool {
+        if x - hw < margin || y - hh < my_lim || x + hw > bw - margin || y + hh > bh - my_lim {
+            return true;
+        }
+        placed.iter().any(|&(ox, oy, ohw, ohh)| {
+            (x - ox).abs() < hw + ohw + clr && (y - oy).abs() < hh + ohh + clr
+        })
+    };
+
+    let mut ht_seen = 0usize;
+    let mut btn_seen = 0usize;
+    for idx in back_indices {
+        let fp = &mut board.footprints[idx];
+        set_footprint_side(fp, PcbLayer::Bottom);
+        fp.rotation_deg = 0.0;
+        let hw = fp.body_w * 0.5;
+        let hh = fp.body_h * 0.5;
+        let c = fp.component.to_ascii_lowercase();
+
+        // 功能分区理想锚点
+        let (tx, ty) = if c.contains("ht16k33") {
+            let x = if ht_seen == 0 { bw * 0.24 } else { bw * 0.76 };
+            ht_seen += 1;
+            (x, bh * 0.48)
+        } else if c.starts_with("mcu.") {
+            (bw * 0.50, bh * 0.50)
+        } else if c.contains("usb") {
+            (bw * 0.50, margin + hh + 0.5)
+        } else if c.contains("ptc") || c.contains("me6211") || c.contains("fuse") {
+            (bw * 0.36, margin + hh + 2.5)
+        } else if c.contains("crystal") {
+            (bw * 0.62, bh * 0.28)
+        } else if c.contains("lsm6") {
+            (bw * 0.63, bh * 0.72)
+        } else if c.contains("button") {
+            let x = bw * 0.20 + btn_seen as f32 * 14.0;
+            btn_seen += 1;
+            (x, bh - margin - hh - 1.0)
+        } else if c.contains("header") || fp.refdes.to_ascii_uppercase().contains("SWD") {
+            // 通孔 SWD 排针贴近最底边（避开正面第 7 行 LED 焊盘，确保通孔与正面 LED 零 DRC 冲突）
+            (bw * 0.80, bh - hh - 1.5)
+        } else {
+            (bw * 0.50, bh * 0.50)
+        };
+
+        let m_y = if c.contains("header") || fp.refdes.to_ascii_uppercase().contains("SWD") {
+            1.4f32
+        } else {
+            margin
+        };
+        let tx_c = tx.clamp(margin + hw, (bw - margin - hw).max(margin + hw));
+        let ty_c = ty.clamp(m_y + hh, (bh - m_y - hh).max(m_y + hh));
+        let mut best = (tx_c, ty_c);
+        if collides(tx_c, ty_c, hw, hh, m_y, &placed) {
+            'search: for ring in 1..=50 {
+                let r = ring as f32 * 1.5;
+                for k in 0..24 {
+                    let ang = (k as f32) * std::f32::consts::TAU / 24.0;
+                    let cx = (tx_c + ang.cos() * r).clamp(margin + hw, (bw - margin - hw).max(margin + hw));
+                    let cy = (ty_c + ang.sin() * r).clamp(m_y + hh, (bh - m_y - hh).max(m_y + hh));
+                    if !collides(cx, cy, hw, hh, m_y, &placed) {
+                        best = (cx, cy);
+                        break 'search;
+                    }
+                }
+            }
+        }
+        fp.x = (best.0 * 4.0).round() * 0.25;
+        fp.y = (best.1 * 4.0).round() * 0.25;
+        placed.push((fp.x, fp.y, hw, hh));
+    }
+
+    board.tracks.clear();
+    board.vias.clear();
+    board.last_route_stats = None;
+    board.rebuild_ratsnest();
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum PlaceRole {
@@ -66,6 +224,18 @@ fn is_global_power_net(net: &str) -> bool {
 pub fn autoplace(board: &mut PcbBoard, compact_outline: bool) {
     let n = board.footprints.len();
     if n == 0 {
+        return;
+    }
+
+    // 0. 检测到规则 LED 点阵（>= 16 颗，如 32×8 提示符徽章）时，启用双面点阵专用排版（正面灯阵 + 背面 IC/接口）
+    let matrix_leds: Vec<(usize, usize, usize)> = board
+        .footprints
+        .iter()
+        .enumerate()
+        .filter_map(|(i, fp)| parse_matrix_led_rc(fp).map(|(r, c)| (i, r, c)))
+        .collect();
+    if matrix_leds.len() >= 16 {
+        autoplace_dual_sided_matrix(board, &matrix_leds, compact_outline);
         return;
     }
 
