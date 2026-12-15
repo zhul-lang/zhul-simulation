@@ -821,16 +821,17 @@ impl Editor {
                                 fill_quad(w, sq, 0x030c07, 0.34);
                             }
 
-                            // 3D 板面白色丝印钢印（密集板自动 LOD：仅绘制主芯片/接插件丝印，跳过 256 颗微小 0402 丝印，提速 20 倍）
+                            // 3D 板面白色丝印钢印（密集板自动隐藏微小 0402 丝印，避免长位号互相重叠穿插）
                             let z_silk = if side == PcbLayer::Top { 0.06 } else { -th - 0.06 };
                             let mirror_x = side == PcbLayer::Bottom;
                             let silk_w = (zoom_3d * 0.16).clamp(0.85, 1.8);
-                            let dense_silk = board.footprints.len() > 48 && zoom_3d < 10.0;
+                            let dense_silk = board.footprints.len() > 48 && zoom_3d < 16.0;
                             for fp in &board.footprints {
                                 if fp.side != side {
                                     continue;
                                 }
-                                if dense_silk && fp.body_w.max(fp.body_h) < 2.2 {
+                                let is_tiny_smd = fp.body_w.max(fp.body_h) <= 2.2;
+                                if dense_silk && is_tiny_smd {
                                     continue;
                                 }
                                 let (sr, cr) = fp.rotation_deg.to_radians().sin_cos();
@@ -847,14 +848,19 @@ impl Editor {
                                     proj(fp.x + x0 * cr - y1 * sr, fp.y + x0 * sr + y1 * cr, z_silk).0,
                                 ];
                                 stroke_quad(w, q, silk_w, 0xf1f5f9, 0.78);
-                                // Pin-1 白色极性圆点
-                                let p1x = fp.x + (x0 - 0.65) * cr - (y0 + 0.6) * sr;
-                                let p1y = fp.y + (x0 - 0.65) * sr + (y0 + 0.6) * cr;
-                                let (p1s, _) = proj(p1x, p1y, z_silk);
-                                fill_circle(w, p1s, (zoom_3d * 0.28).clamp(1.2, 2.8), 0xf8fafc, 0.9);
-                                // 位号白色丝印（如 U1 / R1 / K1 / LED1）
-                                let lbl_h = (fp.body_w.min(fp.body_h) * 0.28).clamp(1.2, 2.2);
-                                let off_y = y0 - lbl_h * 0.75 - 0.5;
+                                // Pin-1 白色极性圆点（仅芯片/多脚器件显示）
+                                if fp.pads.len() >= 4 {
+                                    let p1x = fp.x + (x0 - 0.65) * cr - (y0 + 0.6) * sr;
+                                    let p1y = fp.y + (x0 - 0.65) * sr + (y0 + 0.6) * cr;
+                                    fill_3d_disk(w, &proj, p1x, p1y, z_silk, 0.32, 8, 0xf8fafc, 0.9);
+                                }
+                                // 位号白色丝印（按器件物理尺寸自适应字高，杜绝小阻容长位号压到相邻芯片上）
+                                let lbl_h = if is_tiny_smd {
+                                    0.70
+                                } else {
+                                    (fp.body_w.min(fp.body_h) * 0.24).clamp(1.0, 1.9)
+                                };
+                                let off_y = y0 - lbl_h * 0.72 - 0.45;
                                 let lx_c = fp.x - off_y * sr;
                                 let ly_c = fp.y + off_y * cr;
                                 draw_3d_vector_text(
@@ -871,39 +877,26 @@ impl Editor {
                                     mirror_x,
                                 );
                             }
-                            // 板卡左下角工业丝印钢印（板名 + 层数 + 尺寸 + 工艺版本）
+                            // 板卡顶部安全留白区工业丝印钢印（居中放置，彻底避开四角圆角、安装孔与底边接口/排针）
                             let stamp_top = format!(
-                                "{}  {}L  {:.0}X{:.0}MM  REV1.0",
+                                "{}  {}L  {:.0}X{:.0}MM  REV1.0  ZHUL-EDA",
                                 board.name.to_ascii_uppercase(),
                                 board.layer_count,
                                 bw,
                                 bh
                             );
-                            let stamp_h = (bw.min(bh) * 0.022).clamp(1.6, 3.0);
+                            let stamp_h = (bw.min(bh) * 0.018).clamp(1.2, 2.2);
                             draw_3d_vector_text(
                                 w,
                                 &proj,
-                                (bw * 0.26, bh - stamp_h * 1.45),
+                                (bw * 0.50, stamp_h * 1.45 + 0.6),
                                 z_silk,
                                 0.0,
                                 &stamp_top,
                                 stamp_h,
-                                (silk_w * 1.15).clamp(1.0, 2.2),
+                                (silk_w * 1.05).clamp(0.9, 1.9),
                                 0xf8fafc,
-                                0.86,
-                                mirror_x,
-                            );
-                            draw_3d_vector_text(
-                                w,
-                                &proj,
-                                (bw * 0.84, bh - stamp_h * 1.45),
-                                z_silk,
-                                0.0,
-                                "ZHUL-EDA  PB-FREE",
-                                stamp_h * 0.82,
-                                silk_w,
-                                0xe2e8f0,
-                                0.78,
+                                0.82,
                                 mirror_x,
                             );
                         };
@@ -925,33 +918,44 @@ impl Editor {
                                     .iter()
                                     .map(|&[wx, wy, wz]| proj(wx, wy, wz))
                                     .collect();
-                                let mut vis_tris: Vec<(u8, f32, [(f32, f32); 3], u32)> = Vec::with_capacity(side_mesh.tris.len() / 2);
-                                for &([i0, i1, i2], base_col, [rnx, rny, rnz], tier) in &side_mesh.tris {
-                                    let (pa, za) = proj_verts[i0 as usize];
-                                    let (pb, zb) = proj_verts[i1 as usize];
-                                    let (pc, zc) = proj_verts[i2 as usize];
-                                    if signed_area_tri(pa, pb, pc) <= min_area {
-                                        continue;
+                                // 1. 先按器件整体相机深度由远及近排序，杜绝远器件高 tier 穿模遮挡近器件
+                                let mut part_order: Vec<(f32, usize, usize)> = side_mesh
+                                    .parts
+                                    .iter()
+                                    .map(|p| (proj(p.center[0], p.center[1], p.center[2]).1, p.tri_start, p.tri_end))
+                                    .collect();
+                                part_order.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
+                                // 2. 每个器件内部独立按 (tier, avg_z) 排序并绘制（配合大三角面细分彻底消除自穿模）
+                                let mut vis_tris: Vec<(u8, f32, [(f32, f32); 3], u32)> = Vec::new();
+                                for (_, t_start, t_end) in part_order {
+                                    vis_tris.clear();
+                                    for &([i0, i1, i2], base_col, [rnx, rny, rnz], tier) in &side_mesh.tris[t_start..t_end] {
+                                        let (pa, za) = proj_verts[i0 as usize];
+                                        let (pb, zb) = proj_verts[i1 as usize];
+                                        let (pc, zc) = proj_verts[i2 as usize];
+                                        if signed_area_tri(pa, pb, pc) <= min_area {
+                                            continue;
+                                        }
+                                        let ndl = (rnx * lx + rny * ly + rnz * lz).clamp(-0.3, 1.0);
+                                        let diffuse = (0.52 + 0.52 * ndl.max(0.0)).clamp(0.42, 1.08);
+                                        let spec = if is_metallic_rgb(base_col) {
+                                            let ndh = (rnx * hx + rny * hy + rnz * hz).max(0.0);
+                                            ndh.powi(18) * 0.34
+                                        } else {
+                                            let ndh = (rnx * hx + rny * hy + rnz * hz).max(0.0);
+                                            ndh.powi(24) * 0.08
+                                        };
+                                        let lit = shade_rgb_pbr(base_col, diffuse, spec);
+                                        let avg_z = (za + zb + zc) * (1.0 / 3.0);
+                                        vis_tris.push((tier, avg_z, [pa, pb, pc], lit));
                                     }
-                                    let ndl = (rnx * lx + rny * ly + rnz * lz).clamp(-0.3, 1.0);
-                                    let diffuse = (0.52 + 0.52 * ndl.max(0.0)).clamp(0.42, 1.08);
-                                    let spec = if is_metallic_rgb(base_col) {
-                                        let ndh = (rnx * hx + rny * hy + rnz * hz).max(0.0);
-                                        ndh.powi(18) * 0.34
-                                    } else {
-                                        let ndh = (rnx * hx + rny * hy + rnz * hz).max(0.0);
-                                        ndh.powi(24) * 0.08
-                                    };
-                                    let lit = shade_rgb_pbr(base_col, diffuse, spec);
-                                    let avg_z = (za + zb + zc) * (1.0 / 3.0);
-                                    vis_tris.push((tier, avg_z, [pa, pb, pc], lit));
-                                }
-                                vis_tris.sort_by(|a, b| {
-                                    a.0.cmp(&b.0)
-                                        .then_with(|| a.1.partial_cmp(&b.1).unwrap_or(std::cmp::Ordering::Equal))
-                                });
-                                for (_, _, tri_pts, lit) in &vis_tris {
-                                    fill_tri(w, *tri_pts, *lit, 1.0);
+                                    vis_tris.sort_by(|a, b| {
+                                        a.0.cmp(&b.0)
+                                            .then_with(|| a.1.partial_cmp(&b.1).unwrap_or(std::cmp::Ordering::Equal))
+                                    });
+                                    for (_, _, tri_pts, lit) in &vis_tris {
+                                        fill_tri(w, *tri_pts, *lit, 1.0);
+                                    }
                                 }
                             }
 

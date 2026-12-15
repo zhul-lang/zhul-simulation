@@ -90,7 +90,7 @@ fn autoplace_dual_sided_matrix(board: &mut PcbBoard, led_indices: &[(usize, usiz
     });
 
     let margin = 4.2f32;
-    let clr = 2.2f32;
+    let clr = 2.6f32;
     let mut placed: Vec<(f32, f32, f32, f32)> = Vec::new();
     let collides = |x: f32, y: f32, hw: f32, hh: f32, mx_lim: f32, my_lim: f32, placed: &[(f32, f32, f32, f32)]| -> bool {
         if x - hw < mx_lim || y - hh < my_lim || x + hw > bw - mx_lim || y + hh > bh - my_lim {
@@ -133,8 +133,8 @@ fn autoplace_dual_sided_matrix(board: &mut PcbBoard, led_indices: &[(usize, usiz
             btn_seen += 1;
             (x, bh - margin - hh - 1.0)
         } else if c.contains("header") || fp.refdes.to_ascii_uppercase().contains("SWD") {
-            // 通孔 SWD 排针贴近最底边（避开正面第 7 行 LED 焊盘，确保通孔与正面 LED 零 DRC 冲突）
-            (bw * 0.80, bh - hh - 1.5)
+            // 通孔 SWD 排针贴近底边内侧安全距离（完整落在板框内且避开正面第 7 行 LED 焊盘，零 DRC 冲突）
+            (bw * 0.80, bh - hh - 2.6)
         } else {
             (bw * 0.50, bh * 0.50)
         };
@@ -143,7 +143,7 @@ fn autoplace_dual_sided_matrix(board: &mut PcbBoard, led_indices: &[(usize, usiz
         let (eff_hw, eff_hh) = if is_usb { (hh, hw) } else { (hw, hh) };
         let m_x = if is_usb { 0.5f32 } else { margin };
         let m_y = if c.contains("header") || fp.refdes.to_ascii_uppercase().contains("SWD") {
-            1.4f32
+            2.4f32
         } else {
             margin
         };

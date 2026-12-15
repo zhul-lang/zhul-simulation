@@ -583,11 +583,62 @@ pub fn resolve_component_obj_path(roots: &[std::path::PathBuf], component: &str,
     None
 }
 
+/// 预烘焙的单个器件三角面切片（用于 3D 渲染时按器件整体深度先排序、再排内部三角面，彻底杜绝远器件高 tier 穿模遮挡近器件）。
+#[derive(Clone, Copy)]
+pub struct BakedPart {
+    pub center: [f32; 3],
+    pub tri_start: usize,
+    pub tri_end: usize,
+}
+
 /// 预烘焙的整面聚合 3D 单模型（全部器件已变换到板卡世界坐标，旋转缩放零三角函数与零哈希查找开销）。
 #[derive(Clone, Default)]
 pub struct BakedSideMesh {
     pub verts: Vec<[f32; 3]>,
     pub tris: Vec<([u32; 3], u32, [f32; 3], u8)>,
+    pub parts: Vec<BakedPart>,
+}
+
+/// 将过大的三角面按中点细分（最长边 > max_edge_mm 时 1 分为 4，最多 2 级），
+/// 彻底消除画家算法中“大外框三角面质心深度落后于内部小零件”导致的自穿模（如 USB-C 外壳与轻触开关帽盖）。
+#[allow(clippy::too_many_arguments)]
+fn push_subdivided_tri(
+    verts: &mut Vec<[f32; 3]>,
+    tris: &mut Vec<([u32; 3], u32, [f32; 3], u8)>,
+    tri: [u32; 3],
+    col: u32,
+    norm: [f32; 3],
+    tier: u8,
+    max_edge_mm: f32,
+    depth: u8,
+) {
+    if depth < 2 && verts.len() < 120_000 {
+        let a = verts[tri[0] as usize];
+        let b = verts[tri[1] as usize];
+        let c = verts[tri[2] as usize];
+        let d2 = |p: [f32; 3], q: [f32; 3]| {
+            let dx = p[0] - q[0];
+            let dy = p[1] - q[1];
+            let dz = p[2] - q[2];
+            dx * dx + dy * dy + dz * dz
+        };
+        let lim2 = max_edge_mm * max_edge_mm;
+        if d2(a, b) > lim2 || d2(b, c) > lim2 || d2(c, a) > lim2 {
+            let mid = |p: [f32; 3], q: [f32; 3]| [(p[0] + q[0]) * 0.5, (p[1] + q[1]) * 0.5, (p[2] + q[2]) * 0.5];
+            let m01 = verts.len() as u32;
+            verts.push(mid(a, b));
+            let m12 = verts.len() as u32;
+            verts.push(mid(b, c));
+            let m20 = verts.len() as u32;
+            verts.push(mid(c, a));
+            push_subdivided_tri(verts, tris, [tri[0], m01, m20], col, norm, tier, max_edge_mm, depth + 1);
+            push_subdivided_tri(verts, tris, [m01, tri[1], m12], col, norm, tier, max_edge_mm, depth + 1);
+            push_subdivided_tri(verts, tris, [m20, m12, tri[2]], col, norm, tier, max_edge_mm, depth + 1);
+            push_subdivided_tri(verts, tris, [m01, m12, m20], col, norm, tier, max_edge_mm, depth + 1);
+            return;
+        }
+    }
+    tris.push((tri, col, norm, tier));
 }
 
 /// 整板预烘焙聚合 3D 场景（正面 Top + 背面 Bottom 各合并为一个单模型，大幅提升 200+ 器件板卡帧率）。
@@ -653,17 +704,20 @@ pub fn bake_board_mesh_3d(board: &PcbBoard, mesh_cache: &HashMap<String, Rc<Mesh
     for fp in &board.footprints {
         let is_bot = fp.side == PcbLayer::Bottom;
         let target = if is_bot { &mut bottom } else { &mut top };
+        let tri_start = target.tris.len();
         let c_low = fp.component.to_ascii_lowercase();
         let is_micro_smd = dense_board
             && fp.body_w.max(fp.body_h) <= 2.2
             && fp.pads.len() == 2
             && (c_low.contains("led") || c_low.contains("resistor") || c_low.contains("capacitor"));
 
+        let mut part_h = fp.model_3d.size_mm[2].max(0.5);
         if is_micro_smd {
             // 密集 0402/0603 微贴片 LOD：三段式高精度实体（左锡帽 + 本体/红色 LED 晶粒 + 右锡帽），单颗仅 36 三角面！
             let hw = fp.body_w * 0.5;
             let hh = fp.body_h * 0.5;
             let h = fp.model_3d.size_mm[2].clamp(0.35, 0.75);
+            part_h = h;
             let cap_w = (fp.body_w * 0.24).max(0.18);
             let body_col = if c_low.contains("led") {
                 0xef4444
@@ -679,10 +733,7 @@ pub fn bake_board_mesh_3d(board: &PcbBoard, mesh_cache: &HashMap<String, Rc<Mesh
                 // 0402 红色 LED 顶部发光透镜
                 push_world_box(target, fp, -hw * 0.36, hw * 0.36, -hh * 0.65, hh * 0.65, h * 0.96, h + 0.18, 0xf87171, 1, is_bot);
             }
-            continue;
-        }
-
-        if let Some(mesh) = mesh_cache.get(&fp.footprint).or_else(|| mesh_cache.get(&fp.component)) {
+        } else if let Some(mesh) = mesh_cache.get(&fp.footprint).or_else(|| mesh_cache.get(&fp.component)) {
             let (sr, cr) = fp.rotation_deg.to_radians().sin_cos();
             let (sx, sy, sz) = if mesh.aligned {
                 (1.0f32, 1.0f32, 1.0f32)
@@ -696,6 +747,7 @@ pub fn bake_board_mesh_3d(board: &PcbBoard, mesh_cache: &HashMap<String, Rc<Mesh
                     (u, u, u.clamp(0.65, 1.6))
                 }
             };
+            part_h = (mesh.size_mm[2] * sz).max(0.5);
             let v_off = target.verts.len() as u32;
             target.verts.reserve(mesh.verts.len());
             for &[vx, vy, vz] in &mesh.verts {
@@ -707,19 +759,32 @@ pub fn bake_board_mesh_3d(board: &PcbBoard, mesh_cache: &HashMap<String, Rc<Mesh
                 target.verts.push([wx, wy, wz]);
             }
             target.tris.reserve(mesh.tris.len());
+            // 仅对复杂多部件 OBJ（如 USB-C、轻触开关、芯片）启用最长边 > 1.8mm 细分，消除画家算法大面遮小面穿模
+            let should_subdiv = mesh.tris.len() >= 24 && mesh.tris.len() <= 2400;
             for &([i0, i1, i2], col, [nx, ny, nz], tier) in &mesh.tris {
                 let rnx = nx * cr - ny * sr;
                 let rny = nx * sr + ny * cr;
                 let rnz = if is_bot { -nz } else { nz };
-                if is_bot {
-                    target.tris.push(([v_off + i0, v_off + i2, v_off + i1], col, [rnx, rny, rnz], tier));
+                let tri = if is_bot {
+                    [v_off + i0, v_off + i2, v_off + i1]
                 } else {
-                    target.tris.push(([v_off + i0, v_off + i1, v_off + i2], col, [rnx, rny, rnz], tier));
+                    [v_off + i0, v_off + i1, v_off + i2]
+                };
+                if should_subdiv {
+                    push_subdivided_tri(&mut target.verts, &mut target.tris, tri, col, [rnx, rny, rnz], tier, 1.8, 0);
+                } else {
+                    target.tris.push((tri, col, [rnx, rny, rnz], tier));
                 }
             }
         } else {
             let [sw, sd, sh] = fp.model_3d.size_mm;
-            push_world_box(target, fp, -sw * 0.5, sw * 0.5, -sd * 0.5, sd * 0.5, 0.04, 0.04 + sh.max(0.45), fp.model_3d.color_rgb, 0, is_bot);
+            part_h = sh.max(0.45);
+            push_world_box(target, fp, -sw * 0.5, sw * 0.5, -sd * 0.5, sd * 0.5, 0.04, 0.04 + part_h, fp.model_3d.color_rgb, 0, is_bot);
+        }
+        let tri_end = target.tris.len();
+        if tri_end > tri_start {
+            let cz = if is_bot { -th - 0.04 - part_h * 0.5 } else { 0.04 + part_h * 0.5 };
+            target.parts.push(BakedPart { center: [fp.x, fp.y, cz], tri_start, tri_end });
         }
     }
 
