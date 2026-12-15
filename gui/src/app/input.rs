@@ -757,7 +757,13 @@ impl Editor {
         } else if k == "`" && !cmd {
             self.toggle_net_focus(cx);
         } else if k == "r" && !cmd {
-            self.rotate_selected(cx);
+            if self.view_mode == crate::app::editor::WorkspaceMode::Pcb {
+                self.pcb_rotate_selected(cx);
+            } else {
+                self.rotate_selected(cx);
+            }
+        } else if k == "f" && !cmd && self.view_mode == crate::app::editor::WorkspaceMode::Pcb {
+            self.pcb_flip_selected(cx);
         } else if k == "f" && !cmd {
             self.fit_view(cx);
         } else if k == "v" && !cmd {

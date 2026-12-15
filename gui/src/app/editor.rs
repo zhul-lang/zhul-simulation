@@ -1321,8 +1321,11 @@ impl Render for Editor {
             WorkspaceMode::View3D => self.view_3d_canvas(cx).into_any_element(),
             WorkspaceMode::Schematic | WorkspaceMode::Simulation => self.canvas_area(cx).into_any_element(),
         };
-        let inspector = if self.show_inspector && !matches!(self.view_mode, WorkspaceMode::Pcb | WorkspaceMode::View3D) {
-            Some(self.inspector(cx))
+        let inspector: Option<gpui_kit::AnyElement> = if self.show_inspector {
+            match self.view_mode {
+                WorkspaceMode::Pcb | WorkspaceMode::View3D => Some(self.pcb_inspector(cx).into_any_element()),
+                WorkspaceMode::Schematic | WorkspaceMode::Simulation => Some(self.inspector(cx).into_any_element()),
+            }
         } else {
             None
         };

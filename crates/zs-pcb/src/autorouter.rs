@@ -96,8 +96,23 @@ pub fn autoroute(board: &mut PcbBoard) -> RouteStats {
         (gx, gy)
     };
 
+    let num_layers: usize = if board.layer_count >= 4 { 4 } else { 2 };
+    let layer_from_idx = |l: u8| -> PcbLayer {
+        if num_layers == 2 {
+            if l == 0 { PcbLayer::Top } else { PcbLayer::Bottom }
+        } else {
+            match l {
+                0 => PcbLayer::Top,
+                1 => PcbLayer::Inner1,
+                2 => PcbLayer::Inner2,
+                _ => PcbLayer::Bottom,
+            }
+        }
+    };
+    let bot_idx: u8 = (num_layers - 1) as u8;
+
     // 预构建焊盘静态占用表（0 = 空闲，>0 = 所属 net_id，u16::MAX = 永久禁布区）
-    let mut base_occ = [vec![0u16; cells], vec![0u16; cells]];
+    let mut base_occ: Vec<Vec<u16>> = (0..num_layers).map(|_| vec![0u16; cells]).collect();
     for fp in &board.footprints {
         for pad in &fp.pads {
             let nid = net_ids.get(&pad.net).copied().unwrap_or(u16::MAX);
@@ -113,10 +128,11 @@ pub fn autoroute(board: &mut PcbBoard) -> RouteStats {
                         let idx = (ny as usize) * gw + (nx as usize);
                         match pad.layer {
                             PadLayer::Top => base_occ[0][idx] = nid,
-                            PadLayer::Bottom => base_occ[1][idx] = nid,
+                            PadLayer::Bottom => base_occ[bot_idx as usize][idx] = nid,
                             PadLayer::Through => {
-                                base_occ[0][idx] = nid;
-                                base_occ[1][idx] = nid;
+                                for l in 0..num_layers {
+                                    base_occ[l][idx] = nid;
+                                }
                             }
                         }
                     }
@@ -154,18 +170,19 @@ pub fn autoroute(board: &mut PcbBoard) -> RouteStats {
             let nid = net_ids[&link.net];
             let (sx, sy) = to_grid(link.a.0, link.a.1);
             let (tx, ty) = to_grid(link.b.0, link.b.1);
+            let all_layers: Vec<u8> = (0..num_layers as u8).collect();
             let start_layers: &[u8] = match link.a_layer {
                 PadLayer::Top => &[0],
-                PadLayer::Bottom => &[1],
-                PadLayer::Through => &[0, 1],
+                PadLayer::Bottom => std::slice::from_ref(&bot_idx),
+                PadLayer::Through => &all_layers,
             };
             let end_layers: &[u8] = match link.b_layer {
                 PadLayer::Top => &[0],
-                PadLayer::Bottom => &[1],
-                PadLayer::Through => &[0, 1],
+                PadLayer::Bottom => std::slice::from_ref(&bot_idx),
+                PadLayer::Through => &all_layers,
             };
 
-            if let Some(path) = astar_2layer(gw, gh, &occ, nid, (sx, sy), start_layers, (tx, ty), end_layers) {
+            if let Some(path) = astar_multilayer(gw, gh, &occ, nid, (sx, sy), start_layers, (tx, ty), end_layers) {
                 routed += 1;
                 // 写入占用栅格（走线本身 + 同层邻格软留空）
                 for &(px, py, pl) in &path {
@@ -186,6 +203,7 @@ pub fn autoroute(board: &mut PcbBoard) -> RouteStats {
                     w_mm,
                     board.rules.via_outer_mm,
                     board.rules.via_drill_mm,
+                    layer_from_idx,
                     &mut tracks,
                     &mut vias,
                 );
@@ -237,17 +255,18 @@ pub fn autoroute(board: &mut PcbBoard) -> RouteStats {
 }
 
 #[allow(clippy::too_many_arguments)]
-fn astar_2layer(
+fn astar_multilayer(
     gw: usize,
     gh: usize,
-    occ: &[Vec<u16>; 2],
+    occ: &[Vec<u16>],
     nid: u16,
     start: (usize, usize),
     start_layers: &[u8],
     goal: (usize, usize),
     goal_layers: &[u8],
 ) -> Option<Vec<(usize, usize, u8)>> {
-    let total = gw * gh * 2;
+    let num_layers = occ.len();
+    let total = gw * gh * num_layers;
     let mut g_score = vec![u32::MAX; total];
     let mut came_from = vec![u32::MAX; total];
     let mut heap = BinaryHeap::new();
@@ -325,8 +344,8 @@ fn astar_2layer(
                     continue;
                 }
             }
-            // Manhattan 层偏好：Top 偏好水平（dy==0），Bottom 偏好垂直（dx==0）
-            let bias = if (cl == 0 && dy != 0 && dx == 0) || (cl == 1 && dx != 0 && dy == 0) {
+            // Manhattan 层偏好：偶数层（Top/In2）偏好水平，奇数层（In1/Bottom）偏好垂直
+            let bias = if (cl % 2 == 0 && dy != 0 && dx == 0) || (cl % 2 == 1 && dx != 0 && dy == 0) {
                 2
             } else {
                 0
@@ -346,23 +365,27 @@ fn astar_2layer(
             }
         }
 
-        // 2. 自动打过孔换层（Via）
-        let nl = 1 - cl;
-        let other_cell = occ[nl as usize][cy * gw + cx];
-        if other_cell == 0 || other_cell == nid || (cx == goal.0 && cy == goal.1) {
-            let via_cost = 32;
-            let ng = cur.g + via_cost;
-            let nidx = encode(cx, cy, nl);
-            if ng < g_score[nidx] {
-                g_score[nidx] = ng;
-                came_from[nidx] = cidx as u32;
-                heap.push(Node {
-                    f: ng + heur(cx, cy),
-                    g: ng,
-                    x: cx as u16,
-                    y: cy as u16,
-                    layer: nl,
-                });
+        // 2. 自动打过孔换层（Via，支持 2/4 层任意切换）
+        for nl in 0..num_layers as u8 {
+            if nl == cl {
+                continue;
+            }
+            let other_cell = occ[nl as usize][cy * gw + cx];
+            if other_cell == 0 || other_cell == nid || (cx == goal.0 && cy == goal.1) {
+                let via_cost = 32;
+                let ng = cur.g + via_cost;
+                let nidx = encode(cx, cy, nl);
+                if ng < g_score[nidx] {
+                    g_score[nidx] = ng;
+                    came_from[nidx] = cidx as u32;
+                    heap.push(Node {
+                        f: ng + heur(cx, cy),
+                        g: ng,
+                        x: cx as u16,
+                        y: cy as u16,
+                        layer: nl,
+                    });
+                }
             }
         }
     }
@@ -395,6 +418,7 @@ fn emit_tracks_and_vias(
     width_mm: f32,
     via_outer: f32,
     via_drill: f32,
+    layer_from_idx: impl Fn(u8) -> PcbLayer,
     tracks: &mut Vec<PcbTrack>,
     vias: &mut Vec<PcbVia>,
 ) {
@@ -417,7 +441,7 @@ fn emit_tracks_and_vias(
             if seg_pts.len() >= 2 {
                 tracks.push(PcbTrack {
                     net: net.to_string(),
-                    layer: if seg_layer == 0 { PcbLayer::Top } else { PcbLayer::Bottom },
+                    layer: layer_from_idx(seg_layer),
                     width_mm,
                     points: simplify_polyline(&seg_pts),
                 });
@@ -438,7 +462,7 @@ fn emit_tracks_and_vias(
     if seg_pts.len() >= 2 {
         tracks.push(PcbTrack {
             net: net.to_string(),
-            layer: if seg_layer == 0 { PcbLayer::Top } else { PcbLayer::Bottom },
+            layer: layer_from_idx(seg_layer),
             width_mm,
             points: simplify_polyline(&seg_pts),
         });
@@ -481,6 +505,7 @@ mod tests {
             x,
             y,
             rotation_deg: 0.0,
+            side: PcbLayer::Top,
             body_w: 2.0,
             body_h: 1.2,
             pads: vec![PcbPad {

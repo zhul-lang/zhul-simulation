@@ -1,12 +1,14 @@
 //! PCB 布局布线与 3D 视图状态管理：
 //! - 原理图 → PCB 一键同步（按每个元件实例的 `footprint` 自动匹配多封装变体与 3D 尺寸）
-//! - 调用 `zs_pcb::autorouter::autoroute` 执行双层过孔自动布线
+//! - 支持 2/4/6 层叠层、FR-4/铝基板/罗杰斯/柔性板材质、沉金/喷锡/OSP 工艺编辑
+//! - 封装旋转（R）、正背面翻转（F）、多封装变体切换与实时飞线更新
+//! - 调用 `zs_pcb::autorouter::autoroute` 执行 2/4 层过孔自动布线
 //! - PCB DRC 检查与生产制造文件导出（Gerber RS-274X / Excellon 钻孔 / 嘉立创 CPL / 整板 3D OBJ）
 
 use std::cell::Cell;
 use std::rc::Rc;
 
-use zs_pcb::{Model3DSpec, PadLayer, PcbBoard, PcbDrcIssue, PcbFootprint, PcbPad};
+use zs_pcb::{Model3DSpec, PadLayer, PcbBoard, PcbDrcIssue, PcbFootprint, PcbLayer, PcbPad};
 
 use crate::prelude::*;
 
@@ -16,14 +18,18 @@ pub struct PcbViewState {
     pub zoom: f32,
     pub pan: (f32, f32),
     pub show_top: bool,
+    pub show_inner1: bool,
+    pub show_inner2: bool,
     pub show_bottom: bool,
+    pub show_silk: bool,
     pub show_ratsnest: bool,
     pub selected_fp: Option<usize>,
+    pub selected_track: Option<usize>,
     pub dragging_fp: Option<(usize, (f32, f32))>,
     pub panning: Option<(f32, f32)>,
     pub bounds: Rc<Cell<(f32, f32, f32, f32)>>,
     pub drc_issues: Vec<PcbDrcIssue>,
-    // 3D 视图参数
+    // 3D 视图参数（pitch: 0 = 正面俯视, π/2 = 侧视, π = 背面仰视，支持 360° 自由翻转）
     pub yaw: f32,
     pub pitch: f32,
     pub zoom_3d: f32,
@@ -35,19 +41,23 @@ impl Default for PcbViewState {
     fn default() -> Self {
         Self {
             board: PcbBoard::new("zhul-board", 100.0, 80.0),
-            zoom: 6.5,
-            pan: (60.0, 48.0),
+            zoom: 6.0,
+            pan: (48.0, 40.0),
             show_top: true,
+            show_inner1: true,
+            show_inner2: true,
             show_bottom: true,
+            show_silk: true,
             show_ratsnest: true,
             selected_fp: None,
+            selected_track: None,
             dragging_fp: None,
             panning: None,
             bounds: Rc::new(Cell::new((0.0, 0.0, 800.0, 600.0))),
             drc_issues: Vec::new(),
-            yaw: -0.58,
+            yaw: -0.55,
             pitch: 0.72,
-            zoom_3d: 5.2,
+            zoom_3d: 4.8,
             solder_mask: 0x14532d, // 经典嘉立创绿油
             orbit_drag: None,
         }
@@ -80,7 +90,13 @@ impl Editor {
             .unwrap_or("zhul-board")
             .to_string();
 
-        // 计算原理图包围盒，用于按相对位置映射到紧凑 PCB 板上（保留功能模块聚类）
+        // 保留用户已设置的板卡层数、材质、工艺与规则
+        let prev_layers = self.pcb.board.layer_count;
+        let prev_mat = self.pcb.board.material;
+        let prev_finish = self.pcb.board.finish;
+        let prev_th = self.pcb.board.thickness_mm;
+        let prev_rules = self.pcb.board.rules.clone();
+
         let (mut min_x, mut min_y, mut max_x, mut max_y) = (f32::INFINITY, f32::INFINITY, f32::NEG_INFINITY, f32::NEG_INFINITY);
         for el in &flat.elements {
             min_x = min_x.min(el.x);
@@ -96,12 +112,16 @@ impl Editor {
         let margin = 12.0;
 
         let mut board = PcbBoard::new(name, board_w, board_h);
+        board.layer_count = prev_layers;
+        board.material = prev_mat;
+        board.finish = prev_finish;
+        board.thickness_mm = prev_th;
+        board.rules = prev_rules;
 
         for (idx, el) in flat.elements.iter().enumerate() {
             let pkg = self.lib.get(&el.component);
             let desired_fp = el.footprint.as_deref().unwrap_or("").trim();
 
-            // 1. 解析封装尺寸、焊盘与 3D 尺寸（优先匹配元件实例指定的封装变体！）
             let (fp_name, body_w, body_h, mut pads, model_3d) = if let Some(p) = pkg {
                 let color_rgb = p
                     .model_3d
@@ -117,7 +137,6 @@ impl Editor {
                 let obj_rel = p.model_3d.as_ref().map(|m| m.file.clone()).filter(|s| !s.is_empty());
 
                 if let Some(pcb_spec) = &p.pcb {
-                    // 若实例指定了某个变体封装（如 R_0805 / R_Axial_THT），优先使用该变体！
                     if let Some(var) = pcb_spec
                         .variants
                         .iter()
@@ -188,7 +207,6 @@ impl Editor {
                     )
                 }
             } else {
-                // MCU 或自定义元件：按引脚数自动生成规范双列/四边封装（如 ESP32-S3-WROOM / LQFP-48）
                 let pin_keys: Vec<String> = el.pins.keys().cloned().collect();
                 let n = pin_keys.len().max(4);
                 let half = (n + 1) / 2;
@@ -236,7 +254,6 @@ impl Editor {
                 )
             };
 
-            // 补齐原理图里有连线但封装未声明的引脚（兜底保证不丢网）
             if pads.is_empty() {
                 for (pi, (pin_id, net_name)) in el.pins.iter().enumerate() {
                     pads.push(PcbPad {
@@ -252,12 +269,10 @@ impl Editor {
                 }
             }
 
-            // 按原理图相对坐标映射初始位置，并做轻微防重叠分散
             let mut px = margin + ((el.x - min_x) / span_x) * (board_w - 2.0 * margin);
             let mut py = margin + ((el.y - min_y) / span_y) * (board_h - 2.0 * margin);
             px = px.clamp(margin + body_w * 0.5, (board_w - margin - body_w * 0.5).max(margin));
             py = py.clamp(margin + body_h * 0.5, (board_h - margin - body_h * 0.5).max(margin));
-            // 简单防完全重叠
             if board.footprints.iter().any(|o| (o.x - px).hypot(o.y - py) < 3.0) {
                 px = (px + (idx as f32 % 4.0) * 5.0).min(board_w - margin);
                 py = (py + ((idx / 4) as f32 % 4.0) * 5.0).min(board_h - margin);
@@ -271,6 +286,7 @@ impl Editor {
                 x: (px * 2.0).round() * 0.5,
                 y: (py * 2.0).round() * 0.5,
                 rotation_deg: el.rotation as f32,
+                side: PcbLayer::Top,
                 body_w,
                 body_h,
                 pads,
@@ -284,13 +300,103 @@ impl Editor {
         self.pcb.board = board;
         self.pcb.drc_issues.clear();
         self.pcb.selected_fp = None;
+        self.pcb.selected_track = None;
         let msg = format!("{} ({fp_cnt} {}, {rat_cnt} {})", self.t("已同步原理图到 PCB"), self.t("封装"), self.t("飞线"));
         self.status = msg.clone();
         self.show_toast(msg, t::OK(), cx);
         cx.notify();
     }
 
-    /// 执行双层过孔自动布线（2-Layer A* Autorouter + Rip-up & Reroute）。
+    /// 旋转当前选中的 PCB 封装 90°（快捷键 `R`）。
+    pub(crate) fn pcb_rotate_selected(&mut self, cx: &mut Context<Self>) {
+        if let Some(idx) = self.pcb.selected_fp {
+            if let Some(fp) = self.pcb.board.footprints.get_mut(idx) {
+                fp.rotate_cw_90();
+                self.pcb.board.rebuild_ratsnest();
+                cx.notify();
+            }
+        }
+    }
+
+    /// 翻转当前选中的 PCB 封装到另一面（正面 Top ↔ 背面 Bottom，快捷键 `F`）。
+    pub(crate) fn pcb_flip_selected(&mut self, cx: &mut Context<Self>) {
+        if let Some(idx) = self.pcb.selected_fp {
+            if let Some((refdes, is_bot)) = self.pcb.board.footprints.get_mut(idx).map(|fp| {
+                fp.flip_side();
+                (fp.refdes.clone(), fp.side == PcbLayer::Bottom)
+            }) {
+                let side_lbl = if is_bot { self.t("背面") } else { self.t("正面") };
+                let msg = format!("{refdes} -> {side_lbl}");
+                self.pcb.board.rebuild_ratsnest();
+                self.show_toast(msg, t::ACCENT(), cx);
+                cx.notify();
+            }
+        }
+    }
+
+    /// 在 PCB 视图中直接切换选中封装的物理变体（同步更新焊盘、3D 尺寸并回写原理图 `footprint`）。
+    pub(crate) fn pcb_apply_footprint_variant(&mut self, fp_idx: usize, variant_name: &str, cx: &mut Context<Self>) {
+        let Some(fp) = self.pcb.board.footprints.get(fp_idx) else { return };
+        let comp = fp.component.clone();
+        let refdes = fp.refdes.clone();
+        let side = fp.side;
+        let Some(pkg) = self.lib.get(&comp) else { return };
+        let Some(pcb_spec) = &pkg.pcb else { return };
+        let Some(var) = pcb_spec.variants.iter().find(|v| v.footprint.eq_ignore_ascii_case(variant_name)) else {
+            return;
+        };
+
+        // 同步回原理图对应元件的 footprint 字段
+        if let Some(el) = self.scene.elements.iter_mut().find(|e| e.id == refdes) {
+            el.footprint = Some(var.footprint.clone());
+            self.dirty = true;
+        }
+        // 取原有引脚网络映射
+        let net_by_pin: std::collections::BTreeMap<String, String> = self.pcb.board.footprints[fp_idx]
+            .pads
+            .iter()
+            .map(|p| (p.pin.clone(), p.net.clone()))
+            .collect();
+
+        let mut new_pads: Vec<PcbPad> = var
+            .pads
+            .iter()
+            .map(|pd| {
+                let mut layer = parse_pad_layer(&pd.layer);
+                if side == PcbLayer::Bottom {
+                    layer = match layer {
+                        PadLayer::Top => PadLayer::Bottom,
+                        PadLayer::Bottom => PadLayer::Top,
+                        PadLayer::Through => PadLayer::Through,
+                    };
+                }
+                PcbPad {
+                    pin: pd.pin.clone(),
+                    net: net_by_pin.get(&pd.pin).cloned().unwrap_or_default(),
+                    x: pd.x,
+                    y: pd.y,
+                    w: pd.w.max(0.5),
+                    h: pd.h.max(0.5),
+                    layer,
+                    drill_mm: pd.drill,
+                }
+            })
+            .collect();
+        if let Some(fp_mut) = self.pcb.board.footprints.get_mut(fp_idx) {
+            fp_mut.footprint = var.footprint.clone();
+            fp_mut.body_w = var.body_mm[0].max(1.0);
+            fp_mut.body_h = var.body_mm[1].max(0.5);
+            if let Some(sz3) = var.size_3d_mm {
+                fp_mut.model_3d.size_mm = sz3;
+            }
+            std::mem::swap(&mut fp_mut.pads, &mut new_pads);
+        }
+        self.pcb.board.rebuild_ratsnest();
+        self.show_toast(format!("{refdes} -> {}", var.footprint), t::OK(), cx);
+        cx.notify();
+    }
+
+    /// 执行多层过孔自动布线（2 层 / 4 层 A* Autorouter + Rip-up & Reroute）。
     pub(crate) fn run_pcb_autoroute(&mut self, cx: &mut Context<Self>) {
         if self.pcb.board.footprints.is_empty() {
             self.sync_pcb_from_schematic(cx);
@@ -303,10 +409,11 @@ impl Editor {
             (st.routed_links as f32 / st.total_links as f32) * 100.0
         };
         let msg = format!(
-            "{} {}/{} ({pct:.0}%) · {} {} · {:.1}mm",
+            "{} {}/{} ({pct:.0}%) · {}L · {} {} · {:.1}mm",
             self.t("自动布线完成"),
             st.routed_links,
             st.total_links,
+            self.pcb.board.layer_count,
             st.via_count,
             self.t("过孔"),
             st.total_length_mm,
@@ -323,6 +430,7 @@ impl Editor {
         self.pcb.board.vias.clear();
         self.pcb.board.last_route_stats = None;
         self.pcb.drc_issues.clear();
+        self.pcb.selected_track = None;
         let msg = self.t("已清除全部 PCB 走线");
         self.status = msg.clone();
         self.show_toast(msg, t::ACCENT(), cx);
@@ -343,7 +451,7 @@ impl Editor {
         cx.notify();
     }
 
-    /// 一键导出生产制造文件包（Gerber F.Cu / B.Cu / Edge.Cuts + Excellon 钻孔 + 嘉立创 CPL + 3D OBJ）。
+    /// 一键导出生产制造文件包（Gerber F.Cu / In1 / In2 / B.Cu / Edge.Cuts + Excellon 钻孔 + 嘉立创 CPL + 3D OBJ）。
     pub(crate) fn export_pcb_manufacturing(&mut self, cx: &mut Context<Self>) {
         let dir = self
             .scene_path
@@ -352,14 +460,18 @@ impl Editor {
             .join("pcb_manufacturing");
         let _ = std::fs::create_dir_all(&dir);
         let b = &self.pcb.board;
-        let files = [
-            ("F_Cu.gbr", zs_pcb::export::export_gerber_copper(b, zs_pcb::PcbLayer::Top)),
-            ("B_Cu.gbr", zs_pcb::export::export_gerber_copper(b, zs_pcb::PcbLayer::Bottom)),
+        let mut files = vec![
+            ("F_Cu.gbr", zs_pcb::export::export_gerber_copper(b, PcbLayer::Top)),
+            ("B_Cu.gbr", zs_pcb::export::export_gerber_copper(b, PcbLayer::Bottom)),
             ("Edge_Cuts.gbr", zs_pcb::export::export_gerber_edge_cuts(b)),
             ("drill.drl", zs_pcb::export::export_excellon_drill(b)),
             ("CPL.csv", zs_pcb::export::export_cpl_csv(b)),
             ("board_3d.obj", zs_pcb::export::export_board_obj(b)),
         ];
+        if b.layer_count >= 4 {
+            files.push(("In1_Cu.gbr", zs_pcb::export::export_gerber_copper(b, PcbLayer::Inner1)));
+            files.push(("In2_Cu.gbr", zs_pcb::export::export_gerber_copper(b, PcbLayer::Inner2)));
+        }
         for (fname, content) in files {
             if let Err(e) = std::fs::write(dir.join(fname), content) {
                 let msg = format!("{}: {e}", self.t("导出制造文件失败"));

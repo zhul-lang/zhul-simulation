@@ -1,7 +1,7 @@
-//! PCB 2D 交互画布（`Cmd+3`）与 3D 实时装配视图（`Cmd+4`）。
+//! PCB 2D 交互画布（`Cmd+3`）、360° 双面稳定 3D 渲染视图（`Cmd+4`）与 PCB/3D 专属右侧属性面板。
 
 use gpui_kit::{Bounds, PathBuilder, Pixels, canvas, fill, point};
-use zs_pcb::{PadLayer, PcbLayer};
+use zs_pcb::{BoardMaterial, PadLayer, PcbLayer, SurfaceFinish};
 
 use crate::prelude::*;
 
@@ -30,6 +30,12 @@ fn fill_quad(w: &mut Window, pts: [(f32, f32); 4], color: u32, alpha: f32) {
     }
 }
 
+fn stroke_quad(w: &mut Window, pts: [(f32, f32); 4], width: f32, color: u32, alpha: f32) {
+    for i in 0..4 {
+        stroke_line(w, pts[i], pts[(i + 1) % 4], width, color, alpha);
+    }
+}
+
 fn shade_rgb(rgb_hex: u32, factor: f32) -> u32 {
     let r = (((rgb_hex >> 16) & 0xFF) as f32 * factor).clamp(0.0, 255.0) as u32;
     let g = (((rgb_hex >> 8) & 0xFF) as f32 * factor).clamp(0.0, 255.0) as u32;
@@ -37,20 +43,35 @@ fn shade_rgb(rgb_hex: u32, factor: f32) -> u32 {
     (r << 16) | (g << 8) | b
 }
 
+/// 屏幕空间 2D 叉积，用于严格背面剔除（> 0 表示朝向相机）。
+fn signed_area_2d(pts: [(f32, f32); 4]) -> f32 {
+    let ax = pts[1].0 - pts[0].0;
+    let ay = pts[1].1 - pts[0].1;
+    let bx = pts[2].0 - pts[0].0;
+    let by = pts[2].1 - pts[0].1;
+    ax * by - ay * bx
+}
+
 impl Editor {
-    /// 交互式 PCB 2D 布局与布线画布（`Cmd+3`）。
+    /// 交互式 PCB 2D 布局与多层布线画布（`Cmd+3`）。
     pub(crate) fn pcb_canvas(&mut self, cx: &mut Context<Self>) -> impl IntoElement {
         let board = self.pcb.board.clone();
         let zoom = self.pcb.zoom;
         let pan = self.pcb.pan;
         let show_top = self.pcb.show_top;
+        let show_in1 = self.pcb.show_inner1;
+        let show_in2 = self.pcb.show_inner2;
         let show_bot = self.pcb.show_bottom;
+        let show_silk = self.pcb.show_silk;
         let show_rat = self.pcb.show_ratsnest;
         let sel_fp = self.pcb.selected_fp;
         let bounds_cell = self.pcb.bounds.clone();
+        let pad_metal = board.finish.pad_rgb();
+
         let stats_txt = if let Some(st) = &board.last_route_stats {
             format!(
-                "{:.0}×{:.0}mm · {} {} · {}/{} {} · {} {}",
+                "{}L · {:.0}×{:.0}mm · {} {} · {}/{} {} · {} {}",
+                board.layer_count,
                 board.width_mm,
                 board.height_mm,
                 board.footprints.len(),
@@ -63,25 +84,33 @@ impl Editor {
             )
         } else {
             format!(
-                "{:.0}×{:.0}mm · {} {} · {} {}",
+                "{}L · {:.0}×{:.0}mm · {} {} · {} {} · R {} / F {}",
+                board.layer_count,
                 board.width_mm,
                 board.height_mm,
                 board.footprints.len(),
                 self.t("封装"),
                 board.ratsnest.len(),
-                self.t("飞线")
+                self.t("飞线"),
+                self.t("旋转"),
+                self.t("翻面")
             )
         };
 
-        let fp_labels: Vec<(f32, f32, String)> = board
-            .footprints
-            .iter()
-            .map(|fp| {
-                let sx = pan.0 + fp.x * zoom;
-                let sy = pan.1 + (fp.y - fp.body_h * 0.5) * zoom - 12.0;
-                (sx - 18.0, sy, format!("{} {}", fp.refdes, fp.footprint))
-            })
-            .collect();
+        let fp_labels: Vec<(f32, f32, String, bool)> = if show_silk {
+            board
+                .footprints
+                .iter()
+                .map(|fp| {
+                    let sx = pan.0 + fp.x * zoom;
+                    let sy = pan.1 + (fp.y - fp.body_h * 0.5) * zoom - 12.0;
+                    let side_tag = if fp.side == PcbLayer::Bottom { " [B]" } else { "" };
+                    (sx - 18.0, sy, format!("{} {}{side_tag}", fp.refdes, fp.footprint), fp.side == PcbLayer::Bottom)
+                })
+                .collect()
+        } else {
+            Vec::new()
+        };
 
         div()
             .id("pcb-canvas-root")
@@ -114,8 +143,8 @@ impl Editor {
                     let wx = (f32::from(ev.position.x) - ox - this.pcb.pan.0) / this.pcb.zoom;
                     let wy = (f32::from(ev.position.y) - oy - this.pcb.pan.1) / this.pcb.zoom;
                     let hit = this.pcb.board.footprints.iter().enumerate().rev().find(|(_, fp)| {
-                        (wx - fp.x).abs() <= (fp.body_w * 0.5).max(2.5)
-                            && (wy - fp.y).abs() <= (fp.body_h * 0.5).max(2.5)
+                        let r = fp.body_w.max(fp.body_h) * 0.5;
+                        (wx - fp.x).abs() <= r.max(2.5) && (wy - fp.y).abs() <= r.max(2.5)
                     });
                     if let Some((idx, fp)) = hit {
                         this.pcb.selected_fp = Some(idx);
@@ -170,14 +199,13 @@ impl Editor {
                         let oy = f32::from(b.origin.y) + pan.1;
                         let pt = |x: f32, y: f32| (ox + x * zoom, oy + y * zoom);
 
-                        // 1. FR4 板体底色 + 板框（Edge.Cuts 亮黄）
+                        // 1. 基板底色 + 网格 + Edge.Cuts 边框
                         let bw_px = board.width_mm * zoom;
                         let bh_px = board.height_mm * zoom;
                         w.paint_quad(fill(
                             Bounds { origin: point(px(ox), px(oy)), size: gpui_kit::size(px(bw_px), px(bh_px)) },
                             rgb(0x10281c),
                         ));
-                        // 2mm 网格点
                         let grid_step = if zoom >= 6.0 { 2.0 } else { 5.0 };
                         let mut gx = grid_step;
                         while gx < board.width_mm {
@@ -192,44 +220,36 @@ impl Editor {
                             }
                             gx += grid_step;
                         }
-                        // Edge.Cuts 边框
                         let (x0, y0) = pt(0.0, 0.0);
                         let (x1, y1) = pt(board.width_mm, board.height_mm);
-                        stroke_line(w, (x0, y0), (x1, y0), 2.0, 0xeab308, 0.95);
-                        stroke_line(w, (x1, y0), (x1, y1), 2.0, 0xeab308, 0.95);
-                        stroke_line(w, (x1, y1), (x0, y1), 2.0, 0xeab308, 0.95);
-                        stroke_line(w, (x0, y1), (x0, y0), 2.0, 0xeab308, 0.95);
+                        stroke_quad(w, [(x0, y0), (x1, y0), (x1, y1), (x0, y1)], 2.0, 0xeab308, 0.95);
 
-                        // 2. 底层铜箔走线（B.Cu 蓝色）
-                        if show_bot {
+                        // 2. 多层铜箔走线（B.Cu 蓝 → In2 紫 → In1 绿 → F.Cu 红）
+                        let layers = [
+                            (PcbLayer::Bottom, show_bot, 0x3b82f6, 0.90f32),
+                            (PcbLayer::Inner2, show_in2, 0xa855f7, 0.85f32),
+                            (PcbLayer::Inner1, show_in1, 0x10b981, 0.85f32),
+                            (PcbLayer::Top, show_top, 0xef4444, 0.95f32),
+                        ];
+                        for (layer, vis, col, alpha) in layers {
+                            if !vis { continue; }
                             for tr in &board.tracks {
-                                if tr.layer != PcbLayer::Bottom { continue; }
+                                if tr.layer != layer { continue; }
                                 let lw = (tr.width_mm * zoom).max(1.5);
                                 for seg in tr.points.windows(2) {
-                                    stroke_line(w, pt(seg[0].0, seg[0].1), pt(seg[1].0, seg[1].1), lw, 0x3b82f6, 0.9);
+                                    stroke_line(w, pt(seg[0].0, seg[0].1), pt(seg[1].0, seg[1].1), lw, col, alpha);
                                 }
                             }
                         }
 
-                        // 3. 顶层铜箔走线（F.Cu 红色）
-                        if show_top {
-                            for tr in &board.tracks {
-                                if tr.layer != PcbLayer::Top { continue; }
-                                let lw = (tr.width_mm * zoom).max(1.5);
-                                for seg in tr.points.windows(2) {
-                                    stroke_line(w, pt(seg[0].0, seg[0].1), pt(seg[1].0, seg[1].1), lw, 0xef4444, 0.95);
-                                }
-                            }
-                        }
-
-                        // 4. 过孔（Via：铜环 + 黑色钻孔）
+                        // 3. 过孔（Via）
                         for v in &board.vias {
                             let (vx, vy) = pt(v.x, v.y);
                             let r = (v.outer_mm * 0.5 * zoom).max(2.5);
                             let dr = (v.drill_mm * 0.5 * zoom).max(1.2);
                             w.paint_quad(fill(
                                 Bounds { origin: point(px(vx - r), px(vy - r)), size: gpui_kit::size(px(r * 2.0), px(r * 2.0)) },
-                                rgb(0xfbbf24),
+                                rgb(pad_metal),
                             ));
                             w.paint_quad(fill(
                                 Bounds { origin: point(px(vx - dr), px(vy - dr)), size: gpui_kit::size(px(dr * 2.0), px(dr * 2.0)) },
@@ -237,20 +257,26 @@ impl Editor {
                             ));
                         }
 
-                        // 5. 封装丝印 + 焊盘（SMD 镀金 / THT 通孔焊盘）
+                        // 4. 封装旋转外框 + 焊盘（区分正面 Top 与背面 Bottom）
                         for (fi, fp) in board.footprints.iter().enumerate() {
-                            let (fx, fy) = pt(fp.x, fp.y);
-                            let fw = fp.body_w * zoom;
-                            let fh = fp.body_h * zoom;
-                            let silk = if sel_fp == Some(fi) { 0x38bdf8 } else { 0xe2e8f0 };
-                            let x0 = fx - fw * 0.5;
-                            let y0 = fy - fh * 0.5;
-                            let x1 = fx + fw * 0.5;
-                            let y1 = fy + fh * 0.5;
-                            stroke_line(w, (x0, y0), (x1, y0), 1.2, silk, 0.85);
-                            stroke_line(w, (x1, y0), (x1, y1), 1.2, silk, 0.85);
-                            stroke_line(w, (x1, y1), (x0, y1), 1.2, silk, 0.85);
-                            stroke_line(w, (x0, y1), (x0, y0), 1.2, silk, 0.85);
+                            let rad = fp.rotation_deg.to_radians();
+                            let (sr, cr) = rad.sin_cos();
+                            let hw = fp.body_w * 0.5;
+                            let hh = fp.body_h * 0.5;
+                            let local = [(-hw, -hh), (hw, -hh), (hw, hh), (-hw, hh)];
+                            let corners: [(f32, f32); 4] = local.map(|(lx, ly)| {
+                                pt(fp.x + lx * cr - ly * sr, fp.y + lx * sr + ly * cr)
+                            });
+                            let silk = if sel_fp == Some(fi) {
+                                0x38bdf8
+                            } else if fp.side == PcbLayer::Bottom {
+                                0x60a5fa
+                            } else {
+                                0xe2e8f0
+                            };
+                            if show_silk || sel_fp == Some(fi) {
+                                stroke_quad(w, corners, if sel_fp == Some(fi) { 2.0 } else { 1.2 }, silk, 0.9);
+                            }
 
                             for pad in &fp.pads {
                                 let (wx, wy) = fp.pad_world_pos(pad);
@@ -258,9 +284,9 @@ impl Editor {
                                 let pw = (pad.w * zoom).max(3.0);
                                 let ph = (pad.h * zoom).max(3.0);
                                 let col = match pad.layer {
-                                    PadLayer::Top => 0xeab308,
+                                    PadLayer::Top => pad_metal,
                                     PadLayer::Bottom => 0x60a5fa,
-                                    PadLayer::Through => 0xf59e0b,
+                                    PadLayer::Through => pad_metal,
                                 };
                                 w.paint_quad(fill(
                                     Bounds { origin: point(px(sx - pw * 0.5), px(sy - ph * 0.5)), size: gpui_kit::size(px(pw), px(ph)) },
@@ -276,7 +302,7 @@ impl Editor {
                             }
                         }
 
-                        // 6. 飞线（Ratsnest 淡金色虚线提示）
+                        // 5. 飞线（Ratsnest）
                         if show_rat {
                             for l in &board.ratsnest {
                                 stroke_line(w, pt(l.a.0, l.a.1), pt(l.b.0, l.b.1), 1.0, 0xfde047, 0.42);
@@ -286,17 +312,15 @@ impl Editor {
                 )
                 .size_full(),
             )
-            // 丝印位号 DOM 叠层
-            .children(fp_labels.into_iter().map(|(sx, sy, txt)| {
+            .children(fp_labels.into_iter().map(|(sx, sy, txt, is_bot)| {
                 div()
                     .absolute()
                     .left(px(sx))
                     .top(px(sy))
                     .text_size(px(10.0))
-                    .text_color(rgb(0xf8fafc))
+                    .text_color(rgb(if is_bot { 0x93c5fd } else { 0xf8fafc }))
                     .child(txt)
             }))
-            // 左下角 PCB 信息角标
             .child(
                 div()
                     .absolute()
@@ -314,15 +338,18 @@ impl Editor {
             )
     }
 
-    /// 交互式 3D 板卡与三维封装渲染视图（`Cmd+4`：左键 360° 轨道旋转，滚轮缩放）。
+    /// 360° 无死角双面 3D 板卡渲染视图（`Cmd+4`：严格三阶段分层 + 精确背面剔除，零闪烁、零穿模，可自由翻看正面与背面）。
     pub(crate) fn view_3d_canvas(&mut self, cx: &mut Context<Self>) -> impl IntoElement {
         let board = self.pcb.board.clone();
         let yaw = self.pcb.yaw;
         let pitch = self.pcb.pitch;
         let zoom_3d = self.pcb.zoom_3d;
         let mask_col = self.pcb.solder_mask;
+        let looking_top = pitch.cos() >= 0.0;
+        let side_name = if looking_top { self.t("正面") } else { self.t("背面") };
         let hint_txt = format!(
-            "3D · {:.0}×{:.0}×{:.1}mm · {} {} · {}",
+            "3D ({side_name}) · {}L · {:.0}×{:.0}×{:.1}mm · {} {} · {}",
+            board.layer_count,
             board.width_mm,
             board.height_mm,
             board.thickness_mm,
@@ -337,13 +364,13 @@ impl Editor {
             .flex_1()
             .h_full()
             .overflow_hidden()
-            .bg(rgb(0x0f172a))
+            .bg(rgb(0x0d1422))
             .on_scroll(cx.listener(|this, ev: &ScrollEvent, _w, cx| {
                 let dy = match ev.delta {
                     ScrollDelta::Pixels(p) => f32::from(p.y),
                     ScrollDelta::Lines(p) => p.y * 24.0,
                 };
-                this.pcb.zoom_3d = (this.pcb.zoom_3d * (dy * 0.0025).exp()).clamp(1.2, 22.0);
+                this.pcb.zoom_3d = (this.pcb.zoom_3d * (dy * 0.0025).exp()).clamp(1.2, 24.0);
                 cx.notify();
             }))
             .on_mouse_down(
@@ -357,8 +384,9 @@ impl Editor {
                 if let Some((px, py)) = this.pcb.orbit_drag {
                     let nx = f32::from(ev.position.x);
                     let ny = f32::from(ev.position.y);
-                    this.pcb.yaw += (nx - px) * 0.008;
-                    this.pcb.pitch = (this.pcb.pitch + (ny - py) * 0.008).clamp(0.08, 1.52);
+                    // 完整 360° 自由球面旋转：可无缝翻过板边查看背面！
+                    this.pcb.yaw += (nx - px) * 0.009;
+                    this.pcb.pitch = (this.pcb.pitch + (ny - py) * 0.009).rem_euclid(std::f32::consts::TAU);
                     this.pcb.orbit_drag = Some((nx, ny));
                     cx.notify();
                 }
@@ -375,101 +403,161 @@ impl Editor {
                     |_, _, _| {},
                     move |b: Bounds<Pixels>, _, w: &mut Window, _| {
                         let cx_s = f32::from(b.origin.x) + f32::from(b.size.width) * 0.5;
-                        let cy_s = f32::from(b.origin.y) + f32::from(b.size.height) * 0.52;
+                        let cy_s = f32::from(b.origin.y) + f32::from(b.size.height) * 0.5;
                         let bw = board.width_mm;
                         let bh = board.height_mm;
                         let th = board.thickness_mm;
+                        let cam_dist = bw.max(bh) * 2.8 + 120.0;
+                        let pad_metal = board.finish.pad_rgb();
+                        let core_edge = board.material.core_edge_rgb();
 
+                        // 稳定右手系球面轨道投影：
+                        // pitch = 0 → 正面俯视 (+Z 朝向相机), pitch = π/2 → 侧视, pitch = π → 背面仰视 (-Z 朝向相机)
                         let (sy, cy) = yaw.sin_cos();
                         let (sp, cp) = pitch.sin_cos();
                         let proj = |x: f32, y: f32, z: f32| -> ((f32, f32), f32) {
                             let dx = x - bw * 0.5;
                             let dy = y - bh * 0.5;
+                            // 绕 Z 轴旋转 yaw
                             let rx = dx * cy - dy * sy;
                             let ry = dx * sy + dy * cy;
-                            let rz = z;
-                            let py2 = ry * sp - rz * cp;
-                            let pz2 = ry * cp + rz * sp;
-                            let persp = 420.0 / (420.0 + pz2 * 0.9).max(80.0);
-                            ((cx_s + rx * zoom_3d * persp, cy_s + py2 * zoom_3d * persp), pz2)
+                            // 绕 X 轴旋转 pitch
+                            let sy2 = ry * cp - z * sp;
+                            let cz = ry * sp + z * cp; // 相机轴深度（越大越靠近相机）
+                            let persp = cam_dist / (cam_dist - cz).max(60.0);
+                            ((cx_s + rx * zoom_3d * persp, cy_s + sy2 * zoom_3d * persp), cz)
                         };
 
-                        // 收集所有 3D 四边形面片，按深度 painter's algorithm 排序绘制
-                        let mut quads: Vec<(f32, [(f32, f32); 4], u32, f32)> = Vec::new();
-                        let push_box = |quads: &mut Vec<(f32, [(f32, f32); 4], u32, f32)>, x0: f32, y0: f32, z0: f32, x1: f32, y1: f32, z1: f32, col: u32| {
-                            let corners = [
-                                proj(x0, y0, z0), proj(x1, y0, z0), proj(x1, y1, z0), proj(x0, y1, z0),
-                                proj(x0, y0, z1), proj(x1, y0, z1), proj(x1, y1, z1), proj(x0, y1, z1),
+                        // 绘制带精确背面剔除 + 边缘描边的稳定 3D 旋转长方体
+                        let draw_solid_box = |w: &mut Window,
+                                              cx_b: f32,
+                                              cy_b: f32,
+                                              rot_deg: f32,
+                                              hw: f32,
+                                              hd: f32,
+                                              z0: f32,
+                                              z1: f32,
+                                              top_col: u32,
+                                              side_col: u32,
+                                              edge_col: u32| {
+                            let (sr, cr) = rot_deg.to_radians().sin_cos();
+                            let local = [(-hw, -hd), (hw, -hd), (hw, hd), (-hw, hd)];
+                            let bot_p: [(f32, f32); 4] = local.map(|(lx, ly)| proj(cx_b + lx * cr - ly * sr, cy_b + lx * sr + ly * cr, z0).0);
+                            let top_p: [(f32, f32); 4] = local.map(|(lx, ly)| proj(cx_b + lx * cr - ly * sr, cy_b + lx * sr + ly * cr, z1).0);
+                            // 6 个面统一按从外部观察为逆时针（在屏幕 Y 向下坐标系下，signed_area > 0 即朝向相机）
+                            let faces: [([(f32, f32); 4], u32); 6] = [
+                                ([top_p[0], top_p[1], top_p[2], top_p[3]], shade_rgb(top_col, 1.00)),  // +Z 顶面
+                                ([bot_p[0], bot_p[3], bot_p[2], bot_p[1]], shade_rgb(top_col, 0.92)),  // -Z 底面
+                                ([bot_p[0], bot_p[1], top_p[1], top_p[0]], shade_rgb(side_col, 0.78)), // -Y 前面
+                                ([bot_p[1], bot_p[2], top_p[2], top_p[1]], shade_rgb(side_col, 0.66)), // +X 右面
+                                ([bot_p[2], bot_p[3], top_p[3], top_p[2]], shade_rgb(side_col, 0.85)), // +Y 后面
+                                ([bot_p[3], bot_p[0], top_p[0], top_p[3]], shade_rgb(side_col, 0.72)), // -X 左面
                             ];
-                            let faces = [
-                                ([4, 5, 6, 7], 1.00f32), // 顶面
-                                ([0, 3, 2, 1], 0.55f32), // 底面
-                                ([0, 1, 5, 4], 0.78f32), // 前面
-                                ([1, 2, 6, 5], 0.68f32), // 右面
-                                ([2, 3, 7, 6], 0.84f32), // 后面
-                                ([3, 0, 4, 7], 0.72f32), // 左面
-                            ];
-                            for (fi, shade) in faces {
-                                let depth = (corners[fi[0]].1 + corners[fi[1]].1 + corners[fi[2]].1 + corners[fi[3]].1) * 0.25;
-                                quads.push((
-                                    depth,
-                                    [corners[fi[0]].0, corners[fi[1]].0, corners[fi[2]].0, corners[fi[3]].0],
-                                    shade_rgb(col, shade),
-                                    1.0,
-                                ));
+                            for (q, col) in faces {
+                                if signed_area_2d(q) > 0.25 {
+                                    fill_quad(w, q, col, 1.0);
+                                    stroke_quad(w, q, 0.9, edge_col, 0.45);
+                                }
                             }
                         };
 
-                        // 1. FR4 基板（Z: -th..0）
-                        push_box(&mut quads, 0.0, 0.0, -th, bw, bh, 0.0, mask_col);
-
-                        // 2. 所有 3D 器件实体（按各自选中的封装变体 3D 尺寸渲染！）
-                        for fp in &board.footprints {
-                            let [sw, sd, sh] = fp.model_3d.size_mm;
-                            let h = sh.max(0.45);
-                            push_box(
-                                &mut quads,
-                                fp.x - sw * 0.5,
-                                fp.y - sd * 0.5,
-                                0.08,
-                                fp.x + sw * 0.5,
-                                fp.y + sd * 0.5,
-                                0.08 + h,
-                                fp.model_3d.color_rgb,
-                            );
-                            // 镀金焊盘薄片
-                            for pad in &fp.pads {
-                                let (wx, wy) = fp.pad_world_pos(pad);
-                                let pz = if pad.layer == PadLayer::Bottom { -th - 0.05 } else { 0.04 };
-                                let p0 = proj(wx - pad.w * 0.5, wy - pad.h * 0.5, pz);
-                                let p1 = proj(wx + pad.w * 0.5, wy - pad.h * 0.5, pz);
-                                let p2 = proj(wx + pad.w * 0.5, wy + pad.h * 0.5, pz);
-                                let p3 = proj(wx - pad.w * 0.5, wy + pad.h * 0.5, pz);
-                                let d = (p0.1 + p1.1 + p2.1 + p3.1) * 0.25;
-                                quads.push((d, [p0.0, p1.0, p2.0, p3.0], 0xeab308, 0.95));
+                        let draw_side_traces_and_pads = |w: &mut Window, side: PcbLayer| {
+                            let z_surf = if side == PcbLayer::Top { 0.04 } else { -th - 0.04 };
+                            let tr_col = if side == PcbLayer::Top {
+                                shade_rgb(mask_col, 1.85)
+                            } else {
+                                0x60a5fa
+                            };
+                            for tr in &board.tracks {
+                                if tr.layer != side { continue; }
+                                for seg in tr.points.windows(2) {
+                                    let (a, _) = proj(seg[0].0, seg[0].1, z_surf);
+                                    let (b, _) = proj(seg[1].0, seg[1].1, z_surf);
+                                    stroke_line(w, a, b, (tr.width_mm * zoom_3d * 0.65).max(1.2), tr_col, 0.85);
+                                }
                             }
-                        }
-
-                        // 从远到近排序（大深度先画）
-                        quads.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal));
-                        for (_, pts, col, alpha) in quads {
-                            fill_quad(w, pts, col, alpha);
-                        }
-
-                        // 3. 顶层铜箔走线叠加在阻焊层上（亮铜色）
-                        for tr in &board.tracks {
-                            if tr.layer != PcbLayer::Top { continue; }
-                            for seg in tr.points.windows(2) {
-                                let (a, _) = proj(seg[0].0, seg[0].1, 0.06);
-                                let (b, _) = proj(seg[1].0, seg[1].1, 0.06);
-                                stroke_line(w, a, b, (tr.width_mm * zoom_3d * 0.6).max(1.2), 0x4ade80, 0.75);
+                            for fp in &board.footprints {
+                                for pad in &fp.pads {
+                                    let on_side = match (side, pad.layer) {
+                                        (PcbLayer::Top, PadLayer::Top | PadLayer::Through) => true,
+                                        (PcbLayer::Bottom, PadLayer::Bottom | PadLayer::Through) => true,
+                                        _ => false,
+                                    };
+                                    if !on_side { continue; }
+                                    let (wx, wy) = fp.pad_world_pos(pad);
+                                    let p0 = proj(wx - pad.w * 0.5, wy - pad.h * 0.5, z_surf).0;
+                                    let p1 = proj(wx + pad.w * 0.5, wy - pad.h * 0.5, z_surf).0;
+                                    let p2 = proj(wx + pad.w * 0.5, wy + pad.h * 0.5, z_surf).0;
+                                    let p3 = proj(wx - pad.w * 0.5, wy + pad.h * 0.5, z_surf).0;
+                                    fill_quad(w, [p0, p1, p2, p3], pad_metal, 0.95);
+                                }
                             }
-                        }
+                            for v in &board.vias {
+                                let r = v.outer_mm * 0.5;
+                                let p0 = proj(v.x - r, v.y - r, z_surf).0;
+                                let p1 = proj(v.x + r, v.y - r, z_surf).0;
+                                let p2 = proj(v.x + r, v.y + r, z_surf).0;
+                                let p3 = proj(v.x - r, v.y + r, z_surf).0;
+                                fill_quad(w, [p0, p1, p2, p3], pad_metal, 0.95);
+                            }
+                        };
+
+                        let draw_side_components = |w: &mut Window, side: PcbLayer| {
+                            // 仅画该面器件，按中心点相机深度从远到近严格排序
+                            let mut indices: Vec<(f32, usize)> = board
+                                .footprints
+                                .iter()
+                                .enumerate()
+                                .filter(|(_, fp)| fp.side == side)
+                                .map(|(i, fp)| {
+                                    let z_mid = if side == PcbLayer::Top {
+                                        fp.model_3d.size_mm[2] * 0.5
+                                    } else {
+                                        -th - fp.model_3d.size_mm[2] * 0.5
+                                    };
+                                    (proj(fp.x, fp.y, z_mid).1, i)
+                                })
+                                .collect();
+                            indices.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
+                            for (_, i) in indices {
+                                let fp = &board.footprints[i];
+                                let [sw, sd, sh] = fp.model_3d.size_mm;
+                                let h = sh.max(0.45);
+                                let (z0, z1) = if side == PcbLayer::Top {
+                                    (0.08, 0.08 + h)
+                                } else {
+                                    (-th - 0.08 - h, -th - 0.08)
+                                };
+                                draw_solid_box(
+                                    w,
+                                    fp.x,
+                                    fp.y,
+                                    fp.rotation_deg,
+                                    sw * 0.5,
+                                    sd * 0.5,
+                                    z0,
+                                    z1,
+                                    fp.model_3d.color_rgb,
+                                    shade_rgb(fp.model_3d.color_rgb, 0.82),
+                                    0x0f172a,
+                                );
+                            }
+                        };
+
+                        // 严格三阶段分层绘制：远侧 → 板卡本体 → 近侧（彻底消灭闪烁与 Z-fighting！）
+                        let (far_side, near_side) = if looking_top {
+                            (PcbLayer::Bottom, PcbLayer::Top)
+                        } else {
+                            (PcbLayer::Top, PcbLayer::Bottom)
+                        };
+                        draw_side_components(w, far_side);
+                        draw_solid_box(w, bw * 0.5, bh * 0.5, 0.0, bw * 0.5, bh * 0.5, -th, 0.0, mask_col, core_edge, 0x0b111b);
+                        draw_side_traces_and_pads(w, near_side);
+                        draw_side_components(w, near_side);
                     },
                 )
                 .size_full(),
             )
-            // 左下角 3D 提示条
             .child(
                 div()
                     .absolute()
@@ -485,5 +573,224 @@ impl Editor {
                     .text_color(rgb(0xe2e8f0))
                     .child(hint_txt),
             )
+    }
+
+    /// PCB / 3D 视图专属右侧属性面板（板卡尺寸、2/4/6 层叠层、FR-4/铝基板/罗杰斯/柔性板材质、沉金/喷锡/OSP、设计规则、图层显隐、选中封装旋转/翻面/变体切换、DRC 列表）。
+    pub(crate) fn pcb_inspector(&mut self, cx: &mut Context<Self>) -> impl IntoElement {
+        let mut body = div().flex().flex_col().gap_2();
+
+        // 1. 选中封装编辑区
+        if let Some(fi) = self.pcb.selected_fp {
+            if let Some(fp) = self.pcb.board.footprints.get(fi).cloned() {
+                let side_lbl = if fp.side == PcbLayer::Bottom { self.t("背面") } else { self.t("正面") };
+                let variants: Vec<String> = self
+                    .lib
+                    .get(&fp.component)
+                    .and_then(|p| p.pcb.as_ref())
+                    .filter(|pcb| pcb.variants.len() > 1)
+                    .map(|pcb| pcb.variants.iter().map(|v| v.footprint.clone()).collect())
+                    .unwrap_or_default();
+                let var_pills: Vec<gpui_kit::Div> = variants
+                    .into_iter()
+                    .map(|vname| {
+                        let active = fp.footprint.eq_ignore_ascii_case(&vname);
+                        let vname_c = vname.clone();
+                        div()
+                            .px(px(5.0))
+                            .py(px(1.5))
+                            .rounded(px(t::R_SM))
+                            .bg(rgb(if active { t::ACCENT_SOFT() } else { t::BG0() }))
+                            .border_1()
+                            .border_color(rgb(if active { t::ACCENT() } else { t::LINE() }))
+                            .text_size(px(t::fs(t::FS_XS)))
+                            .text_color(rgb(if active { t::TEXT() } else { t::TEXT2() }))
+                            .cursor_pointer()
+                            .on_mouse_down(
+                                MouseButton::Left,
+                                cx.listener(move |this, _ev: &MouseDownEvent, _w, cx| {
+                                    cx.stop_propagation();
+                                    this.pcb_apply_footprint_variant(fi, &vname_c, cx);
+                                }),
+                            )
+                            .child(vname)
+                    })
+                    .collect();
+
+                body = body
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .justify_between()
+                            .child(div().text_size(px(t::fs(t::FS_MD))).text_color(rgb(t::TEXT())).child(format!("{} · {}", fp.refdes, fp.footprint)))
+                            .child(div().px_1().rounded(px(t::R_SM)).bg(rgb(t::ACCENT_SOFT())).text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::ACCENT())).child(side_lbl)),
+                    )
+                    .child(self.stepper("X (mm)", format!("{:.1}", fp.x), cx, move |this, d| {
+                        if let Some(f) = this.pcb.board.footprints.get_mut(fi) {
+                            f.x = (f.x + d * 0.5).clamp(2.0, this.pcb.board.width_mm - 2.0);
+                            this.pcb.board.rebuild_ratsnest();
+                        }
+                    }))
+                    .child(self.stepper("Y (mm)", format!("{:.1}", fp.y), cx, move |this, d| {
+                        if let Some(f) = this.pcb.board.footprints.get_mut(fi) {
+                            f.y = (f.y + d * 0.5).clamp(2.0, this.pcb.board.height_mm - 2.0);
+                            this.pcb.board.rebuild_ratsnest();
+                        }
+                    }))
+                    .child(
+                        div()
+                            .flex()
+                            .gap_1()
+                            .child(self.action_button(format!("{} 90° (R)", self.t("旋转")), None, cx, |this, cx| this.pcb_rotate_selected(cx)))
+                            .child(self.action_button(format!("{} (F)", self.t("翻面")), None, cx, |this, cx| this.pcb_flip_selected(cx))),
+                    )
+                    .when(!var_pills.is_empty(), |d| {
+                        d.child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT3())).child(self.t("封装变体")))
+                            .child(div().flex().flex_wrap().gap_1().children(var_pills))
+                    })
+                    .child(div().h(px(1.0)).bg(rgb(t::LINE())).my_1());
+            }
+        }
+
+        // 2. 板卡尺寸与板厚
+        let bw = self.pcb.board.width_mm;
+        let bh = self.pcb.board.height_mm;
+        let bth = self.pcb.board.thickness_mm;
+        let cur_layers = self.pcb.board.layer_count;
+        let cur_mat = self.pcb.board.material;
+        let cur_fin = self.pcb.board.finish;
+        let tw = self.pcb.board.rules.track_width_mm;
+        let pw = self.pcb.board.rules.power_track_width_mm;
+        let clr = self.pcb.board.rules.clearance_mm;
+
+        fn pill(
+            lbl: String,
+            active: bool,
+            cx: &mut Context<Editor>,
+            act: fn(&mut Editor, &mut Context<Editor>),
+        ) -> gpui_kit::Div {
+            div()
+                .px(px(6.0))
+                .py(px(2.0))
+                .rounded(px(t::R_SM))
+                .bg(rgb(if active { t::ACCENT_SOFT() } else { t::BG0() }))
+                .border_1()
+                .border_color(rgb(if active { t::ACCENT() } else { t::LINE() }))
+                .text_size(px(t::fs(t::FS_XS)))
+                .text_color(rgb(if active { t::TEXT() } else { t::TEXT2() }))
+                .cursor_pointer()
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(move |this, _ev: &MouseDownEvent, _w, cx| {
+                        cx.stop_propagation();
+                        act(this, cx);
+                    }),
+                )
+                .child(lbl)
+        }
+
+        body = body
+            .child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT2())).child(self.t("板卡与叠层")))
+            .child(self.stepper("W (mm)", format!("{bw:.0}"), cx, |this, d| {
+                this.pcb.board.width_mm = (this.pcb.board.width_mm + d * 5.0).clamp(25.0, 400.0);
+            }))
+            .child(self.stepper("H (mm)", format!("{bh:.0}"), cx, |this, d| {
+                this.pcb.board.height_mm = (this.pcb.board.height_mm + d * 5.0).clamp(25.0, 400.0);
+            }))
+            .child(self.stepper(&self.t("板厚 (mm)"), format!("{bth:.1}"), cx, |this, d| {
+                this.pcb.board.thickness_mm = (this.pcb.board.thickness_mm + d * 0.2).clamp(0.4, 3.2);
+            }))
+            // 多层叠层（2 / 4 / 6 层）
+            .child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT3())).child(self.t("铜层叠层")))
+            .child(
+                div()
+                    .flex()
+                    .gap_1()
+                    .child(pill(self.t("2 层板"), cur_layers == 2, cx, |this, cx| { this.pcb.board.layer_count = 2; cx.notify(); }))
+                    .child(pill(self.t("4 层板"), cur_layers == 4, cx, |this, cx| { this.pcb.board.layer_count = 4; cx.notify(); }))
+                    .child(pill(self.t("6 层板"), cur_layers == 6, cx, |this, cx| { this.pcb.board.layer_count = 6; cx.notify(); })),
+            )
+            // 基板材质（FR-4 / 铝基板 / 罗杰斯 / 柔性板）
+            .child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT3())).child(format!("{} (Er={:.2})", self.t("基板材质"), cur_mat.er())))
+            .child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .gap_1()
+                    .child(pill("FR-4".into(), cur_mat == BoardMaterial::Fr4, cx, |this, cx| { this.pcb.board.material = BoardMaterial::Fr4; cx.notify(); }))
+                    .child(pill(self.t("铝基板"), cur_mat == BoardMaterial::Aluminum, cx, |this, cx| { this.pcb.board.material = BoardMaterial::Aluminum; cx.notify(); }))
+                    .child(pill(self.t("罗杰斯"), cur_mat == BoardMaterial::Rogers, cx, |this, cx| { this.pcb.board.material = BoardMaterial::Rogers; cx.notify(); }))
+                    .child(pill(self.t("柔性板"), cur_mat == BoardMaterial::FlexPolyimide, cx, |this, cx| { this.pcb.board.material = BoardMaterial::FlexPolyimide; cx.notify(); })),
+            )
+            // 表面处理工艺（沉金 / 喷锡 / OSP）
+            .child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT3())).child(self.t("表面处理")))
+            .child(
+                div()
+                    .flex()
+                    .gap_1()
+                    .child(pill(self.t("沉金 ENIG"), cur_fin == SurfaceFinish::EnigGold, cx, |this, cx| { this.pcb.board.finish = SurfaceFinish::EnigGold; cx.notify(); }))
+                    .child(pill(self.t("喷锡 HASL"), cur_fin == SurfaceFinish::HaslSilver, cx, |this, cx| { this.pcb.board.finish = SurfaceFinish::HaslSilver; cx.notify(); }))
+                    .child(pill("OSP".into(), cur_fin == SurfaceFinish::OspCopper, cx, |this, cx| { this.pcb.board.finish = SurfaceFinish::OspCopper; cx.notify(); })),
+            )
+            .child(div().h(px(1.0)).bg(rgb(t::LINE())).my_1())
+            // 设计规则
+            .child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT2())).child(self.t("设计规则")))
+            .child(self.stepper(&self.t("线宽 (mm)"), format!("{tw:.2}"), cx, |this, d| {
+                this.pcb.board.rules.track_width_mm = (this.pcb.board.rules.track_width_mm + d * 0.05).clamp(0.10, 2.0);
+            }))
+            .child(self.stepper(&self.t("电源线宽"), format!("{pw:.2}"), cx, |this, d| {
+                this.pcb.board.rules.power_track_width_mm = (this.pcb.board.rules.power_track_width_mm + d * 0.10).clamp(0.20, 4.0);
+            }))
+            .child(self.stepper(&self.t("安全间距"), format!("{clr:.2}"), cx, |this, d| {
+                this.pcb.board.rules.clearance_mm = (this.pcb.board.rules.clearance_mm + d * 0.05).clamp(0.10, 1.5);
+            }))
+            .child(div().h(px(1.0)).bg(rgb(t::LINE())).my_1())
+            // 图层显隐
+            .child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT2())).child(self.t("图层显隐")))
+            .child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .gap_1()
+                    .child(pill("F.Cu".into(), self.pcb.show_top, cx, |this, cx| { this.pcb.show_top = !this.pcb.show_top; cx.notify(); }))
+                    .when(cur_layers >= 4, |d| {
+                        d.child(pill("In1.Cu".into(), self.pcb.show_inner1, cx, |this, cx| { this.pcb.show_inner1 = !this.pcb.show_inner1; cx.notify(); }))
+                            .child(pill("In2.Cu".into(), self.pcb.show_inner2, cx, |this, cx| { this.pcb.show_inner2 = !this.pcb.show_inner2; cx.notify(); }))
+                    })
+                    .child(pill("B.Cu".into(), self.pcb.show_bottom, cx, |this, cx| { this.pcb.show_bottom = !this.pcb.show_bottom; cx.notify(); }))
+                    .child(pill(self.t("丝印"), self.pcb.show_silk, cx, |this, cx| { this.pcb.show_silk = !this.pcb.show_silk; cx.notify(); }))
+                    .child(pill(self.t("飞线"), self.pcb.show_ratsnest, cx, |this, cx| { this.pcb.show_ratsnest = !this.pcb.show_ratsnest; cx.notify(); })),
+            );
+
+        // 3. 实时 PCB DRC 列表
+        if !self.pcb.drc_issues.is_empty() {
+            let mut drc_col = div()
+                .flex()
+                .flex_col()
+                .gap_1()
+                .child(div().h(px(1.0)).bg(rgb(t::LINE())).my_1())
+                .child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::WARN())).child(format!("DRC ({})", self.pcb.drc_issues.len())));
+            for issue in self.pcb.drc_issues.iter().take(8) {
+                let col = if issue.severity == "error" { t::POWER() } else { t::WARN() };
+                drc_col = drc_col.child(
+                    div()
+                        .text_size(px(t::fs(t::FS_XS)))
+                        .text_color(rgb(col))
+                        .child(format!("• {}", issue.msg)),
+                );
+            }
+            body = body.child(drc_col);
+        }
+
+        div()
+            .id("pcb-inspector")
+            .w(px(self.right_w))
+            .h_full()
+            .p_3()
+            .overflow_y_scroll()
+            .bg(rgb(t::BG1()))
+            .border_l_1()
+            .border_color(rgb(t::LINE()))
+            .child(body)
     }
 }

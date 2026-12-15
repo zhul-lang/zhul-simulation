@@ -5,11 +5,61 @@ pub mod export;
 
 use std::collections::BTreeMap;
 
-/// PCB 铜层。
+/// PCB 铜层（支持 2 层 / 4 层 / 6 层板叠层）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum PcbLayer {
     Top,    // F.Cu
+    Inner1, // In1.Cu
+    Inner2, // In2.Cu
     Bottom, // B.Cu
+}
+
+/// PCB 基板材质。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BoardMaterial {
+    Fr4,
+    Aluminum,
+    Rogers,
+    FlexPolyimide,
+}
+
+impl BoardMaterial {
+    /// 3D 渲染时的板边基材色。
+    pub fn core_edge_rgb(self) -> u32 {
+        match self {
+            Self::Fr4 => 0xa3a86b,           // 经典 FR-4 淡黄绿玻纤
+            Self::Aluminum => 0xcbd5e1,      // 铝基板银灰金属边
+            Self::Rogers => 0xd6d3d1,        // 罗杰斯陶瓷高频白灰
+            Self::FlexPolyimide => 0xd97706, // 聚酰亚胺琥珀橙
+        }
+    }
+    /// 相对介电常数 Er。
+    pub fn er(self) -> f32 {
+        match self {
+            Self::Fr4 => 4.4,
+            Self::Aluminum => 4.2,
+            Self::Rogers => 3.48,
+            Self::FlexPolyimide => 3.4,
+        }
+    }
+}
+
+/// 焊盘表面处理工艺。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SurfaceFinish {
+    EnigGold,   // 沉金
+    HaslSilver, // 喷锡
+    OspCopper,  // OSP 裸铜
+}
+
+impl SurfaceFinish {
+    pub fn pad_rgb(self) -> u32 {
+        match self {
+            Self::EnigGold => 0xeab308,
+            Self::HaslSilver => 0xd1d5db,
+            Self::OspCopper => 0xd97706,
+        }
+    }
 }
 
 /// 焊盘类型（SMD 顶层/底层 或 THT 通孔）。
@@ -63,6 +113,8 @@ pub struct PcbFootprint {
     pub x: f32,
     pub y: f32,
     pub rotation_deg: f32,
+    /// 安装面（Top 正面 / Bottom 背面）。
+    pub side: PcbLayer,
     pub body_w: f32,
     pub body_h: f32,
     pub pads: Vec<PcbPad>,
@@ -70,11 +122,29 @@ pub struct PcbFootprint {
 }
 
 impl PcbFootprint {
-    /// 计算第 `idx` 个焊盘在 PCB 板上的世界坐标 `(x, y)`（单位 mm）。
+    /// 计算焊盘在 PCB 板上的世界坐标 `(x, y)`（单位 mm）。
     pub fn pad_world_pos(&self, pad: &PcbPad) -> (f32, f32) {
+        let lx = if self.side == PcbLayer::Bottom { -pad.x } else { pad.x };
         let rad = self.rotation_deg.to_radians();
         let (s, c) = rad.sin_cos();
-        (self.x + pad.x * c - pad.y * s, self.y + pad.x * s + pad.y * c)
+        (self.x + lx * c - pad.y * s, self.y + lx * s + pad.y * c)
+    }
+
+    /// 翻转元件到另一面（Top ↔ Bottom），同步切换 SMD 焊盘所在层。
+    pub fn flip_side(&mut self) {
+        self.side = if self.side == PcbLayer::Bottom { PcbLayer::Top } else { PcbLayer::Bottom };
+        for p in &mut self.pads {
+            p.layer = match p.layer {
+                PadLayer::Top => PadLayer::Bottom,
+                PadLayer::Bottom => PadLayer::Top,
+                PadLayer::Through => PadLayer::Through,
+            };
+        }
+    }
+
+    /// 顺时针旋转 90°。
+    pub fn rotate_cw_90(&mut self) {
+        self.rotation_deg = (self.rotation_deg + 90.0) % 360.0;
     }
 }
 
@@ -146,6 +216,10 @@ pub struct PcbBoard {
     pub width_mm: f32,
     pub height_mm: f32,
     pub thickness_mm: f32,
+    /// 铜层数：2 / 4 / 6。
+    pub layer_count: u8,
+    pub material: BoardMaterial,
+    pub finish: SurfaceFinish,
     pub rules: PcbRules,
     pub footprints: Vec<PcbFootprint>,
     pub tracks: Vec<PcbTrack>,
@@ -161,6 +235,9 @@ impl PcbBoard {
             width_mm: width_mm.max(20.0),
             height_mm: height_mm.max(20.0),
             thickness_mm: 1.6,
+            layer_count: 2,
+            material: BoardMaterial::Fr4,
+            finish: SurfaceFinish::EnigGold,
             rules: PcbRules::default(),
             footprints: Vec::new(),
             tracks: Vec::new(),

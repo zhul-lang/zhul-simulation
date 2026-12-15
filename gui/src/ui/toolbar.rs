@@ -367,7 +367,7 @@ impl Editor {
                         false,
                         cx,
                         |this, cx| {
-                            this.pcb.yaw = -0.58;
+                            this.pcb.yaw = -0.55;
                             this.pcb.pitch = 0.72;
                             cx.notify();
                         },
@@ -375,13 +375,39 @@ impl Editor {
                     .child(self.hdr_icon_btn(
                         "v3d-top",
                         IconName::Compass,
-                        self.t("俯视"),
+                        self.t("正面"),
                         false,
                         false,
                         cx,
                         |this, cx| {
                             this.pcb.yaw = 0.0;
-                            this.pcb.pitch = 1.50;
+                            this.pcb.pitch = 0.02;
+                            cx.notify();
+                        },
+                    ))
+                    .child(self.hdr_icon_btn(
+                        "v3d-bottom",
+                        IconName::Layers,
+                        self.t("背面"),
+                        false,
+                        false,
+                        cx,
+                        |this, cx| {
+                            this.pcb.yaw = 0.0;
+                            this.pcb.pitch = std::f32::consts::PI - 0.02;
+                            cx.notify();
+                        },
+                    ))
+                    .child(self.hdr_icon_btn(
+                        "v3d-side",
+                        IconName::Eye,
+                        self.t("侧面"),
+                        false,
+                        false,
+                        cx,
+                        |this, cx| {
+                            this.pcb.yaw = 0.0;
+                            this.pcb.pitch = std::f32::consts::FRAC_PI_2;
                             cx.notify();
                         },
                     ))
@@ -507,6 +533,18 @@ impl Editor {
                     cx,
                     |this, cx| this.fit_view(cx),
                 ));
+        }
+
+        if !is_sch_or_sim {
+            right = right.child(self.hdr_icon_btn(
+                "panel-insp-pcb",
+                IconName::PanelRight,
+                format!("{} (Cmd+I)", self.t("属性")),
+                self.show_inspector,
+                false,
+                cx,
+                |this, cx| this.toggle_inspector(cx),
+            ));
         }
 
         div()

@@ -17,6 +17,8 @@ pub fn export_gerber_copper(board: &PcbBoard, layer: PcbLayer) -> String {
     let mut s = String::new();
     let lname = match layer {
         PcbLayer::Top => "F.Cu",
+        PcbLayer::Inner1 => "In1.Cu",
+        PcbLayer::Inner2 => "In2.Cu",
         PcbLayer::Bottom => "B.Cu",
     };
     let _ = writeln!(s, "G04 Zhul-Simulation Gerber RS-274X ({lname})*");
@@ -116,12 +118,14 @@ pub fn export_excellon_drill(board: &PcbBoard) -> String {
 pub fn export_cpl_csv(board: &PcbBoard) -> String {
     let mut s = String::from("Designator,Mid X,Mid Y,Layer,Rotation,Package,LCSC\n");
     for fp in &board.footprints {
+        let side_str = if fp.side == PcbLayer::Bottom { "Bottom" } else { "Top" };
         let _ = writeln!(
             s,
-            "{},{:.2}mm,{:.2}mm,Top,{:.1},{},{}",
+            "{},{:.2}mm,{:.2}mm,{},{:.1},{},{}",
             fp.refdes,
             fp.x,
             board.height_mm - fp.y,
+            side_str,
             fp.rotation_deg,
             fp.footprint,
             fp.lcsc
@@ -152,18 +156,24 @@ pub fn export_board_obj(board: &PcbBoard) -> String {
     // FR4 基板（Z: -thickness..0）
     push_box("FR4_Board", 0.0, 0.0, -board.thickness_mm, board.width_mm, board.height_mm, 0.0);
 
-    // 顶层与底层器件 3D 实体（Z: 0..size_z）
+    // 顶层与底层器件 3D 实体（正面在 Z > 0，背面在 Z < -thickness）
     for fp in &board.footprints {
         let [sw, sd, sh] = fp.model_3d.size_mm;
+        let h = sh.max(0.4);
+        let (z0, z1) = if fp.side == PcbLayer::Bottom {
+            (-board.thickness_mm - 0.05 - h, -board.thickness_mm - 0.05)
+        } else {
+            (0.05, 0.05 + h)
+        };
         push_box(
             &fp.refdes,
             fp.x - sw * 0.5,
             fp.y - sd * 0.5,
-            0.05,
+            z0,
             fp.x + sw * 0.5,
             fp.y + sd * 0.5,
-            0.05 + sh.max(0.4),
-        );
+            z1,
+            );
     }
     s
 }
@@ -185,6 +195,7 @@ mod tests {
             x: 15.0,
             y: 20.0,
             rotation_deg: 0.0,
+            side: PcbLayer::Top,
             body_w: 1.6,
             body_h: 0.8,
             pads: vec![PcbPad { pin: "a".into(), net: "N1".into(), x: 0.0, y: 0.0, w: 0.9, h: 0.9, layer: PadLayer::Top, drill_mm: 0.0 }],
@@ -198,6 +209,7 @@ mod tests {
             x: 35.0,
             y: 20.0,
             rotation_deg: 0.0,
+            side: PcbLayer::Top,
             body_w: 1.6,
             body_h: 0.8,
             pads: vec![PcbPad { pin: "a".into(), net: "N1".into(), x: 0.0, y: 0.0, w: 0.9, h: 0.9, layer: PadLayer::Through, drill_mm: 0.9 }],
