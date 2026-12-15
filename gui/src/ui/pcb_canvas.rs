@@ -2,7 +2,7 @@
 
 use gpui_kit::{Bounds, PathBuilder, Pixels, canvas, fill, point};
 use zs_pcb::connectors::ConnectorKind;
-use zs_pcb::{BoardMaterial, PadLayer, PcbLayer, SurfaceFinish};
+use zs_pcb::{BoardMaterial, BoardShape, PadLayer, PcbLayer, SurfaceFinish};
 
 use crate::prelude::*;
 
@@ -104,6 +104,78 @@ fn stroke_quad(w: &mut Window, pts: [(f32, f32); 4], width: f32, color: u32, alp
     for i in 0..4 {
         stroke_line(w, pts[i], pts[(i + 1) % 4], width, color, alpha);
     }
+}
+
+fn fill_poly(w: &mut Window, pts: &[(f32, f32)], color: u32, alpha: f32) {
+    if pts.len() < 3 {
+        return;
+    }
+    let mut pb = PathBuilder::fill();
+    pb.move_to(point(px(pts[0].0), px(pts[0].1)));
+    for &(x, y) in &pts[1..] {
+        pb.line_to(point(px(x), px(y)));
+    }
+    pb.close();
+    if let Ok(path) = pb.build() {
+        let mut c: gpui_kit::Hsla = rgb(color).into();
+        c.a = alpha;
+        w.paint_path(path, c);
+    }
+}
+
+fn stroke_poly(w: &mut Window, pts: &[(f32, f32)], width: f32, color: u32, alpha: f32) {
+    if pts.len() < 2 {
+        return;
+    }
+    for i in 0..pts.len() {
+        stroke_line(w, pts[i], pts[(i + 1) % pts.len()], width, color, alpha);
+    }
+}
+
+/// 射线法判断 2D 点是否位于任意简单多边形板框内部（用于异形板 2D 网格裁剪）。
+fn point_in_poly(x: f32, y: f32, poly: &[(f32, f32)]) -> bool {
+    let mut inside = false;
+    let n = poly.len();
+    if n < 3 {
+        return false;
+    }
+    let mut j = n - 1;
+    for i in 0..n {
+        let (xi, yi) = poly[i];
+        let (xj, yj) = poly[j];
+        if ((yi > y) != (yj > y)) && (x < (xj - xi) * (y - yi) / (yj - yi + 1e-9) + xi) {
+            inside = !inside;
+        }
+        j = i;
+    }
+    inside
+}
+
+/// 在 3D 板面平面 `z` 上透视投影绘制贴合板面的扁平圆盘（安装孔沉金环 / 钻孔 / 过孔，侧视时自然压扁为椭圆而非竖立广告牌）。
+#[allow(clippy::too_many_arguments)]
+fn fill_3d_disk<F>(
+    w: &mut Window,
+    proj: &F,
+    cx: f32,
+    cy: f32,
+    z: f32,
+    radius_mm: f32,
+    segs: usize,
+    color: u32,
+    alpha: f32,
+) where
+    F: Fn(f32, f32, f32) -> ((f32, f32), f32),
+{
+    if radius_mm < 0.05 || segs < 4 {
+        return;
+    }
+    let mut pts = Vec::with_capacity(segs);
+    for i in 0..segs {
+        let ang = (i as f32) * std::f32::consts::TAU / (segs as f32);
+        let (s, c) = ang.sin_cos();
+        pts.push(proj(cx + radius_mm * c, cy + radius_mm * s, z).0);
+    }
+    fill_poly(w, &pts, color, alpha);
 }
 
 fn shade_rgb_pbr(rgb_hex: u32, diffuse: f32, spec: f32) -> u32 {
@@ -382,30 +454,35 @@ impl Editor {
                         let oy = f32::from(b.origin.y) + pan.1;
                         let pt = |x: f32, y: f32| (ox + x * zoom, oy + y * zoom);
 
-                        // 1. 基板底色 + 网格 + Edge.Cuts 边框
-                        let bw_px = board.width_mm * zoom;
-                        let bh_px = board.height_mm * zoom;
-                        w.paint_quad(fill(
-                            Bounds { origin: point(px(ox), px(oy)), size: gpui_kit::size(px(bw_px), px(bh_px)) },
-                            rgb(0x10281c),
-                        ));
+                        // 1. 异形板卡基板底色 + 裁剪网格 + Edge.Cuts 边框 + 安装定位孔
+                        let outline = board.outline_polygon();
+                        let screen_outline: Vec<(f32, f32)> = outline.iter().map(|&(x, y)| pt(x, y)).collect();
+                        fill_poly(w, &screen_outline, 0x10281c, 1.0);
                         let grid_step = if zoom >= 6.0 { 2.0 } else { 5.0 };
                         let mut gx = grid_step;
                         while gx < board.width_mm {
                             let mut gy = grid_step;
                             while gy < board.height_mm {
-                                let (sx, sy) = pt(gx, gy);
-                                w.paint_quad(fill(
-                                    Bounds { origin: point(px(sx), px(sy)), size: gpui_kit::size(px(1.5), px(1.5)) },
-                                    rgb(0x214432),
-                                ));
+                                if point_in_poly(gx, gy, &outline) {
+                                    let (sx, sy) = pt(gx, gy);
+                                    w.paint_quad(fill(
+                                        Bounds { origin: point(px(sx), px(sy)), size: gpui_kit::size(px(1.5), px(1.5)) },
+                                        rgb(0x214432),
+                                    ));
+                                }
                                 gy += grid_step;
                             }
                             gx += grid_step;
                         }
-                        let (x0, y0) = pt(0.0, 0.0);
-                        let (x1, y1) = pt(board.width_mm, board.height_mm);
-                        stroke_quad(w, [(x0, y0), (x1, y0), (x1, y1), (x0, y1)], 2.0, 0xeab308, 0.95);
+                        stroke_poly(w, &screen_outline, 2.0, 0xeab308, 0.95);
+                        // 2D 安装定位孔（沉金铜环 + 钻孔）
+                        let mh_drill_r = board.mounting_hole_drill_mm * 0.5;
+                        let mh_outer_r = mh_drill_r + 1.0;
+                        for (mx, my) in board.mounting_hole_positions() {
+                            let mc = pt(mx, my);
+                            fill_circle(w, mc, (mh_outer_r * zoom).max(3.5), pad_metal, 0.95);
+                            fill_circle(w, mc, (mh_drill_r * zoom).max(2.0), 0x0b111b, 1.0);
+                        }
 
                         // 2. 多层铜箔走线（B.Cu 蓝 → In2 紫 → In1 绿 → F.Cu 红，带平滑圆形拐点无切口）
                         let layers = [
@@ -609,36 +686,60 @@ impl Editor {
                             ((cx_s + rx * zoom_3d * persp, cy_s + sy2 * zoom_3d * persp), cz)
                         };
 
-                        // 绘制带精确背面剔除 + 边缘描边的稳定 3D 旋转长方体
-                        let draw_solid_box = |w: &mut Window,
-                                              cx_b: f32,
-                                              cy_b: f32,
-                                              rot_deg: f32,
-                                              hw: f32,
-                                              hd: f32,
-                                              z0: f32,
-                                              z1: f32,
-                                              top_col: u32,
-                                              side_col: u32,
-                                              edge_col: u32| {
-                            let (sr, cr) = rot_deg.to_radians().sin_cos();
-                            let local = [(-hw, -hd), (hw, -hd), (hw, hd), (-hw, hd)];
-                            let bot_p: [(f32, f32); 4] = local.map(|(lx, ly)| proj(cx_b + lx * cr - ly * sr, cy_b + lx * sr + ly * cr, z0).0);
-                            let top_p: [(f32, f32); 4] = local.map(|(lx, ly)| proj(cx_b + lx * cr - ly * sr, cy_b + lx * sr + ly * cr, z1).0);
-                            // 6 个面统一按从外部观察为逆时针（在屏幕 Y 向下坐标系下，signed_area > 0 即朝向相机）
-                            let faces: [([(f32, f32); 4], u32); 6] = [
-                                ([top_p[0], top_p[1], top_p[2], top_p[3]], shade_rgb(top_col, 1.00)),  // +Z 顶面
-                                ([bot_p[0], bot_p[3], bot_p[2], bot_p[1]], shade_rgb(top_col, 0.92)),  // -Z 底面
-                                ([bot_p[0], bot_p[1], top_p[1], top_p[0]], shade_rgb(side_col, 0.78)), // -Y 前面
-                                ([bot_p[1], bot_p[2], top_p[2], top_p[1]], shade_rgb(side_col, 0.66)), // +X 右面
-                                ([bot_p[2], bot_p[3], top_p[3], top_p[2]], shade_rgb(side_col, 0.85)), // +Y 后面
-                                ([bot_p[3], bot_p[0], top_p[0], top_p[3]], shade_rgb(side_col, 0.72)), // -X 左面
-                            ];
-                            for (q, col) in faces {
-                                if signed_area_2d(q) > 0.25 {
-                                    fill_quad(w, q, col, 1.0);
-                                    stroke_quad(w, q, 0.9, edge_col, 0.45);
+                        // 绘制任意轮廓多边形拉伸的 3D PCB 基板（支持矩形/圆角/圆形/跑道形/八角/L 形，按深度排序侧壁无穿模）
+                        let draw_extruded_board_3d = |w: &mut Window,
+                                                      poly: &[(f32, f32)],
+                                                      z0: f32,
+                                                      z1: f32,
+                                                      top_col: u32,
+                                                      side_col: u32,
+                                                      edge_col: u32| {
+                            let n = poly.len();
+                            if n < 3 {
+                                return;
+                            }
+                            let bot_proj: Vec<((f32, f32), f32)> = poly.iter().map(|&(x, y)| proj(x, y, z0)).collect();
+                            let top_proj: Vec<((f32, f32), f32)> = poly.iter().map(|&(x, y)| proj(x, y, z1)).collect();
+                            let bot_pts: Vec<(f32, f32)> = bot_proj.iter().map(|p| p.0).collect();
+                            let top_pts: Vec<(f32, f32)> = top_proj.iter().map(|p| p.0).collect();
+
+                            // 1. 远端板面
+                            if looking_top {
+                                fill_poly(w, &bot_pts, shade_rgb(top_col, 0.92), 1.0);
+                            } else {
+                                fill_poly(w, &top_pts, shade_rgb(top_col, 1.00), 1.0);
+                            }
+
+                            // 2. 沿轮廓每条边生成朝外的 FR-4 基材侧壁（按相机深度从远到近绘制，完美支持凹多边形 L 形）
+                            let mut side_walls: Vec<(f32, [(f32, f32); 4], u32)> = Vec::with_capacity(n);
+                            for i in 0..n {
+                                let j = (i + 1) % n;
+                                let q = [bot_pts[i], bot_pts[j], top_pts[j], top_pts[i]];
+                                if signed_area_2d(q) > 0.15 {
+                                    let ex = poly[j].0 - poly[i].0;
+                                    let ey = poly[j].1 - poly[i].1;
+                                    let elen = ex.hypot(ey).max(1e-4);
+                                    // PCB 轮廓为 Y 向下顺时针，外法线为 (ey, -ex) / elen
+                                    let nx = ey / elen;
+                                    let ny = -ex / elen;
+                                    let ndl = (nx * 0.34 - ny * 0.44).clamp(-1.0, 1.0);
+                                    let shade = (0.76 + 0.16 * ndl).clamp(0.58, 0.94);
+                                    let cz = (bot_proj[i].1 + bot_proj[j].1 + top_proj[j].1 + top_proj[i].1) * 0.25;
+                                    side_walls.push((cz, q, shade_rgb(side_col, shade)));
                                 }
+                            }
+                            side_walls.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
+                            for (_, q, col) in side_walls {
+                                fill_quad(w, q, col, 1.0);
+                            }
+
+                            // 3. 近端板面 + 精致边缘描边
+                            if looking_top {
+                                fill_poly(w, &top_pts, shade_rgb(top_col, 1.00), 1.0);
+                                stroke_poly(w, &top_pts, 0.9, edge_col, 0.45);
+                            } else {
+                                fill_poly(w, &bot_pts, shade_rgb(top_col, 0.92), 1.0);
+                                stroke_poly(w, &bot_pts, 0.9, edge_col, 0.45);
                             }
                         };
 
@@ -672,7 +773,7 @@ impl Editor {
                                     fill_quad(w, [p0, p1, p2, p3], pad_metal, 0.95);
                                 }
                             }
-                            // 过孔：密集板（> 80 过孔）使用轻量 4 顶点贴片块加速渲染，常规板使用高精圆形沉金环
+                            // 过孔：严格 3D 透视投影贴合板面（密集板使用 4 顶点贴片加速，常规板使用 10 边 3D 扁平圆盘）
                             let fast_vias = board.vias.len() > 80 || is_orbiting;
                             for v in &board.vias {
                                 let r = v.outer_mm * 0.5;
@@ -683,18 +784,17 @@ impl Editor {
                                     let p3 = proj(v.x - r, v.y + r, z_surf).0;
                                     fill_quad(w, [p0, p1, p2, p3], pad_metal, 0.92);
                                 } else {
-                                    let (vc, _) = proj(v.x, v.y, z_surf);
-                                    fill_circle(w, vc, (r * zoom_3d).max(1.8), pad_metal, 0.96);
-                                    fill_circle(w, vc, (v.drill_mm * 0.5 * zoom_3d).max(0.9), 0x0b111b, 1.0);
+                                    fill_3d_disk(w, &proj, v.x, v.y, z_surf, r, 10, pad_metal, 0.96);
+                                    fill_3d_disk(w, &proj, v.x, v.y, z_surf, v.drill_mm * 0.5, 10, 0x0b111b, 1.0);
                                 }
                             }
 
-                            // 四角工业 M3 安装定位孔（沉金铜环 + 通孔）
-                            let mh_off = 4.0f32.min(bw * 0.08).min(bh * 0.08);
-                            for (mx, my) in [(mh_off, mh_off), (bw - mh_off, mh_off), (bw - mh_off, bh - mh_off), (mh_off, bh - mh_off)] {
-                                let (mc, _) = proj(mx, my, z_surf);
-                                fill_circle(w, mc, (2.6 * zoom_3d).max(3.5), pad_metal, 0.95);
-                                fill_circle(w, mc, (1.6 * zoom_3d).max(2.0), 0x0b111b, 1.0);
+                            // 工业安装定位孔（严格 3D 投影贴合板面，随视角自然压扁为椭圆，绝不竖起）
+                            let mh_drill_r = board.mounting_hole_drill_mm * 0.5;
+                            let mh_outer_r = mh_drill_r + 1.0;
+                            for (mx, my) in board.mounting_hole_positions() {
+                                fill_3d_disk(w, &proj, mx, my, z_surf, mh_outer_r, 18, pad_metal, 0.95);
+                                fill_3d_disk(w, &proj, mx, my, z_surf, mh_drill_r, 16, 0x0b111b, 1.0);
                             }
 
                             // 器件接地投影（柔和接触阴影，增强贴装立体真实感）
@@ -942,7 +1042,8 @@ impl Editor {
                             (PcbLayer::Top, PcbLayer::Bottom)
                         };
                         draw_side_components(w, far_side);
-                        draw_solid_box(w, bw * 0.5, bh * 0.5, 0.0, bw * 0.5, bh * 0.5, -th, 0.0, mask_col, core_edge, 0x0b111b);
+                        let board_outline = board.outline_polygon();
+                        draw_extruded_board_3d(w, &board_outline, -th, 0.0, mask_col, core_edge, 0x0b111b);
                         draw_side_traces_and_pads(w, near_side);
                         draw_side_components(w, near_side);
                     },
@@ -1020,12 +1121,14 @@ impl Editor {
                         if let Some(f) = this.pcb.board.footprints.get_mut(fi) {
                             f.x = (f.x + d * 0.5).clamp(2.0, this.pcb.board.width_mm - 2.0);
                             this.pcb.board.rebuild_ratsnest();
+                            this.rebake_pcb_3d();
                         }
                     }))
                     .child(self.stepper("Y (mm)", format!("{:.1}", fp.y), cx, move |this, d| {
                         if let Some(f) = this.pcb.board.footprints.get_mut(fi) {
                             f.y = (f.y + d * 0.5).clamp(2.0, this.pcb.board.height_mm - 2.0);
                             this.pcb.board.rebuild_ratsnest();
+                            this.rebake_pcb_3d();
                         }
                     }))
                     .child(
@@ -1068,10 +1171,14 @@ impl Editor {
             }
         }
 
-        // 2. 板卡尺寸与板厚
+        // 2. 板卡尺寸、板框外形、定位孔与板厚
         let bw = self.pcb.board.width_mm;
         let bh = self.pcb.board.height_mm;
         let bth = self.pcb.board.thickness_mm;
+        let cur_shape = self.pcb.board.shape;
+        let corner_r = self.pcb.board.corner_radius_mm;
+        let has_mh = self.pcb.board.mounting_holes;
+        let mh_drill = self.pcb.board.mounting_hole_drill_mm;
         let cur_layers = self.pcb.board.layer_count;
         let cur_mat = self.pcb.board.material;
         let cur_fin = self.pcb.board.finish;
@@ -1115,7 +1222,72 @@ impl Editor {
             }))
             .child(self.stepper(&self.t("板厚 (mm)"), format!("{bth:.1}"), cx, |this, d| {
                 this.pcb.board.thickness_mm = (this.pcb.board.thickness_mm + d * 0.2).clamp(0.4, 3.2);
+                this.rebake_pcb_3d();
             }))
+            // 板框外形（支持异形板：矩形 / 圆角 / 圆形 / 跑道形 / 八角 / L 形）
+            .child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT3())).child(self.t("板框外形")))
+            .child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .gap_1()
+                    .child(pill(self.t("矩形"), cur_shape == BoardShape::Rectangle, cx, |this, cx| {
+                        this.pcb.board.shape = BoardShape::Rectangle;
+                        cx.notify();
+                    }))
+                    .child(pill(self.t("圆角"), cur_shape == BoardShape::RoundedRect, cx, |this, cx| {
+                        this.pcb.board.shape = BoardShape::RoundedRect;
+                        cx.notify();
+                    }))
+                    .child(pill(self.t("圆形"), cur_shape == BoardShape::Circle, cx, |this, cx| {
+                        this.pcb.board.shape = BoardShape::Circle;
+                        cx.notify();
+                    }))
+                    .child(pill(self.t("跑道形"), cur_shape == BoardShape::Stadium, cx, |this, cx| {
+                        this.pcb.board.shape = BoardShape::Stadium;
+                        cx.notify();
+                    }))
+                    .child(pill(self.t("八角"), cur_shape == BoardShape::Octagon, cx, |this, cx| {
+                        this.pcb.board.shape = BoardShape::Octagon;
+                        cx.notify();
+                    }))
+                    .child(pill(self.t("L 形"), cur_shape == BoardShape::LShape, cx, |this, cx| {
+                        this.pcb.board.shape = BoardShape::LShape;
+                        cx.notify();
+                    })),
+            )
+            .when(matches!(cur_shape, BoardShape::RoundedRect | BoardShape::Octagon), |d| {
+                d.child(self.stepper(&self.t("圆角 R (mm)"), format!("{corner_r:.1}"), cx, |this, d| {
+                    this.pcb.board.corner_radius_mm = (this.pcb.board.corner_radius_mm + d * 0.5).clamp(0.0, 30.0);
+                }))
+            })
+            // 安装定位孔开关与孔径规格（无 / M2 / M2.5 / M3）
+            .child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT3())).child(self.t("安装孔")))
+            .child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .gap_1()
+                    .child(pill(self.t("无"), !has_mh, cx, |this, cx| {
+                        this.pcb.board.mounting_holes = false;
+                        cx.notify();
+                    }))
+                    .child(pill("M2".into(), has_mh && (mh_drill - 2.2).abs() < 0.2, cx, |this, cx| {
+                        this.pcb.board.mounting_holes = true;
+                        this.pcb.board.mounting_hole_drill_mm = 2.2;
+                        cx.notify();
+                    }))
+                    .child(pill("M2.5".into(), has_mh && (mh_drill - 2.7).abs() < 0.2, cx, |this, cx| {
+                        this.pcb.board.mounting_holes = true;
+                        this.pcb.board.mounting_hole_drill_mm = 2.7;
+                        cx.notify();
+                    }))
+                    .child(pill("M3".into(), has_mh && (mh_drill - 3.2).abs() < 0.2, cx, |this, cx| {
+                        this.pcb.board.mounting_holes = true;
+                        this.pcb.board.mounting_hole_drill_mm = 3.2;
+                        cx.notify();
+                    })),
+            )
             // 多层叠层（2 / 4 / 6 层）
             .child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT3())).child(self.t("铜层叠层")))
             .child(

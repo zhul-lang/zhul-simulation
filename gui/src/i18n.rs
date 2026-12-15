@@ -498,6 +498,16 @@ const DICT: &[Row8] = &[
     ("ESP32-S3 GPIO45 闪烁", "ESP32-S3 GPIO45 閃爍", "ESP32-S3 GPIO45 Blink", "ESP32-S3 GPIO45 Lチカ", "ESP32-S3 GPIO45 점멸", "ESP32-S3 GPIO45 Blinken", "ESP32-S3 GPIO45 Clignotement", "ESP32-S3 GPIO45 Parpadeo"),
     ("AVR ADC 采样", "AVR ADC 採樣", "AVR ADC Sampling", "AVR ADC サンプリング", "AVR ADC 샘플링", "AVR ADC-Abtastung", "Échantillonnage ADC AVR", "Muestreo ADC AVR"),
     ("8051 基础 LED", "8051 基礎 LED", "8051 Basic LED", "8051 基本 LED", "8051 기본 LED", "8051 Basis-LED", "LED de base 8051", "LED básico 8051"),
+    ("板框外形", "板框外形", "Board Outline", "基板外形", "보드 외형", "Platinenform", "Contour PCB", "Contorno PCB"),
+    ("矩形", "矩形", "Rect", "矩形", "직사각형", "Rechteck", "Rect.", "Rect."),
+    ("圆角", "圓角", "Rounded", "角丸", "둥근", "Abgerundet", "Arrondi", "Redond."),
+    ("圆形", "圓形", "Circle", "円形", "원형", "Kreis", "Cercle", "Círculo"),
+    ("跑道形", "跑道形", "Stadium", "長円", "타원형", "Stadion", "Stade", "Estadio"),
+    ("八角", "八角", "Octagon", "八角形", "팔각형", "Achteck", "Octogone", "Octágono"),
+    ("L 形", "L 形", "L-Shape", "L字型", "L자형", "L-Form", "Forme L", "Forma L"),
+    ("圆角 R (mm)", "圓角 R (mm)", "Corner R (mm)", "角R (mm)", "모서리 R (mm)", "Eckenradius (mm)", "Rayon R (mm)", "Radio R (mm)"),
+    ("安装孔", "安裝孔", "Mounting Holes", "取付穴", "마운팅 홀", "Montagelöcher", "Trous de fixation", "Orificios montaje"),
+    ("无", "無", "None", "なし", "없음", "Keine", "Aucun", "Ninguno"),
 ];
 
 fn pick8(lang: Lang, row: &Row8) -> &'static str {

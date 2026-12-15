@@ -25,6 +25,17 @@ pub enum BoardMaterial {
     FlexPolyimide,
 }
 
+/// PCB 板框外形（支持矩形、圆角矩形、圆形、跑道胶囊形、八角切角、L 形异形板）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BoardShape {
+    Rectangle,
+    RoundedRect,
+    Circle,
+    Stadium,
+    Octagon,
+    LShape,
+}
+
 impl BoardMaterial {
     /// 3D 渲染时的板边基材色。
     pub fn core_edge_rgb(self) -> u32 {
@@ -232,6 +243,12 @@ pub struct PcbBoard {
     pub skip_gnd_pour: bool,
     pub material: BoardMaterial,
     pub finish: SurfaceFinish,
+    /// 板框外形与圆角半径（mm），同步驱动 2D 画布、3D 实体挤出与 Gerber `Edge_Cuts.gbr`。
+    pub shape: BoardShape,
+    pub corner_radius_mm: f32,
+    /// 四角安装定位孔开关与钻孔直径（如 M2=2.2mm, M2.5=2.7mm, M3=3.2mm）。
+    pub mounting_holes: bool,
+    pub mounting_hole_drill_mm: f32,
     pub rules: PcbRules,
     pub footprints: Vec<PcbFootprint>,
     pub tracks: Vec<PcbTrack>,
@@ -254,12 +271,128 @@ impl PcbBoard {
             skip_gnd_pour: true,
             material: BoardMaterial::Fr4,
             finish: SurfaceFinish::EnigGold,
+            shape: BoardShape::RoundedRect,
+            corner_radius_mm: 3.0,
+            mounting_holes: true,
+            mounting_hole_drill_mm: 3.2,
             rules: PcbRules::default(),
             footprints: Vec::new(),
             tracks: Vec::new(),
             vias: Vec::new(),
             ratsnest: Vec::new(),
             last_route_stats: None,
+        }
+    }
+
+    /// 生成当前板框外形的闭合顺时针多边形轮廓（单位 mm，用于 2D/3D 渲染与 Gerber `Edge_Cuts.gbr`）。
+    pub fn outline_polygon(&self) -> Vec<(f32, f32)> {
+        let w = self.width_mm.max(10.0);
+        let h = self.height_mm.max(10.0);
+        match self.shape {
+            BoardShape::Rectangle => vec![(0.0, 0.0), (w, 0.0), (w, h), (0.0, h)],
+            BoardShape::RoundedRect => {
+                let r = self.corner_radius_mm.clamp(0.5, w.min(h) * 0.45);
+                let mut pts = Vec::with_capacity(28);
+                let corners = [
+                    (w - r, r, -std::f32::consts::FRAC_PI_2, 0.0),
+                    (w - r, h - r, 0.0, std::f32::consts::FRAC_PI_2),
+                    (r, h - r, std::f32::consts::FRAC_PI_2, std::f32::consts::PI),
+                    (r, r, std::f32::consts::PI, std::f32::consts::PI * 1.5),
+                ];
+                let segs = 6usize;
+                for (cx, cy, a0, a1) in corners {
+                    for i in 0..=segs {
+                        let a = a0 + (a1 - a0) * (i as f32 / segs as f32);
+                        pts.push((cx + r * a.cos(), cy + r * a.sin()));
+                    }
+                }
+                pts
+            }
+            BoardShape::Circle => {
+                let cx = w * 0.5;
+                let cy = h * 0.5;
+                let rx = w * 0.5;
+                let ry = h * 0.5;
+                let segs = 36usize;
+                (0..segs)
+                    .map(|i| {
+                        let a = (i as f32) * std::f32::consts::TAU / (segs as f32);
+                        (cx + rx * a.cos(), cy + ry * a.sin())
+                    })
+                    .collect()
+            }
+            BoardShape::Stadium => {
+                let r = h * 0.5;
+                if w <= h {
+                    let cx = w * 0.5;
+                    let cy = h * 0.5;
+                    return (0..32)
+                        .map(|i| {
+                            let a = (i as f32) * std::f32::consts::TAU / 32.0;
+                            (cx + (w * 0.5) * a.cos(), cy + r * a.sin())
+                        })
+                        .collect();
+                }
+                let mut pts = Vec::with_capacity(32);
+                let segs = 12usize;
+                for i in 0..=segs {
+                    let a = -std::f32::consts::FRAC_PI_2 + std::f32::consts::PI * (i as f32 / segs as f32);
+                    pts.push((w - r + r * a.cos(), r + r * a.sin()));
+                }
+                for i in 0..=segs {
+                    let a = std::f32::consts::FRAC_PI_2 + std::f32::consts::PI * (i as f32 / segs as f32);
+                    pts.push((r + r * a.cos(), r + r * a.sin()));
+                }
+                pts
+            }
+            BoardShape::Octagon => {
+                let c = self.corner_radius_mm.max(4.0).min(w.min(h) * 0.35);
+                vec![
+                    (c, 0.0), (w - c, 0.0), (w, c), (w, h - c),
+                    (w - c, h), (c, h), (0.0, h - c), (0.0, c),
+                ]
+            }
+            BoardShape::LShape => {
+                let cut_x = w * 0.58;
+                let cut_y = h * 0.42;
+                vec![
+                    (0.0, 0.0), (cut_x, 0.0), (cut_x, cut_y), (w, cut_y), (w, h), (0.0, h),
+                ]
+            }
+        }
+    }
+
+    /// 返回当前板框对应的安装定位孔中心坐标列表（圆形/跑道形自动缩进避免悬空在板外）。
+    pub fn mounting_hole_positions(&self) -> Vec<(f32, f32)> {
+        if !self.mounting_holes {
+            return Vec::new();
+        }
+        let w = self.width_mm;
+        let h = self.height_mm;
+        let off = 4.2f32.min(w * 0.10).min(h * 0.10);
+        match self.shape {
+            BoardShape::Rectangle | BoardShape::RoundedRect => {
+                let o = off.max(self.corner_radius_mm * 0.65);
+                vec![(o, o), (w - o, o), (w - o, h - o), (o, h - o)]
+            }
+            BoardShape::Circle => {
+                let cx = w * 0.5;
+                let cy = h * 0.5;
+                let rx = (w * 0.5 - off * 1.4).max(4.0);
+                let ry = (h * 0.5 - off * 1.4).max(4.0);
+                vec![(cx - rx, cy), (cx + rx, cy), (cx, cy - ry), (cx, cy + ry)]
+            }
+            BoardShape::Stadium => {
+                let r = h * 0.5;
+                vec![(r * 0.65, r), (w - r * 0.65, r)]
+            }
+            BoardShape::Octagon => {
+                let o = off + self.corner_radius_mm * 0.55;
+                vec![(o, o), (w - o, o), (w - o, h - o), (o, h - o)]
+            }
+            BoardShape::LShape => {
+                vec![(off, off), (w * 0.58 - off, off), (w - off, h - off), (off, h - off)]
+            }
         }
     }
 

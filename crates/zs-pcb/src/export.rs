@@ -260,13 +260,14 @@ pub fn export_gerber_edge_cuts(board: &PcbBoard) -> String {
     let _ = writeln!(s, "%MOMM*%");
     let _ = writeln!(s, "%ADD10C,0.1000*%");
     let _ = writeln!(s, "D10*");
-    let w = mm_to_gerber(board.width_mm);
-    let h = mm_to_gerber(board.height_mm);
-    let _ = writeln!(s, "X0Y0D02*");
-    let _ = writeln!(s, "X{w}Y0D01*");
-    let _ = writeln!(s, "X{w}Y{h}D01*");
-    let _ = writeln!(s, "X0Y{h}D01*");
-    let _ = writeln!(s, "X0Y0D01*");
+    let poly = board.outline_polygon();
+    if let Some(&(x0, y0)) = poly.first() {
+        let _ = writeln!(s, "X{}Y{}D02*", mm_to_gerber(x0), mm_to_gerber(y0));
+        for &(x, y) in poly.iter().skip(1) {
+            let _ = writeln!(s, "X{}Y{}D01*", mm_to_gerber(x), mm_to_gerber(y));
+        }
+        let _ = writeln!(s, "X{}Y{}D01*", mm_to_gerber(x0), mm_to_gerber(y0));
+    }
     let _ = writeln!(s, "M02*");
     s
 }
