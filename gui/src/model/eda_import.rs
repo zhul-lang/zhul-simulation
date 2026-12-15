@@ -544,6 +544,9 @@ fn reconstruct_nets(
         sim_step_us: None,
             no_connects: std::collections::BTreeSet::new(),
             title_block: None,
+            modules: Vec::new(),
+            page_name: "主图".into(),
+            extra_pages: Vec::new(),
     }
 }
 

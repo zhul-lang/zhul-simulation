@@ -188,6 +188,94 @@ impl Editor {
         cx.notify();
     }
 
+    /// 在当前画布中心添加一个功能模块分区框（带标题与柔和虚线框）。
+    pub(crate) fn add_module_box(&mut self, cx: &mut Context<Self>) {
+        let before = self.scene.clone();
+        const PALETTE: &[&str] = &["#3b82f6", "#10b981", "#f59e0b", "#8b5cf6", "#06b6d4", "#ef4444"];
+        let idx = self.scene.modules.len();
+        let color = PALETTE[idx % PALETTE.len()].to_string();
+        let center = self.s2w((Self::content_x() + t::canvas_w() * 0.5, Self::content_y() + t::canvas_h() * 0.5));
+        let w = 420.0f32;
+        let h = 260.0f32;
+        self.scene.modules.push(crate::model::scene::ModuleBox {
+            title: format!("{} {}", self.t("模块"), idx + 1),
+            subtitle: self.t("功能分区描述"),
+            x: ((center.0 - w * 0.5) / 20.0).round() * 20.0,
+            y: ((center.1 - h * 0.5) / 20.0).round() * 20.0,
+            w,
+            h,
+            color,
+            dashed: true,
+        });
+        self.push_undo(UndoCmd::SceneSnapshot { before: Box::new(before), after: Box::new(self.scene.clone()) });
+        self.dirty = true;
+        let msg = self.t("已添加模块框");
+        self.status = msg.clone();
+        self.show_toast(msg, t::ACCENT(), cx);
+        cx.emit(EditorEvent::SceneEdited);
+        cx.notify();
+    }
+
+    /// 删除指定索引的模块分区框。
+    pub(crate) fn delete_module_box(&mut self, idx: usize, cx: &mut Context<Self>) {
+        if idx >= self.scene.modules.len() {
+            return;
+        }
+        let before = self.scene.clone();
+        self.scene.modules.remove(idx);
+        self.push_undo(UndoCmd::SceneSnapshot { before: Box::new(before), after: Box::new(self.scene.clone()) });
+        self.dirty = true;
+        cx.emit(EditorEvent::SceneEdited);
+        cx.notify();
+    }
+
+    /// 在当前工程中新增一页原理图并立即切换过去（多页图纸）。
+    pub(crate) fn add_schematic_page(&mut self, cx: &mut Context<Self>) {
+        let next_no = 2 + self.scene.extra_pages.len();
+        let new_name = format!("{} {next_no}", self.t("图纸页"));
+        self.scene.extra_pages.push(crate::model::scene::SheetPage {
+            name: new_name.clone(),
+            elements: Vec::new(),
+            nets: BTreeMap::new(),
+            net_routes: BTreeMap::new(),
+            label_nets: std::collections::BTreeSet::new(),
+            net_labels: Vec::new(),
+            buses: Vec::new(),
+            texts: Vec::new(),
+            modules: Vec::new(),
+            no_connects: std::collections::BTreeSet::new(),
+        });
+        let target = self.scene.extra_pages.len();
+        self.switch_schematic_page(target, cx);
+        let msg = format!("{}: {new_name}", self.t("已新增原理图页"));
+        self.status = msg.clone();
+        self.show_toast(msg, t::OK(), cx);
+    }
+
+    /// 切换当前激活的原理图页（`0` 表示当前正在编辑的首页，`1..=extra_pages.len()` 表示交换对应扩展页到主画布）。
+    pub(crate) fn switch_schematic_page(&mut self, target_idx: usize, cx: &mut Context<Self>) {
+        if target_idx == 0 || target_idx > self.scene.extra_pages.len() {
+            return;
+        }
+        let slot = target_idx - 1;
+        let page = &mut self.scene.extra_pages[slot];
+        std::mem::swap(&mut self.scene.page_name, &mut page.name);
+        std::mem::swap(&mut self.scene.elements, &mut page.elements);
+        std::mem::swap(&mut self.scene.nets, &mut page.nets);
+        std::mem::swap(&mut self.scene.net_routes, &mut page.net_routes);
+        std::mem::swap(&mut self.scene.label_nets, &mut page.label_nets);
+        std::mem::swap(&mut self.scene.net_labels, &mut page.net_labels);
+        std::mem::swap(&mut self.scene.buses, &mut page.buses);
+        std::mem::swap(&mut self.scene.texts, &mut page.texts);
+        std::mem::swap(&mut self.scene.modules, &mut page.modules);
+        std::mem::swap(&mut self.scene.no_connects, &mut page.no_connects);
+        self.selected.clear();
+        self.selected_nets.clear();
+        self.dirty = true;
+        cx.emit(EditorEvent::SceneEdited);
+        cx.notify();
+    }
+
     /// 扫描所有 MCU 绑定固件的修改时间；若外部编译器更新了 `.hex/.bin/.elf`，标记更新并提示一键重跑。
     pub(crate) fn poll_firmware_updates(&mut self, cx: &mut Context<Self>) {
         let mut found: Option<(usize, String)> = None;

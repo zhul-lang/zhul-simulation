@@ -915,5 +915,127 @@
     "V12",
     "V33",
     "V5"
+  ],
+  "title_block": {
+    "title": "WiFi 双向音视频对讲门铃 · 门口终端 DOOR-01",
+    "company": "Zhul Hardware Lab",
+    "comment": "ESP32-S3-N16R8 · OV2640 · I²S 音视频 · RC522 · 4×4 键盘 · 12V 隔离电磁锁",
+    "rev": "v1.0",
+    "date": "2026-12-15",
+    "author": "周工",
+    "paper": "A3"
+  },
+  "page_name": "DOOR-01 主图",
+  "modules": [
+    {
+      "title": "① 电源树",
+      "subtitle": "5V/2A → F1 2A + TVS → TPS563201 3.3V/3A",
+      "x": 80.0,
+      "y": 100.0,
+      "w": 1320.0,
+      "h": 280.0,
+      "color": "#f59e0b",
+      "dashed": true
+    },
+    {
+      "title": "② I²C 上拉与启动配置",
+      "subtitle": "4.7kΩ 上拉 & GPIO45 下拉",
+      "x": 1560.0,
+      "y": 100.0,
+      "w": 200.0,
+      "h": 360.0,
+      "color": "#06b6d4",
+      "dashed": true
+    },
+    {
+      "title": "③ 门铃按键 & 状态灯",
+      "subtitle": "GPIO46 去抖 + WS2812B",
+      "x": 120.0,
+      "y": 460.0,
+      "w": 720.0,
+      "h": 320.0,
+      "color": "#10b981",
+      "dashed": true
+    },
+    {
+      "title": "④ I²S0 数字麦克风",
+      "subtitle": "INMP441 16kHz",
+      "x": 280.0,
+      "y": 880.0,
+      "w": 240.0,
+      "h": 200.0,
+      "color": "#8b5cf6",
+      "dashed": true
+    },
+    {
+      "title": "⑤ I²S1 功放与扬声器",
+      "subtitle": "MAX98357A + 8Ω/3W",
+      "x": 240.0,
+      "y": 1320.0,
+      "w": 520.0,
+      "h": 200.0,
+      "color": "#8b5cf6",
+      "dashed": true
+    },
+    {
+      "title": "⑥ 门口主控 MCU",
+      "subtitle": "ESP32-S3-WROOM-1 (N16R8)",
+      "x": 1240.0,
+      "y": 840.0,
+      "w": 240.0,
+      "h": 280.0,
+      "color": "#3b82f6",
+      "dashed": true
+    },
+    {
+      "title": "⑦ OV2640 摄像头模组",
+      "subtitle": "DVP 8位 + SCCB 0x30",
+      "x": 2160.0,
+      "y": 240.0,
+      "w": 240.0,
+      "h": 280.0,
+      "color": "#0ea5e9",
+      "dashed": true
+    },
+    {
+      "title": "⑧ 矩阵键盘接口",
+      "subtitle": "PCF8574 (0x20) + 4×4 Keypad",
+      "x": 2080.0,
+      "y": 860.0,
+      "w": 640.0,
+      "h": 200.0,
+      "color": "#10b981",
+      "dashed": true
+    },
+    {
+      "title": "⑨ RC522 RFID 读卡器",
+      "subtitle": "13.56MHz SPI2 (3.3V)",
+      "x": 2160.0,
+      "y": 1380.0,
+      "w": 240.0,
+      "h": 200.0,
+      "color": "#f59e0b",
+      "dashed": true
+    },
+    {
+      "title": "⑩ 12V 隔离电磁锁驱动",
+      "subtitle": "PC817 光耦 + 继电器 + 续流",
+      "x": 1000.0,
+      "y": 1620.0,
+      "w": 1320.0,
+      "h": 480.0,
+      "color": "#ef4444",
+      "dashed": true
+    },
+    {
+      "title": "⑪ UART0 调试终端",
+      "subtitle": "GPIO43/44 · 115200 8N1",
+      "x": 260.0,
+      "y": 1740.0,
+      "w": 240.0,
+      "h": 200.0,
+      "color": "#64748b",
+      "dashed": true
+    }
   ]
 }

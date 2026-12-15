@@ -101,6 +101,30 @@ pub fn scene_signature(scene: &Scene) -> u64 {
             port.offset.to_bits().hash(&mut h);
         }
     }
+    scene.modules.len().hash(&mut h);
+    for m in &scene.modules {
+        m.title.hash(&mut h);
+        m.subtitle.hash(&mut h);
+        m.color.hash(&mut h);
+        m.dashed.hash(&mut h);
+        for f in [m.x, m.y, m.w, m.h] {
+            f.to_bits().hash(&mut h);
+        }
+    }
+    if let Some(ref tb) = scene.title_block {
+        1u8.hash(&mut h);
+        tb.title.hash(&mut h);
+        tb.company.hash(&mut h);
+        tb.comment.hash(&mut h);
+        tb.rev.hash(&mut h);
+        tb.date.hash(&mut h);
+        tb.author.hash(&mut h);
+        tb.paper.hash(&mut h);
+    } else {
+        0u8.hash(&mut h);
+    }
+    scene.page_name.hash(&mut h);
+    scene.extra_pages.len().hash(&mut h);
     h.finish()
 }
 
@@ -193,6 +217,9 @@ mod tests {
             sim_step_us: None,
             no_connects: std::collections::BTreeSet::new(),
             title_block: None,
+            modules: Vec::new(),
+            page_name: "主图".into(),
+            extra_pages: Vec::new(),
             label_nets: Default::default(),
             net_port_pos: Default::default(),
             net_label_pos: Default::default(),

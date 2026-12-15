@@ -61,13 +61,71 @@ pub struct Scene {
     /// 标准工程图框与标题栏（可选；开启后画布与 PDF/SVG 导出均带工程边框与右下角标题栏）。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub title_block: Option<TitleBlock>,
+    /// 模块功能分区框（画布上一个个带标题的功能模块虚线框，同步导出 SVG/PDF）。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub modules: Vec<ModuleBox>,
+    /// 当前首页名称（多页原理图页签显示用）。
+    #[serde(default = "default_page_name", skip_serializing_if = "is_default_page_name")]
+    pub page_name: String,
+    /// 多页原理图：除当前首页外的其余页面（向后兼容单页 `.zsch.json`）。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub extra_pages: Vec<SheetPage>,
 }
 
-/// 标准工程图纸标题栏（A4 / A3 图框元数据）。
+fn default_page_name() -> String { "主图".into() }
+fn is_default_page_name(s: &str) -> bool { s.is_empty() || s == "主图" }
+fn default_mod_color() -> String { "#3b82f6".into() }
+fn default_true() -> bool { true }
+
+/// 画布上的功能模块分区框（表示一个独立硬件功能模块，如「电源树」「主控 MCU」「音频功放」）。
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct ModuleBox {
+    pub title: String,
+    #[serde(default)]
+    pub subtitle: String,
+    pub x: f32,
+    pub y: f32,
+    pub w: f32,
+    pub h: f32,
+    #[serde(default = "default_mod_color")]
+    pub color: String,
+    #[serde(default = "default_true")]
+    pub dashed: bool,
+}
+
+/// 多页原理图中的单页快照数据。
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SheetPage {
+    pub name: String,
+    #[serde(default)]
+    pub elements: Vec<Element>,
+    #[serde(default)]
+    pub nets: BTreeMap<String, Vec<String>>,
+    #[serde(default)]
+    pub net_routes: BTreeMap<String, Vec<(f32, f32)>>,
+    #[serde(default)]
+    pub label_nets: std::collections::BTreeSet<String>,
+    #[serde(default)]
+    pub net_labels: Vec<crate::model::NetLabel>,
+    #[serde(default)]
+    pub buses: Vec<crate::model::bus::Bus>,
+    #[serde(default)]
+    pub texts: Vec<crate::model::text::TextItem>,
+    #[serde(default)]
+    pub modules: Vec<ModuleBox>,
+    #[serde(default)]
+    pub no_connects: std::collections::BTreeSet<String>,
+}
+
+/// 标准工程图纸标题栏（A4 / A3 图框元数据，位于图纸右下角作为项目描述）。
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct TitleBlock {
     #[serde(default = "default_tb_title")]
     pub title: String,
+    #[serde(default)]
+    pub company: String,
+    #[serde(default)]
+    pub comment: String,
     #[serde(default = "default_tb_rev")]
     pub rev: String,
     #[serde(default = "default_tb_date")]
@@ -87,6 +145,8 @@ impl Default for TitleBlock {
     fn default() -> Self {
         Self {
             title: default_tb_title(),
+            company: String::new(),
+            comment: String::new(),
             rev: default_tb_rev(),
             date: default_tb_date(),
             author: String::new(),

@@ -818,6 +818,9 @@ mod wasm_runtime_tests {
             sim_step_us: None,
             no_connects: std::collections::BTreeSet::new(),
             title_block: None,
+            modules: Vec::new(),
+            page_name: "主图".into(),
+            extra_pages: Vec::new(),
         };
         let mut rt = ComponentRuntime::default();
         let mut nodes_lo = BTreeMap::new();
@@ -874,6 +877,9 @@ mod wasm_runtime_tests {
             sim_step_us: None,
             no_connects: std::collections::BTreeSet::new(),
             title_block: None,
+            modules: Vec::new(),
+            page_name: "主图".into(),
+            extra_pages: Vec::new(),
         };
         let mut rt = ComponentRuntime::default();
         let mut nodes = BTreeMap::new();

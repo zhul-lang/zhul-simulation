@@ -1613,8 +1613,88 @@ impl Editor {
                                 cx,
                                 |this, cx| this.toggle_title_block(cx),
                             ))
+                            .child(self.action_button(self.t("添加模块框"), None, cx, |this, cx| this.add_module_box(cx)))
                             .child(self.action_button(self.t("自动重编号"), None, cx, |this, cx| this.annotate_schematic(cx))),
                     )
+                    .when(self.scene.title_block.is_some(), |d| {
+                        let paper = self.scene.title_block.as_ref().map(|tb| tb.paper.clone()).unwrap_or_else(|| "A4".into());
+                        d.child(
+                            div()
+                                .flex()
+                                .items_center()
+                                .gap_1()
+                                .child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT3())).child(self.t("图幅")))
+                                .child(self.action_button(
+                                    if paper == "A4" { "A4 ✓" } else { "A4" },
+                                    None,
+                                    cx,
+                                    |this, cx| {
+                                        if let Some(ref mut tb) = this.scene.title_block {
+                                            tb.paper = "A4".into();
+                                            this.dirty = true;
+                                            cx.emit(crate::app::events::EditorEvent::SceneEdited);
+                                            cx.notify();
+                                        }
+                                    },
+                                ))
+                                .child(self.action_button(
+                                    if paper == "A3" { "A3 ✓" } else { "A3" },
+                                    None,
+                                    cx,
+                                    |this, cx| {
+                                        if let Some(ref mut tb) = this.scene.title_block {
+                                            tb.paper = "A3".into();
+                                            this.dirty = true;
+                                            cx.emit(crate::app::events::EditorEvent::SceneEdited);
+                                            cx.notify();
+                                        }
+                                    },
+                                )),
+                        )
+                    })
+                    .when(!self.scene.modules.is_empty(), |d| {
+                        let mod_rows: Vec<(usize, String)> = self
+                            .scene
+                            .modules
+                            .iter()
+                            .enumerate()
+                            .map(|(i, m)| (i, m.title.clone()))
+                            .collect();
+                        let mut mcol = div()
+                            .flex()
+                            .flex_col()
+                            .gap_1()
+                            .child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT3())).child(format!("{} ({})", self.t("模块框"), mod_rows.len())));
+                        for (mi, mtitle) in mod_rows {
+                            mcol = mcol.child(
+                                div()
+                                    .flex()
+                                    .items_center()
+                                    .justify_between()
+                                    .px_1()
+                                    .rounded(px(t::R_SM))
+                                    .bg(rgb(t::BG0()))
+                                    .child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT2())).child(mtitle))
+                                    .child(
+                                        div()
+                                            .px_1()
+                                            .text_size(px(t::fs(t::FS_XS)))
+                                            .text_color(rgb(t::TEXT3()))
+                                            .cursor_pointer()
+                                            .hover(|s| s.text_color(rgb(t::POWER())))
+                                            .on_mouse_down(
+                                                MouseButton::Left,
+                                                cx.listener(move |this, _ev: &MouseDownEvent, _w, cx| {
+                                                    cx.stop_propagation();
+                                                    this.delete_module_box(mi, cx);
+                                                }),
+                                            )
+                                            .child("×"),
+                                    ),
+                            );
+                        }
+                        d.child(mcol)
+                    })
                     .child(div().h(px(1.0)).bg(rgb(t::LINE())).my_1())
                     .child(
                         div()

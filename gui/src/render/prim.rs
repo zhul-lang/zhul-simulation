@@ -346,32 +346,107 @@ pub fn build_base_prims(inp: &PrimsInput<'_>) -> Vec<Prim> {
             });
         }
     }
-    // 标准工程图框与标题栏（Title Block）双线外框 + 右下角信息框（同步用于画布与 SVG/PDF 导出）
+    // ── 模块功能分区框（画布上一个个带标题的功能模块虚线框，同步导出 SVG/PDF）────────
+    for m in &scene.modules {
+        let col_u32 = u32::from_str_radix(m.color.trim().trim_start_matches('#'), 16).unwrap_or(0x3b82f6);
+        let p0 = w2s((m.x, m.y));
+        let p1 = w2s((m.x + m.w, m.y + m.h));
+        let mut fill_col = rgb(col_u32);
+        fill_col.a = 0.045;
+        out.push(Prim::Rect {
+            x: p0.0,
+            y: p0.1,
+            w: (p1.0 - p0.0).max(0.0),
+            h: (p1.1 - p0.1).max(0.0),
+            color: fill_col,
+        });
+        let mut stroke_col = rgb(col_u32);
+        stroke_col.a = 0.65;
+        let box_pts = vec![p0, (p1.0, p0.1), p1, (p0.0, p1.1)];
+        out.push(Prim::Stroke {
+            pts: box_pts,
+            w: (1.5 * zoom).clamp(1.0, 2.5),
+            color: stroke_col,
+            dashed: m.dashed,
+            closed: true,
+        });
+        // 模块标题文本（供 SVG/PDF 导出；画布上由 canvas.rs 渲染高清文本标签）
+        let z_m = zoom.clamp(0.15, 4.0);
+        let tp = w2s((m.x + 10.0, m.y + 18.0));
+        out.push(Prim::Text {
+            x: tp.0,
+            y: tp.1,
+            size: (12.0 * z_m).clamp(4.0, 26.0),
+            color: rgb(col_u32),
+            text: if m.subtitle.is_empty() {
+                m.title.clone()
+            } else {
+                format!("{} · {}", m.title, m.subtitle)
+            },
+        });
+    }
+
+    // ── 标准工程大框（带 A-D / 1-6 坐标分格）+ 右下角项目描述标题栏（Title Block）─────
     if let Some(ref tb) = scene.title_block {
-        let m = 24.0f32;
+        let m = 28.0f32;
         let w = scene.sheet.w;
         let h = scene.sheet.h;
         let border_col = rgb(t::LINE2());
         let outer = [w2s((0.0, 0.0)), w2s((w, 0.0)), w2s((w, h)), w2s((0.0, h))];
         let inner = [w2s((m, m)), w2s((w - m, m)), w2s((w - m, h - m)), w2s((m, h - m))];
-        out.push(Prim::Stroke { pts: outer.to_vec(), w: 1.5, color: border_col, dashed: false, closed: true });
-        out.push(Prim::Stroke { pts: inner.to_vec(), w: 1.0, color: border_col, dashed: false, closed: true });
-        let tb_w = 420.0f32.min((w - 2.0 * m).max(160.0));
-        let tb_h = 110.0f32;
+        out.push(Prim::Stroke { pts: outer.to_vec(), w: 1.8, color: border_col, dashed: false, closed: true });
+        out.push(Prim::Stroke { pts: inner.to_vec(), w: 1.1, color: border_col, dashed: false, closed: true });
+        // 顶部与底部 6 等分坐标分格线（1..6）
+        let cols = 6usize;
+        for c in 1..cols {
+            let x = m + (w - 2.0 * m) * (c as f32 / cols as f32);
+            out.push(Prim::Stroke { pts: vec![w2s((x, 0.0)), w2s((x, m))], w: 0.9, color: border_col, dashed: false, closed: false });
+            out.push(Prim::Stroke { pts: vec![w2s((x, h - m)), w2s((x, h))], w: 0.9, color: border_col, dashed: false, closed: false });
+        }
+        // 左右 4 等分坐标分格线（A..D）
+        let rows = 4usize;
+        for r in 1..rows {
+            let y = m + (h - 2.0 * m) * (r as f32 / rows as f32);
+            out.push(Prim::Stroke { pts: vec![w2s((0.0, y)), w2s((m, y))], w: 0.9, color: border_col, dashed: false, closed: false });
+            out.push(Prim::Stroke { pts: vec![w2s((w - m, y)), w2s((w, y))], w: 0.9, color: border_col, dashed: false, closed: false });
+        }
+        // 右下角项目描述标题栏（4 行标准工程表格）
+        let tb_w = 540.0f32.min((w - 2.0 * m).max(200.0));
+        let tb_h = 148.0f32;
         let tx0 = w - m - tb_w;
         let ty0 = h - m - tb_h;
-        let tb_box = [w2s((tx0, ty0)), w2s((w - m, ty0)), w2s((w - m, h - m)), w2s((tx0, h - m))];
-        out.push(Prim::Stroke { pts: tb_box.to_vec(), w: 1.4, color: border_col, dashed: false, closed: true });
-        out.push(Prim::Stroke {
-            pts: vec![w2s((tx0, ty0 + 46.0)), w2s((w - m, ty0 + 46.0))],
-            w: 1.0,
-            color: border_col,
-            dashed: false,
-            closed: false,
+        let p_tl = w2s((tx0, ty0));
+        let p_br = w2s((w - m, h - m));
+        out.push(Prim::Rect {
+            x: p_tl.0,
+            y: p_tl.1,
+            w: (p_br.0 - p_tl.0).max(0.0),
+            h: (p_br.1 - p_tl.1).max(0.0),
+            color: rgb(t::BG0()),
         });
-        let tp1 = w2s((tx0 + 14.0, ty0 + 30.0));
-        let tp2 = w2s((tx0 + 14.0, ty0 + 78.0));
+        let tb_box = [p_tl, w2s((w - m, ty0)), p_br, w2s((tx0, h - m))];
+        out.push(Prim::Stroke { pts: tb_box.to_vec(), w: 1.6, color: border_col, dashed: false, closed: true });
+        for dy in [44.0f32, 84.0, 116.0] {
+            out.push(Prim::Stroke {
+                pts: vec![w2s((tx0, ty0 + dy)), w2s((w - m, ty0 + dy))],
+                w: 1.0,
+                color: border_col,
+                dashed: false,
+                closed: false,
+            });
+        }
+        // 第 3/4 行竖向分隔线
+        let mx1 = tx0 + tb_w * 0.50;
+        let mx2 = tx0 + tb_w * 0.76;
+        out.push(Prim::Stroke { pts: vec![w2s((mx1, ty0 + 84.0)), w2s((mx1, h - m))], w: 1.0, color: border_col, dashed: false, closed: false });
+        out.push(Prim::Stroke { pts: vec![w2s((mx2, ty0 + 84.0)), w2s((mx2, h - m))], w: 1.0, color: border_col, dashed: false, closed: false });
+
         let z_tb = zoom.clamp(0.15, 4.0);
+        let tp1 = w2s((tx0 + 14.0, ty0 + 28.0));
+        let tp2 = w2s((tx0 + 14.0, ty0 + 68.0));
+        let tp3 = w2s((tx0 + 14.0, ty0 + 104.0));
+        let tp4 = w2s((tx0 + 14.0, ty0 + 136.0));
+        let total_pages = 1 + scene.extra_pages.len();
         out.push(Prim::Text {
             x: tp1.0,
             y: tp1.1,
@@ -379,12 +454,34 @@ pub fn build_base_prims(inp: &PrimsInput<'_>) -> Vec<Prim> {
             color: rgb(t::TEXT()),
             text: tb.title.clone(),
         });
+        if !tb.comment.is_empty() {
+            out.push(Prim::Text {
+                x: tp2.0,
+                y: tp2.1,
+                size: (11.0 * z_tb).clamp(3.0, 26.0),
+                color: rgb(t::TEXT2()),
+                text: tb.comment.clone(),
+            });
+        }
+        let meta1 = format!(
+            "{}  |  {}  |  Rev: {}",
+            if tb.company.is_empty() { "Zhul EDA" } else { tb.company.as_str() },
+            if tb.author.is_empty() { "Engineer" } else { tb.author.as_str() },
+            tb.rev
+        );
         out.push(Prim::Text {
-            x: tp2.0,
-            y: tp2.1,
-            size: (11.0 * z_tb).clamp(3.0, 28.0),
+            x: tp3.0,
+            y: tp3.1,
+            size: (10.5 * z_tb).clamp(3.0, 24.0),
             color: rgb(t::TEXT2()),
-            text: format!("Rev: {} · {} · {}", tb.rev, tb.paper, tb.date),
+            text: meta1,
+        });
+        out.push(Prim::Text {
+            x: tp4.0,
+            y: tp4.1,
+            size: (10.5 * z_tb).clamp(3.0, 24.0),
+            color: rgb(t::TEXT2()),
+            text: format!("Size: {}  |  Date: {}  |  Sheet: {} (1/{total_pages})", tb.paper, tb.date, scene.page_name),
         });
     }
     out

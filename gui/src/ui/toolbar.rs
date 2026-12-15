@@ -155,6 +155,15 @@ impl Editor {
                             this.add_text_item(at, cx);
                         },
                     ))
+                    .child(self.hdr_icon_btn(
+                        "act-module",
+                        IconName::Square,
+                        self.t("添加模块框"),
+                        false,
+                        false,
+                        cx,
+                        |this, cx| this.add_module_box(cx),
+                    ))
                     .child(sep())
                     .child(self.hdr_icon_btn(
                         "act-undo",

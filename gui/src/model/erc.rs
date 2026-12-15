@@ -290,6 +290,9 @@ mod tests {
             texts: Default::default(),
             no_connects: Default::default(),
             title_block: None,
+            modules: Vec::new(),
+            page_name: "主图".into(),
+            extra_pages: Vec::new(),
         }
     }
 

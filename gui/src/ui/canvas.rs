@@ -821,42 +821,134 @@ impl Editor {
                 }
             }
         }
-        // 工程标题栏文字（右下角图框内）
+        // 模块功能分区框左上角标题标签（随缩放比例同步缩放）
+        let z_mod = self.zoom.clamp(0.15, 4.0);
+        for m in &self.scene.modules {
+            let col_u32 = u32::from_str_radix(m.color.trim().trim_start_matches('#'), 16).unwrap_or(0x3b82f6);
+            let sp = self.w2s((m.x + 8.0, m.y - 10.0));
+            let title_txt = if m.subtitle.is_empty() {
+                m.title.clone()
+            } else {
+                format!("{} · {}", m.title, m.subtitle)
+            };
+            labels = labels.child(
+                div()
+                    .absolute()
+                    .left(px(sp.0 - cx0_txt))
+                    .top(px(sp.1 - cy0_txt))
+                    .px(px((6.0 * z_mod).clamp(2.0, 12.0)))
+                    .py(px((1.5 * z_mod).clamp(0.5, 4.0)))
+                    .rounded(px((4.0 * z_mod).clamp(1.5, 8.0)))
+                    .bg(rgb(t::BG0()))
+                    .border_1()
+                    .border_color(rgb(col_u32))
+                    .whitespace_nowrap()
+                    .text_size(px((11.5 * z_mod).clamp(4.0, 26.0)))
+                    .font_weight(gpui_kit::FontWeight::SEMIBOLD)
+                    .text_color(rgb(col_u32))
+                    .child(title_txt),
+            );
+        }
+        // 工程大框坐标分格（1..6 / A..D）与右下角项目描述标题栏（Title Block）
         if let Some(ref tb) = self.scene.title_block {
-            let m = 24.0f32;
+            let m = 28.0f32;
             let w = self.scene.sheet.w;
             let h = self.scene.sheet.h;
-            let tb_w = 420.0f32.min((w - 2.0 * m).max(160.0));
-            let tb_h = 110.0f32;
-            let sp = self.w2s((w - m - tb_w + 14.0, h - m - tb_h + 10.0));
-            let sp2 = self.w2s((w - m - tb_w + 14.0, h - m - tb_h + 56.0));
             let z_tb = self.zoom.clamp(0.15, 4.0);
+            // 顶部/底部 1..6 坐标号
+            for c in 0..6usize {
+                let cx_w = m + (w - 2.0 * m) * ((c as f32 + 0.5) / 6.0);
+                let top_p = self.w2s((cx_w - 4.0, 6.0));
+                let bot_p = self.w2s((cx_w - 4.0, h - m + 6.0));
+                let lbl = format!("{}", c + 1);
+                for pt in [top_p, bot_p] {
+                    labels = labels.child(
+                        div()
+                            .absolute()
+                            .left(px(pt.0 - cx0_txt))
+                            .top(px(pt.1 - cy0_txt))
+                            .text_size(px((10.0 * z_tb).clamp(3.0, 20.0)))
+                            .text_color(rgb(t::TEXT3()))
+                            .child(lbl.clone()),
+                    );
+                }
+            }
+            // 左右 A..D 坐标字母
+            for (r, ch) in ["A", "B", "C", "D"].iter().enumerate() {
+                let cy_w = m + (h - 2.0 * m) * ((r as f32 + 0.5) / 4.0);
+                let lp = self.w2s((8.0, cy_w - 6.0));
+                let rp = self.w2s((w - m + 8.0, cy_w - 6.0));
+                for pt in [lp, rp] {
+                    labels = labels.child(
+                        div()
+                            .absolute()
+                            .left(px(pt.0 - cx0_txt))
+                            .top(px(pt.1 - cy0_txt))
+                            .text_size(px((10.0 * z_tb).clamp(3.0, 20.0)))
+                            .text_color(rgb(t::TEXT3()))
+                            .child(*ch),
+                    );
+                }
+            }
+            let tb_w = 540.0f32.min((w - 2.0 * m).max(200.0));
+            let tb_h = 148.0f32;
+            let tx0 = w - m - tb_w;
+            let ty0 = h - m - tb_h;
+            let sp1 = self.w2s((tx0 + 14.0, ty0 + 10.0));
+            let sp2 = self.w2s((tx0 + 14.0, ty0 + 54.0));
+            let sp3 = self.w2s((tx0 + 14.0, ty0 + 92.0));
+            let sp4 = self.w2s((tx0 + 14.0, ty0 + 124.0));
+            let total_pages = 1 + self.scene.extra_pages.len();
             labels = labels
                 .child(
                     div()
                         .absolute()
-                        .left(px(sp.0 - cx0_txt))
-                        .top(px(sp.1 - cy0_txt))
+                        .left(px(sp1.0 - cx0_txt))
+                        .top(px(sp1.1 - cy0_txt))
                         .whitespace_nowrap()
-                        .text_size(px((15.0 * z_tb).clamp(4.0, 40.0)))
+                        .text_size(px((15.0 * z_tb).clamp(4.0, 38.0)))
                         .font_weight(gpui_kit::FontWeight::BOLD)
                         .text_color(rgb(t::TEXT()))
                         .child(tb.title.clone()),
                 )
+                .when(!tb.comment.is_empty(), |d| {
+                    d.child(
+                        div()
+                            .absolute()
+                            .left(px(sp2.0 - cx0_txt))
+                            .top(px(sp2.1 - cy0_txt))
+                            .whitespace_nowrap()
+                            .text_size(px((11.0 * z_tb).clamp(3.0, 26.0)))
+                            .text_color(rgb(t::TEXT2()))
+                            .child(tb.comment.clone()),
+                    )
+                })
                 .child(
                     div()
                         .absolute()
-                        .left(px(sp2.0 - cx0_txt))
-                        .top(px(sp2.1 - cy0_txt))
+                        .left(px(sp3.0 - cx0_txt))
+                        .top(px(sp3.1 - cy0_txt))
                         .whitespace_nowrap()
-                        .text_size(px((11.0 * z_tb).clamp(3.0, 28.0)))
+                        .text_size(px((10.5 * z_tb).clamp(3.0, 24.0)))
                         .text_color(rgb(t::TEXT2()))
                         .child(format!(
-                            "Rev: {}  ·  {}  ·  {}{}",
-                            tb.rev,
-                            tb.paper,
-                            tb.date,
-                            if tb.author.is_empty() { String::new() } else { format!("  ·  {}", tb.author) }
+                            "{}  |  {}  |  Rev: {}",
+                            if tb.company.is_empty() { "Zhul EDA" } else { tb.company.as_str() },
+                            if tb.author.is_empty() { "Engineer" } else { tb.author.as_str() },
+                            tb.rev
+                        )),
+                )
+                .child(
+                    div()
+                        .absolute()
+                        .left(px(sp4.0 - cx0_txt))
+                        .top(px(sp4.1 - cy0_txt))
+                        .whitespace_nowrap()
+                        .text_size(px((10.5 * z_tb).clamp(3.0, 24.0)))
+                        .text_color(rgb(t::TEXT3()))
+                        .child(format!(
+                            "Size: {}  |  Date: {}  |  Sheet: {} (1/{total_pages})",
+                            tb.paper, tb.date, self.scene.page_name
                         )),
                 );
         }
@@ -1047,6 +1139,88 @@ impl Editor {
                     .child(labels),
             )
             .child(ruler_labels)
+            // 多页原理图底部页签栏（左下角悬浮，支持多页切换与一键新增图纸页）
+            .child({
+                let cur_page_name = if self.scene.page_name.is_empty() {
+                    self.t("主图")
+                } else {
+                    self.scene.page_name.clone()
+                };
+                let extra_names: Vec<(usize, String)> = self
+                    .scene
+                    .extra_pages
+                    .iter()
+                    .enumerate()
+                    .map(|(i, p)| (i + 1, p.name.clone()))
+                    .collect();
+                let mut bar = div()
+                    .absolute()
+                    .left(px(t::RULER + 8.0))
+                    .bottom(px(8.0))
+                    .flex()
+                    .items_center()
+                    .gap_1()
+                    .px(px(4.0))
+                    .py(px(3.0))
+                    .rounded(px(t::R_SM))
+                    .bg(rgb(t::BG1()))
+                    .border_1()
+                    .border_color(rgb(t::LINE()))
+                    .shadow_sm()
+                    .child(
+                        div()
+                            .px(px(8.0))
+                            .py(px(2.0))
+                            .rounded(px(t::R_SM))
+                            .bg(rgb(t::ACCENT_SOFT()))
+                            .border_1()
+                            .border_color(rgb(t::ACCENT()))
+                            .text_size(px(t::fs(t::FS_XS)))
+                            .text_color(rgb(t::TEXT()))
+                            .child(cur_page_name),
+                    );
+                for (pidx, pname) in extra_names {
+                    bar = bar.child(
+                        div()
+                            .px(px(8.0))
+                            .py(px(2.0))
+                            .rounded(px(t::R_SM))
+                            .bg(rgb(t::BG0()))
+                            .border_1()
+                            .border_color(rgb(t::LINE()))
+                            .text_size(px(t::fs(t::FS_XS)))
+                            .text_color(rgb(t::TEXT2()))
+                            .cursor_pointer()
+                            .hover(|s| s.bg(rgb(t::BG3())).text_color(rgb(t::TEXT())))
+                            .on_mouse_down(
+                                MouseButton::Left,
+                                cx.listener(move |this, _ev: &MouseDownEvent, _w, cx| {
+                                    cx.stop_propagation();
+                                    this.switch_schematic_page(pidx, cx);
+                                }),
+                            )
+                            .child(pname),
+                    );
+                }
+                bar.child(
+                    div()
+                        .px(px(6.0))
+                        .py(px(2.0))
+                        .rounded(px(t::R_SM))
+                        .text_size(px(t::fs(t::FS_XS)))
+                        .text_color(rgb(t::ACCENT()))
+                        .cursor_pointer()
+                        .hover(|s| s.bg(rgb(t::BG3())))
+                        .on_mouse_down(
+                            MouseButton::Left,
+                            cx.listener(|this, _ev: &MouseDownEvent, _w, cx| {
+                                cx.stop_propagation();
+                                this.add_schematic_page(cx);
+                            }),
+                        )
+                        .child(format!("+ {}", self.t("新增页"))),
+                )
+            })
             .on_mouse_down(MouseButton::Left, cx.listener(Self::on_down))
             .on_mouse_move(cx.listener(Self::on_move))
             .on_mouse_up(MouseButton::Left, cx.listener(Self::on_up))
