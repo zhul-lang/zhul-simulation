@@ -102,6 +102,105 @@ fn shade_rgb(rgb_hex: u32, factor: f32) -> u32 {
     (r << 16) | (g << 8) | b
 }
 
+/// 工业级单线矢量丝印字库（A-Z / 0-9 / 符号，归一化在 [0..1]×[0..1]，用于 3D 透视投影板面丝印钢印与芯片顶面镭雕型号）。
+fn vector_glyph(ch: char) -> &'static [&'static [(f32, f32)]] {
+    match ch.to_ascii_uppercase() {
+        '0' => &[&[(0.15, 0.0), (0.85, 0.0), (0.85, 1.0), (0.15, 1.0), (0.15, 0.0)], &[(0.2, 0.8), (0.8, 0.2)]],
+        '1' => &[&[(0.3, 0.2), (0.55, 0.0), (0.55, 1.0)], &[(0.25, 1.0), (0.85, 1.0)]],
+        '2' => &[&[(0.15, 0.2), (0.35, 0.0), (0.75, 0.0), (0.85, 0.2), (0.85, 0.42), (0.15, 1.0), (0.85, 1.0)]],
+        '3' => &[&[(0.15, 0.15), (0.35, 0.0), (0.75, 0.0), (0.85, 0.2), (0.85, 0.4), (0.45, 0.48), (0.85, 0.58), (0.85, 0.85), (0.7, 1.0), (0.3, 1.0), (0.15, 0.85)]],
+        '4' => &[&[(0.7, 1.0), (0.7, 0.0), (0.15, 0.65), (0.9, 0.65)]],
+        '5' => &[&[(0.85, 0.0), (0.2, 0.0), (0.2, 0.45), (0.7, 0.45), (0.85, 0.6), (0.85, 0.85), (0.7, 1.0), (0.25, 1.0), (0.15, 0.88)]],
+        '6' => &[&[(0.8, 0.12), (0.65, 0.0), (0.3, 0.0), (0.15, 0.25), (0.15, 0.85), (0.3, 1.0), (0.7, 1.0), (0.85, 0.85), (0.85, 0.6), (0.7, 0.48), (0.15, 0.48)]],
+        '7' => &[&[(0.15, 0.0), (0.85, 0.0), (0.42, 1.0)]],
+        '8' => &[&[(0.3, 0.48), (0.18, 0.35), (0.18, 0.15), (0.32, 0.0), (0.68, 0.0), (0.82, 0.15), (0.82, 0.35), (0.7, 0.48), (0.3, 0.48), (0.15, 0.62), (0.15, 0.85), (0.3, 1.0), (0.7, 1.0), (0.85, 0.85), (0.85, 0.62), (0.7, 0.48)]],
+        '9' => &[&[(0.85, 0.48), (0.3, 0.48), (0.15, 0.35), (0.15, 0.15), (0.3, 0.0), (0.7, 0.0), (0.85, 0.15), (0.85, 0.8), (0.7, 1.0), (0.3, 1.0), (0.18, 0.9)]],
+        'A' => &[&[(0.1, 1.0), (0.5, 0.0), (0.9, 1.0)], &[(0.24, 0.68), (0.76, 0.68)]],
+        'B' => &[&[(0.15, 1.0), (0.15, 0.0), (0.68, 0.0), (0.82, 0.15), (0.82, 0.36), (0.68, 0.48), (0.15, 0.48)], &[(0.68, 0.48), (0.85, 0.62), (0.85, 0.85), (0.7, 1.0), (0.15, 1.0)]],
+        'C' => &[&[(0.85, 0.2), (0.7, 0.0), (0.3, 0.0), (0.15, 0.2), (0.15, 0.8), (0.3, 1.0), (0.7, 1.0), (0.85, 0.8)]],
+        'D' => &[&[(0.15, 1.0), (0.15, 0.0), (0.62, 0.0), (0.85, 0.22), (0.85, 0.78), (0.62, 1.0), (0.15, 1.0)]],
+        'E' => &[&[(0.85, 0.0), (0.15, 0.0), (0.15, 1.0), (0.85, 1.0)], &[(0.15, 0.48), (0.72, 0.48)]],
+        'F' => &[&[(0.85, 0.0), (0.15, 0.0), (0.15, 1.0)], &[(0.15, 0.48), (0.72, 0.48)]],
+        'G' => &[&[(0.85, 0.2), (0.7, 0.0), (0.3, 0.0), (0.15, 0.2), (0.15, 0.8), (0.3, 1.0), (0.72, 1.0), (0.85, 0.82), (0.85, 0.55), (0.52, 0.55)]],
+        'H' => &[&[(0.15, 0.0), (0.15, 1.0)], &[(0.85, 0.0), (0.85, 1.0)], &[(0.15, 0.48), (0.85, 0.48)]],
+        'I' => &[&[(0.28, 0.0), (0.72, 0.0)], &[(0.5, 0.0), (0.5, 1.0)], &[(0.28, 1.0), (0.72, 1.0)]],
+        'J' => &[&[(0.78, 0.0), (0.78, 0.8), (0.6, 1.0), (0.28, 1.0), (0.15, 0.82)]],
+        'K' => &[&[(0.15, 0.0), (0.15, 1.0)], &[(0.85, 0.0), (0.15, 0.55)], &[(0.35, 0.42), (0.85, 1.0)]],
+        'L' => &[&[(0.18, 0.0), (0.18, 1.0), (0.85, 1.0)]],
+        'M' => &[&[(0.12, 1.0), (0.12, 0.0), (0.5, 0.55), (0.88, 0.0), (0.88, 1.0)]],
+        'N' => &[&[(0.15, 1.0), (0.15, 0.0), (0.85, 1.0), (0.85, 0.0)]],
+        'O' => &[&[(0.3, 0.0), (0.7, 0.0), (0.85, 0.2), (0.85, 0.8), (0.7, 1.0), (0.3, 1.0), (0.15, 0.8), (0.15, 0.2), (0.3, 0.0)]],
+        'P' => &[&[(0.15, 1.0), (0.15, 0.0), (0.7, 0.0), (0.85, 0.15), (0.85, 0.4), (0.7, 0.54), (0.15, 0.54)]],
+        'Q' => &[&[(0.3, 0.0), (0.7, 0.0), (0.85, 0.2), (0.85, 0.8), (0.7, 1.0), (0.3, 1.0), (0.15, 0.8), (0.15, 0.2), (0.3, 0.0)], &[(0.58, 0.72), (0.9, 1.0)]],
+        'R' => &[&[(0.15, 1.0), (0.15, 0.0), (0.7, 0.0), (0.85, 0.15), (0.85, 0.38), (0.7, 0.52), (0.15, 0.52)], &[(0.52, 0.52), (0.85, 1.0)]],
+        'S' => &[&[(0.82, 0.15), (0.68, 0.0), (0.3, 0.0), (0.15, 0.18), (0.15, 0.35), (0.32, 0.48), (0.68, 0.54), (0.85, 0.68), (0.85, 0.85), (0.68, 1.0), (0.3, 1.0), (0.15, 0.85)]],
+        'T' => &[&[(0.1, 0.0), (0.9, 0.0)], &[(0.5, 0.0), (0.5, 1.0)]],
+        'U' => &[&[(0.15, 0.0), (0.15, 0.8), (0.32, 1.0), (0.68, 1.0), (0.85, 0.8), (0.85, 0.0)]],
+        'V' => &[&[(0.12, 0.0), (0.5, 1.0), (0.88, 0.0)]],
+        'W' => &[&[(0.1, 0.0), (0.28, 1.0), (0.5, 0.45), (0.72, 1.0), (0.9, 0.0)]],
+        'X' => &[&[(0.15, 0.0), (0.85, 1.0)], &[(0.85, 0.0), (0.15, 1.0)]],
+        'Y' => &[&[(0.15, 0.0), (0.5, 0.5), (0.85, 0.0)], &[(0.5, 0.5), (0.5, 1.0)]],
+        'Z' => &[&[(0.15, 0.0), (0.85, 0.0), (0.15, 1.0), (0.85, 1.0)]],
+        '-' => &[&[(0.2, 0.5), (0.8, 0.5)]],
+        '_' => &[&[(0.1, 1.0), (0.9, 1.0)]],
+        '.' => &[&[(0.45, 0.9), (0.55, 0.9), (0.55, 1.0), (0.45, 1.0), (0.45, 0.9)]],
+        '/' => &[&[(0.2, 1.0), (0.8, 0.0)]],
+        '+' => &[&[(0.5, 0.2), (0.5, 0.8)], &[(0.2, 0.5), (0.8, 0.5)]],
+        ':' => &[&[(0.45, 0.25), (0.55, 0.25)], &[(0.45, 0.78), (0.55, 0.78)]],
+        _ => &[],
+    }
+}
+
+/// 在 3D 板卡空间指定平面 `z` 上透视投影绘制单线矢量丝印文本（居中于 `center_xy`，支持旋转与背面镜像）。
+#[allow(clippy::too_many_arguments)]
+fn draw_3d_vector_text<F>(
+    w: &mut Window,
+    proj: &F,
+    center_xy: (f32, f32),
+    z: f32,
+    rot_deg: f32,
+    text: &str,
+    char_h_mm: f32,
+    stroke_px: f32,
+    color: u32,
+    alpha: f32,
+    mirror_x: bool,
+) where
+    F: Fn(f32, f32, f32) -> ((f32, f32), f32),
+{
+    let chars: Vec<char> = text.chars().collect();
+    if chars.is_empty() || char_h_mm < 0.25 {
+        return;
+    }
+    let cw = char_h_mm * 0.62;
+    let adv = char_h_mm * 0.80;
+    let total_w = (chars.len() as f32 - 1.0) * adv + cw;
+    let (sr, cr) = rot_deg.to_radians().sin_cos();
+    let x_start = -total_w * 0.5;
+    let y_start = -char_h_mm * 0.5;
+
+    for (ci, ch) in chars.iter().enumerate() {
+        let strokes = vector_glyph(*ch);
+        if strokes.is_empty() {
+            continue;
+        }
+        let gx0 = x_start + ci as f32 * adv;
+        for poly in strokes {
+            for seg in poly.windows(2) {
+                let lx0 = gx0 + seg[0].0 * cw;
+                let ly0 = y_start + seg[0].1 * char_h_mm;
+                let lx1 = gx0 + seg[1].0 * cw;
+                let ly1 = y_start + seg[1].1 * char_h_mm;
+                let mx0 = if mirror_x { -lx0 } else { lx0 };
+                let mx1 = if mirror_x { -lx1 } else { lx1 };
+                let (pa, _) = proj(center_xy.0 + mx0 * cr - ly0 * sr, center_xy.1 + mx0 * sr + ly0 * cr, z);
+                let (pb, _) = proj(center_xy.0 + mx1 * cr - ly1 * sr, center_xy.1 + mx1 * sr + ly1 * cr, z);
+                stroke_line(w, pa, pb, stroke_px, color, alpha);
+            }
+        }
+    }
+}
+
 /// 屏幕空间 2D 叉积，用于严格背面剔除（> 0 表示朝向相机）。
 fn signed_area_2d(pts: [(f32, f32); 4]) -> f32 {
     let ax = pts[1].0 - pts[0].0;
@@ -554,6 +653,84 @@ impl Editor {
                                 let p3 = proj(v.x - r, v.y + r, z_surf).0;
                                 fill_quad(w, [p0, p1, p2, p3], pad_metal, 0.95);
                             }
+
+                            // 3D 板面白色丝印钢印（器件丝印框 + 1 脚极性圆点 + 位号文本 + 板边工艺钢印）
+                            let z_silk = if side == PcbLayer::Top { 0.06 } else { -th - 0.06 };
+                            let mirror_x = side == PcbLayer::Bottom;
+                            let silk_w = (zoom_3d * 0.16).clamp(0.85, 1.8);
+                            for fp in &board.footprints {
+                                if fp.side != side {
+                                    continue;
+                                }
+                                let (sr, cr) = fp.rotation_deg.to_radians().sin_cos();
+                                let hw = fp.body_w * 0.5 + 0.35;
+                                let hh = fp.body_h * 0.5 + 0.35;
+                                let q = [
+                                    proj(fp.x - hw * cr + hh * sr, fp.y - hw * sr - hh * cr, z_silk).0,
+                                    proj(fp.x + hw * cr + hh * sr, fp.y + hw * sr - hh * cr, z_silk).0,
+                                    proj(fp.x + hw * cr - hh * sr, fp.y + hw * sr + hh * cr, z_silk).0,
+                                    proj(fp.x - hw * cr - hh * sr, fp.y - hw * sr + hh * cr, z_silk).0,
+                                ];
+                                stroke_quad(w, q, silk_w, 0xf1f5f9, 0.78);
+                                // Pin-1 白色极性圆点
+                                let p1x = fp.x + (-hw - 0.65) * cr - (-hh + 0.6) * sr;
+                                let p1y = fp.y + (-hw - 0.65) * sr + (-hh + 0.6) * cr;
+                                let (p1s, _) = proj(p1x, p1y, z_silk);
+                                fill_circle(w, p1s, (zoom_3d * 0.28).clamp(1.2, 2.8), 0xf8fafc, 0.9);
+                                // 位号白色丝印（如 U1 / R1 / K1 / LED1）
+                                let lbl_h = (fp.body_w.min(fp.body_h) * 0.28).clamp(1.2, 2.2);
+                                let off_y = -(hh + lbl_h * 0.75 + 0.4);
+                                let lx_c = fp.x - off_y * sr;
+                                let ly_c = fp.y + off_y * cr;
+                                draw_3d_vector_text(
+                                    w,
+                                    &proj,
+                                    (lx_c, ly_c),
+                                    z_silk,
+                                    fp.rotation_deg,
+                                    &fp.refdes,
+                                    lbl_h,
+                                    silk_w,
+                                    0xf8fafc,
+                                    0.88,
+                                    mirror_x,
+                                );
+                            }
+                            // 板卡左下角工业丝印钢印（板名 + 层数 + 尺寸 + 工艺版本）
+                            let stamp_top = format!(
+                                "{}  {}L  {:.0}X{:.0}MM  REV1.0",
+                                board.name.to_ascii_uppercase(),
+                                board.layer_count,
+                                bw,
+                                bh
+                            );
+                            let stamp_h = (bw.min(bh) * 0.022).clamp(1.6, 3.0);
+                            draw_3d_vector_text(
+                                w,
+                                &proj,
+                                (bw * 0.26, bh - stamp_h * 1.45),
+                                z_silk,
+                                0.0,
+                                &stamp_top,
+                                stamp_h,
+                                (silk_w * 1.15).clamp(1.0, 2.2),
+                                0xf8fafc,
+                                0.86,
+                                mirror_x,
+                            );
+                            draw_3d_vector_text(
+                                w,
+                                &proj,
+                                (bw * 0.84, bh - stamp_h * 1.45),
+                                z_silk,
+                                0.0,
+                                "ZHUL-EDA  PB-FREE",
+                                stamp_h * 0.82,
+                                silk_w,
+                                0xe2e8f0,
+                                0.78,
+                                mirror_x,
+                            );
                         };
 
                         let draw_side_components = |w: &mut Window, side: PcbLayer| {
@@ -662,6 +839,63 @@ impl Editor {
                                         fp.model_3d.color_rgb,
                                         shade_rgb(fp.model_3d.color_rgb, 0.82),
                                         0x0f172a,
+                                    );
+                                }
+
+                                // 芯片 / 模组 / 继电器顶面激光镭雕型号文字（仅在面向相机的一侧显示，随 3D 透视旋转）
+                                let show_top_mark = (side == PcbLayer::Top && looking_top) || (side == PcbLayer::Bottom && !looking_top);
+                                let is_ic_like = fp.body_w.max(fp.body_h) >= 3.2 && fp.pads.len() >= 3;
+                                if show_top_mark && is_ic_like {
+                                    let top_h = mesh_cache
+                                        .get(&fp.component)
+                                        .map(|m| m.size_mm[2])
+                                        .unwrap_or(fp.model_3d.size_mm[2])
+                                        .max(0.5);
+                                    let z_mark = if side == PcbLayer::Top {
+                                        0.08 + top_h + 0.04
+                                    } else {
+                                        -th - 0.08 - top_h - 0.04
+                                    };
+                                    let raw_label = if fp.component.starts_with("mcu.") {
+                                        fp.footprint.clone()
+                                    } else {
+                                        fp.component.to_ascii_uppercase()
+                                    };
+                                    let mark_txt: String = raw_label.chars().take(12).collect();
+                                    let max_w = fp.body_w * 0.72;
+                                    let char_h = (max_w / (mark_txt.len().max(2) as f32 * 0.82))
+                                        .min(fp.body_h * 0.24)
+                                        .clamp(0.75, 2.2);
+                                    // 亮金属屏蔽壳（如 ESP32-S3）使用深色镭雕；黑色塑封 IC / 蓝色继电器使用银白丝印
+                                    let is_metal_can = fp.component.contains("esp32");
+                                    let mark_col = if is_metal_can { 0x1e293b } else { 0xe2e8f0 };
+                                    draw_3d_vector_text(
+                                        w,
+                                        &proj,
+                                        (fp.x, fp.y - char_h * 0.55),
+                                        z_mark,
+                                        fp.rotation_deg,
+                                        &mark_txt,
+                                        char_h,
+                                        (zoom_3d * 0.16).clamp(0.85, 1.8),
+                                        mark_col,
+                                        0.86,
+                                        side == PcbLayer::Bottom,
+                                    );
+                                    // 第二行小字：封装/批次钢印（如 QFN-16 / SOP-4 / 2612）
+                                    let sub_txt: String = fp.refdes.to_ascii_uppercase().chars().take(8).collect();
+                                    draw_3d_vector_text(
+                                        w,
+                                        &proj,
+                                        (fp.x, fp.y + char_h * 0.85),
+                                        z_mark,
+                                        fp.rotation_deg,
+                                        &sub_txt,
+                                        char_h * 0.72,
+                                        (zoom_3d * 0.13).clamp(0.75, 1.5),
+                                        mark_col,
+                                        0.68,
+                                        side == PcbLayer::Bottom,
                                     );
                                 }
                             }

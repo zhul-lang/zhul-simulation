@@ -543,9 +543,35 @@ impl Editor {
             let mut py = margin + ((el.y - min_y) / span_y) * (board_h - 2.0 * margin);
             px = px.clamp(margin + body_w * 0.5, (board_w - margin - body_w * 0.5).max(margin));
             py = py.clamp(margin + body_h * 0.5, (board_h - margin - body_h * 0.5).max(margin));
-            if board.footprints.iter().any(|o| (o.x - px).hypot(o.y - py) < 3.0) {
-                px = (px + (idx as f32 % 4.0) * 5.0).min(board_w - margin);
-                py = (py + ((idx / 4) as f32 % 4.0) * 5.0).min(board_h - margin);
+            // 严格外包框防重叠避让（避免如 D6 与 K1 焊盘重叠导致 0.00mm DRC 报错）
+            let overlaps = |x: f32, y: f32, fps: &[PcbFootprint]| -> bool {
+                fps.iter().any(|o| {
+                    (x - o.x).abs() < (body_w + o.body_w) * 0.5 + 2.0
+                        && (y - o.y).abs() < (body_h + o.body_h) * 0.5 + 2.0
+                })
+            };
+            if overlaps(px, py, &board.footprints) {
+                let mut found = false;
+                'spiral: for ring in 1..=14 {
+                    let r = ring as f32 * 3.5;
+                    for dir in 0..8 {
+                        let ang = (dir as f32) * std::f32::consts::FRAC_PI_4;
+                        let cx_try = (px + ang.cos() * r)
+                            .clamp(margin + body_w * 0.5, (board_w - margin - body_w * 0.5).max(margin));
+                        let cy_try = (py + ang.sin() * r)
+                            .clamp(margin + body_h * 0.5, (board_h - margin - body_h * 0.5).max(margin));
+                        if !overlaps(cx_try, cy_try, &board.footprints) {
+                            px = cx_try;
+                            py = cy_try;
+                            found = true;
+                            break 'spiral;
+                        }
+                    }
+                }
+                if !found {
+                    px = (px + (idx as f32 % 4.0) * 6.0).min(board_w - margin - body_w * 0.5);
+                    py = (py + ((idx / 4) as f32 % 4.0) * 6.0).min(board_h - margin - body_h * 0.5);
+                }
             }
 
             board.footprints.push(PcbFootprint {

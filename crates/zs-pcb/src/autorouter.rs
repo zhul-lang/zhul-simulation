@@ -488,31 +488,39 @@ fn astar_multilayer(
                     continue;
                 }
             }
-            // 精确点到走线段欧氏距离 DRC 间距检查
+            // 精确点到走线段欧氏距离 DRC 间距检查（包含终点段防擦边）
             let mut blocked = false;
-            if !is_goal_cell {
-                for &(ox, oy, seg_dist_mm) in &dir_checks[di] {
-                    let bx = nx + ox;
-                    let by = ny + oy;
-                    if bx < 0 || by < 0 || (bx as usize) >= gw || (by as usize) >= gh {
-                        continue;
-                    }
-                    let bidx = (by as usize) * gw + (bx as usize);
-                    let other = occ_l[bidx];
-                    if other != 0 && other != nid {
-                        let min_d = my_hw + hw_l[bidx] + req_clr;
-                        if seg_dist_mm < min_d {
-                            // 紧邻起点的细间距 IC 焊盘允许“远离障碍”方向扇出
-                            if near_start {
-                                let d_cur = ((bx - cx as isize) as f32).hypot((by - cy as isize) as f32);
-                                let d_nxt = ((bx - nx) as f32).hypot((by - ny) as f32);
-                                if d_nxt > d_cur + 0.05 && seg_dist_mm > 0.01 {
-                                    continue;
-                                }
+            for &(ox, oy, seg_dist_mm) in &dir_checks[di] {
+                if is_goal_cell && ox == 0 && oy == 0 {
+                    continue;
+                }
+                let bx = nx + ox;
+                let by = ny + oy;
+                if bx < 0 || by < 0 || (bx as usize) >= gw || (by as usize) >= gh {
+                    continue;
+                }
+                let bidx = (by as usize) * gw + (bx as usize);
+                let other = occ_l[bidx];
+                if other != 0 && other != nid {
+                    let min_d = my_hw + hw_l[bidx] + req_clr;
+                    if seg_dist_mm < min_d {
+                        // 紧邻起点/终点的细间距 IC 焊盘允许“远离障碍”方向扇出/收敛，但严禁 0 距离穿越异网走线
+                        if near_start && seg_dist_mm > 0.01 {
+                            let d_cur = ((bx - cx as isize) as f32).hypot((by - cy as isize) as f32);
+                            let d_nxt = ((bx - nx) as f32).hypot((by - ny) as f32);
+                            if d_nxt > d_cur + 0.05 {
+                                continue;
                             }
-                            blocked = true;
-                            break;
                         }
+                        if is_goal_cell && seg_dist_mm > 0.01 {
+                            let d_cur = ((bx - cx as isize) as f32).hypot((by - cy as isize) as f32);
+                            let d_nxt = ((bx - nx) as f32).hypot((by - ny) as f32);
+                            if d_cur > d_nxt + 0.05 && seg_dist_mm >= my_hw + hw_l[bidx] + req_clr * 0.65 {
+                                continue;
+                            }
+                        }
+                        blocked = true;
+                        break;
                     }
                 }
             }
