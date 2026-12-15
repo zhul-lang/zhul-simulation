@@ -106,6 +106,18 @@ fn stroke_quad(w: &mut Window, pts: [(f32, f32); 4], width: f32, color: u32, alp
     }
 }
 
+fn dist_pt_seg(px: f32, py: f32, ax: f32, ay: f32, bx: f32, by: f32) -> f32 {
+    let dx = bx - ax;
+    let dy = by - ay;
+    let len2 = dx * dx + dy * dy;
+    let t = if len2 < 1e-6 {
+        0.0
+    } else {
+        (((px - ax) * dx + (py - ay) * dy) / len2).clamp(0.0, 1.0)
+    };
+    (px - (ax + dx * t)).hypot(py - (ay + dy * t))
+}
+
 fn fill_poly(w: &mut Window, pts: &[(f32, f32)], color: u32, alpha: f32) {
     if pts.len() < 3 {
         return;
@@ -320,17 +332,27 @@ impl Editor {
         let show_silk = self.pcb.show_silk;
         let show_rat = self.pcb.show_ratsnest;
         let sel_fp = self.pcb.selected_fp;
+        let sel_track = self.pcb.selected_track;
+        let routing_mode = self.pcb.routing_mode;
+        let active_layer = self.pcb.active_layer;
+        let active_trace = self.pcb.active_trace.clone();
+        let hover_mm = self.pcb.hover_mm;
+        let grid_mm = self.pcb.grid_mm;
         let bounds_cell = self.pcb.bounds.clone();
         let pad_metal = board.finish.pad_rgb();
 
+        let mode_tag = if routing_mode {
+            format!("{} ({}) · ", self.t("手动走线"), active_layer.name())
+        } else {
+            format!("{} · ", active_layer.name())
+        };
         let stats_txt = if let Some(st) = &board.last_route_stats {
             format!(
-                "{}L · {:.0}×{:.0}mm · {} {} · {}/{} {} · {} {}",
+                "{mode_tag}{}L · {:.0}×{:.0}mm · Grid {:.2}mm · {}/{} {} · {} {} · W/V/R/F/0",
                 board.layer_count,
                 board.width_mm,
                 board.height_mm,
-                board.footprints.len(),
-                self.t("封装"),
+                grid_mm,
                 st.routed_links,
                 st.total_links,
                 self.t("已布通"),
@@ -339,16 +361,15 @@ impl Editor {
             )
         } else {
             format!(
-                "{}L · {:.0}×{:.0}mm · {} {} · {} {} · R {} / F {}",
+                "{mode_tag}{}L · {:.0}×{:.0}mm · Grid {:.2}mm · {} {} · {} {} · W/V/R/F/0",
                 board.layer_count,
                 board.width_mm,
                 board.height_mm,
+                grid_mm,
                 board.footprints.len(),
                 self.t("封装"),
                 board.ratsnest.len(),
                 self.t("飞线"),
-                self.t("旋转"),
-                self.t("翻面")
             )
         };
 
@@ -441,22 +462,90 @@ impl Editor {
             }))
             .on_mouse_down(
                 MouseButton::Left,
-                cx.listener(|this, ev: &MouseDownEvent, _w, cx| {
+                cx.listener(|this, ev: &MouseDownEvent, w, cx| {
+                    w.focus(&this.ui.focus, cx);
                     let (ox, oy, _, _) = this.pcb.bounds.get();
                     let wx = (f32::from(ev.position.x) - ox - this.pcb.pan.0) / this.pcb.zoom;
                     let wy = (f32::from(ev.position.y) - oy - this.pcb.pan.1) / this.pcb.zoom;
+
+                    // 手动走线模式：吸附最近焊盘（自动拾取网络名）或吸附栅格落点
+                    if this.pcb.routing_mode {
+                        let mut best_pad: Option<(f32, (f32, f32), String)> = None;
+                        for fp in &this.pcb.board.footprints {
+                            for pad in &fp.pads {
+                                let (px_w, py_w) = fp.pad_world_pos(pad);
+                                let d = (wx - px_w).hypot(wy - py_w);
+                                if d <= 1.25 && best_pad.as_ref().map(|b| d < b.0).unwrap_or(true) {
+                                    best_pad = Some((d, (px_w, py_w), pad.net.clone()));
+                                }
+                            }
+                        }
+                        let g = this.pcb.grid_mm.max(0.1);
+                        let (pt_mm, hit_net) = if let Some((_, p, net)) = best_pad {
+                            (p, Some(net))
+                        } else {
+                            (((wx / g).round() * g, (wy / g).round() * g), None)
+                        };
+                        if let Some((cur_net, pts)) = &mut this.pcb.active_trace {
+                            if pts.last().map(|&p| (p.0 - pt_mm.0).hypot(p.1 - pt_mm.1) > 0.05).unwrap_or(true) {
+                                pts.push(pt_mm);
+                            }
+                            // 落点命中同网络目标焊盘时自动结束并提交走线
+                            if let Some(hn) = hit_net {
+                                if !hn.is_empty() && (cur_net.is_empty() || *cur_net == hn) && pts.len() >= 2 {
+                                    if cur_net.is_empty() {
+                                        *cur_net = hn;
+                                    }
+                                    this.pcb_commit_active_trace(cx);
+                                    return;
+                                }
+                            }
+                        } else {
+                            let net = hit_net.unwrap_or_default();
+                            this.pcb.active_trace = Some((net, vec![pt_mm]));
+                        }
+                        cx.notify();
+                        return;
+                    }
+
+                    // 选择模式：优先命中封装，其次命中铜箔走线（支持 Delete 删除单条走线），否则拖拽平移画布
                     let hit = this.pcb.board.footprints.iter().enumerate().rev().find(|(_, fp)| {
                         let r = fp.body_w.max(fp.body_h) * 0.5;
                         (wx - fp.x).abs() <= r.max(2.5) && (wy - fp.y).abs() <= r.max(2.5)
                     });
                     if let Some((idx, fp)) = hit {
+                        let off = (wx - fp.x, wy - fp.y);
+                        this.pcb_push_undo();
                         this.pcb.selected_fp = Some(idx);
-                        this.pcb.dragging_fp = Some((idx, (wx - fp.x, wy - fp.y)));
+                        this.pcb.selected_track = None;
+                        this.pcb.dragging_fp = Some((idx, off));
                     } else {
-                        this.pcb.selected_fp = None;
-                        this.pcb.panning = Some((f32::from(ev.position.x), f32::from(ev.position.y)));
+                        let tol = (6.0 / this.pcb.zoom).clamp(0.45, 1.5);
+                        let hit_tr = this.pcb.board.tracks.iter().enumerate().rev().find(|(_, tr)| {
+                            tr.points.windows(2).any(|s| dist_pt_seg(wx, wy, s[0].0, s[0].1, s[1].0, s[1].1) <= tol)
+                        });
+                        if let Some((ti, _)) = hit_tr {
+                            this.pcb.selected_fp = None;
+                            this.pcb.selected_track = Some(ti);
+                        } else {
+                            this.pcb.selected_fp = None;
+                            this.pcb.selected_track = None;
+                            this.pcb.panning = Some((f32::from(ev.position.x), f32::from(ev.position.y)));
+                        }
                     }
                     cx.notify();
+                }),
+            )
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener(|this, _ev: &MouseDownEvent, w, cx| {
+                    w.focus(&this.ui.focus, cx);
+                    if this.pcb.active_trace.is_some() {
+                        this.pcb_commit_active_trace(cx);
+                    } else if this.pcb.routing_mode {
+                        this.pcb.routing_mode = false;
+                        cx.notify();
+                    }
                 }),
             )
             .on_mouse_move(cx.listener(|this, ev: &MouseMoveEvent, _w, cx| {
@@ -464,9 +553,10 @@ impl Editor {
                     let (ox, oy, _, _) = this.pcb.bounds.get();
                     let wx = (f32::from(ev.position.x) - ox - this.pcb.pan.0) / this.pcb.zoom;
                     let wy = (f32::from(ev.position.y) - oy - this.pcb.pan.1) / this.pcb.zoom;
+                    let g = this.pcb.grid_mm.max(0.1);
                     if let Some(fp) = this.pcb.board.footprints.get_mut(idx) {
-                        fp.x = ((wx - dx) * 2.0).round() * 0.5;
-                        fp.y = ((wy - dy) * 2.0).round() * 0.5;
+                        fp.x = ((wx - dx) / g).round() * g;
+                        fp.y = ((wy - dy) / g).round() * g;
                     }
                     this.pcb.board.rebuild_ratsnest();
                     cx.notify();
@@ -477,13 +567,24 @@ impl Editor {
                     this.pcb.pan.1 += ny - py;
                     this.pcb.panning = Some((nx, ny));
                     cx.notify();
+                } else if this.pcb.routing_mode {
+                    let (ox, oy, _, _) = this.pcb.bounds.get();
+                    let wx = (f32::from(ev.position.x) - ox - this.pcb.pan.0) / this.pcb.zoom;
+                    let wy = (f32::from(ev.position.y) - oy - this.pcb.pan.1) / this.pcb.zoom;
+                    let g = this.pcb.grid_mm.max(0.1);
+                    this.pcb.hover_mm = Some(((wx / g).round() * g, (wy / g).round() * g));
+                    cx.notify();
                 }
             }))
             .on_mouse_up(
                 MouseButton::Left,
                 cx.listener(|this, _ev: &MouseUpEvent, _w, cx| {
-                    this.pcb.dragging_fp = None;
+                    let moved_fp = this.pcb.dragging_fp.take().is_some();
                     this.pcb.panning = None;
+                    if moved_fp {
+                        this.rebake_pcb_3d();
+                        this.pcb.drc_issues = this.pcb.board.check_drc();
+                    }
                     cx.notify();
                 }),
             )
@@ -542,12 +643,36 @@ impl Editor {
                         let mut screen_pts: Vec<(f32, f32)> = Vec::new();
                         for (layer, vis, col, alpha) in layers {
                             if !vis { continue; }
-                            for tr in &board.tracks {
+                            for (ti, tr) in board.tracks.iter().enumerate() {
                                 if tr.layer != layer { continue; }
-                                let lw = (tr.width_mm * zoom).max(1.5);
+                                let is_sel = sel_track == Some(ti);
+                                let lw = (tr.width_mm * zoom).max(1.5) + if is_sel { 2.0 } else { 0.0 };
                                 screen_pts.clear();
                                 screen_pts.extend(tr.points.iter().map(|&(x, y)| pt(x, y)));
-                                stroke_copper_polyline(w, &screen_pts, lw, col, alpha);
+                                stroke_copper_polyline(w, &screen_pts, lw, if is_sel { 0x38bdf8 } else { col }, alpha);
+                            }
+                        }
+
+                        // 2b. 手动走线实时橡皮筋预览与光标吸附环
+                        if routing_mode {
+                            let route_col = match active_layer {
+                                PcbLayer::Top => 0xef4444,
+                                PcbLayer::Bottom => 0x3b82f6,
+                                PcbLayer::Inner1 => 0x10b981,
+                                PcbLayer::Inner2 => 0xa855f7,
+                            };
+                            let rlw = (board.rules.track_width_mm * zoom).max(2.0);
+                            if let Some((_, pts)) = &active_trace {
+                                screen_pts.clear();
+                                screen_pts.extend(pts.iter().map(|&(x, y)| pt(x, y)));
+                                if let Some(h) = hover_mm {
+                                    screen_pts.push(pt(h.0, h.1));
+                                }
+                                stroke_copper_polyline(w, &screen_pts, rlw, route_col, 0.85);
+                            }
+                            if let Some(h) = hover_mm {
+                                let hc = pt(h.0, h.1);
+                                fill_circle(w, hc, 4.0, route_col, 0.9);
                             }
                         }
 
@@ -687,7 +812,8 @@ impl Editor {
             }))
             .on_mouse_down(
                 MouseButton::Left,
-                cx.listener(|this, ev: &MouseDownEvent, _w, cx| {
+                cx.listener(|this, ev: &MouseDownEvent, w, cx| {
+                    w.focus(&this.ui.focus, cx);
                     this.pcb.orbit_drag = Some((f32::from(ev.position.x), f32::from(ev.position.y)));
                     cx.notify();
                 }),

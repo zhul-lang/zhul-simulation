@@ -508,6 +508,15 @@ const DICT: &[Row8] = &[
     ("圆角 R (mm)", "圓角 R (mm)", "Corner R (mm)", "角R (mm)", "모서리 R (mm)", "Eckenradius (mm)", "Rayon R (mm)", "Radio R (mm)"),
     ("安装孔", "安裝孔", "Mounting Holes", "取付穴", "마운팅 홀", "Montagelöcher", "Trous de fixation", "Orificios montaje"),
     ("无", "無", "None", "なし", "없음", "Keine", "Aucun", "Ninguno"),
+    ("已增量同步（保留现有布局与走线）", "已增量同步（保留現有佈局與走線）", "Incremental ECO synced (layout & traces kept)", "差分同期完了（配置・配線を保持）", "증분 동기화 완료 (배치·배선 유지)", "Inkrementell synchronisiert (Layout erhalten)", "Synchro incrémentale (routage conservé)", "Sincronizado incrementalmente (trazas conservadas)"),
+    ("已增量同步原理图", "已增量同步原理圖", "Incremental schematic synced", "回路図を差分同期しました", "회로도 증분 동기화 완료", "Schaltplan inkrementell synchronisiert", "Schéma synchronisé incrémentalement", "Esquema sincronizado incrementalmente"),
+    ("已撤销 PCB 操作", "已復原 PCB 操作", "PCB action undone", "PCB操作を元に戻しました", "PCB 작업 실행 취소됨", "PCB-Aktion rückgängig gemacht", "Action PCB annulée", "Acción PCB deshecha"),
+    ("已重做 PCB 操作", "已重做 PCB 操作", "PCB action redone", "PCB操作をやり直しました", "PCB 작업 다시 실행됨", "PCB-Aktion wiederholt", "Action PCB rétablie", "Acción PCB rehecha"),
+    ("已删除选中走线", "已刪除選中走線", "Selected trace deleted", "選択配線を削除しました", "선택한 배선 삭제됨", "Ausgewählte Leiterbahn gelöscht", "Piste sélectionnée supprimée", "Traza seleccionada eliminada"),
+    ("手动走线", "手動走線", "Route Trace", "手動配線", "수동 배선", "Leiterbahn verlegen", "Routage manuel", "Enrutar traza"),
+    ("已退出手动走线", "已退出手動走線", "Exited manual routing", "手動配線を終了しました", "수동 배선 종료", "Manuelles Routing beendet", "Routage manuel quitté", "Salió del enrutado manual"),
+    ("手动走线：左键落点 · V 过孔换层 · 右键/Esc 结束", "手動走線：左鍵落點 · V 過孔換層 · 右鍵/Esc 結束", "Route: Click to place · V via/layer · Right-click/Esc finish", "手動配線: クリックで配置・Vでビア換層・右クリック/Escで終了", "수동 배선: 클릭 배치 · V 비아/층 전환 · 우클릭/Esc 종료", "Routing: Klick setzen · V Via/Lage · Rechtsklick/Esc fertig", "Routage : clic placer · V via/couche · clic droit/Esc finir", "Enrutar: clic punto · V vía/capa · clic der./Esc terminar"),
+    ("当前走线层", "目前走線層", "Active layer", "配線レイヤー", "활성 배선층", "Aktive Lage", "Couche active", "Capa activa"),
 ];
 
 fn pick8(lang: Lang, row: &Row8) -> &'static str {

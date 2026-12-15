@@ -16,6 +16,18 @@ pub enum PcbLayer {
     Bottom, // B.Cu
 }
 
+impl PcbLayer {
+    /// 返回标准 KiCad / Gerber 铜层名称。
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Top => "F.Cu",
+            Self::Inner1 => "In1.Cu",
+            Self::Inner2 => "In2.Cu",
+            Self::Bottom => "B.Cu",
+        }
+    }
+}
+
 /// PCB 基板材质。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BoardMaterial {

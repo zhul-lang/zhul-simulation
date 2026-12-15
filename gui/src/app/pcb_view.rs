@@ -809,6 +809,14 @@ pub struct PcbViewState {
     pub panning: Option<(f32, f32)>,
     pub bounds: Rc<Cell<(f32, f32, f32, f32)>>,
     pub drc_issues: Vec<PcbDrcIssue>,
+    // 交互式布线、栅格吸附与 PCB 撤销/重做栈
+    pub active_layer: PcbLayer,
+    pub routing_mode: bool,
+    pub active_trace: Option<(String, Vec<(f32, f32)>)>,
+    pub hover_mm: Option<(f32, f32)>,
+    pub grid_mm: f32,
+    pub undo_stack: Vec<PcbBoard>,
+    pub redo_stack: Vec<PcbBoard>,
     // 3D 视图参数（pitch: 0 = 正面俯视, π/2 = 侧视, π = 背面仰视，支持 360° 自由翻转）
     pub yaw: f32,
     pub pitch: f32,
@@ -839,6 +847,13 @@ impl Default for PcbViewState {
             panning: None,
             bounds: Rc::new(Cell::new((0.0, 0.0, 800.0, 600.0))),
             drc_issues: Vec::new(),
+            active_layer: PcbLayer::Top,
+            routing_mode: false,
+            active_trace: None,
+            hover_mm: None,
+            grid_mm: 0.5,
+            undo_stack: Vec::new(),
+            redo_stack: Vec::new(),
             yaw: -0.55,
             pitch: 0.72,
             zoom_3d: 4.8,
@@ -899,12 +914,30 @@ impl Editor {
             .unwrap_or("zhul-board")
             .to_string();
 
-        // 保留用户已设置的板卡层数、材质、工艺与规则
+        // 判断是否为同一工程的增量同步（ECO）：保留现有板框尺寸/异形/定位孔/叠层/走线/已摆好的器件坐标与翻面状态！
+        let is_incremental = !self.pcb.board.footprints.is_empty() && self.pcb.board.name == name;
+        let existing_by_ref: HashMap<String, PcbFootprint> = if is_incremental {
+            self.pcb_push_undo();
+            self.pcb.board.footprints.iter().map(|f| (f.refdes.clone(), f.clone())).collect()
+        } else {
+            HashMap::new()
+        };
+
+        // 保留用户已设置的板卡尺寸、外形、安装孔、层数、内电层、材质、工艺与规则
         let prev_layers = self.pcb.board.layer_count;
         let prev_mat = self.pcb.board.material;
         let prev_finish = self.pcb.board.finish;
         let prev_th = self.pcb.board.thickness_mm;
         let prev_rules = self.pcb.board.rules.clone();
+        let prev_shape = self.pcb.board.shape;
+        let prev_corner_r = self.pcb.board.corner_radius_mm;
+        let prev_mh = self.pcb.board.mounting_holes;
+        let prev_mh_drill = self.pcb.board.mounting_hole_drill_mm;
+        let prev_in1 = self.pcb.board.inner1_plane_net.clone();
+        let prev_in2 = self.pcb.board.inner2_plane_net.clone();
+        let prev_tracks = if is_incremental { self.pcb.board.tracks.clone() } else { Vec::new() };
+        let prev_vias = if is_incremental { self.pcb.board.vias.clone() } else { Vec::new() };
+        let prev_stats = if is_incremental { self.pcb.board.last_route_stats.clone() } else { None };
 
         let (mut min_x, mut min_y, mut max_x, mut max_y) = (f32::INFINITY, f32::INFINITY, f32::NEG_INFINITY, f32::NEG_INFINITY);
         for el in &flat.elements {
@@ -916,8 +949,16 @@ impl Editor {
         let span_x = (max_x - min_x).max(1.0);
         let span_y = (max_y - min_y).max(1.0);
         let count = flat.elements.len().max(1);
-        let board_w = (60.0 + (count as f32).sqrt() * 24.0).clamp(80.0, 200.0);
-        let board_h = (50.0 + (count as f32).sqrt() * 18.0).clamp(64.0, 150.0);
+        let board_w = if is_incremental {
+            self.pcb.board.width_mm
+        } else {
+            (60.0 + (count as f32).sqrt() * 24.0).clamp(80.0, 200.0)
+        };
+        let board_h = if is_incremental {
+            self.pcb.board.height_mm
+        } else {
+            (50.0 + (count as f32).sqrt() * 18.0).clamp(64.0, 150.0)
+        };
         let margin = 12.0;
 
         let mut board = PcbBoard::new(name, board_w, board_h);
@@ -926,6 +967,16 @@ impl Editor {
         board.finish = prev_finish;
         board.thickness_mm = prev_th;
         board.rules = prev_rules;
+        board.shape = prev_shape;
+        board.corner_radius_mm = prev_corner_r;
+        board.mounting_holes = prev_mh;
+        board.mounting_hole_drill_mm = prev_mh_drill;
+        board.inner1_plane_net = prev_in1;
+        board.inner2_plane_net = prev_in2;
+        board.tracks = prev_tracks;
+        board.vias = prev_vias;
+        board.last_route_stats = prev_stats;
+        let mut added_cnt = 0usize;
 
         for (idx, el) in flat.elements.iter().enumerate() {
             let pkg = self.lib.get(&el.component);
@@ -1148,15 +1199,51 @@ impl Editor {
                 }
             }
 
+            // 增量 ECO：若该位号已存在于当前 PCB 且未更换封装，则完整保留其坐标/旋转/正背面/焊盘，仅同步网络名与 LCSC！
+            if let Some(prev_fp) = existing_by_ref.get(&el.id) {
+                let fp_unchanged = prev_fp.component == el.component
+                    && (desired_fp.is_empty() || prev_fp.footprint.eq_ignore_ascii_case(desired_fp));
+                if fp_unchanged {
+                    let mut kept = prev_fp.clone();
+                    kept.lcsc = el.lcsc.clone().unwrap_or_else(|| kept.lcsc.clone());
+                    for pad in &mut kept.pads {
+                        if let Some(net) = el.pins.get(&pad.pin) {
+                            pad.net = net.clone();
+                        }
+                    }
+                    board.footprints.push(kept);
+                    continue;
+                }
+            }
+            added_cnt += 1;
+
+            // 保持原坐标（若同位号仅更换封装）或螺旋防重叠放置新器件
+            let (mut final_x, mut final_y, final_rot, final_side) = if let Some(prev_fp) = existing_by_ref.get(&el.id) {
+                (prev_fp.x, prev_fp.y, prev_fp.rotation_deg, prev_fp.side)
+            } else {
+                ((px * 2.0).round() * 0.5, (py * 2.0).round() * 0.5, el.rotation as f32, PcbLayer::Top)
+            };
+            if final_side == PcbLayer::Bottom {
+                for pad in &mut pads {
+                    pad.layer = match pad.layer {
+                        PadLayer::Top => PadLayer::Bottom,
+                        PadLayer::Bottom => PadLayer::Top,
+                        PadLayer::Through => PadLayer::Through,
+                    };
+                }
+            }
+            final_x = final_x.clamp(2.0, (board_w - 2.0).max(2.0));
+            final_y = final_y.clamp(2.0, (board_h - 2.0).max(2.0));
+
             board.footprints.push(PcbFootprint {
                 refdes: el.id.clone(),
                 component: el.component.clone(),
                 footprint: fp_name,
                 lcsc: el.lcsc.clone().unwrap_or_default(),
-                x: (px * 2.0).round() * 0.5,
-                y: (py * 2.0).round() * 0.5,
-                rotation_deg: el.rotation as f32,
-                side: PcbLayer::Top,
+                x: final_x,
+                y: final_y,
+                rotation_deg: final_rot,
+                side: final_side,
                 body_w,
                 body_h,
                 pads,
@@ -1164,8 +1251,8 @@ impl Editor {
             });
         }
 
-        // 首次从原理图转 PCB 时，自动执行一次嘉立创模块化紧凑排版（避免满屏散落）
-        if self.pcb.board.footprints.is_empty() && !board.footprints.is_empty() {
+        // 首次从原理图转 PCB 时，自动执行一次嘉立创模块化紧凑排版（避免满屏散落）；增量 ECO 同步绝不破坏用户现有布局与走线！
+        if !is_incremental && !board.footprints.is_empty() {
             let led_cnt = board.footprints.iter().filter(|f| f.component.eq_ignore_ascii_case("led")).count();
             if led_cnt >= 64 {
                 // 32×8 提示符徽章类高密度点阵板：自动配置 96.5×49.5mm 四层板（L1 信号 / In1 GND / In2 5V / L4 信号）
@@ -1216,12 +1303,25 @@ impl Editor {
             }
         }
         self.pcb.mesh_cache = Rc::new(cache);
+        let removed_cnt = if is_incremental {
+            existing_by_ref.len().saturating_sub(board.footprints.len().saturating_sub(added_cnt))
+        } else {
+            0
+        };
         self.pcb.board = board;
         self.rebake_pcb_3d();
-        self.pcb.drc_issues.clear();
+        self.pcb.drc_issues = self.pcb.board.check_drc();
         self.pcb.selected_fp = None;
         self.pcb.selected_track = None;
-        let msg = format!("{} ({fp_cnt} {}, {rat_cnt} {})", self.t("已同步原理图到 PCB"), self.t("封装"), self.t("飞线"));
+        let msg = if is_incremental {
+            if added_cnt == 0 && removed_cnt == 0 {
+                format!("{} ({fp_cnt} {}, {rat_cnt} {})", self.t("已增量同步（保留现有布局与走线）"), self.t("封装"), self.t("飞线"))
+            } else {
+                format!("{} (+{added_cnt} / -{removed_cnt}, {rat_cnt} {})", self.t("已增量同步原理图"), self.t("飞线"))
+            }
+        } else {
+            format!("{} ({fp_cnt} {}, {rat_cnt} {})", self.t("已同步原理图到 PCB"), self.t("封装"), self.t("飞线"))
+        };
         self.status = msg.clone();
         self.show_toast(msg, t::OK(), cx);
         cx.notify();
@@ -1260,14 +1360,185 @@ impl Editor {
         cx.notify();
     }
 
+    /// 保存当前 PCB 快照至撤销栈（最多保留 40 步）。
+    pub(crate) fn pcb_push_undo(&mut self) {
+        if self.pcb.undo_stack.len() >= 40 {
+            self.pcb.undo_stack.remove(0);
+        }
+        self.pcb.undo_stack.push(self.pcb.board.clone());
+        self.pcb.redo_stack.clear();
+    }
+
+    /// PCB 撤销（`Cmd+Z`）。
+    pub(crate) fn pcb_undo(&mut self, cx: &mut Context<Self>) {
+        if let Some(prev) = self.pcb.undo_stack.pop() {
+            self.pcb.redo_stack.push(self.pcb.board.clone());
+            self.pcb.board = prev;
+            self.pcb.active_trace = None;
+            self.pcb.selected_track = None;
+            self.rebake_pcb_3d();
+            self.pcb.drc_issues = self.pcb.board.check_drc();
+            self.show_toast(self.t("已撤销 PCB 操作"), t::ACCENT(), cx);
+            cx.notify();
+        }
+    }
+
+    /// PCB 重做（`Cmd+Shift+Z`）。
+    pub(crate) fn pcb_redo(&mut self, cx: &mut Context<Self>) {
+        if let Some(next) = self.pcb.redo_stack.pop() {
+            self.pcb.undo_stack.push(self.pcb.board.clone());
+            self.pcb.board = next;
+            self.pcb.active_trace = None;
+            self.pcb.selected_track = None;
+            self.rebake_pcb_3d();
+            self.pcb.drc_issues = self.pcb.board.check_drc();
+            self.show_toast(self.t("已重做 PCB 操作"), t::ACCENT(), cx);
+            cx.notify();
+        }
+    }
+
+    /// 居中并自适应缩放整块 PCB 到视口（快捷键 `0` 或未选中封装时按 `F`）。
+    pub(crate) fn pcb_fit_view(&mut self, cx: &mut Context<Self>) {
+        let (_, _, vw, vh) = self.pcb.bounds.get();
+        let w = vw.max(320.0);
+        let h = vh.max(240.0);
+        let bw = self.pcb.board.width_mm.max(10.0);
+        let bh = self.pcb.board.height_mm.max(10.0);
+        let z = ((w - 80.0) / bw).min((h - 80.0) / bh).clamp(1.2, 24.0);
+        self.pcb.zoom = z;
+        self.pcb.pan = ((w - bw * z) * 0.5, (h - bh * z) * 0.5);
+        cx.notify();
+    }
+
+    /// 使用方向键微调选中封装位置（`Shift` 为 5 倍步进）。
+    pub(crate) fn pcb_nudge_selected(&mut self, dx: f32, dy: f32, cx: &mut Context<Self>) {
+        if let Some(idx) = self.pcb.selected_fp {
+            if idx < self.pcb.board.footprints.len() {
+                self.pcb_push_undo();
+                let bw = self.pcb.board.width_mm;
+                let bh = self.pcb.board.height_mm;
+                let fp = &mut self.pcb.board.footprints[idx];
+                fp.x = (fp.x + dx).clamp(1.0, (bw - 1.0).max(1.0));
+                fp.y = (fp.y + dy).clamp(1.0, (bh - 1.0).max(1.0));
+                self.pcb.board.rebuild_ratsnest();
+                self.rebake_pcb_3d();
+                self.pcb.drc_issues = self.pcb.board.check_drc();
+                cx.notify();
+            }
+        }
+    }
+
+    /// 删除当前选中的 PCB 走线（快捷键 `Delete` / `Backspace`）。
+    pub(crate) fn pcb_delete_selected(&mut self, cx: &mut Context<Self>) {
+        if let Some(ti) = self.pcb.selected_track.take() {
+            if ti < self.pcb.board.tracks.len() {
+                self.pcb_push_undo();
+                self.pcb.board.tracks.remove(ti);
+                self.pcb.board.rebuild_ratsnest();
+                self.pcb.drc_issues = self.pcb.board.check_drc();
+                self.show_toast(self.t("已删除选中走线"), t::ACCENT(), cx);
+                cx.notify();
+            }
+        }
+    }
+
+    /// 切换手动走线模式（快捷键 `W`）。
+    pub(crate) fn pcb_toggle_route_mode(&mut self, cx: &mut Context<Self>) {
+        if self.pcb.routing_mode {
+            self.pcb_commit_active_trace(cx);
+            self.pcb.routing_mode = false;
+            self.show_toast(self.t("已退出手动走线"), t::TEXT2(), cx);
+        } else {
+            self.pcb.routing_mode = true;
+            self.pcb.selected_fp = None;
+            self.pcb.selected_track = None;
+            self.show_toast(self.t("手动走线：左键落点 · V 过孔换层 · 右键/Esc 结束"), t::ACCENT(), cx);
+        }
+        cx.notify();
+    }
+
+    /// 提交当前正在绘制的手动走线到 PCB 板卡。
+    pub(crate) fn pcb_commit_active_trace(&mut self, cx: &mut Context<Self>) {
+        if let Some((net, pts)) = self.pcb.active_trace.take() {
+            if pts.len() >= 2 {
+                self.pcb_push_undo();
+                let is_pwr = {
+                    let u = net.to_ascii_uppercase();
+                    u == "GND" || u == "5V" || u == "V5" || u == "3V3" || u == "V33" || u == "VCC"
+                };
+                let width_mm = if is_pwr {
+                    self.pcb.board.rules.power_track_width_mm
+                } else {
+                    self.pcb.board.rules.track_width_mm
+                };
+                self.pcb.board.tracks.push(zs_pcb::PcbTrack {
+                    net,
+                    layer: self.pcb.active_layer,
+                    width_mm,
+                    points: pts,
+                });
+                self.pcb.board.rebuild_ratsnest();
+                self.pcb.drc_issues = self.pcb.board.check_drc();
+            }
+            cx.notify();
+        }
+    }
+
+    /// 在当前布线末端打过孔并切换走线层（`F.Cu` ↔ `B.Cu`，快捷键 `V`）。
+    pub(crate) fn pcb_drop_via_and_flip_layer(&mut self, cx: &mut Context<Self>) {
+        let next_layer = if self.pcb.active_layer == PcbLayer::Top {
+            PcbLayer::Bottom
+        } else {
+            PcbLayer::Top
+        };
+        if let Some((net, pts)) = self.pcb.active_trace.clone() {
+            if let Some(&last_pt) = pts.last() {
+                self.pcb_commit_active_trace(cx);
+                self.pcb_push_undo();
+                self.pcb.board.vias.push(zs_pcb::PcbVia {
+                    net: net.clone(),
+                    x: last_pt.0,
+                    y: last_pt.1,
+                    outer_mm: self.pcb.board.rules.via_outer_mm,
+                    drill_mm: self.pcb.board.rules.via_drill_mm,
+                });
+                self.pcb.active_layer = next_layer;
+                self.pcb.active_trace = Some((net, vec![last_pt]));
+                self.show_toast(format!("Via → {}", next_layer.name()), t::ACCENT(), cx);
+                cx.notify();
+                return;
+            }
+        }
+        self.pcb.active_layer = next_layer;
+        self.show_toast(format!("{} {}", self.t("当前走线层"), next_layer.name()), t::ACCENT(), cx);
+        cx.notify();
+    }
+
+    /// 循环切换 PCB 栅格吸附步进（0.25mm → 0.5mm → 1.0mm，快捷键 `G`）。
+    pub(crate) fn pcb_cycle_grid(&mut self, cx: &mut Context<Self>) {
+        self.pcb.grid_mm = if self.pcb.grid_mm < 0.4 {
+            0.5
+        } else if self.pcb.grid_mm < 0.9 {
+            1.0
+        } else {
+            0.25
+        };
+        self.show_toast(format!("PCB Grid: {:.2}mm", self.pcb.grid_mm), t::ACCENT(), cx);
+        cx.notify();
+    }
+
     /// 旋转当前选中的 PCB 封装 90°（快捷键 `R`）。
     pub(crate) fn pcb_rotate_selected(&mut self, cx: &mut Context<Self>) {
         if let Some(idx) = self.pcb.selected_fp {
-            if let Some(fp) = self.pcb.board.footprints.get_mut(idx) {
-                fp.rotate_cw_90();
-                self.pcb.board.rebuild_ratsnest();
-                self.rebake_pcb_3d();
-                cx.notify();
+            if idx < self.pcb.board.footprints.len() {
+                self.pcb_push_undo();
+                if let Some(fp) = self.pcb.board.footprints.get_mut(idx) {
+                    fp.rotate_cw_90();
+                    self.pcb.board.rebuild_ratsnest();
+                    self.rebake_pcb_3d();
+                    self.pcb.drc_issues = self.pcb.board.check_drc();
+                    cx.notify();
+                }
             }
         }
     }
@@ -1275,16 +1546,20 @@ impl Editor {
     /// 翻转当前选中的 PCB 封装到另一面（正面 Top ↔ 背面 Bottom，快捷键 `F`）。
     pub(crate) fn pcb_flip_selected(&mut self, cx: &mut Context<Self>) {
         if let Some(idx) = self.pcb.selected_fp {
-            if let Some((refdes, is_bot)) = self.pcb.board.footprints.get_mut(idx).map(|fp| {
-                fp.flip_side();
-                (fp.refdes.clone(), fp.side == PcbLayer::Bottom)
-            }) {
-                let side_lbl = if is_bot { self.t("背面") } else { self.t("正面") };
-                let msg = format!("{refdes} -> {side_lbl}");
-                self.pcb.board.rebuild_ratsnest();
-                self.rebake_pcb_3d();
-                self.show_toast(msg, t::ACCENT(), cx);
-                cx.notify();
+            if idx < self.pcb.board.footprints.len() {
+                self.pcb_push_undo();
+                if let Some((refdes, is_bot)) = self.pcb.board.footprints.get_mut(idx).map(|fp| {
+                    fp.flip_side();
+                    (fp.refdes.clone(), fp.side == PcbLayer::Bottom)
+                }) {
+                    let side_lbl = if is_bot { self.t("背面") } else { self.t("正面") };
+                    let msg = format!("{refdes} -> {side_lbl}");
+                    self.pcb.board.rebuild_ratsnest();
+                    self.rebake_pcb_3d();
+                    self.pcb.drc_issues = self.pcb.board.check_drc();
+                    self.show_toast(msg, t::ACCENT(), cx);
+                    cx.notify();
+                }
             }
         }
     }
@@ -1356,6 +1631,8 @@ impl Editor {
     pub(crate) fn run_pcb_autoplace(&mut self, compact: bool, cx: &mut Context<Self>) {
         if self.pcb.board.footprints.is_empty() {
             self.sync_pcb_from_schematic(cx);
+        } else {
+            self.pcb_push_undo();
         }
         zs_pcb::autoplace::autoplace(&mut self.pcb.board, compact);
         self.rebake_pcb_3d();
@@ -1379,6 +1656,8 @@ impl Editor {
     pub(crate) fn run_pcb_autoroute(&mut self, cx: &mut Context<Self>) {
         if self.pcb.board.footprints.is_empty() {
             self.sync_pcb_from_schematic(cx);
+        } else {
+            self.pcb_push_undo();
         }
         let st = zs_pcb::autorouter::autoroute(&mut self.pcb.board);
         self.pcb.drc_issues = self.pcb.board.check_drc();
@@ -1405,6 +1684,7 @@ impl Editor {
 
     /// 清除所有 PCB 走线与过孔。
     pub(crate) fn clear_pcb_tracks(&mut self, cx: &mut Context<Self>) {
+        self.pcb_push_undo();
         self.pcb.board.tracks.clear();
         self.pcb.board.vias.clear();
         self.pcb.board.last_route_stats = None;

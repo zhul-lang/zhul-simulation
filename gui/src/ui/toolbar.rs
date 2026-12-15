@@ -301,6 +301,14 @@ impl Editor {
                         |this, cx| this.sync_pcb_from_schematic(cx),
                     ))
                     .child(self.hdr_pill_btn(
+                        "pcb-route-manual",
+                        IconName::GitCommitHorizontal,
+                        self.t("手动走线"),
+                        self.pcb.routing_mode,
+                        cx,
+                        |this, cx| this.pcb_toggle_route_mode(cx),
+                    ))
+                    .child(self.hdr_pill_btn(
                         "pcb-autoplace",
                         IconName::LayoutGrid,
                         self.t("自动排版"),

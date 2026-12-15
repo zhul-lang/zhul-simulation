@@ -688,9 +688,17 @@ impl Editor {
         } else if cmd && k == "o" {
             self.pick_scene_file(cx);
         } else if cmd && k == "z" && m.shift {
-            self.redo(cx);
+            if matches!(self.view_mode, crate::app::editor::WorkspaceMode::Pcb | crate::app::editor::WorkspaceMode::View3D) {
+                self.pcb_redo(cx);
+            } else {
+                self.redo(cx);
+            }
         } else if cmd && k == "z" {
-            self.undo(cx);
+            if matches!(self.view_mode, crate::app::editor::WorkspaceMode::Pcb | crate::app::editor::WorkspaceMode::View3D) {
+                self.pcb_undo(cx);
+            } else {
+                self.undo(cx);
+            }
         } else if cmd && k == "a" {
             self.select_all(cx);
         } else if cmd && k == "c" {
@@ -711,6 +719,98 @@ impl Editor {
             self.set_view_mode(crate::app::editor::WorkspaceMode::Pcb, cx);
         } else if cmd && k == "4" {
             self.set_view_mode(crate::app::editor::WorkspaceMode::View3D, cx);
+        } else if self.view_mode == crate::app::editor::WorkspaceMode::Pcb {
+            // PCB 2D 专属完整快捷键（缩放/居中/旋转/翻面/手动走线/打过孔换层/选层/删走线/方向键微调/栅格/Esc）
+            if (cmd && k == "0") || (k == "0" && !cmd) {
+                self.pcb_fit_view(cx);
+            } else if k == "=" || k == "+" {
+                self.pcb.zoom = (self.pcb.zoom * 1.25).clamp(1.2, 24.0);
+                cx.notify();
+            } else if k == "-" {
+                self.pcb.zoom = (self.pcb.zoom / 1.25).clamp(1.2, 24.0);
+                cx.notify();
+            } else if k == "r" && !cmd {
+                self.pcb_rotate_selected(cx);
+            } else if k == "f" && !cmd {
+                if self.pcb.selected_fp.is_some() {
+                    self.pcb_flip_selected(cx);
+                } else {
+                    self.pcb_fit_view(cx);
+                }
+            } else if (k == "w" || k == "x") && !cmd {
+                self.pcb_toggle_route_mode(cx);
+            } else if k == "v" && !cmd {
+                self.pcb_drop_via_and_flip_layer(cx);
+            } else if k == "g" && !cmd {
+                self.pcb_cycle_grid(cx);
+            } else if k == "1" && !cmd {
+                self.pcb.active_layer = zs_pcb::PcbLayer::Top;
+                self.show_toast(format!("{} F.Cu", self.t("当前走线层")), t::ACCENT(), cx);
+                cx.notify();
+            } else if k == "2" && !cmd {
+                self.pcb.active_layer = zs_pcb::PcbLayer::Bottom;
+                self.show_toast(format!("{} B.Cu", self.t("当前走线层")), t::ACCENT(), cx);
+                cx.notify();
+            } else if k == "3" && !cmd && self.pcb.board.layer_count >= 4 {
+                self.pcb.active_layer = zs_pcb::PcbLayer::Inner1;
+                self.show_toast(format!("{} In1.Cu", self.t("当前走线层")), t::ACCENT(), cx);
+                cx.notify();
+            } else if k == "4" && !cmd && self.pcb.board.layer_count >= 4 {
+                self.pcb.active_layer = zs_pcb::PcbLayer::Inner2;
+                self.show_toast(format!("{} In2.Cu", self.t("当前走线层")), t::ACCENT(), cx);
+                cx.notify();
+            } else if k == "delete" || k == "backspace" {
+                self.pcb_delete_selected(cx);
+            } else if k == "escape" {
+                if self.pcb.active_trace.is_some() {
+                    self.pcb_commit_active_trace(cx);
+                } else if self.pcb.routing_mode {
+                    self.pcb.routing_mode = false;
+                    cx.notify();
+                } else {
+                    self.pcb.selected_fp = None;
+                    self.pcb.selected_track = None;
+                    cx.notify();
+                }
+            } else if let Some((ux, uy)) = crate::app::drag::arrow_dir(k) {
+                let step = if m.shift { self.pcb.grid_mm * 5.0 } else { self.pcb.grid_mm };
+                self.pcb_nudge_selected(ux * step, uy * step, cx);
+            } else if cmd && k == "\\" {
+                self.toggle_zen(cx);
+            } else if (k == "?" || k == "f1") && !cmd {
+                self.help_open = !self.help_open;
+                cx.notify();
+            }
+        } else if self.view_mode == crate::app::editor::WorkspaceMode::View3D {
+            // 3D 视图专属快捷键（缩放/正背面翻转/方向键旋转/等轴测重置）
+            if (cmd && k == "0") || (k == "0" && !cmd) || (k == "r" && !cmd) {
+                self.pcb.yaw = -0.55;
+                self.pcb.pitch = 0.72;
+                self.pcb.zoom_3d = 4.8;
+                cx.notify();
+            } else if k == "=" || k == "+" {
+                self.pcb.zoom_3d = (self.pcb.zoom_3d * 1.2).clamp(1.2, 24.0);
+                cx.notify();
+            } else if k == "-" {
+                self.pcb.zoom_3d = (self.pcb.zoom_3d / 1.2).clamp(1.2, 24.0);
+                cx.notify();
+            } else if k == "f" && !cmd {
+                self.pcb.pitch = if self.pcb.pitch.cos() >= 0.0 {
+                    std::f32::consts::PI - 0.65
+                } else {
+                    0.65
+                };
+                cx.notify();
+            } else if let Some((ux, uy)) = crate::app::drag::arrow_dir(k) {
+                self.pcb.yaw += ux * 0.14;
+                self.pcb.pitch = (self.pcb.pitch + uy * 0.14).rem_euclid(std::f32::consts::TAU);
+                cx.notify();
+            } else if cmd && k == "\\" {
+                self.toggle_zen(cx);
+            } else if (k == "?" || k == "f1") && !cmd {
+                self.help_open = !self.help_open;
+                cx.notify();
+            }
         } else if cmd && k == "0" {
             self.fit_view(cx);
         } else if cmd && (k == "=" || k == "+") {
