@@ -171,6 +171,15 @@ pub struct Editor {
     pub(crate) runtime: crate::runtime::ComponentRuntime,
     /// 左侧器件库已展开的分组键集合（默认空 = 全部收起；支持第三方自定义分类）
     pub(crate) lib_expanded: std::collections::BTreeSet<String>,
+    /// 器件库当前选中用于 3-in-1 预览（原理图 / PCB / 3D）的器件目录名。
+    pub(crate) lib_selected: Option<String>,
+    /// 器件库预览标签：0 = 原理图，1 = PCB 封装，2 = 3D 模型。
+    pub(crate) lib_preview_tab: u8,
+    /// 器件库预览选中的封装变体名（如 `0402` / `0603` / `SOP-28`）。
+    pub(crate) lib_preview_variant: Option<String>,
+    /// 器件库 3D 预览旋转角（弧度）与拖拽起点 X。
+    pub(crate) lib_preview_yaw: f32,
+    pub(crate) lib_preview_drag: Option<f32>,
     /// 左侧器件库矢量缩略图缓存（(包目录名, 主题ID) → 预编译 Prim，避免每帧重算）
     pub(crate) lib_thumb_cache: std::collections::HashMap<(String, u8), std::sync::Arc<Vec<crate::render::Prim>>>,
     /// 用户个性化设置（主题/语言/字号）
@@ -401,6 +410,11 @@ impl Editor {
             devices: crate::app::devices::DeviceState::default(),
             runtime: crate::runtime::ComponentRuntime::default(),
             lib_expanded: std::collections::BTreeSet::new(),
+            lib_selected: None,
+            lib_preview_tab: 0,
+            lib_preview_variant: None,
+            lib_preview_yaw: -0.62,
+            lib_preview_drag: None,
             lib_thumb_cache: std::collections::HashMap::new(),
             erc_expanded: false,
             erc_filter: ErcFilter::All,

@@ -178,7 +178,7 @@ struct McuFootprintJson {
     pads: Vec<McuPadJson>,
 }
 
-fn load_mcu_real_footprint(
+pub(crate) fn load_mcu_real_footprint(
     root: &Path,
     component: &str,
     el_pins: &std::collections::BTreeMap<String, String>,
@@ -324,6 +324,20 @@ fn parse_pad_layer(s: &str) -> PadLayer {
 }
 
 impl Editor {
+    /// 按需加载并缓存单个器件的真实 3D 矢量 OBJ 网格（供器件库 3D 预览与 3D 视图共享）。
+    pub(crate) fn ensure_mesh_cached(&mut self, comp_dir: &str, obj_rel: Option<&str>, fallback_rgb: u32) {
+        if self.pcb.mesh_cache.contains_key(comp_dir) {
+            return;
+        }
+        if let Some(p) = resolve_component_obj_path(std::slice::from_ref(&self.roots), comp_dir, obj_rel) {
+            if let Some(mesh) = load_obj_mesh(&p, fallback_rgb) {
+                let mut cache = (*self.pcb.mesh_cache).clone();
+                cache.insert(comp_dir.to_string(), Rc::new(mesh));
+                self.pcb.mesh_cache = Rc::new(cache);
+            }
+        }
+    }
+
     /// 从当前原理图（自动展平层级子图）同步生成 PCB 板卡封装与飞线。
     pub(crate) fn sync_pcb_from_schematic(&mut self, cx: &mut Context<Self>) {
         let base = self.scene_path.parent().unwrap_or_else(|| std::path::Path::new("."));
