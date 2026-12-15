@@ -673,23 +673,26 @@ impl Editor {
                                     continue;
                                 }
                                 let (sr, cr) = fp.rotation_deg.to_radians().sin_cos();
-                                let hw = fp.body_w * 0.5 + 0.35;
-                                let hh = fp.body_h * 0.5 + 0.35;
+                                let (x0, x1, y0, y1) = mesh_cache
+                                    .get(&fp.component)
+                                    .filter(|m| m.aligned)
+                                    .map(|m| (m.bounds_xy[0] - 0.35, m.bounds_xy[1] + 0.35, m.bounds_xy[2] - 0.35, m.bounds_xy[3] + 0.35))
+                                    .unwrap_or((-fp.body_w * 0.5 - 0.35, fp.body_w * 0.5 + 0.35, -fp.body_h * 0.5 - 0.35, fp.body_h * 0.5 + 0.35));
                                 let q = [
-                                    proj(fp.x - hw * cr + hh * sr, fp.y - hw * sr - hh * cr, z_silk).0,
-                                    proj(fp.x + hw * cr + hh * sr, fp.y + hw * sr - hh * cr, z_silk).0,
-                                    proj(fp.x + hw * cr - hh * sr, fp.y + hw * sr + hh * cr, z_silk).0,
-                                    proj(fp.x - hw * cr - hh * sr, fp.y - hw * sr + hh * cr, z_silk).0,
+                                    proj(fp.x + x0 * cr - y0 * sr, fp.y + x0 * sr + y0 * cr, z_silk).0,
+                                    proj(fp.x + x1 * cr - y0 * sr, fp.y + x1 * sr + y0 * cr, z_silk).0,
+                                    proj(fp.x + x1 * cr - y1 * sr, fp.y + x1 * sr + y1 * cr, z_silk).0,
+                                    proj(fp.x + x0 * cr - y1 * sr, fp.y + x0 * sr + y1 * cr, z_silk).0,
                                 ];
                                 stroke_quad(w, q, silk_w, 0xf1f5f9, 0.78);
                                 // Pin-1 白色极性圆点
-                                let p1x = fp.x + (-hw - 0.65) * cr - (-hh + 0.6) * sr;
-                                let p1y = fp.y + (-hw - 0.65) * sr + (-hh + 0.6) * cr;
+                                let p1x = fp.x + (x0 - 0.65) * cr - (y0 + 0.6) * sr;
+                                let p1y = fp.y + (x0 - 0.65) * sr + (y0 + 0.6) * cr;
                                 let (p1s, _) = proj(p1x, p1y, z_silk);
                                 fill_circle(w, p1s, (zoom_3d * 0.28).clamp(1.2, 2.8), 0xf8fafc, 0.9);
                                 // 位号白色丝印（如 U1 / R1 / K1 / LED1）
                                 let lbl_h = (fp.body_w.min(fp.body_h) * 0.28).clamp(1.2, 2.2);
-                                let off_y = -(hh + lbl_h * 0.75 + 0.4);
+                                let off_y = y0 - lbl_h * 0.75 - 0.5;
                                 let lx_c = fp.x - off_y * sr;
                                 let ly_c = fp.y + off_y * cr;
                                 draw_3d_vector_text(
@@ -866,8 +869,12 @@ impl Editor {
                                     } else {
                                         -th - 0.08 - top_h - 0.04
                                     };
-                                    let raw_label = if fp.component.starts_with("mcu.") {
-                                        fp.footprint.clone()
+                                    let raw_label = if fp.component.contains("esp32s3") {
+                                        "ESP32-S3".to_string()
+                                    } else if fp.component.contains("esp32") {
+                                        "ESP32-WROOM".to_string()
+                                    } else if fp.component.starts_with("mcu.") {
+                                        fp.component.trim_start_matches("mcu.").to_ascii_uppercase()
                                     } else {
                                         fp.component.to_ascii_uppercase()
                                     };

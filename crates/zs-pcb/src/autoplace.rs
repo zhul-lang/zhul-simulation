@@ -101,12 +101,12 @@ pub fn autoplace(board: &mut PcbBoard, compact_outline: bool) {
     let total_area: f32 = board
         .footprints
         .iter()
-        .map(|fp| (fp.body_w + 4.5) * (fp.body_h + 4.5))
+        .map(|fp| (fp.body_w + 8.0) * (fp.body_h + 8.0))
         .sum();
-    let target_area = (total_area * 2.6).max(3200.0);
+    let target_area = (total_area * 2.85).max(4800.0);
     let (work_w, work_h) = if compact_outline {
-        let w = (target_area * 1.32).sqrt().clamp(50.0, 220.0);
-        let h = (target_area / w).clamp(40.0, 180.0);
+        let w = (target_area * 1.32).sqrt().clamp(64.0, 220.0);
+        let h = (target_area / w).clamp(52.0, 180.0);
         ((w / 2.0).ceil() * 2.0, (h / 2.0).ceil() * 2.0)
     } else {
         (board.width_mm.max(40.0), board.height_mm.max(30.0))
@@ -134,17 +134,18 @@ pub fn autoplace(board: &mut PcbBoard, compact_outline: bool) {
             })
     });
 
-    let margin = 5.5f32;
-    let clearance = 2.6f32;
-    // 已放置封装的占用矩形 (idx, cx, cy, hw, hh)
-    let mut placed: Vec<(usize, f32, f32, f32, f32)> = Vec::with_capacity(n);
+    let margin = 6.5f32;
+    let base_clearance = 4.6f32;
+    // 已放置封装及 RF 天线禁布区的占用矩形 (cx, cy, hw, hh, extra_pad)
+    let mut placed: Vec<(Option<usize>, f32, f32, f32, f32, f32)> = Vec::with_capacity(n + 2);
 
-    let collides = |x: f32, y: f32, hw: f32, hh: f32, placed: &[(usize, f32, f32, f32, f32)]| -> bool {
+    let collides = |x: f32, y: f32, hw: f32, hh: f32, extra: f32, placed: &[(Option<usize>, f32, f32, f32, f32, f32)]| -> bool {
         if x - hw < margin || y - hh < margin || x + hw > work_w - margin || y + hh > work_h - margin {
             return true;
         }
-        placed.iter().any(|&(_, ox, oy, ohw, ohh)| {
-            (x - ox).abs() < hw + ohw + clearance && (y - oy).abs() < hh + ohh + clearance
+        placed.iter().any(|&(_, ox, oy, ohw, ohh, oextra)| {
+            let clr = base_clearance + extra.max(oextra);
+            (x - ox).abs() < hw + ohw + clr && (y - oy).abs() < hh + ohh + clr
         })
     };
 
@@ -158,13 +159,19 @@ pub fn autoplace(board: &mut PcbBoard, compact_outline: bool) {
         let hw = fp.body_w * 0.5;
         let hh = fp.body_h * 0.5;
         let role = roles[idx];
+        let extra = match role {
+            PlaceRole::CoreMcu => 3.5,
+            PlaceRole::LargeModule => 2.5,
+            _ => 0.0,
+        };
+        let is_rf_mcu = fp.component.to_ascii_lowercase().contains("esp32");
 
         // 计算理想目标点 (tx, ty)
         let (tx, ty) = match role {
             PlaceRole::CoreMcu => {
-                // 带 Wi-Fi 天线的 ESP32 模组放在上部中央（天线朝上靠近板边净空），其余 MCU 居中
-                if fp.component.to_ascii_lowercase().contains("esp32") {
-                    (work_w * 0.5, (margin + hh + 6.0).min(work_h * 0.36))
+                // 带 Wi-Fi 天线的 ESP32 模组：天线顶部紧贴板卡顶边净空区（顶部不放任何器件！）
+                if is_rf_mcu {
+                    (work_w * 0.5, margin + hh + 4.5)
                 } else {
                     (work_w * 0.5, work_h * 0.5)
                 }
@@ -172,22 +179,24 @@ pub fn autoplace(board: &mut PcbBoard, compact_outline: bool) {
             PlaceRole::EdgeConnector => {
                 // 按已放关联器件重心决定靠上/靠下/靠左板边，同时保持整齐队列
                 let (mut wx, mut wy, mut wsum) = (0.0f32, 0.0f32, 0.0f32);
-                for &(pi, px, py, _, _) in &placed {
-                    let key = (idx.min(pi), idx.max(pi));
-                    if let Some(&aw) = affinity.get(&key) {
-                        wx += px * aw;
-                        wy += py * aw;
-                        wsum += aw;
+                for &(pi_opt, px, py, _, _, _) in &placed {
+                    if let Some(pi) = pi_opt {
+                        let key = (idx.min(pi), idx.max(pi));
+                        if let Some(&aw) = affinity.get(&key) {
+                            wx += px * aw;
+                            wy += py * aw;
+                            wsum += aw;
+                        }
                     }
                 }
                 let c_name = fp.component.to_ascii_lowercase();
                 if c_name.contains("usb") || c_name.contains("dc-source") || c_name.contains("uart") {
                     let x = edge_slot_top.clamp(margin + hw, (work_w - margin - hw).max(margin + hw));
-                    edge_slot_top += fp.body_w + 6.0;
+                    edge_slot_top += fp.body_w + 8.0;
                     (x, margin + hh + 1.0)
                 } else if c_name.contains("button") || c_name.contains("led") || c_name.contains("ws2812") {
                     let y = edge_slot_left.clamp(margin + hh, (work_h - margin - hh).max(margin + hh));
-                    edge_slot_left += fp.body_h + 6.0;
+                    edge_slot_left += fp.body_h + 8.0;
                     (margin + hw + 1.0, y)
                 } else if wsum > 0.0 {
                     let gx = wx / wsum;
@@ -197,24 +206,26 @@ pub fn autoplace(board: &mut PcbBoard, compact_outline: bool) {
                         (x, work_h - margin - hh - 1.0)
                     } else {
                         let x = edge_slot_bot.clamp(margin + hw, (work_w - margin - hw).max(margin + hw));
-                        edge_slot_bot += fp.body_w + 6.0;
+                        edge_slot_bot += fp.body_w + 8.0;
                         (x, work_h - margin - hh - 1.0)
                     }
                 } else {
                     let x = edge_slot_bot.clamp(margin + hw, (work_w - margin - hw).max(margin + hw));
-                    edge_slot_bot += fp.body_w + 6.0;
+                    edge_slot_bot += fp.body_w + 8.0;
                     (x, work_h - margin - hh - 1.0)
                 }
             }
             _ => {
                 // 按已放关联器件的亲和力加权重心聚拢（模块内阻容紧跟驱动芯片，芯片紧跟主控）
                 let (mut wx, mut wy, mut wsum) = (0.0f32, 0.0f32, 0.0f32);
-                for &(pi, px, py, _, _) in &placed {
-                    let key = (idx.min(pi), idx.max(pi));
-                    if let Some(&aw) = affinity.get(&key) {
-                        wx += px * aw;
-                        wy += py * aw;
-                        wsum += aw;
+                for &(pi_opt, px, py, _, _, _) in &placed {
+                    if let Some(pi) = pi_opt {
+                        let key = (idx.min(pi), idx.max(pi));
+                        if let Some(&aw) = affinity.get(&key) {
+                            wx += px * aw;
+                            wy += py * aw;
+                            wsum += aw;
+                        }
                     }
                 }
                 if wsum > 0.01 {
@@ -232,16 +243,16 @@ pub fn autoplace(board: &mut PcbBoard, compact_outline: bool) {
 
         // 在 2mm 网格上做黄金角螺旋搜索，找距离目标点最近且无重叠的合法位置
         let mut best = (tx_c, ty_c);
-        if collides(tx_c, ty_c, hw, hh, &placed) {
+        if collides(tx_c, ty_c, hw, hh, extra, &placed) {
             let mut found = false;
-            'search: for ring in 1..=65 {
+            'search: for ring in 1..=75 {
                 let r = ring as f32 * 2.0;
                 let steps = (ring * 8).min(48);
                 for k in 0..steps {
                     let ang = (k as f32) * std::f32::consts::TAU / (steps as f32);
                     let cx = (tx_c + ang.cos() * r).round();
                     let cy = (ty_c + ang.sin() * r).round();
-                    if !collides(cx, cy, hw, hh, &placed) {
+                    if !collides(cx, cy, hw, hh, extra, &placed) {
                         best = (cx, cy);
                         found = true;
                         break 'search;
@@ -249,12 +260,11 @@ pub fn autoplace(board: &mut PcbBoard, compact_outline: bool) {
                 }
             }
             if !found {
-                // 极端拥挤时的扫描兜底
                 let mut y = (margin + hh).ceil();
                 'scan: while y + hh <= work_h - margin {
                     let mut x = (margin + hw).ceil();
                     while x + hw <= work_w - margin {
-                        if !collides(x, y, hw, hh, &placed) {
+                        if !collides(x, y, hw, hh, extra, &placed) {
                             best = (x, y);
                             break 'scan;
                         }
@@ -268,7 +278,15 @@ pub fn autoplace(board: &mut PcbBoard, compact_outline: bool) {
         board.footprints[idx].x = best.0;
         board.footprints[idx].y = best.1;
         board.footprints[idx].rotation_deg = 0.0;
-        placed.push((idx, best.0, best.1, hw, hh));
+        placed.push((Some(idx), best.0, best.1, hw, hh, extra));
+        // 若为 Wi-Fi 天线模组（ESP32），自动在天线顶部至板边建立严格 RF 净空禁布区（严禁任何阻容/器件落入！）
+        if is_rf_mcu {
+            let keepout_top = 0.0f32;
+            let keepout_bot = (best.1 - 6.0).max(margin);
+            let khh = (keepout_bot - keepout_top) * 0.5;
+            let kcy = (keepout_top + keepout_bot) * 0.5;
+            placed.push((None, best.0, kcy, hw + 6.0, khh + 2.0, 2.0));
+        }
     }
 
     // 5. 自动紧凑收紧板框（平移所有器件至左上角留 6mm 工艺边，收缩 width/height 到 2mm 整数倍）

@@ -21,6 +21,8 @@ pub struct Mesh3D {
     /// `(顶点索引 [i0, i1, i2], 材质基色 RGB, 单位法向量)`
     pub tris: Vec<([u32; 3], u32, [f32; 3])>,
     pub size_mm: [f32; 3],
+    /// 局部 XY 外包框 `[min_x, max_x, min_y, max_y]`（用于非对称天线模组如 ESP32-S3 的丝印框精确贴合）。
+    pub bounds_xy: [f32; 4],
     /// 为 true 表示已按立创 EDA 真实焊盘原点与 `c_rotation` 精确对齐，渲染时保持 1:1 绝对偏移不重居中。
     pub aligned: bool,
 }
@@ -128,6 +130,11 @@ pub fn load_obj_mesh(path: &Path, fallback_rgb: u32) -> Option<Mesh3D> {
         }
         v[2] -= min_z;
     }
+    let bounds_xy = if aligned {
+        [min_x, max_x, min_y, max_y]
+    } else {
+        [-(max_x - min_x) * 0.5, (max_x - min_x) * 0.5, -(max_y - min_y) * 0.5, (max_y - min_y) * 0.5]
+    };
     let size_mm = [(max_x - min_x).max(0.2), (max_y - min_y).max(0.2), (max_z - min_z).max(0.2)];
 
     let mut tris = Vec::with_capacity(raw_tris.len());
@@ -153,7 +160,7 @@ pub fn load_obj_mesh(path: &Path, fallback_rgb: u32) -> Option<Mesh3D> {
     if tris.is_empty() {
         return None;
     }
-    Some(Mesh3D { verts, tris, size_mm, aligned })
+    Some(Mesh3D { verts, tris, size_mm, bounds_xy, aligned })
 }
 
 #[derive(serde::Deserialize)]
@@ -590,7 +597,12 @@ impl Editor {
             });
         }
 
-        board.rebuild_ratsnest();
+        // 首次从原理图转 PCB 时，自动执行一次嘉立创模块化紧凑排版（避免满屏散落）
+        if self.pcb.board.footprints.is_empty() && !board.footprints.is_empty() {
+            zs_pcb::autoplace::autoplace(&mut board, true);
+        } else {
+            board.rebuild_ratsnest();
+        }
         let fp_cnt = board.footprints.len();
         let rat_cnt = board.ratsnest.len();
         // 预加载所有已出现元器件的真实 3D 矢量 OBJ 模型并缓存
