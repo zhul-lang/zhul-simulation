@@ -821,31 +821,24 @@ impl Editor {
                 }
             }
         }
-        // 模块功能分区框左上角标题标签（随缩放比例同步缩放）
+        // 学术风模块分区框左上角内嵌标题文本（单色克制、紧贴框内左上角、随缩放比例同步缩放）
         let z_mod = self.zoom.clamp(0.15, 4.0);
         for m in &self.scene.modules {
-            let col_u32 = u32::from_str_radix(m.color.trim().trim_start_matches('#'), 16).unwrap_or(0x3b82f6);
-            let sp = self.w2s((m.x + 8.0, m.y - 10.0));
+            let sp = self.w2s((m.x + 8.0, m.y + 5.0));
             let title_txt = if m.subtitle.is_empty() {
                 m.title.clone()
             } else {
-                format!("{} · {}", m.title, m.subtitle)
+                format!("{}  —  {}", m.title, m.subtitle)
             };
             labels = labels.child(
                 div()
                     .absolute()
                     .left(px(sp.0 - cx0_txt))
                     .top(px(sp.1 - cy0_txt))
-                    .px(px((6.0 * z_mod).clamp(2.0, 12.0)))
-                    .py(px((1.5 * z_mod).clamp(0.5, 4.0)))
-                    .rounded(px((4.0 * z_mod).clamp(1.5, 8.0)))
-                    .bg(rgb(t::BG0()))
-                    .border_1()
-                    .border_color(rgb(col_u32))
                     .whitespace_nowrap()
-                    .text_size(px((11.5 * z_mod).clamp(4.0, 26.0)))
+                    .text_size(px((11.0 * z_mod).clamp(4.0, 24.0)))
                     .font_weight(gpui_kit::FontWeight::SEMIBOLD)
-                    .text_color(rgb(col_u32))
+                    .text_color(rgb(t::TEXT()))
                     .child(title_txt),
             );
         }

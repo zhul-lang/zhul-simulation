@@ -1616,6 +1616,22 @@ impl Editor {
                             .child(self.action_button(self.t("添加模块框"), None, cx, |this, cx| this.add_module_box(cx)))
                             .child(self.action_button(self.t("自动重编号"), None, cx, |this, cx| this.annotate_schematic(cx))),
                     )
+                    .child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT3())).child(self.t("自动排布与分页预设")))
+                    .child(
+                        div()
+                            .flex()
+                            .flex_wrap()
+                            .gap_1()
+                            .child(self.action_button(self.t("单页共边网格"), None, cx, |this, cx| {
+                                this.auto_layout_and_paginate(crate::app::scenario::PaginationPreset::SingleSheetGrid, cx);
+                            }))
+                            .child(self.action_button(self.t("按功能域分页"), None, cx, |this, cx| {
+                                this.auto_layout_and_paginate(crate::app::scenario::PaginationPreset::ByFunctionalDomain, cx);
+                            }))
+                            .child(self.action_button(self.t("按容量分页(≤10)"), None, cx, |this, cx| {
+                                this.auto_layout_and_paginate(crate::app::scenario::PaginationPreset::ByComponentBudget(10), cx);
+                            })),
+                    )
                     .when(self.scene.title_block.is_some(), |d| {
                         let paper = self.scene.title_block.as_ref().map(|tb| tb.paper.clone()).unwrap_or_else(|| "A4".into());
                         d.child(

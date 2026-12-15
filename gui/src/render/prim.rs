@@ -346,42 +346,52 @@ pub fn build_base_prims(inp: &PrimsInput<'_>) -> Vec<Prim> {
             });
         }
     }
-    // ── 模块功能分区框（画布上一个个带标题的功能模块虚线框，同步导出 SVG/PDF）────────
+    // ── 学术工程风模块分区框（单色细实线、支持紧贴外框连续共边拼接 + 左上角直角内嵌标题格）──
     for m in &scene.modules {
-        let col_u32 = u32::from_str_radix(m.color.trim().trim_start_matches('#'), 16).unwrap_or(0x3b82f6);
         let p0 = w2s((m.x, m.y));
         let p1 = w2s((m.x + m.w, m.y + m.h));
-        let mut fill_col = rgb(col_u32);
-        fill_col.a = 0.045;
-        out.push(Prim::Rect {
-            x: p0.0,
-            y: p0.1,
-            w: (p1.0 - p0.0).max(0.0),
-            h: (p1.1 - p0.1).max(0.0),
-            color: fill_col,
-        });
-        let mut stroke_col = rgb(col_u32);
-        stroke_col.a = 0.65;
+        let frame_col = rgb(t::LINE2());
         let box_pts = vec![p0, (p1.0, p0.1), p1, (p0.0, p1.1)];
         out.push(Prim::Stroke {
             pts: box_pts,
-            w: (1.5 * zoom).clamp(1.0, 2.5),
-            color: stroke_col,
+            w: (1.15 * zoom).clamp(0.9, 1.8),
+            color: frame_col,
             dashed: m.dashed,
             closed: true,
         });
-        // 模块标题文本（供 SVG/PDF 导出；画布上由 canvas.rs 渲染高清文本标签）
+        // 左上角内嵌直角标题栏底线（学术图纸规范：无圆角、无彩色底块）
+        let hdr_h = 26.0f32.min(m.h * 0.25);
+        let hdr_w = (m.w).min(360.0);
+        let hp0 = w2s((m.x, m.y));
+        let hp1 = w2s((m.x + hdr_w, m.y + hdr_h));
+        let mut hdr_bg = rgb(t::BG1());
+        hdr_bg.a = 0.85;
+        out.push(Prim::Rect {
+            x: hp0.0,
+            y: hp0.1,
+            w: (hp1.0 - hp0.0).max(0.0),
+            h: (hp1.1 - hp0.1).max(0.0),
+            color: hdr_bg,
+        });
+        out.push(Prim::Stroke {
+            pts: vec![w2s((m.x, m.y + hdr_h)), w2s((m.x + hdr_w, m.y + hdr_h)), w2s((m.x + hdr_w, m.y))],
+            w: (0.9 * zoom).clamp(0.75, 1.4),
+            color: frame_col,
+            dashed: false,
+            closed: false,
+        });
+        // 模块标题文本（供 SVG/PDF 导出；画布上由 canvas.rs 渲染高清文本）
         let z_m = zoom.clamp(0.15, 4.0);
-        let tp = w2s((m.x + 10.0, m.y + 18.0));
+        let tp = w2s((m.x + 8.0, m.y + 17.0));
         out.push(Prim::Text {
             x: tp.0,
             y: tp.1,
-            size: (12.0 * z_m).clamp(4.0, 26.0),
-            color: rgb(col_u32),
+            size: (11.5 * z_m).clamp(4.0, 24.0),
+            color: rgb(t::TEXT()),
             text: if m.subtitle.is_empty() {
                 m.title.clone()
             } else {
-                format!("{} · {}", m.title, m.subtitle)
+                format!("{}  —  {}", m.title, m.subtitle)
             },
         });
     }

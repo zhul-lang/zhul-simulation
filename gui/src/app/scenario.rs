@@ -14,7 +14,47 @@ use crate::app::events::EditorEvent;
 use crate::model::scene::TitleBlock;
 use crate::prelude::*;
 
-/// 单步硬件交互剧本动作。
+/// 原理图自动排布与分页逻辑预设。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PaginationPreset {
+    /// 单页共边网格排布（所有功能模块紧贴工程内框连续排成一页）
+    SingleSheetGrid,
+    /// 按硬件功能域自动分页（页1: 电源与主控 / 页2: 视觉与音视频 / 页3: 交互与驱动）
+    ByFunctionalDomain,
+    /// 按单页器件容量上限自动分页（每页 ≤ max_per_page 颗元件，保持模块完整不拆散）
+    ByComponentBudget(usize),
+}
+
+/// 归类元件所属的标准硬件功能域（返回 `(域索引, 学术模块名, 副标题)`）。
+fn classify_functional_module(el: &crate::model::scene::Element) -> (u8, &'static str, &'static str) {
+    let c = el.component.as_str();
+    let id_u = el.id.to_ascii_uppercase();
+    if crate::model::mcu_catalog::is_mcu_component(c) || c == "crystal" || id_u.contains("SDA") || id_u.contains("SCL") || id_u.contains("PD45") {
+        (1, "MCU CORE", "主控核心与启动配置")
+    } else if matches!(c, "dc-source" | "battery" | "fuse" | "tps563201" | "ams1117-3v3" | "lm7805" | "tp4056" | "mt3608" | "bridge-rectifier")
+        || (matches!(c, "diode" | "capacitor") && (id_u == "D1" || id_u == "C1" || id_u == "C2"))
+    {
+        (0, "POWER SUPPLY", "电源树与稳压滤波")
+    } else if c.contains("ov2640") || c.contains("ssd1306") || c.contains("st7789") || c.contains("ili9341") || c.contains("lcd") || c.contains("seg7") {
+        (2, "DISPLAY & VISION", "显示与图像采集")
+    } else if matches!(c, "inmp441" | "max98357a" | "speaker" | "buzzer") {
+        (3, "AUDIO SUBSYSTEM", "I²S 音频输入输出")
+    } else if matches!(c, "push-button" | "keypad-4x4" | "pcf8574" | "ws2812b" | "led" | "rgb-led" | "rc522" | "rotary-encoder" | "joystick")
+        || id_u.contains("BELL")
+    {
+        (4, "HMI & SENSORS", "人机交互与识别传感")
+    } else if matches!(c, "pc817" | "relay-5v" | "solenoid-lock" | "mosfet-n" | "mosfet-p" | "npn-bjt" | "pnp-bjt" | "l298n" | "a4988")
+        || id_u == "R1" || id_u == "D6" || id_u == "D7" || id_u == "PS3"
+    {
+        (5, "ACTUATORS & ISOLATION", "隔离驱动与执行器")
+    } else if c.contains("uart") || c.contains("rs485") || c.contains("rs232") || c.contains("can") || c.contains("swd") || c.contains("usb") || c.contains("hc05") || c.contains("w5500") || c.contains("lora") {
+        (6, "COMMS & DEBUG", "通信接口与调试端口")
+    } else {
+        (4, "PERIPHERALS", "外围接口电路")
+    }
+}
+
+/// 硬件交互剧本动作。
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum ScenarioAction {
@@ -272,6 +312,239 @@ impl Editor {
         self.selected.clear();
         self.selected_nets.clear();
         self.dirty = true;
+        cx.emit(EditorEvent::SceneEdited);
+        cx.notify();
+    }
+
+    /// 按预设逻辑执行学术化自动模块共边排布与智能分页（紧贴工程内框、不压元件、自动生成右下角项目标题栏）。
+    pub(crate) fn auto_layout_and_paginate(&mut self, preset: PaginationPreset, cx: &mut Context<Self>) {
+        let before = self.scene.clone();
+
+        // 1. 合并所有已有页面的元件、网络与不连接标记，避免切换预设时丢失任何数据
+        let mut all_elements = std::mem::take(&mut self.scene.elements);
+        let mut all_nets = std::mem::take(&mut self.scene.nets);
+        let mut all_label_nets = std::mem::take(&mut self.scene.label_nets);
+        let mut all_no_connects = std::mem::take(&mut self.scene.no_connects);
+        for pg in self.scene.extra_pages.drain(..) {
+            all_elements.extend(pg.elements);
+            for (k, v) in pg.nets {
+                let entry = all_nets.entry(k).or_default();
+                for r in v {
+                    if !entry.contains(&r) {
+                        entry.push(r);
+                    }
+                }
+            }
+            all_label_nets.extend(pg.label_nets);
+            all_no_connects.extend(pg.no_connects);
+        }
+
+        // 2. 按功能域分组
+        let mut grouped: BTreeMap<u8, (String, String, Vec<crate::model::scene::Element>)> = BTreeMap::new();
+        for el in all_elements {
+            let (gid, title, sub) = classify_functional_module(&el);
+            grouped
+                .entry(gid)
+                .or_insert_with(|| (title.to_string(), sub.to_string(), Vec::new()))
+                .2
+                .push(el);
+        }
+        let mod_groups: Vec<(u8, String, String, Vec<crate::model::scene::Element>)> = grouped
+            .into_iter()
+            .map(|(k, (t, s, els))| (k, t, s, els))
+            .collect();
+
+        // 3. 按分页预设切分为若干页
+        let page_buckets: Vec<(String, Vec<(String, String, Vec<crate::model::scene::Element>)>)> = match preset {
+            PaginationPreset::SingleSheetGrid => {
+                vec![(
+                    self.t("主图"),
+                    mod_groups.into_iter().map(|(_, t, s, els)| (t, s, els)).collect(),
+                )]
+            }
+            PaginationPreset::ByFunctionalDomain => {
+                let mut p1 = Vec::new(); // Power + MCU + Comms
+                let mut p2 = Vec::new(); // Display + Audio
+                let mut p3 = Vec::new(); // HMI + Actuators
+                for (gid, t, s, els) in mod_groups {
+                    match gid {
+                        0 | 1 | 6 => p1.push((t, s, els)),
+                        2 | 3 => p2.push((t, s, els)),
+                        _ => p3.push((t, s, els)),
+                    }
+                }
+                let mut pages = Vec::new();
+                if !p1.is_empty() { pages.push(("01 · 电源与主控".into(), p1)); }
+                if !p2.is_empty() { pages.push(("02 · 视觉与音频".into(), p2)); }
+                if !p3.is_empty() { pages.push(("03 · 交互与驱动".into(), p3)); }
+                pages
+            }
+            PaginationPreset::ByComponentBudget(budget) => {
+                let cap = budget.max(4);
+                let mut pages: Vec<(String, Vec<(String, String, Vec<crate::model::scene::Element>)>)> = Vec::new();
+                let mut cur = Vec::new();
+                let mut cur_cnt = 0usize;
+                for (_, t, s, els) in mod_groups {
+                    if !cur.is_empty() && cur_cnt + els.len() > cap {
+                        let pno = pages.len() + 1;
+                        pages.push((format!("{:02} · {}", pno, self.t("图纸页")), std::mem::take(&mut cur)));
+                        cur_cnt = 0;
+                    }
+                    cur_cnt += els.len();
+                    cur.push((t, s, els));
+                }
+                if !cur.is_empty() {
+                    let pno = pages.len() + 1;
+                    pages.push((format!("{:02} · {}", pno, self.t("图纸页")), cur));
+                }
+                pages
+            }
+        };
+
+        // 确保开启标准工程图框
+        if self.scene.title_block.is_none() {
+            self.scene.title_block = Some(TitleBlock::default());
+        }
+
+        let m = 28.0f32;
+        let sw = self.scene.sheet.w.max(2400.0);
+        let sh = self.scene.sheet.h.max(1680.0);
+        self.scene.sheet.w = sw;
+        self.scene.sheet.h = sh;
+        let inner_w = sw - 2.0 * m;
+        let inner_h = sh - 2.0 * m;
+        let scale = self.scene.sheet.scale();
+
+        let build_page = |name: String, mods: Vec<(String, String, Vec<crate::model::scene::Element>)>| -> crate::model::scene::SheetPage {
+            let n_mods = mods.len().max(1);
+            let cols = match n_mods {
+                1 => 1,
+                2 => 2,
+                3..=4 => 2,
+                _ => 3,
+            };
+            let rows = (n_mods + cols - 1) / cols;
+            let cell_w = inner_w / cols as f32;
+            let cell_h = inner_h / rows as f32;
+
+            let mut page_els = Vec::new();
+            let mut page_mods = Vec::new();
+            let mut page_el_ids = std::collections::BTreeSet::new();
+
+            for (mi, (title, sub, mut els)) in mods.into_iter().enumerate() {
+                let r = mi / cols;
+                let c = mi % cols;
+                // 最后一行若未填满，最后一个模块自动横向展宽紧贴右内框，做到严丝合缝连续共边！
+                let is_last = mi + 1 == n_mods;
+                let span_cols = if is_last && c + 1 < cols { cols - c } else { 1 };
+                let cx0 = m + c as f32 * cell_w;
+                let cy0 = m + r as f32 * cell_h;
+                let cw = cell_w * span_cols as f32;
+                let ch = cell_h;
+
+                page_mods.push(crate::model::scene::ModuleBox {
+                    title: format!("{}. {title}", mi + 1),
+                    subtitle: sub,
+                    x: cx0,
+                    y: cy0,
+                    w: cw,
+                    h: ch,
+                    color: "#475569".into(),
+                    dashed: false,
+                });
+
+                // 在模块格安全内边距内规整排布每个元件（右下角格自动避让标题栏高度 156px）
+                let is_bottom_right = r + 1 == rows && (c + span_cols) == cols;
+                let usable_h = if is_bottom_right { (ch - 170.0).max(180.0) } else { ch - 60.0 };
+                let usable_w = (cw - 140.0).max(160.0);
+                let ec = els.len().max(1);
+                let e_cols = ((ec as f32).sqrt().ceil() as usize).max(1);
+                let e_rows = (ec + e_cols - 1) / e_cols;
+                let step_x = usable_w / e_cols as f32;
+                let step_y = (usable_h - 40.0).max(120.0) / e_rows as f32;
+
+                for (ei, el) in els.iter_mut().enumerate() {
+                    let er = ei / e_cols;
+                    let ec_i = ei % e_cols;
+                    let sym = self.lib.symbol_for(el);
+                    let (bx0, by0, bx1, by1) = el.bbox(&sym, scale);
+                    let bw = bx1 - bx0;
+                    let bh = by1 - by0;
+                    let target_cx = cx0 + 70.0 + (ec_i as f32 + 0.5) * step_x;
+                    let target_cy = cy0 + 56.0 + (er as f32 + 0.5) * step_y;
+                    let nx = target_cx.clamp(cx0 + bw * 0.5 + 36.0, (cx0 + cw - bw * 0.5 - 36.0).max(cx0 + 60.0));
+                    let ny = target_cy.clamp(cy0 + bh * 0.5 + 48.0, (cy0 + usable_h - bh * 0.5).max(cy0 + 60.0));
+                    el.x = (nx / 20.0).round() * 20.0;
+                    el.y = (ny / 20.0).round() * 20.0;
+                    page_el_ids.insert(el.id.clone());
+                }
+                page_els.extend(els);
+            }
+
+            // 分配属于本页的网络引用（跨页同名网自动使用远程标签接线，清晰整洁）
+            let mut page_nets: BTreeMap<String, Vec<String>> = BTreeMap::new();
+            let mut page_label_nets = std::collections::BTreeSet::new();
+            for (net_name, refs) in &all_nets {
+                let local_refs: Vec<String> = refs
+                    .iter()
+                    .filter(|r| r.split_once('.').map(|(id, _)| page_el_ids.contains(id)).unwrap_or(false))
+                    .cloned()
+                    .collect();
+                if !local_refs.is_empty() {
+                    if local_refs.len() < refs.len() || all_label_nets.contains(net_name) {
+                        page_label_nets.insert(net_name.clone());
+                    }
+                    page_nets.insert(net_name.clone(), local_refs);
+                }
+            }
+            let page_ncs = all_no_connects
+                .iter()
+                .filter(|r| r.split_once('.').map(|(id, _)| page_el_ids.contains(id)).unwrap_or(false))
+                .cloned()
+                .collect();
+
+            crate::model::scene::SheetPage {
+                name,
+                elements: page_els,
+                nets: page_nets,
+                net_routes: BTreeMap::new(),
+                label_nets: page_label_nets,
+                net_labels: Vec::new(),
+                buses: Vec::new(),
+                texts: Vec::new(),
+                modules: page_mods,
+                no_connects: page_ncs,
+            }
+        };
+
+        let mut built: Vec<crate::model::scene::SheetPage> = page_buckets
+            .into_iter()
+            .map(|(name, mods)| build_page(name, mods))
+            .collect();
+
+        if let Some(first) = built.first().cloned() {
+            self.scene.page_name = first.name;
+            self.scene.elements = first.elements;
+            self.scene.nets = first.nets;
+            self.scene.net_routes = first.net_routes;
+            self.scene.label_nets = first.label_nets;
+            self.scene.net_labels = first.net_labels;
+            self.scene.buses = first.buses;
+            self.scene.texts = first.texts;
+            self.scene.modules = first.modules;
+            self.scene.no_connects = first.no_connects;
+            self.scene.extra_pages = built.drain(1..).collect();
+        }
+
+        self.push_undo(UndoCmd::SceneSnapshot { before: Box::new(before), after: Box::new(self.scene.clone()) });
+        self.selected.clear();
+        self.selected_nets.clear();
+        self.dirty = true;
+        let page_cnt = 1 + self.scene.extra_pages.len();
+        let msg = format!("{} ({page_cnt} {})", self.t("已完成学术化模块排布与分页"), self.t("页"));
+        self.status = msg.clone();
+        self.show_toast(msg, t::OK(), cx);
+        self.fit_view(cx);
         cx.emit(EditorEvent::SceneEdited);
         cx.notify();
     }
