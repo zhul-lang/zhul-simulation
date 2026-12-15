@@ -509,7 +509,7 @@ fn astar_multilayer(
         });
     }
 
-    let mut visited_budget = 80_000usize;
+    let mut visited_budget = 140_000usize;
     let mut end_idx: Option<usize> = None;
 
     while let Some(cur) = heap.pop() {

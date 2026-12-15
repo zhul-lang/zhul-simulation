@@ -328,10 +328,12 @@ impl PcbBoard {
             });
         }
 
-        // 2. 器件越出板框检查
+        // 2. 器件越出板框检查（考虑 90°/270° 旋转后的真实长宽）
         for fp in &self.footprints {
-            let hw = fp.body_w * 0.5;
-            let hh = fp.body_h * 0.5;
+            let rot90 = ((fp.rotation_deg / 90.0).round() as i32).rem_euclid(2) == 1;
+            let (ew, eh) = if rot90 { (fp.body_h, fp.body_w) } else { (fp.body_w, fp.body_h) };
+            let hw = ew * 0.5;
+            let hh = eh * 0.5;
             if fp.x - hw < 0.0 || fp.y - hh < 0.0 || fp.x + hw > self.width_mm || fp.y + hh > self.height_mm {
                 issues.push(PcbDrcIssue {
                     severity: "error",

@@ -168,6 +168,7 @@ pub fn run_cli_client(args: &[String]) -> i32 {
     let cmd = args[0].as_str();
     let payload = match cmd {
         "status" => json!({"cmd": "status"}),
+        "erc" => json!({"cmd": "erc"}),
         "open" => {
             let Some(p) = args.get(1) else {
                 eprintln!("{}", json!({"ok": false, "error": "usage: zs-gui --cli open <file.zsch.json>"}));
@@ -371,6 +372,14 @@ impl Editor {
                     "vias": self.pcb.board.vias.len(),
                     "drc_issues": self.pcb.drc_issues.len()
                 })
+            }
+            "erc" => {
+                let issues = self.filtered_erc_issues();
+                let list: Vec<Value> = issues
+                    .iter()
+                    .map(|i| json!({"severity": format!("{:?}", i.severity), "msg": i.msg}))
+                    .collect();
+                json!({"ok": true, "count": list.len(), "issues": list})
             }
             "pcb_drc" => {
                 self.run_pcb_drc(cx);

@@ -63,10 +63,12 @@ fn autoplace_dual_sided_matrix(board: &mut PcbBoard, led_indices: &[(usize, usiz
     let bw = board.width_mm;
     let bh = board.height_mm;
 
-    // 1. 正面（Top）：严格等距点阵，四周留出工艺边与四角 M3 孔空间
-    let mx = 5.5f32.min(bw * 0.08);
-    let my = 6.5f32.min(bh * 0.14);
-    let px = if cols > 1 { (bw - 2.0 * mx) / (cols - 1) as f32 } else { 0.0 };
+    // 1. 正面（Top）：严格等距点阵；若板上含通孔 USB-C，左侧留出 11.5mm 给侧插 USB-C（彻底避开 4 个屏蔽槽孔与正面 LED 冲突！）
+    let has_usb = board.footprints.iter().any(|fp| fp.component.to_ascii_lowercase().contains("usb"));
+    let mx_left = if has_usb { 12.0f32 } else { 5.5f32.min(bw * 0.08) };
+    let mx_right = 4.5f32.min(bw * 0.06);
+    let my = 6.2f32.min(bh * 0.14);
+    let px = if cols > 1 { (bw - mx_left - mx_right) / (cols - 1) as f32 } else { 0.0 };
     let py = if rows > 1 { (bh - 2.0 * my) / (rows - 1) as f32 } else { 0.0 };
     let mut is_led = vec![false; board.footprints.len()];
     for &(idx, r, c) in led_indices {
@@ -75,7 +77,7 @@ fn autoplace_dual_sided_matrix(board: &mut PcbBoard, led_indices: &[(usize, usiz
         set_footprint_side(fp, PcbLayer::Top);
         // 0402 点阵灯珠统一竖排 90°（阳极在上、阴极在下），使行总线在 L1 水平直连、列总线经微过孔在底层垂直直连，零交叉！
         fp.rotation_deg = 90.0;
-        fp.x = ((mx + c as f32 * px) * 20.0).round() * 0.05;
+        fp.x = ((mx_left + c as f32 * px) * 20.0).round() * 0.05;
         fp.y = ((my + r as f32 * py) * 20.0).round() * 0.05;
     }
 
@@ -90,8 +92,8 @@ fn autoplace_dual_sided_matrix(board: &mut PcbBoard, led_indices: &[(usize, usiz
     let margin = 4.2f32;
     let clr = 2.2f32;
     let mut placed: Vec<(f32, f32, f32, f32)> = Vec::new();
-    let collides = |x: f32, y: f32, hw: f32, hh: f32, my_lim: f32, placed: &[(f32, f32, f32, f32)]| -> bool {
-        if x - hw < margin || y - hh < my_lim || x + hw > bw - margin || y + hh > bh - my_lim {
+    let collides = |x: f32, y: f32, hw: f32, hh: f32, mx_lim: f32, my_lim: f32, placed: &[(f32, f32, f32, f32)]| -> bool {
+        if x - hw < mx_lim || y - hh < my_lim || x + hw > bw - mx_lim || y + hh > bh - my_lim {
             return true;
         }
         placed.iter().any(|&(ox, oy, ohw, ohh)| {
@@ -117,7 +119,9 @@ fn autoplace_dual_sided_matrix(board: &mut PcbBoard, led_indices: &[(usize, usiz
         } else if c.starts_with("mcu.") {
             (bw * 0.50, bh * 0.50)
         } else if c.contains("usb") {
-            (bw * 0.50, margin + hh + 0.5)
+            // 侧插 USB-C 放最左侧板边并旋转 90°，4 个通孔屏蔽脚完全落在灯阵左外侧（零 DRC 冲突）
+            fp.rotation_deg = 90.0;
+            (5.2, bh * 0.50)
         } else if c.contains("ptc") || c.contains("me6211") || c.contains("fuse") {
             (bw * 0.36, margin + hh + 2.5)
         } else if c.contains("crystal") {
@@ -135,22 +139,25 @@ fn autoplace_dual_sided_matrix(board: &mut PcbBoard, led_indices: &[(usize, usiz
             (bw * 0.50, bh * 0.50)
         };
 
+        let is_usb = c.contains("usb");
+        let (eff_hw, eff_hh) = if is_usb { (hh, hw) } else { (hw, hh) };
+        let m_x = if is_usb { 0.5f32 } else { margin };
         let m_y = if c.contains("header") || fp.refdes.to_ascii_uppercase().contains("SWD") {
             1.4f32
         } else {
             margin
         };
-        let tx_c = tx.clamp(margin + hw, (bw - margin - hw).max(margin + hw));
-        let ty_c = ty.clamp(m_y + hh, (bh - m_y - hh).max(m_y + hh));
+        let tx_c = tx.clamp(m_x + eff_hw, (bw - m_x - eff_hw).max(m_x + eff_hw));
+        let ty_c = ty.clamp(m_y + eff_hh, (bh - m_y - eff_hh).max(m_y + eff_hh));
         let mut best = (tx_c, ty_c);
-        if collides(tx_c, ty_c, hw, hh, m_y, &placed) {
+        if collides(tx_c, ty_c, eff_hw, eff_hh, m_x, m_y, &placed) {
             'search: for ring in 1..=50 {
                 let r = ring as f32 * 1.5;
                 for k in 0..24 {
                     let ang = (k as f32) * std::f32::consts::TAU / 24.0;
-                    let cx = (tx_c + ang.cos() * r).clamp(margin + hw, (bw - margin - hw).max(margin + hw));
-                    let cy = (ty_c + ang.sin() * r).clamp(m_y + hh, (bh - m_y - hh).max(m_y + hh));
-                    if !collides(cx, cy, hw, hh, m_y, &placed) {
+                    let cx = (tx_c + ang.cos() * r).clamp(m_x + eff_hw, (bw - m_x - eff_hw).max(m_x + eff_hw));
+                    let cy = (ty_c + ang.sin() * r).clamp(m_y + eff_hh, (bh - m_y - eff_hh).max(m_y + eff_hh));
+                    if !collides(cx, cy, eff_hw, eff_hh, m_x, m_y, &placed) {
                         best = (cx, cy);
                         break 'search;
                     }
@@ -159,7 +166,7 @@ fn autoplace_dual_sided_matrix(board: &mut PcbBoard, led_indices: &[(usize, usiz
         }
         fp.x = (best.0 * 4.0).round() * 0.25;
         fp.y = (best.1 * 4.0).round() * 0.25;
-        placed.push((fp.x, fp.y, hw, hh));
+        placed.push((fp.x, fp.y, eff_hw, eff_hh));
     }
 
     board.tracks.clear();
