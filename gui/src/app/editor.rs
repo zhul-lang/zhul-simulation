@@ -512,6 +512,20 @@ impl Editor {
         if std::env::var("ZS_GUI_AUTOROUTE").is_ok() {
             ed.auto_route_all(cx);
         }
+        // 本地 AI 操控 IPC 轮询（每 40ms 检查来自 `zs-gui --cli` 的指令并实时响应）
+        let ipc_rx = crate::app::ipc::start_ipc_server();
+        cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor().timer(std::time::Duration::from_millis(40)).await;
+                while let Ok(req) = ipc_rx.try_recv() {
+                    let _ = this.update(cx, |this, cx| {
+                        let resp = this.handle_ipc_command(&req.payload, cx);
+                        let _ = req.reply.send(resp);
+                    });
+                }
+            }
+        })
+        .detach();
         // 自动保存：每 4s 检查脏数据并落盘（崩溃恢复用）
         cx.spawn(async move |this, cx| {
             loop {

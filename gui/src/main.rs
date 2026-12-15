@@ -67,6 +67,11 @@ use gpui_kit::{px, size, App, AppContext, Bounds, WindowBounds, WindowOptions};
 
 fn main() {
     let argv: Vec<String> = std::env::args().skip(1).collect();
+    // `--cli <subcommand> [args...]`：本地 AI / 脚本操控正在运行的 zs-gui 窗口与截图。
+    if let Some(pos) = argv.iter().position(|a| a == "--cli") {
+        let code = app::ipc::run_cli_client(&argv[pos + 1..]);
+        std::process::exit(code);
+    }
     // `--export-znet <out.json>`：把场景导出成 znet/1（CLI/CI 用）。
     if let Some(pos) = argv.iter().position(|a| a == "--export-znet") {
         let out = argv.get(pos + 1).cloned().unwrap_or_else(|| "out.znet.json".into());

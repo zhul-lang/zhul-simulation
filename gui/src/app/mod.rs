@@ -9,6 +9,7 @@ pub mod drag;
 pub mod history;
 pub mod hit_test;
 pub mod io;
+pub mod ipc;
 pub mod net_edit;
 pub mod prefs;
 pub mod sheet_ops;

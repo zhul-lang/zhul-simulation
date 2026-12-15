@@ -4,7 +4,7 @@
 //! 不再被当成场景路径（历史上 `zs-gui --perf` 在旧版本里会把 "--perf" 当场景保存/导出，留下同名垃圾文件）。
 
 /// 已知的子命令开关（由 main 在普通启动前处理）。
-pub const KNOWN_FLAGS: [&str; 5] = ["--export-znet", "--shot", "--svg", "--perf", "--compare-png"];
+pub const KNOWN_FLAGS: [&str; 6] = ["--cli", "--export-znet", "--shot", "--svg", "--perf", "--compare-png"];
 
 #[derive(Debug, PartialEq)]
 pub struct Launch {
