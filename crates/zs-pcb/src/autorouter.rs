@@ -180,8 +180,8 @@ pub fn autoroute(board: &mut PcbBoard) -> RouteStats {
     let mut best_vias: Vec<PcbVia> = Vec::new();
     let mut passes_used = 0usize;
 
-    // 最多 3 轮 Rip-up & Reroute：把未布通的连线提至队首重布
-    for pass in 0..3 {
+    // 最多 5 轮 Rip-up & Reroute（嘉立创模式）：把未布通或间距冲突的连线提至队首重布
+    for pass in 0..5 {
         passes_used = pass + 1;
         let mut occ = base_occ.clone();
         let mut copper_hw = base_hw.clone();
@@ -189,9 +189,10 @@ pub fn autoroute(board: &mut PcbBoard) -> RouteStats {
         let mut vias = Vec::new();
         let mut routed = 0usize;
         let mut failed: Vec<usize> = Vec::new();
+        let mut placed_plane_vias: Vec<(i32, i32)> = Vec::new();
 
-        // 4/6 层板内电层（如 In1=GND / In2=5V）直连过孔扇出：内电层网络的焊盘直接就地打过孔入内电层，释放信号层通道！
-        let plane_nets: Vec<String> = if board.layer_count >= 4 {
+        // 4/6 层板内电层（如 In1=GND / In2=5V）直连过孔扇出 + 嘉立创模式“跳过 GND 走底层铺铜”
+        let mut plane_nets: Vec<String> = if board.layer_count >= 4 {
             [board.inner1_plane_net.as_deref(), board.inner2_plane_net.as_deref()]
                 .into_iter()
                 .flatten()
@@ -201,39 +202,34 @@ pub fn autoroute(board: &mut PcbBoard) -> RouteStats {
         } else {
             Vec::new()
         };
+        if board.skip_gnd_pour && !plane_nets.iter().any(|n| n == "GND") {
+            plane_nets.push("GND".to_string());
+        }
 
         for &li in &order {
             let link = &board.ratsnest[li];
             let nid = net_ids[&link.net];
             if plane_nets.iter().any(|pn| pn == &link.net.to_ascii_uppercase()) {
                 routed += 1;
-                if link.a_layer != PadLayer::Through {
-                    let (vx, vy) = to_grid(link.a.0, link.a.1);
-                    for l in 0..num_layers {
-                        occ[l][vy * gw + vx] = nid;
-                        copper_hw[l][vy * gw + vx] = copper_hw[l][vy * gw + vx].max(via_hw);
+                for (pt, pl) in [(link.a, link.a_layer), (link.b, link.b_layer)] {
+                    if pl != PadLayer::Through {
+                        let qk = ((pt.0 * 10.0).round() as i32, (pt.1 * 10.0).round() as i32);
+                        if !placed_plane_vias.contains(&qk) {
+                            placed_plane_vias.push(qk);
+                            let (vx, vy) = to_grid(pt.0, pt.1);
+                            for l in 0..num_layers {
+                                occ[l][vy * gw + vx] = nid;
+                                copper_hw[l][vy * gw + vx] = copper_hw[l][vy * gw + vx].max(via_hw);
+                            }
+                            vias.push(PcbVia {
+                                net: link.net.clone(),
+                                x: pt.0,
+                                y: pt.1,
+                                outer_mm: board.rules.via_outer_mm,
+                                drill_mm: board.rules.via_drill_mm,
+                            });
+                        }
                     }
-                    vias.push(PcbVia {
-                        net: link.net.clone(),
-                        x: link.a.0,
-                        y: link.a.1,
-                        outer_mm: board.rules.via_outer_mm,
-                        drill_mm: board.rules.via_drill_mm,
-                    });
-                }
-                if link.b_layer != PadLayer::Through {
-                    let (vx, vy) = to_grid(link.b.0, link.b.1);
-                    for l in 0..num_layers {
-                        occ[l][vy * gw + vx] = nid;
-                        copper_hw[l][vy * gw + vx] = copper_hw[l][vy * gw + vx].max(via_hw);
-                    }
-                    vias.push(PcbVia {
-                        net: link.net.clone(),
-                        x: link.b.0,
-                        y: link.b.1,
-                        outer_mm: board.rules.via_outer_mm,
-                        drill_mm: board.rules.via_drill_mm,
-                    });
                 }
                 continue;
             }
@@ -273,19 +269,8 @@ pub fn autoroute(board: &mut PcbBoard) -> RouteStats {
                 (tx, ty),
                 end_layers,
             ) {
-                routed += 1;
-                // 写入铜箔占用与精确半宽（含过孔全层占用）
-                for (i, &(px, py, pl)) in path.iter().enumerate() {
-                    let idx = py * gw + px;
-                    occ[pl as usize][idx] = nid;
-                    copper_hw[pl as usize][idx] = copper_hw[pl as usize][idx].max(my_hw);
-                    if i > 0 && path[i - 1].2 != pl {
-                        for l in 0..num_layers {
-                            occ[l][idx] = nid;
-                            copper_hw[l][idx] = copper_hw[l][idx].max(via_hw);
-                        }
-                    }
-                }
+                let mut cand_tracks = Vec::new();
+                let mut cand_vias = Vec::new();
                 emit_tracks_and_vias(
                     &path,
                     &link.net,
@@ -296,9 +281,29 @@ pub fn autoroute(board: &mut PcbBoard) -> RouteStats {
                     board.rules.via_outer_mm,
                     board.rules.via_drill_mm,
                     layer_from_idx,
-                    &mut tracks,
-                    &mut vias,
+                    &mut cand_tracks,
+                    &mut cand_vias,
                 );
+                // 入板前做精确欧氏线段间距 DRC 守门：杜绝端点击穿导致的 0.00/0.06mm 违规！
+                let min_clr = board.rules.clearance_mm.max(0.08) * 0.85;
+                if tracks_clear_of_existing(&cand_tracks, &tracks, min_clr) {
+                    routed += 1;
+                    for (i, &(px, py, pl)) in path.iter().enumerate() {
+                        let idx = py * gw + px;
+                        occ[pl as usize][idx] = nid;
+                        copper_hw[pl as usize][idx] = copper_hw[pl as usize][idx].max(my_hw);
+                        if i > 0 && path[i - 1].2 != pl {
+                            for l in 0..num_layers {
+                                occ[l][idx] = nid;
+                                copper_hw[l][idx] = copper_hw[l][idx].max(via_hw);
+                            }
+                        }
+                    }
+                    tracks.extend(cand_tracks);
+                    vias.extend(cand_vias);
+                } else {
+                    failed.push(li);
+                }
             } else {
                 failed.push(li);
             }
@@ -673,6 +678,36 @@ fn emit_tracks_and_vias(
             points: simplify_polyline(&seg_pts),
         });
     }
+}
+
+/// 精确检查候选走线是否与所有已有异网走线保持安全欧氏间距（确保自动布线输出 DRC 走线间距为 0）。
+fn tracks_clear_of_existing(cands: &[PcbTrack], existing: &[PcbTrack], min_clr: f32) -> bool {
+    for ca in cands {
+        for wa in ca.points.windows(2) {
+            let (a0, a1) = (wa[0], wa[1]);
+            for ex in existing {
+                if ex.layer != ca.layer || ex.net == ca.net {
+                    continue;
+                }
+                let margin = (ca.width_mm + ex.width_mm) * 0.5 + min_clr;
+                for wb in ex.points.windows(2) {
+                    let (b0, b1) = (wb[0], wb[1]);
+                    if a0.0.max(a1.0) + margin < b0.0.min(b1.0)
+                        || b0.0.max(b1.0) + margin < a0.0.min(a1.0)
+                        || a0.1.max(a1.1) + margin < b0.1.min(b1.1)
+                        || b0.1.max(b1.1) + margin < a0.1.min(a1.1)
+                    {
+                        continue;
+                    }
+                    let gap = crate::seg_seg_dist(a0, a1, b0, b1) - (ca.width_mm + ex.width_mm) * 0.5;
+                    if gap < min_clr {
+                        return false;
+                    }
+                }
+            }
+        }
+    }
+    true
 }
 
 /// 合并共线中间点，输出干净简洁的 PCB 走线折线。

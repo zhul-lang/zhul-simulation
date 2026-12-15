@@ -1,5 +1,6 @@
 //! `zs-pcb` —— 零外部依赖 PCB 布局、双层过孔自动布线器（Autorouter）、DRC 与生产导出引擎。
 
+pub mod autoplace;
 pub mod autorouter;
 pub mod export;
 
@@ -226,6 +227,8 @@ pub struct PcbBoard {
     pub inner2_plane_net: Option<String>,
     /// 阻焊开窗单边膨胀量（默认 0.05 mm，符合嘉立创工艺标准）。
     pub mask_expansion_mm: f32,
+    /// 嘉立创 EDA 铺铜模式：自动布线时跳过 GND 网络，改由底层/内电层整板铺铜 + 过孔直连（默认开启，大幅提升 2 层板布通率与整洁度）。
+    pub skip_gnd_pour: bool,
     pub material: BoardMaterial,
     pub finish: SurfaceFinish,
     pub rules: PcbRules,
@@ -247,6 +250,7 @@ impl PcbBoard {
             inner1_plane_net: Some("GND".into()),
             inner2_plane_net: Some("V5".into()),
             mask_expansion_mm: 0.05,
+            skip_gnd_pour: true,
             material: BoardMaterial::Fr4,
             finish: SurfaceFinish::EnigGold,
             rules: PcbRules::default(),
@@ -447,7 +451,7 @@ fn pt_seg_dist(p: (f32, f32), a: (f32, f32), b: (f32, f32)) -> f32 {
     (p.0 - qx).hypot(p.1 - qy)
 }
 
-fn seg_seg_dist(a0: (f32, f32), a1: (f32, f32), b0: (f32, f32), b1: (f32, f32)) -> f32 {
+pub(crate) fn seg_seg_dist(a0: (f32, f32), a1: (f32, f32), b0: (f32, f32), b1: (f32, f32)) -> f32 {
     let orient = |p: (f32, f32), q: (f32, f32), r: (f32, f32)| -> f32 {
         (q.0 - p.0) * (r.1 - p.1) - (q.1 - p.1) * (r.0 - p.0)
     };

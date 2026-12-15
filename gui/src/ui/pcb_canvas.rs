@@ -1143,6 +1143,27 @@ impl Editor {
             .child(self.stepper(&self.t("安全间距"), format!("{clr:.2}"), cx, |this, d| {
                 this.pcb.board.rules.clearance_mm = (this.pcb.board.rules.clearance_mm + d * 0.05).clamp(0.10, 1.5);
             }))
+            .child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .gap_1()
+                    .child(pill(
+                        self.t("跳过 GND (铺铜)"),
+                        self.pcb.board.skip_gnd_pour,
+                        cx,
+                        |this, cx| {
+                            this.pcb.board.skip_gnd_pour = !this.pcb.board.skip_gnd_pour;
+                            cx.notify();
+                        },
+                    ))
+                    .child(pill(self.t("自动排版"), false, cx, |this, cx| {
+                        this.run_pcb_autoplace(true, cx);
+                    }))
+                    .child(pill(self.t("自动布线"), false, cx, |this, cx| {
+                        this.run_pcb_autoroute(cx);
+                    })),
+            )
             .child(div().h(px(1.0)).bg(rgb(t::LINE())).my_1())
             // 图层显隐
             .child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT2())).child(self.t("图层显隐")))

@@ -709,6 +709,28 @@ impl Editor {
         cx.notify();
     }
 
+    /// 执行嘉立创风格 PCB 模块化紧凑自动排版（主控/天线净空 + 接口靠边 + 网络亲和聚拢 + 自动紧凑板框）。
+    pub(crate) fn run_pcb_autoplace(&mut self, compact: bool, cx: &mut Context<Self>) {
+        if self.pcb.board.footprints.is_empty() {
+            self.sync_pcb_from_schematic(cx);
+        }
+        zs_pcb::autoplace::autoplace(&mut self.pcb.board, compact);
+        self.pcb.drc_issues = self.pcb.board.check_drc();
+        self.pcb.selected_fp = None;
+        self.pcb.pan = (40.0, 32.0);
+        let msg = format!(
+            "{} ({:.0}×{:.0}mm · {} {})",
+            self.t("自动排版完成"),
+            self.pcb.board.width_mm,
+            self.pcb.board.height_mm,
+            self.pcb.board.footprints.len(),
+            self.t("封装"),
+        );
+        self.status = msg.clone();
+        self.show_toast(msg, t::OK(), cx);
+        cx.notify();
+    }
+
     /// 执行多层过孔自动布线（2 层 / 4 层 A* Autorouter + Rip-up & Reroute）。
     pub(crate) fn run_pcb_autoroute(&mut self, cx: &mut Context<Self>) {
         if self.pcb.board.footprints.is_empty() {
