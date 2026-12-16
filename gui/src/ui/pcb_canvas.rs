@@ -777,7 +777,6 @@ impl Editor {
         let board = self.pcb.board.clone();
         let mesh_cache = self.pcb.mesh_cache.clone();
         let baked_3d = self.pcb.baked_3d.clone();
-        let is_orbiting = self.pcb.orbit_drag.is_some();
         let yaw = self.pcb.yaw;
         let pitch = self.pcb.pitch;
         let zoom_3d = self.pcb.zoom_3d;
@@ -954,7 +953,7 @@ impl Editor {
                                 }
                             }
                             // 过孔：严格 3D 透视投影贴合板面（密集板使用 4 顶点贴片加速，常规板使用 10 边 3D 扁平圆盘）
-                            let fast_vias = board.vias.len() > 80 || is_orbiting;
+                            let fast_vias = board.vias.len() > 80;
                             for v in &board.vias {
                                 let r = v.outer_mm * 0.5;
                                 if fast_vias {
@@ -1090,7 +1089,8 @@ impl Editor {
                             let hx = 0.18f32;
                             let hy = -0.23f32;
                             let hz = 0.95f32;
-                            let min_area = if is_orbiting && baked_3d.total_tris > 4000 { 1.4 } else { 0.18 };
+                            // 保持恒定极小背面剔除阈值，拖拽旋转时绝不丢弃微小阻容/LED/引脚/细分外壳三角面
+                            let min_area = 0.12f32;
 
                             if !side_mesh.verts.is_empty() {
                                 let proj_verts: Vec<((f32, f32), f32)> = side_mesh
@@ -1139,9 +1139,9 @@ impl Editor {
                                 }
                             }
 
-                            // 芯片 / 模组 / 继电器顶面激光镭雕型号文字（仅在面向相机的一侧显示，拖拽时不重绘细字提速）
-                            let show_top_mark = !is_orbiting
-                                && ((side == PcbLayer::Top && looking_top) || (side == PcbLayer::Bottom && !looking_top));
+                            // 芯片 / 模组 / 继电器顶面激光镭雕型号文字（拖拽旋转时同样保持稳定显示，不闪烁不消失）
+                            let show_top_mark =
+                                (side == PcbLayer::Top && looking_top) || (side == PcbLayer::Bottom && !looking_top);
                             if show_top_mark {
                                 for fp in &board.footprints {
                                     if fp.side != side {
