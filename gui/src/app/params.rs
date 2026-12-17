@@ -362,17 +362,43 @@ impl Editor {
             }
             crate::app::editor::EditField::NetName(old) => {
                 let next = raw.trim().to_string();
-                if !next.is_empty() && next != old && !self.scene.nets.contains_key(&next) {
-                    crate::app::state::rename_net_in(&mut self.scene, &old, &next);
-                    for s in self.selected_nets.iter_mut() {
-                        if s == &old {
-                            *s = next.clone();
+                if !next.is_empty() && next != old {
+                    if self.scene.nets.contains_key(&next) {
+                        // 输入了已存在的网名：将当前网络引脚合并到目标网络（实现 KiCad 同名无线标签自动连通！）
+                        let before = self.wiring();
+                        let was_label = self.scene.label_nets.remove(&old);
+                        if let Some(old_refs) = self.scene.nets.remove(&old) {
+                            let target = self.scene.nets.entry(next.clone()).or_default();
+                            for r in old_refs {
+                                if !target.contains(&r) {
+                                    target.push(r);
+                                }
+                            }
                         }
+                        self.scene.net_routes.remove(&old);
+                        self.scene.net_routes.remove(&next);
+                        if was_label {
+                            self.scene.label_nets.insert(next.clone());
+                        }
+                        for s in self.selected_nets.iter_mut() {
+                            if s == &old {
+                                *s = next.clone();
+                            }
+                        }
+                        self.commit_wiring(before, cx);
+                        self.status = format!("{} → {next}", self.t("已通过同名无线标签连通网络"));
+                    } else {
+                        crate::app::state::rename_net_in(&mut self.scene, &old, &next);
+                        for s in self.selected_nets.iter_mut() {
+                            if s == &old {
+                                *s = next.clone();
+                            }
+                        }
+                        self.push_undo(UndoCmd::RenameNet { before: old, after: next.clone() });
+                        self.dirty = true;
+                        self.status = format!("已重命名网络为 {next}");
+                        cx.emit(crate::app::events::EditorEvent::SceneEdited);
                     }
-                    self.push_undo(UndoCmd::RenameNet { before: old, after: next.clone() });
-                    self.dirty = true;
-                    self.status = format!("已重命名网络为 {next}");
-                    cx.emit(crate::app::events::EditorEvent::SceneEdited);
                 }
                 cx.notify();
                 return;

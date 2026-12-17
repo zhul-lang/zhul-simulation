@@ -17,6 +17,8 @@ pub enum Tool {
     Pan,
     /// 手绘模块分区框（按住左键拖拽拉框，快捷键 `B`）
     ModuleBox,
+    /// 放置无线网络标签（点击引脚定义标签名，同名自动无线连通，快捷键 `L`）
+    NetLabel,
 }
 
 #[derive(Clone, Copy, PartialEq)]

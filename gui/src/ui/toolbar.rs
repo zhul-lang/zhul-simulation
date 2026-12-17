@@ -130,6 +130,21 @@ impl Editor {
                         },
                     ))
                     .child(self.hdr_icon_btn(
+                        "tool-net-label",
+                        IconName::Tag,
+                        format!("{} (L)", self.t("无线标签")),
+                        self.tool == Tool::NetLabel,
+                        false,
+                        cx,
+                        |this, cx| {
+                            this.tool = if this.tool == Tool::NetLabel { Tool::Select } else { Tool::NetLabel };
+                            if this.tool == Tool::NetLabel {
+                                this.show_toast(this.t("无线标签：点击引脚定义网名，同名自动无线连通（Esc 退出）"), t::ACCENT(), cx);
+                            }
+                            cx.notify();
+                        },
+                    ))
+                    .child(self.hdr_icon_btn(
                         "tool-pan",
                         IconName::Move,
                         self.t("平移"),

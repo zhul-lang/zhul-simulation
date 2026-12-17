@@ -94,6 +94,43 @@ impl Editor {
                 cx.notify();
                 return;
             }
+            Tool::NetLabel => {
+                if let Some((ei, pin, _pos)) = self.pin_at(w, 16.0) {
+                    let pin_ref = format!("{}.{}", self.scene.elements[ei].id, pin);
+                    // 查找该引脚是否已归属某网络；若未连接则新建独立标签网并自动进入无痕命名（输入同名即无线并网）
+                    let existing_net = self
+                        .scene
+                        .nets
+                        .iter()
+                        .find(|(_, refs)| refs.iter().any(|r| r == &pin_ref))
+                        .map(|(n, _)| n.clone());
+                    let net = if let Some(n) = existing_net {
+                        self.scene.label_nets.insert(n.clone());
+                        n
+                    } else {
+                        let before = self.wiring();
+                        let mut k = 1usize;
+                        let new_name = loop {
+                            let cand = format!("LBL_{k}");
+                            if !self.scene.nets.contains_key(&cand) {
+                                break cand;
+                            }
+                            k += 1;
+                        };
+                        self.scene.nets.insert(new_name.clone(), vec![pin_ref.clone()]);
+                        self.scene.label_nets.insert(new_name.clone());
+                        self.commit_wiring(before, cx);
+                        new_name
+                    };
+                    self.selected_nets = vec![net.clone()];
+                    self.dirty = true;
+                    self.begin_field_edit(crate::app::editor::EditField::NetName(net.clone()), net, window, cx);
+                } else {
+                    self.status = self.t("请点击元件引脚放置无线标签（Esc 退出）");
+                }
+                cx.notify();
+                return;
+            }
             Tool::Select => {}
         }
 
@@ -904,6 +941,15 @@ impl Editor {
             self.tool = if self.tool == Tool::ModuleBox { Tool::Select } else { Tool::ModuleBox };
             self.status = if self.tool == Tool::ModuleBox {
                 self.t("手绘模块框：左键在画布拖拽拉框（Esc 退出）")
+            } else {
+                self.t("选择工具")
+            };
+            cx.notify();
+        } else if k == "l" && !cmd {
+            // KiCad 经典快捷键 L：放置无线网络标签（同名自动无线连通）
+            self.tool = if self.tool == Tool::NetLabel { Tool::Select } else { Tool::NetLabel };
+            self.status = if self.tool == Tool::NetLabel {
+                self.t("无线标签：点击引脚定义网名，同名自动无线连通（Esc 退出）")
             } else {
                 self.t("选择工具")
             };

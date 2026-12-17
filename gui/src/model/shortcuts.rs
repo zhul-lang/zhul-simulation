@@ -14,6 +14,7 @@ pub const SHORTCUTS: &[Shortcut] = &[
     Shortcut { keys: "A", action: "打开左侧器件库", group: "工具" },
     Shortcut { keys: "P", action: "放置工具（点画布放器件）", group: "工具" },
     Shortcut { keys: "W", action: "连线工具（点/拖引脚）", group: "工具" },
+    Shortcut { keys: "L", action: "无线标签（点引脚定义网名，同名自动无线连通）", group: "工具" },
     Shortcut { keys: "B", action: "手绘模块框（左键拖拽拉框，拖右下角缩放）", group: "工具" },
     Shortcut { keys: "PCB: W / V", action: "PCB 手动走线 / 打过孔换层（F.Cu ↔ B.Cu）", group: "工具" },
     Shortcut { keys: "空格 + 拖", action: "临时平移", group: "工具" },

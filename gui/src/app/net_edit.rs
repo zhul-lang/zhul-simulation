@@ -42,6 +42,8 @@ impl Editor {
         let before = self.wiring();
         let (after, name) = crate::model::connect_refs(&before.nets, &ra, &rb);
         self.scene.nets = after;
+        // 实体连线工具（W / 拖引脚）始终绘制真实导线，绝不自动隐藏为无线标签（无线连通请使用 L 无线标签工具显式定义）
+        self.scene.label_nets.remove(&name);
         if self.wire_style == crate::app::types::WireStyle::FortyFive {
             if let (Some(pa), Some(pb)) = (self.pin_world_ref(&ra), self.pin_world_ref(&rb)) {
                 let pts: Vec<(f32, f32)> = crate::engine::geom::route_45(

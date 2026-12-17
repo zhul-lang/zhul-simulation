@@ -527,6 +527,11 @@ const DICT: &[Row8] = &[
     ("就地编辑文本 / 模块框标题 / 网名", "就地編輯文字 / 模組框標題 / 網名", "Inline edit text / module title / net name", "テキスト・枠タイトル・ネット名を直接編集", "텍스트/모듈 제목/네트명 인라인 편집", "Text / Modultitel / Netzname direkt bearbeiten", "Modifier texte / titre cadre / nom de réseau", "Editar texto / título marco / nombre de red"),
     ("拖拽板框右下角手柄实时调整 PCB 尺寸", "拖曳板框右下角手把即時調整 PCB 尺寸", "Drag board bottom-right handle to resize PCB", "基板右下角ハンドルをドラッグしてサイズ変更", "보드 우하단 핸들을 드래그해 PCB 크기 조절", "Platinenecke ziehen für PCB-Größe", "Glisser le coin inférieur droit pour redimensionner", "Arrastrar esquina inferior derecha para escalar PCB"),
     ("PCB: 拖角点", "PCB: 拖角點", "PCB: Corner", "PCB: 角ドラッグ", "PCB: 모서리", "PCB: Ecke", "PCB : Coin", "PCB: Esquina"),
+    ("无线标签", "無線標籤", "Net Label", "ネットラベル", "네트 라벨", "Netzlabel", "Étiquette réseau", "Etiqueta de red"),
+    ("无线标签（点引脚定义网名，同名自动无线连通）", "無線標籤（點腳位定義網名，同名自動無線連通）", "Net Label (click pin to name; matching names connect)", "ネットラベル（ピンをクリックして命名、同名で接続）", "네트 라벨 (핀 클릭 후 이름 지정, 동일 이름 자동 연결)", "Netzlabel (Pin klicken & benennen, gleiche Namen verbinden)", "Étiquette réseau (cliquer broche ; noms identiques reliés)", "Etiqueta red (clic pin para nombrar; nombres iguales conectan)"),
+    ("无线标签：点击引脚定义网名，同名自动无线连通（Esc 退出）", "無線標籤：點擊腳位定義網名，同名自動無線連通（Esc 退出）", "Net Label: click any pin to name; matching names connect (Esc exit)", "ネットラベル: ピンをクリックして命名（Escで終了）", "네트 라벨: 핀을 클릭해 이름 입력 (Esc 종료)", "Netzlabel: Pin klicken zum Benennen (Esc beenden)", "Étiquette : cliquer une broche pour nommer (Échap)", "Etiqueta: clic en un pin para nombrar (Esc salir)"),
+    ("请点击元件引脚放置无线标签（Esc 退出）", "請點擊元件腳位放置無線標籤（Esc 退出）", "Click a component pin to place a Net Label (Esc to exit)", "部品ピンをクリックしてネットラベルを配置（Escで終了）", "부품 핀을 클릭해 네트 라벨을 배치하세요 (Esc 종료)", "Bauteil-Pin anklicken für Netzlabel (Esc beenden)", "Cliquez une broche pour placer l'étiquette (Échap)", "Haga clic en un pin para colocar la etiqueta (Esc salir)"),
+    ("已通过同名无线标签连通网络", "已透過同名無線標籤連通網路", "Connected wirelessly via matching net label", "同名ネットラベルでワイヤレス接続しました", "동일 네트 라벨로 무선 연결됨", "Über gleiches Netzlabel drahtlos verbunden", "Connecté sans fil via étiquette identique", "Conectado inalámbricamente por etiqueta igual"),
 ];
 
 fn pick8(lang: Lang, row: &Row8) -> &'static str {
