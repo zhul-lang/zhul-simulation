@@ -98,7 +98,15 @@ impl Editor {
     }
 
     pub(crate) fn erc_issues(&self) -> Vec<crate::model::Issue> {
-        crate::model::erc(&self.scene, &self.lib)
+        if self.scene.extra_pages.is_empty() {
+            crate::model::erc(&self.scene, &self.lib)
+        } else {
+            let mut merged = self.scene.clone();
+            for pg in &self.scene.extra_pages {
+                merged.elements.extend(pg.elements.iter().cloned());
+            }
+            crate::model::erc(&merged, &self.lib)
+        }
     }
 
     /// ERC 标注位置：(世界坐标, 是否 error)。

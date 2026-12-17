@@ -728,12 +728,17 @@ impl Editor {
                                         labels = labels.child(bar);
                                     }
                                     crate::runtime::SurfacePrim::Text { x, y, size, color, text } => {
-                                        let tsz = (size * sh).clamp(3.0, 32.0);
+                                        let avail_w = ((1.0 - x).max(0.22) * sw - 2.0).max(6.0);
+                                        let char_cnt = text.chars().count().max(1) as f32;
+                                        let max_by_w = avail_w / (char_cnt * 0.62);
+                                        let tsz = (size * sh).min(max_by_w).clamp(3.0, 24.0);
                                         labels = labels.child(
                                             div()
                                                 .absolute()
                                                 .left(px(sx0 + x * sw))
                                                 .top(px(sy0 + y * sh))
+                                                .max_w(px(avail_w))
+                                                .overflow_hidden()
                                                 .whitespace_nowrap()
                                                 .text_size(px(tsz))
                                                 .text_color(rgb(*color))
