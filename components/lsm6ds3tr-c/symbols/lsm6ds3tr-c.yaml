@@ -1,20 +1,21 @@
 schema_version: "1.0"
 symbol:
   name: "sensor.lsm6ds3tr_c"
-  graphic:
-    - kind: "rect"
+  unit_count: 1
+  graphics:
+    - shape: "rect"
       layer: "body"
-      from: [-10.0, -13.0]
-      to: [10.0, 13.0]
+      at: [-25.0, -32.0]
+      size: [50.0, 64.0]
   pins:
-    - { id: "sdo", at: [-15.0, -9.0], rotation: 0, length: 5.0 }
-    - { id: "sdx", at: [-15.0, -5.0], rotation: 0, length: 5.0 }
-    - { id: "scx", at: [-15.0, -1.0], rotation: 0, length: 5.0 }
-    - { id: "int1", at: [-15.0, 3.0], rotation: 0, length: 5.0 }
-    - { id: "vddio", at: [-15.0, 7.0], rotation: 0, length: 5.0 }
-    - { id: "gnd", at: [-15.0, 11.0], rotation: 0, length: 5.0 }
-    - { id: "vdd", at: [15.0, -9.0], rotation: 180, length: 5.0 }
-    - { id: "int2", at: [15.0, -5.0], rotation: 180, length: 5.0 }
-    - { id: "cs", at: [15.0, -1.0], rotation: 180, length: 5.0 }
-    - { id: "scl", at: [15.0, 3.0], rotation: 180, length: 5.0 }
-    - { id: "sda", at: [15.0, 7.0], rotation: 180, length: 5.0 }
+    - { id: "sdo", at: [-30.0, -25.0], rotation: 0, length: 5.0 }
+    - { id: "sdx", at: [-30.0, -15.0], rotation: 0, length: 5.0 }
+    - { id: "scx", at: [-30.0, -5.0], rotation: 0, length: 5.0 }
+    - { id: "int1", at: [-30.0, 5.0], rotation: 0, length: 5.0 }
+    - { id: "vddio", at: [-30.0, 15.0], rotation: 0, length: 5.0 }
+    - { id: "gnd", at: [-30.0, 25.0], rotation: 0, length: 5.0 }
+    - { id: "vdd", at: [30.0, -20.0], rotation: 180, length: 5.0 }
+    - { id: "int2", at: [30.0, -10.0], rotation: 180, length: 5.0 }
+    - { id: "cs", at: [30.0, 0.0], rotation: 180, length: 5.0 }
+    - { id: "scl", at: [30.0, 10.0], rotation: 180, length: 5.0 }
+    - { id: "sda", at: [30.0, 20.0], rotation: 180, length: 5.0 }

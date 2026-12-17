@@ -440,7 +440,7 @@ struct SymbolYaml {
 struct SymbolBody {
     #[serde(default)]
     name: String,
-    #[serde(default)]
+    #[serde(default, alias = "graphic")]
     graphics: Vec<GraphicYaml>,
     #[serde(default)]
     pins: Vec<PinYaml2>,
@@ -448,6 +448,7 @@ struct SymbolBody {
 
 #[derive(Deserialize)]
 struct GraphicYaml {
+    #[serde(alias = "kind")]
     shape: String,
     #[serde(default)]
     layer: Option<String>,
@@ -455,6 +456,10 @@ struct GraphicYaml {
     at: Option<Vec<f32>>,
     #[serde(default)]
     size: Option<Vec<f32>>,
+    #[serde(default)]
+    from: Option<Vec<f32>>,
+    #[serde(default)]
+    to: Option<Vec<f32>>,
     #[serde(default)]
     points: Option<Vec<Vec<f32>>>,
     #[serde(default)]
@@ -484,6 +489,8 @@ impl SymbolBody {
             };
             let at = g.at.unwrap_or_default();
             let size = g.size.unwrap_or_default();
+            let from = g.from.unwrap_or_default();
+            let to = g.to.unwrap_or_default();
             let (points, closed) = match g.shape.as_str() {
                 "rect" if at.len() >= 2 && size.len() >= 2 => (
                     vec![
@@ -491,6 +498,15 @@ impl SymbolBody {
                         (at[0] + size[0], at[1]),
                         (at[0] + size[0], at[1] + size[1]),
                         (at[0], at[1] + size[1]),
+                    ],
+                    true,
+                ),
+                "rect" if from.len() >= 2 && to.len() >= 2 => (
+                    vec![
+                        (from[0], from[1]),
+                        (to[0], from[1]),
+                        (to[0], to[1]),
+                        (from[0], to[1]),
                     ],
                     true,
                 ),
