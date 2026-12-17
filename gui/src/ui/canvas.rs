@@ -826,25 +826,108 @@ impl Editor {
                 }
             }
         }
-        // 学术风模块分区框左上角内嵌标题文本（单色克制、紧贴框内左上角、随缩放比例同步缩放）
+        // 学术风模块分区框左上角内嵌标题文本 + 选中高亮边框/右下角缩放手柄/就地无痕改名 + 手绘拉框实时预览
         let z_mod = self.zoom.clamp(0.15, 4.0);
-        for m in &self.scene.modules {
+        for (mi, m) in self.scene.modules.iter().enumerate() {
+            let is_sel = self.selected_module == Some(mi);
+            let editing_title = self.editing_field == Some(crate::app::editor::EditField::ModuleTitle(mi));
             let sp = self.w2s((m.x + 8.0, m.y + 5.0));
-            let title_txt = if m.subtitle.is_empty() {
-                m.title.clone()
+            if is_sel {
+                let p0 = self.w2s((m.x, m.y));
+                let p1 = self.w2s((m.x + m.w, m.y + m.h));
+                let bw = (p1.0 - p0.0).max(8.0);
+                let bh = (p1.1 - p0.1).max(8.0);
+                labels = labels
+                    .child(
+                        div()
+                            .absolute()
+                            .left(px(p0.0 - cx0_txt))
+                            .top(px(p0.1 - cy0_txt))
+                            .w(px(bw))
+                            .h(px(bh))
+                            .border_2()
+                            .border_color(rgb(t::ACCENT())),
+                    )
+                    // 右下角拖拽缩放手柄
+                    .child(
+                        div()
+                            .absolute()
+                            .left(px(p1.0 - cx0_txt - 5.0))
+                            .top(px(p1.1 - cy0_txt - 5.0))
+                            .w(px(10.0))
+                            .h(px(10.0))
+                            .rounded(px(2.0))
+                            .bg(rgb(t::ACCENT()))
+                            .border_1()
+                            .border_color(rgb(0xffffff)),
+                    );
+            }
+            if editing_title {
+                let display = self.edit_display();
+                labels = labels.child(
+                    div()
+                        .absolute()
+                        .left(px(sp.0 - cx0_txt - 2.0))
+                        .top(px(sp.1 - cy0_txt - 2.0))
+                        .px_1()
+                        .rounded(px(3.0))
+                        .bg(rgb(t::BG0()))
+                        .border_1()
+                        .border_color(rgb(t::ACCENT()))
+                        .whitespace_nowrap()
+                        .text_size(px((11.0 * z_mod).clamp(8.0, 24.0)))
+                        .font_weight(gpui_kit::FontWeight::SEMIBOLD)
+                        .text_color(rgb(t::TEXT()))
+                        .child(display),
+                );
             } else {
-                format!("{}  —  {}", m.title, m.subtitle)
-            };
+                let title_txt = if m.subtitle.is_empty() {
+                    m.title.clone()
+                } else {
+                    format!("{}  —  {}", m.title, m.subtitle)
+                };
+                labels = labels.child(
+                    div()
+                        .absolute()
+                        .left(px(sp.0 - cx0_txt))
+                        .top(px(sp.1 - cy0_txt))
+                        .whitespace_nowrap()
+                        .text_size(px((11.0 * z_mod).clamp(4.0, 24.0)))
+                        .font_weight(gpui_kit::FontWeight::SEMIBOLD)
+                        .text_color(rgb(if is_sel { t::ACCENT() } else { t::TEXT() }))
+                        .child(title_txt),
+                );
+            }
+        }
+        // 手绘模块分区框拖拽中的实时预览框 + 尺寸提示
+        if let Some(crate::app::types::DragSession::Module(crate::app::types::ModuleDrag::Draw {
+            start_world,
+            cur_world,
+        })) = &self.drag_session
+        {
+            let x0 = start_world.0.min(cur_world.0);
+            let y0 = start_world.1.min(cur_world.1);
+            let x1 = start_world.0.max(cur_world.0);
+            let y1 = start_world.1.max(cur_world.1);
+            let p0 = self.w2s((x0, y0));
+            let p1 = self.w2s((x1, y1));
             labels = labels.child(
                 div()
                     .absolute()
-                    .left(px(sp.0 - cx0_txt))
-                    .top(px(sp.1 - cy0_txt))
-                    .whitespace_nowrap()
-                    .text_size(px((11.0 * z_mod).clamp(4.0, 24.0)))
-                    .font_weight(gpui_kit::FontWeight::SEMIBOLD)
-                    .text_color(rgb(t::TEXT()))
-                    .child(title_txt),
+                    .left(px(p0.0 - cx0_txt))
+                    .top(px(p0.1 - cy0_txt))
+                    .w(px((p1.0 - p0.0).max(4.0)))
+                    .h(px((p1.1 - p0.1).max(4.0)))
+                    .border_2()
+                    .border_color(rgb(t::ACCENT()))
+                    .bg(gpui_kit::Hsla { a: 0.08, ..rgb(t::ACCENT()).into() })
+                    .child(
+                        div()
+                            .px_1()
+                            .text_size(px(10.0))
+                            .text_color(rgb(t::ACCENT()))
+                            .child(format!("{:.0} × {:.0}", x1 - x0, y1 - y0)),
+                    ),
             );
         }
         // 工程大框坐标分格（1..6 / A..D）与右下角项目描述标题栏（Title Block）

@@ -109,7 +109,7 @@ pub fn classify(tool: Tool, hit: HitTarget, mods: InputMods) -> Intent {
             HitTarget::Pin { net, pin_ref } => Intent::Pin { net, pin_ref },
             _ => Intent::RubberBand,
         },
-        Tool::Place | Tool::Pan => Intent::RubberBand,
+        Tool::Place | Tool::Pan | Tool::ModuleBox => Intent::RubberBand,
         Tool::Select => match hit {
             HitTarget::Handle(net, grab) => Intent::DragWire { net, grab: Some(grab) },
             HitTarget::NetLabel(net) if mods.double_click => Intent::RenameNet(net),

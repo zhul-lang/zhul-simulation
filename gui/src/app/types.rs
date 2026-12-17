@@ -15,6 +15,8 @@ pub enum Tool {
     Place,
     Wire,
     Pan,
+    /// 手绘模块分区框（按住左键拖拽拉框，快捷键 `B`）
+    ModuleBox,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -102,6 +104,30 @@ pub enum DragSession {
     RemotePort(RemotePortDrag),
     /// 画布独立文本元素拖动
     Text(TextDrag),
+    /// 模块分区框手绘 / 移动 / 右下角缩放
+    Module(ModuleDrag),
+}
+
+/// 模块分区框拖拽模式：手绘新框、拖动边框平移、拖动右下角手柄缩放。
+pub enum ModuleDrag {
+    Draw {
+        start_world: (f32, f32),
+        cur_world: (f32, f32),
+    },
+    Move {
+        idx: usize,
+        press: (f32, f32),
+        origin: (f32, f32),
+        before: Vec<crate::model::scene::ModuleBox>,
+        started: bool,
+    },
+    Resize {
+        idx: usize,
+        press: (f32, f32),
+        origin_wh: (f32, f32),
+        before: Vec<crate::model::scene::ModuleBox>,
+        started: bool,
+    },
 }
 
 /// 远程标签接线端口旗标拖拽状态。
@@ -137,14 +163,22 @@ impl DragSession {
     pub fn as_element(&self) -> Option<&Drag> {
         match self {
             DragSession::Element(d) => Some(d),
-            DragSession::Net(_) | DragSession::Label(_) | DragSession::RemotePort(_) | DragSession::Text(_) => None,
+            DragSession::Net(_)
+            | DragSession::Label(_)
+            | DragSession::RemotePort(_)
+            | DragSession::Text(_)
+            | DragSession::Module(_) => None,
         }
     }
 
     pub fn as_net(&self) -> Option<&NetDrag> {
         match self {
             DragSession::Net(n) => Some(n),
-            DragSession::Element(_) | DragSession::Label(_) | DragSession::RemotePort(_) | DragSession::Text(_) => None,
+            DragSession::Element(_)
+            | DragSession::Label(_)
+            | DragSession::RemotePort(_)
+            | DragSession::Text(_)
+            | DragSession::Module(_) => None,
         }
     }
 }

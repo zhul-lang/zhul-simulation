@@ -508,7 +508,18 @@ impl Editor {
                         return;
                     }
 
-                    // 选择模式：优先命中封装，其次命中铜箔走线（支持 Delete 删除单条走线），否则拖拽平移画布
+                    // 选择模式：优先命中板框右下角缩放手柄，其次命中封装，其次命中铜箔走线，否则拖拽平移画布
+                    let corner_tol = (10.0 / this.pcb.zoom).clamp(1.2, 4.0);
+                    if (wx - this.pcb.board.width_mm).abs() <= corner_tol
+                        && (wy - this.pcb.board.height_mm).abs() <= corner_tol
+                    {
+                        this.pcb_push_undo();
+                        this.pcb.resizing_board = true;
+                        this.pcb.selected_fp = None;
+                        this.pcb.selected_track = None;
+                        cx.notify();
+                        return;
+                    }
                     let hit = this.pcb.board.footprints.iter().enumerate().rev().find(|(_, fp)| {
                         let r = fp.body_w.max(fp.body_h) * 0.5;
                         (wx - fp.x).abs() <= r.max(2.5) && (wy - fp.y).abs() <= r.max(2.5)
@@ -549,7 +560,16 @@ impl Editor {
                 }),
             )
             .on_mouse_move(cx.listener(|this, ev: &MouseMoveEvent, _w, cx| {
-                if let Some((idx, (dx, dy))) = this.pcb.dragging_fp {
+                if this.pcb.resizing_board {
+                    let (ox, oy, _, _) = this.pcb.bounds.get();
+                    let wx = (f32::from(ev.position.x) - ox - this.pcb.pan.0) / this.pcb.zoom;
+                    let wy = (f32::from(ev.position.y) - oy - this.pcb.pan.1) / this.pcb.zoom;
+                    this.pcb.board.width_mm = (wx * 2.0).round() * 0.5;
+                    this.pcb.board.height_mm = (wy * 2.0).round() * 0.5;
+                    this.pcb.board.width_mm = this.pcb.board.width_mm.clamp(25.0, 400.0);
+                    this.pcb.board.height_mm = this.pcb.board.height_mm.clamp(25.0, 400.0);
+                    cx.notify();
+                } else if let Some((idx, (dx, dy))) = this.pcb.dragging_fp {
                     let (ox, oy, _, _) = this.pcb.bounds.get();
                     let wx = (f32::from(ev.position.x) - ox - this.pcb.pan.0) / this.pcb.zoom;
                     let wy = (f32::from(ev.position.y) - oy - this.pcb.pan.1) / this.pcb.zoom;
@@ -580,8 +600,10 @@ impl Editor {
                 MouseButton::Left,
                 cx.listener(|this, _ev: &MouseUpEvent, _w, cx| {
                     let moved_fp = this.pcb.dragging_fp.take().is_some();
+                    let resized = this.pcb.resizing_board;
+                    this.pcb.resizing_board = false;
                     this.pcb.panning = None;
-                    if moved_fp {
+                    if moved_fp || resized {
                         this.rebake_pcb_3d();
                         this.pcb.drc_issues = this.pcb.board.check_drc();
                     }
@@ -624,6 +646,12 @@ impl Editor {
                             gx += grid_step;
                         }
                         stroke_poly(w, &screen_outline, 2.0, 0xeab308, 0.95);
+                        // 板框右下角拖拽缩放手柄（可直接手拉调整 PCB 尺寸）
+                        let (rhx, rhy) = pt(board.width_mm, board.height_mm);
+                        w.paint_quad(fill(
+                            Bounds { origin: point(px(rhx - 4.5), px(rhy - 4.5)), size: gpui_kit::size(px(9.0), px(9.0)) },
+                            rgb(0xeab308),
+                        ));
                         // 2D 安装定位孔（沉金铜环 + 钻孔）
                         let mh_drill_r = board.mounting_hole_drill_mm * 0.5;
                         let mh_outer_r = mh_drill_r + 1.0;

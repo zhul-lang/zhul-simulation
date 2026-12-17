@@ -185,6 +185,42 @@ impl Editor {
                 self.drag_session = Some(DragSession::Text(td));
                 true
             }
+            Some(DragSession::Module(mut md)) => {
+                match &mut md {
+                    crate::app::types::ModuleDrag::Draw { cur_world, .. } => {
+                        let w = self.s2w(s);
+                        *cur_world = (self.snap(w.0), self.snap(w.1));
+                    }
+                    crate::app::types::ModuleDrag::Move { idx, press, origin, started, .. } => {
+                        if *started || past_deadzone(s, *press) {
+                            *started = true;
+                            let dx = (s.0 - press.0) / self.zoom;
+                            let dy = (s.1 - press.1) / self.zoom;
+                            let nx = self.snap(origin.0 + dx);
+                            let ny = self.snap(origin.1 + dy);
+                            if let Some(m) = self.scene.modules.get_mut(*idx) {
+                                m.x = nx;
+                                m.y = ny;
+                            }
+                        }
+                    }
+                    crate::app::types::ModuleDrag::Resize { idx, press, origin_wh, started, .. } => {
+                        if *started || past_deadzone(s, *press) {
+                            *started = true;
+                            let dx = (s.0 - press.0) / self.zoom;
+                            let dy = (s.1 - press.1) / self.zoom;
+                            let nw = self.snap((origin_wh.0 + dx).max(120.0));
+                            let nh = self.snap((origin_wh.1 + dy).max(80.0));
+                            if let Some(m) = self.scene.modules.get_mut(*idx) {
+                                m.w = nw;
+                                m.h = nh;
+                            }
+                        }
+                    }
+                }
+                self.drag_session = Some(DragSession::Module(md));
+                true
+            }
             None => false,
         }
     }
@@ -411,6 +447,43 @@ impl Editor {
                 cx.notify();
                 true
             }
+            Some(DragSession::Module(md)) => {
+                match md {
+                    crate::app::types::ModuleDrag::Draw { start_world, cur_world } => {
+                        let x0 = start_world.0.min(cur_world.0);
+                        let y0 = start_world.1.min(cur_world.1);
+                        let w = (cur_world.0 - start_world.0).abs();
+                        let h = (cur_world.1 - start_world.1).abs();
+                        if w >= 60.0 && h >= 40.0 {
+                            let idx = self.scene.modules.len();
+                            self.scene.modules.push(crate::model::scene::ModuleBox {
+                                title: format!("{}. MODULE {}", idx + 1, idx + 1),
+                                subtitle: String::new(),
+                                x: x0,
+                                y: y0,
+                                w,
+                                h,
+                                color: "#334155".into(),
+                                dashed: false,
+                            });
+                            self.selected_module = Some(idx);
+                            self.tool = Tool::Select;
+                            self.dirty = true;
+                            self.show_toast(self.t("已手绘模块框（双击或按 E 改名，拖右下角缩放）"), t::OK(), cx);
+                            cx.emit(EditorEvent::SceneEdited);
+                        }
+                    }
+                    crate::app::types::ModuleDrag::Move { started, .. }
+                    | crate::app::types::ModuleDrag::Resize { started, .. } => {
+                        if started {
+                            self.dirty = true;
+                            cx.emit(EditorEvent::SceneEdited);
+                        }
+                    }
+                }
+                cx.notify();
+                true
+            }
             None => false,
         }
     }
@@ -579,6 +652,16 @@ impl Editor {
             }
             Some(DragSession::Text(td)) => {
                 self.scene.texts = td.before;
+                true
+            }
+            Some(DragSession::Module(md)) => {
+                match md {
+                    crate::app::types::ModuleDrag::Draw { .. } => {}
+                    crate::app::types::ModuleDrag::Move { before, .. }
+                    | crate::app::types::ModuleDrag::Resize { before, .. } => {
+                        self.scene.modules = before;
+                    }
+                }
                 true
             }
             None => false,

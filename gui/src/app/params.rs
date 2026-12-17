@@ -377,6 +377,18 @@ impl Editor {
                 cx.notify();
                 return;
             }
+            crate::app::editor::EditField::ModuleTitle(idx) => {
+                if let Some(m) = self.scene.modules.get_mut(idx) {
+                    let next = raw.trim().to_string();
+                    if !next.is_empty() && next != m.title {
+                        m.title = next;
+                        self.dirty = true;
+                        cx.emit(crate::app::events::EditorEvent::SceneEdited);
+                    }
+                }
+                cx.notify();
+                return;
+            }
             crate::app::editor::EditField::TextContent(idx) => {
                 if let Some(item) = self.scene.texts.get(idx) {
                     let next = raw.trim().to_string();
@@ -479,6 +491,7 @@ impl Editor {
             crate::app::editor::EditField::SimDuration
             | crate::app::editor::EditField::SimStep
             | crate::app::editor::EditField::TextContent(_)
+            | crate::app::editor::EditField::ModuleTitle(_)
             | crate::app::editor::EditField::TextX(_)
             | crate::app::editor::EditField::TextY(_)
             | crate::app::editor::EditField::NetName(_)

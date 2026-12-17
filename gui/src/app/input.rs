@@ -85,6 +85,15 @@ impl Editor {
                 cx.notify();
                 return;
             }
+            Tool::ModuleBox => {
+                let sw = (self.snap(w.0), self.snap(w.1));
+                self.drag_session = Some(DragSession::Module(crate::app::types::ModuleDrag::Draw {
+                    start_world: sw,
+                    cur_world: sw,
+                }));
+                cx.notify();
+                return;
+            }
             Tool::Select => {}
         }
 
@@ -119,6 +128,41 @@ impl Editor {
             return;
         }
         self.selected_text = None;
+        // 模块分区框手柄/标题条/边框命中（仅框边，绝不抢框内元件）：支持拖移、拖右下角缩放、双击就地改名
+        if let Some((mi, is_resize)) = self.module_hit_at(w) {
+            let m = &self.scene.modules[mi];
+            let inside_part = self.hit(w).is_some() || self.pin_at(w, 10.0).is_some();
+            if is_resize || !inside_part {
+                self.selected.clear();
+                self.selected_nets.clear();
+                self.selected_seg = None;
+                self.selected_bus = None;
+                self.selected_module = Some(mi);
+                if !is_resize && ev.click_count >= 2 {
+                    let init = m.title.clone();
+                    self.begin_field_edit(crate::app::editor::EditField::ModuleTitle(mi), init, window, cx);
+                } else if is_resize {
+                    self.drag_session = Some(DragSession::Module(crate::app::types::ModuleDrag::Resize {
+                        idx: mi,
+                        press: s,
+                        origin_wh: (m.w, m.h),
+                        before: self.scene.modules.clone(),
+                        started: false,
+                    }));
+                } else {
+                    self.drag_session = Some(DragSession::Module(crate::app::types::ModuleDrag::Move {
+                        idx: mi,
+                        press: s,
+                        origin: (m.x, m.y),
+                        before: self.scene.modules.clone(),
+                        started: false,
+                    }));
+                }
+                cx.notify();
+                return;
+            }
+        }
+        self.selected_module = None;
         // 候选命中 → 统一优先级（手柄 > 标签 > 引脚 > 线 > 元件 > 空白）
         let mut pin = self.pin_ref_at(w, 12.0);
         if !mods.alt {
@@ -630,6 +674,7 @@ impl Editor {
                     let typed = ev.keystroke.key_char.as_deref().unwrap_or(k);
                     let accept = match field {
                         crate::app::editor::EditField::TextContent(_)
+                        | crate::app::editor::EditField::ModuleTitle(_)
                         | crate::app::editor::EditField::WifiUrl
                         | crate::app::editor::EditField::ElemFootprint(_)
                         | crate::app::editor::EditField::ElemLcsc(_) => {
@@ -824,7 +869,9 @@ impl Editor {
         } else if cmd && k == "\\" {
             self.toggle_zen(cx);
         } else if k == "delete" || k == "backspace" {
-            if self.selected_text.is_some() {
+            if let Some(mi) = self.selected_module.take() {
+                self.delete_module_box(mi, cx);
+            } else if self.selected_text.is_some() {
                 self.delete_selected_text(cx);
             } else if self.selected_bus.is_some() {
                 self.delete_selected_bus(cx);
@@ -838,8 +885,13 @@ impl Editor {
                 self.delete_selected(cx);
             }
         } else if k == "e" && !cmd {
-            // KiCad 风格统一编辑快捷键 E：无痕进入文本或网络名就地编辑
-            if let Some(ti) = self.selected_text {
+            // KiCad 风格统一编辑快捷键 E：无痕进入文本、模块框标题或网络名就地编辑
+            if let Some(mi) = self.selected_module {
+                if let Some(m) = self.scene.modules.get(mi) {
+                    let init = m.title.clone();
+                    self.begin_field_edit(crate::app::editor::EditField::ModuleTitle(mi), init, _window, cx);
+                }
+            } else if let Some(ti) = self.selected_text {
                 if let Some(item) = self.scene.texts.get(ti) {
                     let init = item.text.clone();
                     self.begin_field_edit(crate::app::editor::EditField::TextContent(ti), init, _window, cx);
@@ -847,6 +899,19 @@ impl Editor {
             } else if let Some(net) = self.selected_nets.first().cloned() {
                 self.begin_field_edit(crate::app::editor::EditField::NetName(net.clone()), net, _window, cx);
             }
+        } else if k == "b" && !cmd {
+            // 手绘模块分区框工具（B）：左键在画布任意拖拽拉框
+            self.tool = if self.tool == Tool::ModuleBox { Tool::Select } else { Tool::ModuleBox };
+            self.status = if self.tool == Tool::ModuleBox {
+                self.t("手绘模块框：左键在画布拖拽拉框（Esc 退出）")
+            } else {
+                self.t("选择工具")
+            };
+            cx.notify();
+        } else if k == "a" && !cmd {
+            // KiCad 经典快捷键 A：打开/展开左侧器件库
+            self.show_library = true;
+            cx.notify();
         } else if k == "t" && !cmd {
             let at = self.hover.unwrap_or_else(|| {
                 self.s2w((Self::content_x() + t::canvas_w() * 0.5, Self::content_y() + t::canvas_h() * 0.5))
@@ -925,6 +990,7 @@ impl Editor {
             self.selected_nets.clear();
             self.selected_seg = None;
             self.selected_bus = None;
+            self.selected_module = None;
             self.settings_open = false;
             self.tool = Tool::Select;
             self.ui.menu = None;

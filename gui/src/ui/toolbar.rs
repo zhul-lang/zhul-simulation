@@ -158,11 +158,17 @@ impl Editor {
                     .child(self.hdr_icon_btn(
                         "act-module",
                         IconName::Square,
-                        self.t("添加模块框"),
-                        false,
+                        format!("{} (B)", self.t("手绘模块框")),
+                        self.tool == Tool::ModuleBox,
                         false,
                         cx,
-                        |this, cx| this.add_module_box(cx),
+                        |this, cx| {
+                            this.tool = if this.tool == Tool::ModuleBox { Tool::Select } else { Tool::ModuleBox };
+                            if this.tool == Tool::ModuleBox {
+                                this.show_toast(this.t("手绘模块框：左键在画布拖拽拉框（Esc 退出）"), t::ACCENT(), cx);
+                            }
+                            cx.notify();
+                        },
                     ))
                     .child(sep())
                     .child(self.hdr_icon_btn(

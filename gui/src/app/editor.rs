@@ -135,6 +135,8 @@ pub struct Editor {
     pub(crate) selected_bus: Option<usize>,
     /// 选中的画布独立文本元素
     pub(crate) selected_text: Option<usize>,
+    /// 当前选中的原理图模块分区框下标（支持拖边框移动、拖右下角缩放、双击/E 改名、Delete 删除）
+    pub(crate) selected_module: Option<usize>,
     /// 上次自动保存时间
     pub(crate) last_autosave: Option<std::time::Instant>,
     /// 是否显示网格
@@ -227,6 +229,7 @@ pub(crate) enum EditField {
     SimDuration,
     SimStep,
     TextContent(usize),
+    ModuleTitle(usize),
     TextX(usize),
     TextY(usize),
     NetName(String),
@@ -391,6 +394,7 @@ impl Editor {
             sheet_stack: Vec::new(),
             selected_bus: None,
             selected_text: None,
+            selected_module: None,
             last_autosave: None,
             show_grid: std::env::var("ZS_GUI_GRID").map(|v| v != "0").unwrap_or(true),
             lib_drag: None,
@@ -677,6 +681,35 @@ impl Editor {
     }
 
     /// 删除当前选中的独立文本元素（可撤销）。
+    /// 命中检测模块分区框（仅命中右下角缩放手柄、顶部标题条或四条边框，绝不抢占框内元件与导线点击）。
+    /// 返回 `(模块下标, 是否命中右下角缩放手柄)`。
+    pub(crate) fn module_hit_at(&self, w: (f32, f32)) -> Option<(usize, bool)> {
+        let handle_r = (14.0 / self.zoom).max(10.0);
+        let edge_r = (8.0 / self.zoom).max(6.0);
+        let title_h = (28.0 / self.zoom).max(20.0);
+        for (i, m) in self.scene.modules.iter().enumerate().rev() {
+            let x1 = m.x + m.w;
+            let y1 = m.y + m.h;
+            if (w.0 - x1).abs() <= handle_r && (w.1 - y1).abs() <= handle_r {
+                return Some((i, true));
+            }
+            let in_x = w.0 >= m.x - edge_r && w.0 <= x1 + edge_r;
+            let in_y = w.1 >= m.y - edge_r && w.1 <= y1 + edge_r;
+            if !in_x || !in_y {
+                continue;
+            }
+            let on_title = w.1 >= m.y - edge_r && w.1 <= m.y + title_h && w.0 >= m.x && w.0 <= x1;
+            let on_border = (w.0 - m.x).abs() <= edge_r
+                || (w.0 - x1).abs() <= edge_r
+                || (w.1 - m.y).abs() <= edge_r
+                || (w.1 - y1).abs() <= edge_r;
+            if on_title || on_border {
+                return Some((i, false));
+            }
+        }
+        None
+    }
+
     pub(crate) fn delete_selected_text(&mut self, cx: &mut Context<Self>) {
         let Some(idx) = self.selected_text.take() else { return };
         if idx >= self.scene.texts.len() {
@@ -1232,6 +1265,7 @@ impl Editor {
         self.selected_nets.clear();
         self.selected_seg = None;
         self.selected_text = None;
+        self.selected_module = None;
         self.selected_bus = None;
         if let Some(el) = self.scene.elements.get(next) {
             let cw = t::canvas_w() - t::RULER * 2.0;
