@@ -645,15 +645,42 @@ impl Editor {
 
         let base_mesh = self.pcb.mesh_cache.get(sel_dir).cloned();
         let pad_xys: Vec<(f32, f32)> = pads.iter().map(|p| (p.0, p.1)).collect();
-        let mesh_opt = crate::app::pcb_view::build_variant_mesh_3d(
-            &fp_name,
-            body_mm,
-            size_3d,
-            &pad_xys,
-            base_mesh.as_deref(),
-        )
-        .map(std::rc::Rc::new)
-        .or(base_mesh);
+        let conn_mesh = zs_pcb::connectors::ConnectorKind::detect_from_name(&fp_name).map(|kind| {
+            let pcb_pads: Vec<zs_pcb::PcbPad> = pads
+                .iter()
+                .enumerate()
+                .map(|(i, &(px, py, pw, ph, is_bot, drill))| zs_pcb::PcbPad {
+                    pin: format!("p{}", i + 1),
+                    net: String::new(),
+                    x: px,
+                    y: py,
+                    w: pw,
+                    h: ph,
+                    layer: if drill > 0.05 {
+                        zs_pcb::PadLayer::Through
+                    } else if is_bot {
+                        zs_pcb::PadLayer::Bottom
+                    } else {
+                        zs_pcb::PadLayer::Top
+                    },
+                    drill_mm: drill,
+                    slot_len_mm: 0.0,
+                })
+                .collect();
+            std::rc::Rc::new(crate::app::pcb_view::build_connector_mesh_3d(kind, body_mm, &pcb_pads))
+        });
+        let mesh_opt = conn_mesh
+            .or_else(|| {
+                crate::app::pcb_view::build_variant_mesh_3d(
+                    &fp_name,
+                    body_mm,
+                    size_3d,
+                    &pad_xys,
+                    base_mesh.as_deref(),
+                )
+                .map(std::rc::Rc::new)
+            })
+            .or(base_mesh);
         let sym_clone = pkg.symbol.clone();
         let pad_count = pads.len();
         let pads_for_pcb = pads.clone();

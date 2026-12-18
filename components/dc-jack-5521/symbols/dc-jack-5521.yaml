@@ -1,0 +1,13 @@
+schema_version: "1.0"
+symbol:
+  name: "connector.dc_jack_5521"
+  unit_count: 1
+  graphics:
+    - shape: "rect"
+      layer: "body"
+      at: [-15.0, -15.0]
+      size: [30.0, 30.0]
+  pins:
+    - { id: "p1", at: [-20.0, -10.0], rotation: 0, length: 5.0 }
+    - { id: "p2", at: [-20.0, 0.0], rotation: 0, length: 5.0 }
+    - { id: "p3", at: [-20.0, 10.0], rotation: 0, length: 5.0 }

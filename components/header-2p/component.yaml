@@ -1,0 +1,45 @@
+schema_version: "1.0"
+component:
+  id: "connector.header_2p"
+  name: "Pin Header 1x2 (2.54mm)"
+  name_zh: "2针单排公针 (1×2)"
+  category: "connector"
+  model_type: "code"
+  version: "0.1.0"
+  license: "MIT"
+pins:
+  - { id: "p1", name: "1", number: "1" }
+  - { id: "p2", name: "2", number: "2" }
+symbols:
+  - file: "symbols/header-2p.yaml"
+    name: "connector.header_2p"
+pcb:
+  footprint: "PinHeader_1x2_P2.54mm"
+  lcsc: "C492401"
+  body_mm: [5.08, 2.54]
+  pads:
+    - { pin: "p1", x: -1.27, y: 0.00, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+    - { pin: "p2", x: 1.27, y: 0.00, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+  variants:
+    - footprint: "PinHeader_1x2_P2.54mm"
+      body_mm: [5.08, 2.54]
+      size_3d_mm: [5.08, 2.54, 8.50]
+      pads:
+      - { pin: "p1", x: -1.27, y: 0.00, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+      - { pin: "p2", x: 1.27, y: 0.00, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+    - footprint: "PinHeader_1x2_P2.00mm"
+      body_mm: [4.00, 2.00]
+      size_3d_mm: [4.00, 2.00, 6.20]
+      pads:
+      - { pin: "p1", x: -1.00, y: 0.00, w: 1.35, h: 1.35, shape: "circle", layer: "through", drill: 0.80 }
+      - { pin: "p2", x: 1.00, y: 0.00, w: 1.35, h: 1.35, shape: "circle", layer: "through", drill: 0.80 }
+    - footprint: "PinHeader_1x2_P1.27mm"
+      body_mm: [2.54, 1.60]
+      size_3d_mm: [2.54, 1.60, 4.80]
+      pads:
+      - { pin: "p1", x: -0.64, y: 0.00, w: 0.85, h: 0.85, shape: "circle", layer: "through", drill: 0.55 }
+      - { pin: "p2", x: 0.64, y: 0.00, w: 0.85, h: 0.85, shape: "circle", layer: "through", drill: 0.55 }
+model_3d:
+  shape: "connector"
+  size_mm: [5.08, 2.54, 8.50]
+  color: "#1e293b"

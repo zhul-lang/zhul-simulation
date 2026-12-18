@@ -1,0 +1,36 @@
+schema_version: "1.0"
+component:
+  id: "connector.dc_jack_5521"
+  name: "DC Power Jack 5.5x2.1mm (DC-005)"
+  name_zh: "DC-005 电源母座 (5.5×2.1mm)"
+  category: "connector"
+  model_type: "code"
+  version: "0.1.0"
+  license: "MIT"
+pins:
+  - { id: "p1", name: "1", number: "1" }
+  - { id: "p2", name: "2", number: "2" }
+  - { id: "p3", name: "3", number: "3" }
+symbols:
+  - file: "symbols/dc-jack-5521.yaml"
+    name: "connector.dc_jack_5521"
+pcb:
+  footprint: "DC_Jack_5.5x2.1mm_DC005"
+  lcsc: "C381083"
+  body_mm: [14.40, 9.00]
+  pads:
+    - { pin: "p1", x: -4.50, y: 0.00, w: 3.00, h: 1.80, shape: "rect", layer: "through", drill: 1.40 }
+    - { pin: "p2", x: 1.50, y: 0.00, w: 3.00, h: 1.80, shape: "rect", layer: "through", drill: 1.40 }
+    - { pin: "p3", x: -1.50, y: -4.70, w: 3.00, h: 1.80, shape: "rect", layer: "through", drill: 1.40 }
+  variants:
+    - footprint: "DC_Jack_5.5x2.1mm_DC005"
+      body_mm: [14.40, 9.00]
+      size_3d_mm: [14.40, 9.00, 11.00]
+      pads:
+      - { pin: "p1", x: -4.50, y: 0.00, w: 3.00, h: 1.80, shape: "rect", layer: "through", drill: 1.40 }
+      - { pin: "p2", x: 1.50, y: 0.00, w: 3.00, h: 1.80, shape: "rect", layer: "through", drill: 1.40 }
+      - { pin: "p3", x: -1.50, y: -4.70, w: 3.00, h: 1.80, shape: "rect", layer: "through", drill: 1.40 }
+model_3d:
+  shape: "connector"
+  size_mm: [14.40, 9.00, 11.00]
+  color: "#111827"

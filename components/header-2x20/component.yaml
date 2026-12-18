@@ -1,0 +1,235 @@
+schema_version: "1.0"
+component:
+  id: "connector.header_2x20"
+  name: "Pin Header 2x20 (40P)"
+  name_zh: "2×20 双排公针 (40P 扩展排插)"
+  category: "connector"
+  model_type: "code"
+  version: "0.1.0"
+  license: "MIT"
+pins:
+  - { id: "p1", name: "1", number: "1" }
+  - { id: "p2", name: "2", number: "2" }
+  - { id: "p3", name: "3", number: "3" }
+  - { id: "p4", name: "4", number: "4" }
+  - { id: "p5", name: "5", number: "5" }
+  - { id: "p6", name: "6", number: "6" }
+  - { id: "p7", name: "7", number: "7" }
+  - { id: "p8", name: "8", number: "8" }
+  - { id: "p9", name: "9", number: "9" }
+  - { id: "p10", name: "10", number: "10" }
+  - { id: "p11", name: "11", number: "11" }
+  - { id: "p12", name: "12", number: "12" }
+  - { id: "p13", name: "13", number: "13" }
+  - { id: "p14", name: "14", number: "14" }
+  - { id: "p15", name: "15", number: "15" }
+  - { id: "p16", name: "16", number: "16" }
+  - { id: "p17", name: "17", number: "17" }
+  - { id: "p18", name: "18", number: "18" }
+  - { id: "p19", name: "19", number: "19" }
+  - { id: "p20", name: "20", number: "20" }
+  - { id: "p21", name: "21", number: "21" }
+  - { id: "p22", name: "22", number: "22" }
+  - { id: "p23", name: "23", number: "23" }
+  - { id: "p24", name: "24", number: "24" }
+  - { id: "p25", name: "25", number: "25" }
+  - { id: "p26", name: "26", number: "26" }
+  - { id: "p27", name: "27", number: "27" }
+  - { id: "p28", name: "28", number: "28" }
+  - { id: "p29", name: "29", number: "29" }
+  - { id: "p30", name: "30", number: "30" }
+  - { id: "p31", name: "31", number: "31" }
+  - { id: "p32", name: "32", number: "32" }
+  - { id: "p33", name: "33", number: "33" }
+  - { id: "p34", name: "34", number: "34" }
+  - { id: "p35", name: "35", number: "35" }
+  - { id: "p36", name: "36", number: "36" }
+  - { id: "p37", name: "37", number: "37" }
+  - { id: "p38", name: "38", number: "38" }
+  - { id: "p39", name: "39", number: "39" }
+  - { id: "p40", name: "40", number: "40" }
+symbols:
+  - file: "symbols/header-2x20.yaml"
+    name: "connector.header_2x20"
+pcb:
+  footprint: "PinHeader_2x20_P2.54mm"
+  lcsc: "C2685161"
+  body_mm: [50.80, 5.08]
+  pads:
+    - { pin: "p1", x: -24.13, y: -1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+    - { pin: "p2", x: -24.13, y: 1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+    - { pin: "p3", x: -21.59, y: -1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+    - { pin: "p4", x: -21.59, y: 1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+    - { pin: "p5", x: -19.05, y: -1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+    - { pin: "p6", x: -19.05, y: 1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+    - { pin: "p7", x: -16.51, y: -1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+    - { pin: "p8", x: -16.51, y: 1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+    - { pin: "p9", x: -13.97, y: -1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+    - { pin: "p10", x: -13.97, y: 1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+    - { pin: "p11", x: -11.43, y: -1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+    - { pin: "p12", x: -11.43, y: 1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+    - { pin: "p13", x: -8.89, y: -1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+    - { pin: "p14", x: -8.89, y: 1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+    - { pin: "p15", x: -6.35, y: -1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+    - { pin: "p16", x: -6.35, y: 1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+    - { pin: "p17", x: -3.81, y: -1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+    - { pin: "p18", x: -3.81, y: 1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+    - { pin: "p19", x: -1.27, y: -1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+    - { pin: "p20", x: -1.27, y: 1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+    - { pin: "p21", x: 1.27, y: -1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+    - { pin: "p22", x: 1.27, y: 1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+    - { pin: "p23", x: 3.81, y: -1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+    - { pin: "p24", x: 3.81, y: 1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+    - { pin: "p25", x: 6.35, y: -1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+    - { pin: "p26", x: 6.35, y: 1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+    - { pin: "p27", x: 8.89, y: -1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+    - { pin: "p28", x: 8.89, y: 1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+    - { pin: "p29", x: 11.43, y: -1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+    - { pin: "p30", x: 11.43, y: 1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+    - { pin: "p31", x: 13.97, y: -1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+    - { pin: "p32", x: 13.97, y: 1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+    - { pin: "p33", x: 16.51, y: -1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+    - { pin: "p34", x: 16.51, y: 1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+    - { pin: "p35", x: 19.05, y: -1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+    - { pin: "p36", x: 19.05, y: 1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+    - { pin: "p37", x: 21.59, y: -1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+    - { pin: "p38", x: 21.59, y: 1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+    - { pin: "p39", x: 24.13, y: -1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+    - { pin: "p40", x: 24.13, y: 1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+  variants:
+    - footprint: "PinHeader_2x20_P2.54mm"
+      body_mm: [50.80, 5.08]
+      size_3d_mm: [50.80, 5.08, 8.50]
+      pads:
+      - { pin: "p1", x: -24.13, y: -1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+      - { pin: "p2", x: -24.13, y: 1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+      - { pin: "p3", x: -21.59, y: -1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+      - { pin: "p4", x: -21.59, y: 1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+      - { pin: "p5", x: -19.05, y: -1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+      - { pin: "p6", x: -19.05, y: 1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+      - { pin: "p7", x: -16.51, y: -1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+      - { pin: "p8", x: -16.51, y: 1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+      - { pin: "p9", x: -13.97, y: -1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+      - { pin: "p10", x: -13.97, y: 1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+      - { pin: "p11", x: -11.43, y: -1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+      - { pin: "p12", x: -11.43, y: 1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+      - { pin: "p13", x: -8.89, y: -1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+      - { pin: "p14", x: -8.89, y: 1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+      - { pin: "p15", x: -6.35, y: -1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+      - { pin: "p16", x: -6.35, y: 1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+      - { pin: "p17", x: -3.81, y: -1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+      - { pin: "p18", x: -3.81, y: 1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+      - { pin: "p19", x: -1.27, y: -1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+      - { pin: "p20", x: -1.27, y: 1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+      - { pin: "p21", x: 1.27, y: -1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+      - { pin: "p22", x: 1.27, y: 1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+      - { pin: "p23", x: 3.81, y: -1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+      - { pin: "p24", x: 3.81, y: 1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+      - { pin: "p25", x: 6.35, y: -1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+      - { pin: "p26", x: 6.35, y: 1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+      - { pin: "p27", x: 8.89, y: -1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+      - { pin: "p28", x: 8.89, y: 1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+      - { pin: "p29", x: 11.43, y: -1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+      - { pin: "p30", x: 11.43, y: 1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+      - { pin: "p31", x: 13.97, y: -1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+      - { pin: "p32", x: 13.97, y: 1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+      - { pin: "p33", x: 16.51, y: -1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+      - { pin: "p34", x: 16.51, y: 1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+      - { pin: "p35", x: 19.05, y: -1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+      - { pin: "p36", x: 19.05, y: 1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+      - { pin: "p37", x: 21.59, y: -1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+      - { pin: "p38", x: 21.59, y: 1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+      - { pin: "p39", x: 24.13, y: -1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+      - { pin: "p40", x: 24.13, y: 1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+    - footprint: "PinHeader_2x20_P2.00mm"
+      body_mm: [40.00, 4.00]
+      size_3d_mm: [40.00, 4.00, 6.20]
+      pads:
+      - { pin: "p1", x: -19.00, y: -1.00, w: 1.35, h: 1.35, shape: "circle", layer: "through", drill: 0.80 }
+      - { pin: "p2", x: -19.00, y: 1.00, w: 1.35, h: 1.35, shape: "circle", layer: "through", drill: 0.80 }
+      - { pin: "p3", x: -17.00, y: -1.00, w: 1.35, h: 1.35, shape: "circle", layer: "through", drill: 0.80 }
+      - { pin: "p4", x: -17.00, y: 1.00, w: 1.35, h: 1.35, shape: "circle", layer: "through", drill: 0.80 }
+      - { pin: "p5", x: -15.00, y: -1.00, w: 1.35, h: 1.35, shape: "circle", layer: "through", drill: 0.80 }
+      - { pin: "p6", x: -15.00, y: 1.00, w: 1.35, h: 1.35, shape: "circle", layer: "through", drill: 0.80 }
+      - { pin: "p7", x: -13.00, y: -1.00, w: 1.35, h: 1.35, shape: "circle", layer: "through", drill: 0.80 }
+      - { pin: "p8", x: -13.00, y: 1.00, w: 1.35, h: 1.35, shape: "circle", layer: "through", drill: 0.80 }
+      - { pin: "p9", x: -11.00, y: -1.00, w: 1.35, h: 1.35, shape: "circle", layer: "through", drill: 0.80 }
+      - { pin: "p10", x: -11.00, y: 1.00, w: 1.35, h: 1.35, shape: "circle", layer: "through", drill: 0.80 }
+      - { pin: "p11", x: -9.00, y: -1.00, w: 1.35, h: 1.35, shape: "circle", layer: "through", drill: 0.80 }
+      - { pin: "p12", x: -9.00, y: 1.00, w: 1.35, h: 1.35, shape: "circle", layer: "through", drill: 0.80 }
+      - { pin: "p13", x: -7.00, y: -1.00, w: 1.35, h: 1.35, shape: "circle", layer: "through", drill: 0.80 }
+      - { pin: "p14", x: -7.00, y: 1.00, w: 1.35, h: 1.35, shape: "circle", layer: "through", drill: 0.80 }
+      - { pin: "p15", x: -5.00, y: -1.00, w: 1.35, h: 1.35, shape: "circle", layer: "through", drill: 0.80 }
+      - { pin: "p16", x: -5.00, y: 1.00, w: 1.35, h: 1.35, shape: "circle", layer: "through", drill: 0.80 }
+      - { pin: "p17", x: -3.00, y: -1.00, w: 1.35, h: 1.35, shape: "circle", layer: "through", drill: 0.80 }
+      - { pin: "p18", x: -3.00, y: 1.00, w: 1.35, h: 1.35, shape: "circle", layer: "through", drill: 0.80 }
+      - { pin: "p19", x: -1.00, y: -1.00, w: 1.35, h: 1.35, shape: "circle", layer: "through", drill: 0.80 }
+      - { pin: "p20", x: -1.00, y: 1.00, w: 1.35, h: 1.35, shape: "circle", layer: "through", drill: 0.80 }
+      - { pin: "p21", x: 1.00, y: -1.00, w: 1.35, h: 1.35, shape: "circle", layer: "through", drill: 0.80 }
+      - { pin: "p22", x: 1.00, y: 1.00, w: 1.35, h: 1.35, shape: "circle", layer: "through", drill: 0.80 }
+      - { pin: "p23", x: 3.00, y: -1.00, w: 1.35, h: 1.35, shape: "circle", layer: "through", drill: 0.80 }
+      - { pin: "p24", x: 3.00, y: 1.00, w: 1.35, h: 1.35, shape: "circle", layer: "through", drill: 0.80 }
+      - { pin: "p25", x: 5.00, y: -1.00, w: 1.35, h: 1.35, shape: "circle", layer: "through", drill: 0.80 }
+      - { pin: "p26", x: 5.00, y: 1.00, w: 1.35, h: 1.35, shape: "circle", layer: "through", drill: 0.80 }
+      - { pin: "p27", x: 7.00, y: -1.00, w: 1.35, h: 1.35, shape: "circle", layer: "through", drill: 0.80 }
+      - { pin: "p28", x: 7.00, y: 1.00, w: 1.35, h: 1.35, shape: "circle", layer: "through", drill: 0.80 }
+      - { pin: "p29", x: 9.00, y: -1.00, w: 1.35, h: 1.35, shape: "circle", layer: "through", drill: 0.80 }
+      - { pin: "p30", x: 9.00, y: 1.00, w: 1.35, h: 1.35, shape: "circle", layer: "through", drill: 0.80 }
+      - { pin: "p31", x: 11.00, y: -1.00, w: 1.35, h: 1.35, shape: "circle", layer: "through", drill: 0.80 }
+      - { pin: "p32", x: 11.00, y: 1.00, w: 1.35, h: 1.35, shape: "circle", layer: "through", drill: 0.80 }
+      - { pin: "p33", x: 13.00, y: -1.00, w: 1.35, h: 1.35, shape: "circle", layer: "through", drill: 0.80 }
+      - { pin: "p34", x: 13.00, y: 1.00, w: 1.35, h: 1.35, shape: "circle", layer: "through", drill: 0.80 }
+      - { pin: "p35", x: 15.00, y: -1.00, w: 1.35, h: 1.35, shape: "circle", layer: "through", drill: 0.80 }
+      - { pin: "p36", x: 15.00, y: 1.00, w: 1.35, h: 1.35, shape: "circle", layer: "through", drill: 0.80 }
+      - { pin: "p37", x: 17.00, y: -1.00, w: 1.35, h: 1.35, shape: "circle", layer: "through", drill: 0.80 }
+      - { pin: "p38", x: 17.00, y: 1.00, w: 1.35, h: 1.35, shape: "circle", layer: "through", drill: 0.80 }
+      - { pin: "p39", x: 19.00, y: -1.00, w: 1.35, h: 1.35, shape: "circle", layer: "through", drill: 0.80 }
+      - { pin: "p40", x: 19.00, y: 1.00, w: 1.35, h: 1.35, shape: "circle", layer: "through", drill: 0.80 }
+    - footprint: "PinHeader_2x20_P1.27mm"
+      body_mm: [25.40, 3.00]
+      size_3d_mm: [25.40, 3.00, 4.80]
+      pads:
+      - { pin: "p1", x: -12.06, y: -0.64, w: 0.85, h: 0.85, shape: "circle", layer: "through", drill: 0.55 }
+      - { pin: "p2", x: -12.06, y: 0.64, w: 0.85, h: 0.85, shape: "circle", layer: "through", drill: 0.55 }
+      - { pin: "p3", x: -10.79, y: -0.64, w: 0.85, h: 0.85, shape: "circle", layer: "through", drill: 0.55 }
+      - { pin: "p4", x: -10.79, y: 0.64, w: 0.85, h: 0.85, shape: "circle", layer: "through", drill: 0.55 }
+      - { pin: "p5", x: -9.52, y: -0.64, w: 0.85, h: 0.85, shape: "circle", layer: "through", drill: 0.55 }
+      - { pin: "p6", x: -9.52, y: 0.64, w: 0.85, h: 0.85, shape: "circle", layer: "through", drill: 0.55 }
+      - { pin: "p7", x: -8.25, y: -0.64, w: 0.85, h: 0.85, shape: "circle", layer: "through", drill: 0.55 }
+      - { pin: "p8", x: -8.25, y: 0.64, w: 0.85, h: 0.85, shape: "circle", layer: "through", drill: 0.55 }
+      - { pin: "p9", x: -6.98, y: -0.64, w: 0.85, h: 0.85, shape: "circle", layer: "through", drill: 0.55 }
+      - { pin: "p10", x: -6.98, y: 0.64, w: 0.85, h: 0.85, shape: "circle", layer: "through", drill: 0.55 }
+      - { pin: "p11", x: -5.71, y: -0.64, w: 0.85, h: 0.85, shape: "circle", layer: "through", drill: 0.55 }
+      - { pin: "p12", x: -5.71, y: 0.64, w: 0.85, h: 0.85, shape: "circle", layer: "through", drill: 0.55 }
+      - { pin: "p13", x: -4.44, y: -0.64, w: 0.85, h: 0.85, shape: "circle", layer: "through", drill: 0.55 }
+      - { pin: "p14", x: -4.44, y: 0.64, w: 0.85, h: 0.85, shape: "circle", layer: "through", drill: 0.55 }
+      - { pin: "p15", x: -3.17, y: -0.64, w: 0.85, h: 0.85, shape: "circle", layer: "through", drill: 0.55 }
+      - { pin: "p16", x: -3.17, y: 0.64, w: 0.85, h: 0.85, shape: "circle", layer: "through", drill: 0.55 }
+      - { pin: "p17", x: -1.90, y: -0.64, w: 0.85, h: 0.85, shape: "circle", layer: "through", drill: 0.55 }
+      - { pin: "p18", x: -1.90, y: 0.64, w: 0.85, h: 0.85, shape: "circle", layer: "through", drill: 0.55 }
+      - { pin: "p19", x: -0.63, y: -0.64, w: 0.85, h: 0.85, shape: "circle", layer: "through", drill: 0.55 }
+      - { pin: "p20", x: -0.63, y: 0.64, w: 0.85, h: 0.85, shape: "circle", layer: "through", drill: 0.55 }
+      - { pin: "p21", x: 0.63, y: -0.64, w: 0.85, h: 0.85, shape: "circle", layer: "through", drill: 0.55 }
+      - { pin: "p22", x: 0.63, y: 0.64, w: 0.85, h: 0.85, shape: "circle", layer: "through", drill: 0.55 }
+      - { pin: "p23", x: 1.91, y: -0.64, w: 0.85, h: 0.85, shape: "circle", layer: "through", drill: 0.55 }
+      - { pin: "p24", x: 1.91, y: 0.64, w: 0.85, h: 0.85, shape: "circle", layer: "through", drill: 0.55 }
+      - { pin: "p25", x: 3.18, y: -0.64, w: 0.85, h: 0.85, shape: "circle", layer: "through", drill: 0.55 }
+      - { pin: "p26", x: 3.18, y: 0.64, w: 0.85, h: 0.85, shape: "circle", layer: "through", drill: 0.55 }
+      - { pin: "p27", x: 4.45, y: -0.64, w: 0.85, h: 0.85, shape: "circle", layer: "through", drill: 0.55 }
+      - { pin: "p28", x: 4.45, y: 0.64, w: 0.85, h: 0.85, shape: "circle", layer: "through", drill: 0.55 }
+      - { pin: "p29", x: 5.72, y: -0.64, w: 0.85, h: 0.85, shape: "circle", layer: "through", drill: 0.55 }
+      - { pin: "p30", x: 5.72, y: 0.64, w: 0.85, h: 0.85, shape: "circle", layer: "through", drill: 0.55 }
+      - { pin: "p31", x: 6.99, y: -0.64, w: 0.85, h: 0.85, shape: "circle", layer: "through", drill: 0.55 }
+      - { pin: "p32", x: 6.99, y: 0.64, w: 0.85, h: 0.85, shape: "circle", layer: "through", drill: 0.55 }
+      - { pin: "p33", x: 8.26, y: -0.64, w: 0.85, h: 0.85, shape: "circle", layer: "through", drill: 0.55 }
+      - { pin: "p34", x: 8.26, y: 0.64, w: 0.85, h: 0.85, shape: "circle", layer: "through", drill: 0.55 }
+      - { pin: "p35", x: 9.53, y: -0.64, w: 0.85, h: 0.85, shape: "circle", layer: "through", drill: 0.55 }
+      - { pin: "p36", x: 9.53, y: 0.64, w: 0.85, h: 0.85, shape: "circle", layer: "through", drill: 0.55 }
+      - { pin: "p37", x: 10.79, y: -0.64, w: 0.85, h: 0.85, shape: "circle", layer: "through", drill: 0.55 }
+      - { pin: "p38", x: 10.79, y: 0.64, w: 0.85, h: 0.85, shape: "circle", layer: "through", drill: 0.55 }
+      - { pin: "p39", x: 12.06, y: -0.64, w: 0.85, h: 0.85, shape: "circle", layer: "through", drill: 0.55 }
+      - { pin: "p40", x: 12.06, y: 0.64, w: 0.85, h: 0.85, shape: "circle", layer: "through", drill: 0.55 }
+model_3d:
+  shape: "connector"
+  size_mm: [50.80, 5.08, 8.50]
+  color: "#1e293b"

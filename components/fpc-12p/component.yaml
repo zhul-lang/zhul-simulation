@@ -1,0 +1,79 @@
+schema_version: "1.0"
+component:
+  id: "connector.fpc_12p"
+  name: "FPC/FFC ZIF 12P (0.5mm)"
+  name_zh: "FPC 软排线座 (12P 0.5mm)"
+  category: "connector"
+  model_type: "code"
+  version: "0.1.0"
+  license: "MIT"
+pins:
+  - { id: "p1", name: "1", number: "1" }
+  - { id: "p2", name: "2", number: "2" }
+  - { id: "p3", name: "3", number: "3" }
+  - { id: "p4", name: "4", number: "4" }
+  - { id: "p5", name: "5", number: "5" }
+  - { id: "p6", name: "6", number: "6" }
+  - { id: "p7", name: "7", number: "7" }
+  - { id: "p8", name: "8", number: "8" }
+  - { id: "p9", name: "9", number: "9" }
+  - { id: "p10", name: "10", number: "10" }
+  - { id: "p11", name: "11", number: "11" }
+  - { id: "p12", name: "12", number: "12" }
+symbols:
+  - file: "symbols/fpc-12p.yaml"
+    name: "connector.fpc_12p"
+pcb:
+  footprint: "FPC_12P_P0.50mm"
+  lcsc: "C2856801"
+  body_mm: [10.40, 5.20]
+  pads:
+    - { pin: "p1", x: -2.75, y: 0.00, w: 0.30, h: 1.25, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "p2", x: -2.25, y: 0.00, w: 0.30, h: 1.25, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "p3", x: -1.75, y: 0.00, w: 0.30, h: 1.25, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "p4", x: -1.25, y: 0.00, w: 0.30, h: 1.25, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "p5", x: -0.75, y: 0.00, w: 0.30, h: 1.25, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "p6", x: -0.25, y: 0.00, w: 0.30, h: 1.25, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "p7", x: 0.25, y: 0.00, w: 0.30, h: 1.25, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "p8", x: 0.75, y: 0.00, w: 0.30, h: 1.25, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "p9", x: 1.25, y: 0.00, w: 0.30, h: 1.25, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "p10", x: 1.75, y: 0.00, w: 0.30, h: 1.25, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "p11", x: 2.25, y: 0.00, w: 0.30, h: 1.25, shape: "rect", layer: "top", drill: 0.00 }
+    - { pin: "p12", x: 2.75, y: 0.00, w: 0.30, h: 1.25, shape: "rect", layer: "top", drill: 0.00 }
+  variants:
+    - footprint: "FPC_12P_P0.50mm"
+      body_mm: [10.40, 5.20]
+      size_3d_mm: [10.40, 5.20, 2.00]
+      pads:
+      - { pin: "p1", x: -2.75, y: 0.00, w: 0.30, h: 1.25, shape: "rect", layer: "top", drill: 0.00 }
+      - { pin: "p2", x: -2.25, y: 0.00, w: 0.30, h: 1.25, shape: "rect", layer: "top", drill: 0.00 }
+      - { pin: "p3", x: -1.75, y: 0.00, w: 0.30, h: 1.25, shape: "rect", layer: "top", drill: 0.00 }
+      - { pin: "p4", x: -1.25, y: 0.00, w: 0.30, h: 1.25, shape: "rect", layer: "top", drill: 0.00 }
+      - { pin: "p5", x: -0.75, y: 0.00, w: 0.30, h: 1.25, shape: "rect", layer: "top", drill: 0.00 }
+      - { pin: "p6", x: -0.25, y: 0.00, w: 0.30, h: 1.25, shape: "rect", layer: "top", drill: 0.00 }
+      - { pin: "p7", x: 0.25, y: 0.00, w: 0.30, h: 1.25, shape: "rect", layer: "top", drill: 0.00 }
+      - { pin: "p8", x: 0.75, y: 0.00, w: 0.30, h: 1.25, shape: "rect", layer: "top", drill: 0.00 }
+      - { pin: "p9", x: 1.25, y: 0.00, w: 0.30, h: 1.25, shape: "rect", layer: "top", drill: 0.00 }
+      - { pin: "p10", x: 1.75, y: 0.00, w: 0.30, h: 1.25, shape: "rect", layer: "top", drill: 0.00 }
+      - { pin: "p11", x: 2.25, y: 0.00, w: 0.30, h: 1.25, shape: "rect", layer: "top", drill: 0.00 }
+      - { pin: "p12", x: 2.75, y: 0.00, w: 0.30, h: 1.25, shape: "rect", layer: "top", drill: 0.00 }
+    - footprint: "FPC_12P_P1.00mm"
+      body_mm: [17.00, 5.80]
+      size_3d_mm: [17.00, 5.80, 2.60]
+      pads:
+      - { pin: "p1", x: -5.50, y: 0.00, w: 0.60, h: 1.50, shape: "rect", layer: "top", drill: 0.00 }
+      - { pin: "p2", x: -4.50, y: 0.00, w: 0.60, h: 1.50, shape: "rect", layer: "top", drill: 0.00 }
+      - { pin: "p3", x: -3.50, y: 0.00, w: 0.60, h: 1.50, shape: "rect", layer: "top", drill: 0.00 }
+      - { pin: "p4", x: -2.50, y: 0.00, w: 0.60, h: 1.50, shape: "rect", layer: "top", drill: 0.00 }
+      - { pin: "p5", x: -1.50, y: 0.00, w: 0.60, h: 1.50, shape: "rect", layer: "top", drill: 0.00 }
+      - { pin: "p6", x: -0.50, y: 0.00, w: 0.60, h: 1.50, shape: "rect", layer: "top", drill: 0.00 }
+      - { pin: "p7", x: 0.50, y: 0.00, w: 0.60, h: 1.50, shape: "rect", layer: "top", drill: 0.00 }
+      - { pin: "p8", x: 1.50, y: 0.00, w: 0.60, h: 1.50, shape: "rect", layer: "top", drill: 0.00 }
+      - { pin: "p9", x: 2.50, y: 0.00, w: 0.60, h: 1.50, shape: "rect", layer: "top", drill: 0.00 }
+      - { pin: "p10", x: 3.50, y: 0.00, w: 0.60, h: 1.50, shape: "rect", layer: "top", drill: 0.00 }
+      - { pin: "p11", x: 4.50, y: 0.00, w: 0.60, h: 1.50, shape: "rect", layer: "top", drill: 0.00 }
+      - { pin: "p12", x: 5.50, y: 0.00, w: 0.60, h: 1.50, shape: "rect", layer: "top", drill: 0.00 }
+model_3d:
+  shape: "connector"
+  size_mm: [10.40, 5.20, 2.00]
+  color: "#e2e8f0"

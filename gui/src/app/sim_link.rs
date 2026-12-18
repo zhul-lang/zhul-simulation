@@ -104,6 +104,17 @@ impl Editor {
             let mut merged = self.scene.clone();
             for pg in &self.scene.extra_pages {
                 merged.elements.extend(pg.elements.iter().cloned());
+                for (net, refs) in &pg.nets {
+                    let entry = merged.nets.entry(net.clone()).or_default();
+                    for r in refs {
+                        if !entry.contains(r) {
+                            entry.push(r.clone());
+                        }
+                    }
+                }
+                for nc in &pg.no_connects {
+                    merged.no_connects.insert(nc.clone());
+                }
             }
             crate::model::erc(&merged, &self.lib)
         }

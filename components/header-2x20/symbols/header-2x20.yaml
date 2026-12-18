@@ -1,0 +1,50 @@
+schema_version: "1.0"
+symbol:
+  name: "connector.header_2x20"
+  unit_count: 1
+  graphics:
+    - shape: "rect"
+      layer: "body"
+      at: [-20.0, -105.0]
+      size: [40.0, 210.0]
+  pins:
+    - { id: "p1", at: [-25.0, -95.0], rotation: 0, length: 5.0 }
+    - { id: "p2", at: [25.0, -95.0], rotation: 180, length: 5.0 }
+    - { id: "p3", at: [-25.0, -85.0], rotation: 0, length: 5.0 }
+    - { id: "p4", at: [25.0, -85.0], rotation: 180, length: 5.0 }
+    - { id: "p5", at: [-25.0, -75.0], rotation: 0, length: 5.0 }
+    - { id: "p6", at: [25.0, -75.0], rotation: 180, length: 5.0 }
+    - { id: "p7", at: [-25.0, -65.0], rotation: 0, length: 5.0 }
+    - { id: "p8", at: [25.0, -65.0], rotation: 180, length: 5.0 }
+    - { id: "p9", at: [-25.0, -55.0], rotation: 0, length: 5.0 }
+    - { id: "p10", at: [25.0, -55.0], rotation: 180, length: 5.0 }
+    - { id: "p11", at: [-25.0, -45.0], rotation: 0, length: 5.0 }
+    - { id: "p12", at: [25.0, -45.0], rotation: 180, length: 5.0 }
+    - { id: "p13", at: [-25.0, -35.0], rotation: 0, length: 5.0 }
+    - { id: "p14", at: [25.0, -35.0], rotation: 180, length: 5.0 }
+    - { id: "p15", at: [-25.0, -25.0], rotation: 0, length: 5.0 }
+    - { id: "p16", at: [25.0, -25.0], rotation: 180, length: 5.0 }
+    - { id: "p17", at: [-25.0, -15.0], rotation: 0, length: 5.0 }
+    - { id: "p18", at: [25.0, -15.0], rotation: 180, length: 5.0 }
+    - { id: "p19", at: [-25.0, -5.0], rotation: 0, length: 5.0 }
+    - { id: "p20", at: [25.0, -5.0], rotation: 180, length: 5.0 }
+    - { id: "p21", at: [-25.0, 5.0], rotation: 0, length: 5.0 }
+    - { id: "p22", at: [25.0, 5.0], rotation: 180, length: 5.0 }
+    - { id: "p23", at: [-25.0, 15.0], rotation: 0, length: 5.0 }
+    - { id: "p24", at: [25.0, 15.0], rotation: 180, length: 5.0 }
+    - { id: "p25", at: [-25.0, 25.0], rotation: 0, length: 5.0 }
+    - { id: "p26", at: [25.0, 25.0], rotation: 180, length: 5.0 }
+    - { id: "p27", at: [-25.0, 35.0], rotation: 0, length: 5.0 }
+    - { id: "p28", at: [25.0, 35.0], rotation: 180, length: 5.0 }
+    - { id: "p29", at: [-25.0, 45.0], rotation: 0, length: 5.0 }
+    - { id: "p30", at: [25.0, 45.0], rotation: 180, length: 5.0 }
+    - { id: "p31", at: [-25.0, 55.0], rotation: 0, length: 5.0 }
+    - { id: "p32", at: [25.0, 55.0], rotation: 180, length: 5.0 }
+    - { id: "p33", at: [-25.0, 65.0], rotation: 0, length: 5.0 }
+    - { id: "p34", at: [25.0, 65.0], rotation: 180, length: 5.0 }
+    - { id: "p35", at: [-25.0, 75.0], rotation: 0, length: 5.0 }
+    - { id: "p36", at: [25.0, 75.0], rotation: 180, length: 5.0 }
+    - { id: "p37", at: [-25.0, 85.0], rotation: 0, length: 5.0 }
+    - { id: "p38", at: [25.0, 85.0], rotation: 180, length: 5.0 }
+    - { id: "p39", at: [-25.0, 95.0], rotation: 0, length: 5.0 }
+    - { id: "p40", at: [25.0, 95.0], rotation: 180, length: 5.0 }

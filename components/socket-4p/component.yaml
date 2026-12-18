@@ -1,0 +1,47 @@
+schema_version: "1.0"
+component:
+  id: "connector.socket_4p"
+  name: "Pin Socket 1x4 Female (2.54mm)"
+  name_zh: "4针单排母座 (1×4)"
+  category: "connector"
+  model_type: "code"
+  version: "0.1.0"
+  license: "MIT"
+pins:
+  - { id: "p1", name: "1", number: "1" }
+  - { id: "p2", name: "2", number: "2" }
+  - { id: "p3", name: "3", number: "3" }
+  - { id: "p4", name: "4", number: "4" }
+symbols:
+  - file: "symbols/socket-4p.yaml"
+    name: "connector.socket_4p"
+pcb:
+  footprint: "PinSocket_1x4_P2.54mm"
+  lcsc: "C35162"
+  body_mm: [10.66, 2.60]
+  pads:
+    - { pin: "p1", x: -3.81, y: 0.00, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+    - { pin: "p2", x: -1.27, y: 0.00, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+    - { pin: "p3", x: 1.27, y: 0.00, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+    - { pin: "p4", x: 3.81, y: 0.00, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+  variants:
+    - footprint: "PinSocket_1x4_P2.54mm"
+      body_mm: [10.66, 2.60]
+      size_3d_mm: [10.66, 2.60, 8.50]
+      pads:
+      - { pin: "p1", x: -3.81, y: 0.00, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+      - { pin: "p2", x: -1.27, y: 0.00, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+      - { pin: "p3", x: 1.27, y: 0.00, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+      - { pin: "p4", x: 3.81, y: 0.00, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+    - footprint: "PinSocket_1x4_P2.00mm"
+      body_mm: [8.40, 2.10]
+      size_3d_mm: [8.40, 2.10, 6.40]
+      pads:
+      - { pin: "p1", x: -3.00, y: 0.00, w: 1.35, h: 1.35, shape: "circle", layer: "through", drill: 0.80 }
+      - { pin: "p2", x: -1.00, y: 0.00, w: 1.35, h: 1.35, shape: "circle", layer: "through", drill: 0.80 }
+      - { pin: "p3", x: 1.00, y: 0.00, w: 1.35, h: 1.35, shape: "circle", layer: "through", drill: 0.80 }
+      - { pin: "p4", x: 3.00, y: 0.00, w: 1.35, h: 1.35, shape: "circle", layer: "through", drill: 0.80 }
+model_3d:
+  shape: "connector"
+  size_mm: [10.66, 2.60, 8.50]
+  color: "#111827"

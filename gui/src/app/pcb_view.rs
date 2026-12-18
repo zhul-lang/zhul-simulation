@@ -139,6 +139,7 @@ pub fn load_obj_mesh(path: &Path, fallback_rgb: u32) -> Option<Mesh3D> {
     let size_mm = [(max_x - min_x).max(0.2), (max_y - min_y).max(0.2), (max_z - min_z).max(0.2)];
 
     let mut tris = Vec::with_capacity(raw_tris.len());
+    let should_subdiv = raw_tris.len() >= 24 && raw_tris.len() <= 2400;
     for ([i0, i1, i2], col) in raw_tris {
         let a = verts[i0 as usize];
         let b = verts[i1 as usize];
@@ -156,7 +157,12 @@ pub fn load_obj_mesh(path: &Path, fallback_rgb: u32) -> Option<Mesh3D> {
         if len < 1e-6 {
             continue;
         }
-        tris.push(([i0, i1, i2], col, [nx / len, ny / len, nz / len], 0));
+        let norm = [nx / len, ny / len, nz / len];
+        if should_subdiv {
+            push_subdivided_tri(&mut verts, &mut tris, [i0, i1, i2], col, norm, 0, 1.4, 0);
+        } else {
+            tris.push(([i0, i1, i2], col, norm, 0));
+        }
     }
     if tris.is_empty() {
         return None;
@@ -759,8 +765,6 @@ pub fn bake_board_mesh_3d(board: &PcbBoard, mesh_cache: &HashMap<String, Rc<Mesh
                 target.verts.push([wx, wy, wz]);
             }
             target.tris.reserve(mesh.tris.len());
-            // 仅对复杂多部件 OBJ（如 USB-C、轻触开关、芯片）启用最长边 > 1.8mm 细分，消除画家算法大面遮小面穿模
-            let should_subdiv = mesh.tris.len() >= 24 && mesh.tris.len() <= 2400;
             for &([i0, i1, i2], col, [nx, ny, nz], tier) in &mesh.tris {
                 let rnx = nx * cr - ny * sr;
                 let rny = nx * sr + ny * cr;
@@ -770,11 +774,7 @@ pub fn bake_board_mesh_3d(board: &PcbBoard, mesh_cache: &HashMap<String, Rc<Mesh
                 } else {
                     [v_off + i0, v_off + i1, v_off + i2]
                 };
-                if should_subdiv {
-                    push_subdivided_tri(&mut target.verts, &mut target.tris, tri, col, [rnx, rny, rnz], tier, 1.8, 0);
-                } else {
-                    target.tris.push((tri, col, [rnx, rny, rnz], tier));
-                }
+                target.tris.push((tri, col, [rnx, rny, rnz], tier));
             }
         } else {
             let [sw, sd, sh] = fp.model_3d.size_mm;

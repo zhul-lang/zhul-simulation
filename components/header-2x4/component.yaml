@@ -1,0 +1,75 @@
+schema_version: "1.0"
+component:
+  id: "connector.header_2x4"
+  name: "Pin Header 2x4 (8P)"
+  name_zh: "2×4 双排公针 (8P)"
+  category: "connector"
+  model_type: "code"
+  version: "0.1.0"
+  license: "MIT"
+pins:
+  - { id: "p1", name: "1", number: "1" }
+  - { id: "p2", name: "2", number: "2" }
+  - { id: "p3", name: "3", number: "3" }
+  - { id: "p4", name: "4", number: "4" }
+  - { id: "p5", name: "5", number: "5" }
+  - { id: "p6", name: "6", number: "6" }
+  - { id: "p7", name: "7", number: "7" }
+  - { id: "p8", name: "8", number: "8" }
+symbols:
+  - file: "symbols/header-2x4.yaml"
+    name: "connector.header_2x4"
+pcb:
+  footprint: "PinHeader_2x4_P2.54mm"
+  lcsc: "C2337"
+  body_mm: [10.16, 5.08]
+  pads:
+    - { pin: "p1", x: -3.81, y: -1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+    - { pin: "p2", x: -3.81, y: 1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+    - { pin: "p3", x: -1.27, y: -1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+    - { pin: "p4", x: -1.27, y: 1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+    - { pin: "p5", x: 1.27, y: -1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+    - { pin: "p6", x: 1.27, y: 1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+    - { pin: "p7", x: 3.81, y: -1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+    - { pin: "p8", x: 3.81, y: 1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+  variants:
+    - footprint: "PinHeader_2x4_P2.54mm"
+      body_mm: [10.16, 5.08]
+      size_3d_mm: [10.16, 5.08, 8.50]
+      pads:
+      - { pin: "p1", x: -3.81, y: -1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+      - { pin: "p2", x: -3.81, y: 1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+      - { pin: "p3", x: -1.27, y: -1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+      - { pin: "p4", x: -1.27, y: 1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+      - { pin: "p5", x: 1.27, y: -1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+      - { pin: "p6", x: 1.27, y: 1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+      - { pin: "p7", x: 3.81, y: -1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+      - { pin: "p8", x: 3.81, y: 1.27, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+    - footprint: "PinHeader_2x4_P2.00mm"
+      body_mm: [8.00, 4.00]
+      size_3d_mm: [8.00, 4.00, 6.20]
+      pads:
+      - { pin: "p1", x: -3.00, y: -1.00, w: 1.35, h: 1.35, shape: "circle", layer: "through", drill: 0.80 }
+      - { pin: "p2", x: -3.00, y: 1.00, w: 1.35, h: 1.35, shape: "circle", layer: "through", drill: 0.80 }
+      - { pin: "p3", x: -1.00, y: -1.00, w: 1.35, h: 1.35, shape: "circle", layer: "through", drill: 0.80 }
+      - { pin: "p4", x: -1.00, y: 1.00, w: 1.35, h: 1.35, shape: "circle", layer: "through", drill: 0.80 }
+      - { pin: "p5", x: 1.00, y: -1.00, w: 1.35, h: 1.35, shape: "circle", layer: "through", drill: 0.80 }
+      - { pin: "p6", x: 1.00, y: 1.00, w: 1.35, h: 1.35, shape: "circle", layer: "through", drill: 0.80 }
+      - { pin: "p7", x: 3.00, y: -1.00, w: 1.35, h: 1.35, shape: "circle", layer: "through", drill: 0.80 }
+      - { pin: "p8", x: 3.00, y: 1.00, w: 1.35, h: 1.35, shape: "circle", layer: "through", drill: 0.80 }
+    - footprint: "PinHeader_2x4_P1.27mm"
+      body_mm: [5.08, 3.00]
+      size_3d_mm: [5.08, 3.00, 4.80]
+      pads:
+      - { pin: "p1", x: -1.91, y: -0.64, w: 0.85, h: 0.85, shape: "circle", layer: "through", drill: 0.55 }
+      - { pin: "p2", x: -1.91, y: 0.64, w: 0.85, h: 0.85, shape: "circle", layer: "through", drill: 0.55 }
+      - { pin: "p3", x: -0.64, y: -0.64, w: 0.85, h: 0.85, shape: "circle", layer: "through", drill: 0.55 }
+      - { pin: "p4", x: -0.64, y: 0.64, w: 0.85, h: 0.85, shape: "circle", layer: "through", drill: 0.55 }
+      - { pin: "p5", x: 0.64, y: -0.64, w: 0.85, h: 0.85, shape: "circle", layer: "through", drill: 0.55 }
+      - { pin: "p6", x: 0.64, y: 0.64, w: 0.85, h: 0.85, shape: "circle", layer: "through", drill: 0.55 }
+      - { pin: "p7", x: 1.91, y: -0.64, w: 0.85, h: 0.85, shape: "circle", layer: "through", drill: 0.55 }
+      - { pin: "p8", x: 1.91, y: 0.64, w: 0.85, h: 0.85, shape: "circle", layer: "through", drill: 0.55 }
+model_3d:
+  shape: "connector"
+  size_mm: [10.16, 5.08, 8.50]
+  color: "#1e293b"

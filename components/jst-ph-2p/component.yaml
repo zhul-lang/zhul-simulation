@@ -1,0 +1,45 @@
+schema_version: "1.0"
+component:
+  id: "connector.jst_ph_2p"
+  name: "JST-PH 2P Socket (2.0mm)"
+  name_zh: "JST-PH 2P 插座 (2.0mm 电池/电源)"
+  category: "connector"
+  model_type: "code"
+  version: "0.1.0"
+  license: "MIT"
+pins:
+  - { id: "p1", name: "1", number: "1" }
+  - { id: "p2", name: "2", number: "2" }
+symbols:
+  - file: "symbols/jst-ph-2p.yaml"
+    name: "connector.jst_ph_2p"
+pcb:
+  footprint: "JST_PH_2P_P2.00mm"
+  lcsc: "C131337"
+  body_mm: [7.80, 4.50]
+  pads:
+    - { pin: "p1", x: -1.00, y: 0.00, w: 1.35, h: 1.35, shape: "circle", layer: "through", drill: 0.80 }
+    - { pin: "p2", x: 1.00, y: 0.00, w: 1.35, h: 1.35, shape: "circle", layer: "through", drill: 0.80 }
+  variants:
+    - footprint: "JST_PH_2P_P2.00mm"
+      body_mm: [7.80, 4.50]
+      size_3d_mm: [7.80, 4.50, 6.00]
+      pads:
+      - { pin: "p1", x: -1.00, y: 0.00, w: 1.35, h: 1.35, shape: "circle", layer: "through", drill: 0.80 }
+      - { pin: "p2", x: 1.00, y: 0.00, w: 1.35, h: 1.35, shape: "circle", layer: "through", drill: 0.80 }
+    - footprint: "JST_XH_2P_P2.54mm"
+      body_mm: [9.68, 5.75]
+      size_3d_mm: [9.68, 5.75, 7.00]
+      pads:
+      - { pin: "p1", x: -1.27, y: 0.00, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+      - { pin: "p2", x: 1.27, y: 0.00, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+    - footprint: "JST_GH_2P_P1.25mm"
+      body_mm: [5.70, 4.25]
+      size_3d_mm: [5.70, 4.25, 4.20]
+      pads:
+      - { pin: "p1", x: -0.62, y: 0.00, w: 0.70, h: 1.40, shape: "rect", layer: "top", drill: 0.00 }
+      - { pin: "p2", x: 0.62, y: 0.00, w: 0.70, h: 1.40, shape: "rect", layer: "top", drill: 0.00 }
+model_3d:
+  shape: "connector"
+  size_mm: [7.80, 4.50, 6.00]
+  color: "#f8fafc"

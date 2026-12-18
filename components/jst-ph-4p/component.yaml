@@ -1,0 +1,55 @@
+schema_version: "1.0"
+component:
+  id: "connector.jst_ph_4p"
+  name: "JST-PH 4P Socket (2.0mm)"
+  name_zh: "JST-PH 4P 插座 (2.0mm I²C/UART)"
+  category: "connector"
+  model_type: "code"
+  version: "0.1.0"
+  license: "MIT"
+pins:
+  - { id: "p1", name: "1", number: "1" }
+  - { id: "p2", name: "2", number: "2" }
+  - { id: "p3", name: "3", number: "3" }
+  - { id: "p4", name: "4", number: "4" }
+symbols:
+  - file: "symbols/jst-ph-4p.yaml"
+    name: "connector.jst_ph_4p"
+pcb:
+  footprint: "JST_PH_4P_P2.00mm"
+  lcsc: "C131339"
+  body_mm: [11.80, 4.50]
+  pads:
+    - { pin: "p1", x: -3.00, y: 0.00, w: 1.35, h: 1.35, shape: "circle", layer: "through", drill: 0.80 }
+    - { pin: "p2", x: -1.00, y: 0.00, w: 1.35, h: 1.35, shape: "circle", layer: "through", drill: 0.80 }
+    - { pin: "p3", x: 1.00, y: 0.00, w: 1.35, h: 1.35, shape: "circle", layer: "through", drill: 0.80 }
+    - { pin: "p4", x: 3.00, y: 0.00, w: 1.35, h: 1.35, shape: "circle", layer: "through", drill: 0.80 }
+  variants:
+    - footprint: "JST_PH_4P_P2.00mm"
+      body_mm: [11.80, 4.50]
+      size_3d_mm: [11.80, 4.50, 6.00]
+      pads:
+      - { pin: "p1", x: -3.00, y: 0.00, w: 1.35, h: 1.35, shape: "circle", layer: "through", drill: 0.80 }
+      - { pin: "p2", x: -1.00, y: 0.00, w: 1.35, h: 1.35, shape: "circle", layer: "through", drill: 0.80 }
+      - { pin: "p3", x: 1.00, y: 0.00, w: 1.35, h: 1.35, shape: "circle", layer: "through", drill: 0.80 }
+      - { pin: "p4", x: 3.00, y: 0.00, w: 1.35, h: 1.35, shape: "circle", layer: "through", drill: 0.80 }
+    - footprint: "JST_XH_4P_P2.54mm"
+      body_mm: [14.76, 5.75]
+      size_3d_mm: [14.76, 5.75, 7.00]
+      pads:
+      - { pin: "p1", x: -3.81, y: 0.00, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+      - { pin: "p2", x: -1.27, y: 0.00, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+      - { pin: "p3", x: 1.27, y: 0.00, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+      - { pin: "p4", x: 3.81, y: 0.00, w: 1.65, h: 1.65, shape: "circle", layer: "through", drill: 1.00 }
+    - footprint: "JST_GH_4P_P1.25mm"
+      body_mm: [8.20, 4.25]
+      size_3d_mm: [8.20, 4.25, 4.20]
+      pads:
+      - { pin: "p1", x: -1.88, y: 0.00, w: 0.70, h: 1.40, shape: "rect", layer: "top", drill: 0.00 }
+      - { pin: "p2", x: -0.62, y: 0.00, w: 0.70, h: 1.40, shape: "rect", layer: "top", drill: 0.00 }
+      - { pin: "p3", x: 0.62, y: 0.00, w: 0.70, h: 1.40, shape: "rect", layer: "top", drill: 0.00 }
+      - { pin: "p4", x: 1.88, y: 0.00, w: 0.70, h: 1.40, shape: "rect", layer: "top", drill: 0.00 }
+model_3d:
+  shape: "connector"
+  size_mm: [11.80, 4.50, 6.00]
+  color: "#f8fafc"
