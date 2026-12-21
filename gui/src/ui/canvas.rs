@@ -62,10 +62,18 @@ impl Editor {
             push_lbl((p.0 - id_half, p.1 - 22.0 * fz, el.id.clone(), t::TEXT(), t::FS_SM * fz, true, None), true);
             if let Some(val_txt) = format_elem_value(el, &self.lib) {
                 let is_mcu = crate::model::mcu_catalog::is_mcu_component(&el.component);
-                let cy = if is_mcu { y1 - 14.0 } else { (y0 + y1) / 2.0 };
+                let is_cap = el.component == "capacitor";
+                let cy = if is_mcu {
+                    y1 - 14.0
+                } else if is_cap {
+                    y1 + 10.0
+                } else {
+                    (y0 + y1) / 2.0
+                };
                 let pc = rel(self.w2s(((x0 + x1) / 2.0, cy)));
                 let v_half = val_txt.chars().count() as f32 * 3.1 * fz;
-                push_lbl((pc.0 - v_half, pc.1 - 7.0 * fz, val_txt, t::TEXT2(), t::FS_XS * fz, false, None), true);
+                let dy = if is_cap { 2.0 * fz } else { -7.0 * fz };
+                push_lbl((pc.0 - v_half, pc.1 + dy, val_txt, t::TEXT2(), t::FS_XS * fz, false, None), true);
             }
             if self.view_mode == crate::app::editor::WorkspaceMode::Simulation {
             if let Some(v) = values.get(&el.id) {
