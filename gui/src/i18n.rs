@@ -545,6 +545,22 @@ const DICT: &[Row8] = &[
     ("顶/底层覆铜", "頂/底層覆銅", "Top/Bot Copper Pour", "表裏ベタ銅", "상/하층 구리 채움", "Kupferfläche Oben/Unten", "Plan de cuivre Haut/Bas", "Plano de cobre Sup/Inf"),
     ("左对齐", "左對齊", "Align Left", "左揃え", "왼쪽 정렬", "Links ausrichten", "Aligner gauche", "Alinear izq."),
     ("顶对齐", "頂對齊", "Align Top", "上揃え", "위쪽 정렬", "Oben ausrichten", "Aligner haut", "Alinear arriba"),
+    ("层视角与单层独显", "層視角與單層獨顯", "Layer View & Solo", "レイヤー表示・単層表示", "레이어 뷰 및 단독 표시", "Lagenansicht & Solo", "Vue couches & Solo", "Vista capas y Solo"),
+    ("单层独显", "單層獨顯", "Solo Layer", "単層表示", "단일 층", "Solo-Lage", "Couche seule", "Capa sola"),
+    ("独显", "獨顯", "Solo", "単層", "단독", "Solo", "Solo", "Solo"),
+    ("翻转背面", "翻轉背面", "Flip Board", "裏面反転", "뒷면 반전", "Rückseite", "Retourner", "Voltear"),
+    ("背面镜像", "背面鏡像", "Back View", "裏面", "뒷면", "Rückseite", "Dos", "Reverso"),
+    ("已恢复多层叠加显示", "已恢復多層疊加顯示", "Restored multi-layer overlay view", "多層重ね表示に戻しました", "다층 겹침 보기로 복원됨", "Mehrlagenansicht wiederhergestellt", "Vue multicouche restaurée", "Vista multicapa restaurada"),
+    ("已翻转至背面视角 (B.Cu)", "已翻轉至背面視角 (B.Cu)", "Flipped to Back View (B.Cu)", "裏面ビュー (B.Cu) に反転しました", "뒷면 뷰 (B.Cu)로 반전됨", "Auf Rückseite (B.Cu) gedreht", "Retourné vue dos (B.Cu)", "Volteado a vista trasera (B.Cu)"),
+    ("已切换回正面视角 (F.Cu)", "已切換回正面視角 (F.Cu)", "Switched to Front View (F.Cu)", "表面ビュー (F.Cu) に戻しました", "앞면 뷰 (F.Cu)로 전환됨", "Zur Vorderseite (F.Cu) gewechselt", "Vue face (F.Cu) activée", "Cambiado a vista frontal (F.Cu)"),
+    ("编辑板框", "編輯板框", "Edit Outline", "外形編集", "외형 편집", "Kontur bearbeiten", "Éditer contour", "Editar contorno"),
+    ("板框编辑：拖黄点变形 · 点绿+加顶点 · 右键删顶点", "板框編輯：拖黃點變形 · 點綠+加頂點 · 右鍵刪頂點", "Outline Edit: drag yellow vertex · click green + to insert · right-click to delete", "外形編集: 黄点ドラッグ・緑+で頂点追加・右クリックで削除", "외형 편집: 노란점 이동 · 초록+ 추가 · 우클릭 삭제", "Kontur: gelb ziehen · grün + einfügen · Rechtsklick löschen", "Contour : jaune déplacer · vert + insérer · clic droit supprimer", "Contorno: amarillo mover · verde + insertar · clic der. borrar"),
+    ("画镂空槽", "畫鏤空槽", "Draw Cutout", "抜穴描画", "컷아웃 그리기", "Ausschnitt zeichnen", "Tracer découpe", "Dibujar recorte"),
+    ("画镂空槽：左键拖拽开矩形槽（Esc 退出）", "畫鏤空槽：左鍵拖曳開矩形槽（Esc 退出）", "Cutout: drag rectangle to cut board slot (Esc exit)", "抜穴: ドラッグして矩形スロットを作成（Escで終了）", "컷아웃: 드래그하여 사각 슬롯 생성 (Esc 종료)", "Ausschnitt: Rechteck ziehen zum Schneiden (Esc beenden)", "Découpe : glisser un rectangle (Échap quitter)", "Recorte: arrastrar rectángulo (Esc salir)"),
+    ("已添加圆形板内镂空孔", "已新增圓形板內鏤空孔", "Added circular internal cutout", "円形カットアウトを追加しました", "원형 내부 컷아웃 추가됨", "Kreisausschnitt hinzugefügt", "Découpe circulaire ajoutée", "Recorte circular añadido"),
+    ("已对板框执行 2mm 倒角", "已對板框執行 2mm 倒角", "Chamfered board outline corners by 2mm", "基板角を 2mm 面取りしました", "보드 외형 2mm 모따기 완료", "Platinenecken um 2mm abgefast", "Chanfrein 2mm appliqué au contour", "Biselado de 2mm aplicado al contorno"),
+    ("倒角 2mm", "倒角 2mm", "Chamfer 2mm", "面取り 2mm", "모따기 2mm", "Fase 2mm", "Chanfrein 2mm", "Bisel 2mm"),
+    ("+ 圆孔槽", "+ 圓孔槽", "+ Round Hole", "+ 丸抜穴", "+ 원형 홀", "+ Rundloch", "+ Trou rond", "+ Orificio"),
 ];
 
 fn pick8(lang: Lang, row: &Row8) -> &'static str {

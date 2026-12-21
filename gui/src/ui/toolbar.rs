@@ -338,6 +338,42 @@ impl Editor {
                         cx,
                         |this, cx| this.pcb_toggle_measure(cx),
                     ))
+                    .child(self.hdr_icon_btn(
+                        "pcb-outline-edit",
+                        IconName::Pentagon,
+                        format!("{} (E)", self.t("编辑板框")),
+                        self.pcb.outline_edit_mode,
+                        false,
+                        cx,
+                        |this, cx| this.pcb_toggle_outline_edit(cx),
+                    ))
+                    .child(self.hdr_icon_btn(
+                        "pcb-cutout-draw",
+                        IconName::Scissors,
+                        format!("{} (K)", self.t("画镂空槽")),
+                        self.pcb.cutout_draw_mode,
+                        false,
+                        cx,
+                        |this, cx| this.pcb_toggle_cutout_draw(cx),
+                    ))
+                    .child(self.hdr_icon_btn(
+                        "pcb-solo-layer",
+                        IconName::Layers,
+                        format!("{} (Shift+S)", self.t("单层独显")),
+                        self.pcb.solo_layer,
+                        false,
+                        cx,
+                        |this, cx| this.pcb_toggle_solo_layer(cx),
+                    ))
+                    .child(self.hdr_icon_btn(
+                        "pcb-flip-view",
+                        IconName::FlipHorizontal2,
+                        format!("{} (Shift+F)", self.t("翻转背面")),
+                        self.pcb.flip_view,
+                        false,
+                        cx,
+                        |this, cx| this.pcb_toggle_flip_view(cx),
+                    ))
                     .child(self.hdr_pill_btn(
                         "pcb-autoplace",
                         IconName::LayoutGrid,

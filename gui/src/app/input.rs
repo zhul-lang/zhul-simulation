@@ -813,6 +813,14 @@ impl Editor {
                 cx.notify();
             } else if k == "r" && !cmd {
                 self.pcb_rotate_selected(cx);
+            } else if k == "f" && m.shift && !cmd {
+                self.pcb_toggle_flip_view(cx);
+            } else if k == "s" && m.shift && !cmd {
+                self.pcb_toggle_solo_layer(cx);
+            } else if k == "e" && !cmd {
+                self.pcb_toggle_outline_edit(cx);
+            } else if k == "k" && !cmd {
+                self.pcb_toggle_cutout_draw(cx);
             } else if k == "f" && !cmd {
                 if self.pcb.selected_fp.is_some() {
                     self.pcb_flip_selected(cx);
@@ -855,6 +863,11 @@ impl Editor {
                     self.pcb.measure_mode = false;
                     self.pcb.measure_pts = None;
                     cx.notify();
+                } else if self.pcb.outline_edit_mode || self.pcb.cutout_draw_mode {
+                    self.pcb.outline_edit_mode = false;
+                    self.pcb.cutout_draw_mode = false;
+                    self.pcb.cutout_drag = None;
+                    cx.notify();
                 } else {
                     self.pcb.selected_fp = None;
                     self.pcb.selected_fps.clear();
@@ -884,6 +897,14 @@ impl Editor {
             } else if k == "-" {
                 self.pcb.zoom_3d = (self.pcb.zoom_3d / 1.2).clamp(1.2, 24.0);
                 cx.notify();
+            } else if k == "f" && m.shift && !cmd {
+                self.pcb_toggle_flip_view(cx);
+            } else if k == "s" && m.shift && !cmd {
+                self.pcb_toggle_solo_layer(cx);
+            } else if k == "e" && !cmd {
+                self.pcb_toggle_outline_edit(cx);
+            } else if k == "k" && !cmd {
+                self.pcb_toggle_cutout_draw(cx);
             } else if k == "f" && !cmd {
                 self.pcb.pitch = if self.pcb.pitch.cos() >= 0.0 {
                     std::f32::consts::PI - 0.65

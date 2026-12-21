@@ -331,6 +331,11 @@ impl Editor {
         let show_bot = self.pcb.show_bottom;
         let show_silk = self.pcb.show_silk;
         let show_rat = self.pcb.show_ratsnest;
+        let solo_layer = self.pcb.solo_layer;
+        let flip_view = self.pcb.flip_view;
+        let outline_edit_mode = self.pcb.outline_edit_mode;
+        let cutout_draw_mode = self.pcb.cutout_draw_mode;
+        let cutout_drag = self.pcb.cutout_drag;
         let sel_fp = self.pcb.selected_fp;
         let sel_fps = self.pcb.selected_fps.clone();
         let sel_track = self.pcb.selected_track;
@@ -346,21 +351,35 @@ impl Editor {
         let bounds_cell = self.pcb.bounds.clone();
         let pad_metal = board.finish.pad_rgb();
 
-        let mode_tag = if measure_mode {
+        let view_side_tag = if flip_view {
+            format!("[{}] ", self.t("背面镜像"))
+        } else {
+            String::new()
+        };
+        let solo_tag = if solo_layer {
+            format!("[{}] ", self.t("独显"))
+        } else {
+            String::new()
+        };
+        let mode_tag = if outline_edit_mode {
+            format!("{view_side_tag}{solo_tag}{} · ", self.t("编辑板框"))
+        } else if cutout_draw_mode {
+            format!("{view_side_tag}{solo_tag}{} · ", self.t("画镂空槽"))
+        } else if measure_mode {
             if let Some((a, b)) = measure_pts {
                 let dx = b.0 - a.0;
                 let dy = b.1 - a.1;
                 let dist = dx.hypot(dy);
-                format!("{} D={dist:.2}mm (ΔX={dx:.2}, ΔY={dy:.2}) · ", self.t("测距尺"))
+                format!("{view_side_tag}{} D={dist:.2}mm (ΔX={dx:.2}, ΔY={dy:.2}) · ", self.t("测距尺"))
             } else {
-                format!("{} · ", self.t("测距尺"))
+                format!("{view_side_tag}{} · ", self.t("测距尺"))
             }
         } else if routing_mode {
-            format!("{} ({}) · ", self.t("手动走线"), active_layer.name())
+            format!("{view_side_tag}{solo_tag}{} ({}) · ", self.t("手动走线"), active_layer.name())
         } else if let Some(ref hn) = hl_net {
-            format!("{} [{hn}] · {} · ", self.t("高亮网"), active_layer.name())
+            format!("{view_side_tag}{solo_tag}{} [{hn}] · {} · ", self.t("高亮网"), active_layer.name())
         } else {
-            format!("{} · ", active_layer.name())
+            format!("{view_side_tag}{solo_tag}{} · ", active_layer.name())
         };
         let stats_txt = if let Some(st) = &board.last_route_stats {
             format!(
@@ -428,7 +447,7 @@ impl Editor {
                 };
                 let est_w = (txt.chars().count() as f32 * font_px * 0.62).max(16.0);
                 let est_h = font_px + 2.0;
-                let cx_l = pan.0 + fp.x * zoom;
+                let cx_l = pan.0 + (if flip_view { board.width_mm - fp.x } else { fp.x }) * zoom;
                 let sx = cx_l - est_w * 0.5;
                 let sy = pan.1 + (fp.y - fp.body_h * 0.5) * zoom - est_h - 1.0;
                 // 视口裁剪
@@ -481,8 +500,18 @@ impl Editor {
                 cx.listener(|this, ev: &MouseDownEvent, w, cx| {
                     w.focus(&this.ui.focus, cx);
                     let (ox, oy, _, _) = this.pcb.bounds.get();
-                    let wx = (f32::from(ev.position.x) - ox - this.pcb.pan.0) / this.pcb.zoom;
+                    let raw_wx = (f32::from(ev.position.x) - ox - this.pcb.pan.0) / this.pcb.zoom;
+                    let wx = if this.pcb.flip_view { this.pcb.board.width_mm - raw_wx } else { raw_wx };
                     let wy = (f32::from(ev.position.y) - oy - this.pcb.pan.1) / this.pcb.zoom;
+
+                    // 手绘板内镂空槽模式（K）：左键拖拽开矩形槽
+                    if this.pcb.cutout_draw_mode {
+                        let g = this.pcb.grid_mm.max(0.5);
+                        let p = ((wx / g).round() * g, (wy / g).round() * g);
+                        this.pcb.cutout_drag = Some((p, p));
+                        cx.notify();
+                        return;
+                    }
 
                     // 测距尺模式（M）：点击起止点实时测距
                     if this.pcb.measure_mode {
@@ -533,13 +562,42 @@ impl Editor {
                         return;
                     }
 
-                    // 选择模式：1) 自定义多边形板框顶点拖拽 2) 板框右下角缩放手柄 3) Shift+拖框选 4) 封装/焊盘（整网高亮） 5) 走线（整网高亮） 6) 平移
+                    // 选择/板框编辑模式：1) 自定义多边形顶点拖拽 2) 边中点 `+` 插入新顶点 3) 拖拽已有镂空槽 4) 右下角缩放手柄
                     let vtx_tol = (10.0 / this.pcb.zoom).clamp(1.2, 4.0);
                     if let Some((vi, _)) = this.pcb.board.custom_outline.iter().enumerate().find(|(_, &(vx, vy))| {
                         (wx - vx).hypot(wy - vy) <= vtx_tol
                     }) {
                         this.pcb_push_undo();
                         this.pcb.dragging_vertex = Some(vi);
+                        cx.notify();
+                        return;
+                    }
+                    // 点击自定义板框任意边的绿色 `+` 中点手柄：立即拆分该边插入新顶点并进入拖拽！
+                    if !this.pcb.board.custom_outline.is_empty() {
+                        let n = this.pcb.board.custom_outline.len();
+                        let mut hit_mid: Option<(usize, (f32, f32))> = None;
+                        for i in 0..n {
+                            let a = this.pcb.board.custom_outline[i];
+                            let b = this.pcb.board.custom_outline[(i + 1) % n];
+                            let mx = (a.0 + b.0) * 0.5;
+                            let my = (a.1 + b.1) * 0.5;
+                            if (wx - mx).hypot(wy - my) <= vtx_tol {
+                                hit_mid = Some((i + 1, (mx, my)));
+                                break;
+                            }
+                        }
+                        if let Some((ins_idx, mid_pt)) = hit_mid {
+                            this.pcb_push_undo();
+                            this.pcb.board.custom_outline.insert(ins_idx, mid_pt);
+                            this.pcb.dragging_vertex = Some(ins_idx);
+                            cx.notify();
+                            return;
+                        }
+                    }
+                    // 拖拽已有板内镂空槽（Cutout）调整位置
+                    if let Some(ci) = this.pcb.board.cutouts.iter().position(|poly| point_in_poly(wx, wy, poly)) {
+                        this.pcb_push_undo();
+                        this.pcb.dragging_cutout = Some((ci, (wx, wy)));
                         cx.notify();
                         return;
                     }
@@ -615,8 +673,25 @@ impl Editor {
             )
             .on_mouse_down(
                 MouseButton::Right,
-                cx.listener(|this, _ev: &MouseDownEvent, w, cx| {
+                cx.listener(|this, ev: &MouseDownEvent, w, cx| {
                     w.focus(&this.ui.focus, cx);
+                    // 右键点击自定义板框黄色顶点：删除该顶点（保留至少 3 个顶点）
+                    if this.pcb.board.custom_outline.len() >= 4 {
+                        let (ox, oy, _, _) = this.pcb.bounds.get();
+                        let raw_wx = (f32::from(ev.position.x) - ox - this.pcb.pan.0) / this.pcb.zoom;
+                        let wx = if this.pcb.flip_view { this.pcb.board.width_mm - raw_wx } else { raw_wx };
+                        let wy = (f32::from(ev.position.y) - oy - this.pcb.pan.1) / this.pcb.zoom;
+                        let vtx_tol = (10.0 / this.pcb.zoom).clamp(1.2, 4.0);
+                        if let Some((vi, _)) = this.pcb.board.custom_outline.iter().enumerate().find(|(_, &(vx, vy))| {
+                            (wx - vx).hypot(wy - vy) <= vtx_tol
+                        }) {
+                            this.pcb_push_undo();
+                            this.pcb.board.custom_outline.remove(vi);
+                            this.rebake_pcb_3d();
+                            cx.notify();
+                            return;
+                        }
+                    }
                     if this.pcb.active_trace.is_some() {
                         this.pcb_commit_active_trace(cx);
                     } else if this.pcb.routing_mode {
@@ -627,9 +702,28 @@ impl Editor {
             )
             .on_mouse_move(cx.listener(|this, ev: &MouseMoveEvent, _w, cx| {
                 let (ox, oy, _, _) = this.pcb.bounds.get();
-                let wx = (f32::from(ev.position.x) - ox - this.pcb.pan.0) / this.pcb.zoom;
+                let raw_wx = (f32::from(ev.position.x) - ox - this.pcb.pan.0) / this.pcb.zoom;
+                let wx = if this.pcb.flip_view { this.pcb.board.width_mm - raw_wx } else { raw_wx };
                 let wy = (f32::from(ev.position.y) - oy - this.pcb.pan.1) / this.pcb.zoom;
-                if this.pcb.measure_mode {
+                if let Some((a, _)) = this.pcb.cutout_drag {
+                    let g = this.pcb.grid_mm.max(0.5);
+                    let b = ((wx / g).round() * g, (wy / g).round() * g);
+                    this.pcb.cutout_drag = Some((a, b));
+                    cx.notify();
+                } else if let Some((ci, last)) = this.pcb.dragging_cutout {
+                    let dx = ((wx - last.0) * 2.0).round() * 0.5;
+                    let dy = ((wy - last.1) * 2.0).round() * 0.5;
+                    if dx.abs() > 1e-4 || dy.abs() > 1e-4 {
+                        if let Some(poly) = this.pcb.board.cutouts.get_mut(ci) {
+                            for p in poly.iter_mut() {
+                                p.0 += dx;
+                                p.1 += dy;
+                            }
+                        }
+                        this.pcb.dragging_cutout = Some((ci, (last.0 + dx, last.1 + dy)));
+                        cx.notify();
+                    }
+                } else if this.pcb.measure_mode {
                     if let Some((a, _)) = this.pcb.measure_pts {
                         let g = this.pcb.grid_mm.max(0.1);
                         let b = ((wx / g).round() * g, (wy / g).round() * g);
@@ -688,6 +782,20 @@ impl Editor {
             .on_mouse_up(
                 MouseButton::Left,
                 cx.listener(|this, _ev: &MouseUpEvent, _w, cx| {
+                    if let Some((a, b)) = this.pcb.cutout_drag.take() {
+                        let x0 = a.0.min(b.0);
+                        let x1 = a.0.max(b.0);
+                        let y0 = a.1.min(b.1);
+                        let y1 = a.1.max(b.1);
+                        if x1 - x0 >= 2.0 && y1 - y0 >= 2.0 {
+                            this.pcb_push_undo();
+                            this.pcb.board.cutouts.push(vec![(x0, y0), (x1, y0), (x1, y1), (x0, y1)]);
+                            this.pcb.cutout_draw_mode = false;
+                            this.show_toast(this.t("已添加板内镂空槽（Cutout）"), t::OK(), cx);
+                        }
+                        cx.notify();
+                        return;
+                    }
                     if let Some((a, b)) = this.pcb.box_select.take() {
                         let x0 = a.0.min(b.0);
                         let x1 = a.0.max(b.0);
@@ -708,10 +816,11 @@ impl Editor {
                     }
                     let moved_fp = this.pcb.dragging_fp.take().is_some();
                     let moved_vtx = this.pcb.dragging_vertex.take().is_some();
+                    let moved_cut = this.pcb.dragging_cutout.take().is_some();
                     let resized = this.pcb.resizing_board;
                     this.pcb.resizing_board = false;
                     this.pcb.panning = None;
-                    if moved_fp || resized || moved_vtx {
+                    if moved_fp || resized || moved_vtx || moved_cut {
                         this.rebake_pcb_3d();
                         this.pcb.drc_issues = this.pcb.board.check_drc();
                     }
@@ -731,18 +840,33 @@ impl Editor {
                     move |b: Bounds<Pixels>, _, w: &mut Window, _| {
                         let ox = f32::from(b.origin.x) + pan.0;
                         let oy = f32::from(b.origin.y) + pan.1;
-                        let pt = |x: f32, y: f32| (ox + x * zoom, oy + y * zoom);
+                        let bw_ref = board.width_mm;
+                        let pt = |x: f32, y: f32| {
+                            let dx = if flip_view { bw_ref - x } else { x };
+                            (ox + dx * zoom, oy + y * zoom)
+                        };
 
-                        // 1. 异形板卡基板底色 + 动态覆铜区域 + 裁剪网格 + Edge.Cuts 边框 + 镂空槽 + 安装定位孔
+                        // 1. 异形板卡基板底色 + 动态覆铜 / 内电层平面可视化 + 裁剪网格 + Edge.Cuts 边框 + 镂空槽 + 安装定位孔
                         let outline = board.outline_polygon();
                         let screen_outline: Vec<(f32, f32)> = outline.iter().map(|&(x, y)| pt(x, y)).collect();
                         fill_poly(w, &screen_outline, 0x10281c, 1.0);
-                        // 顶/底层动态覆铜可视化（半透明铜皮区）
-                        if show_bot && board.bottom_pour_net.is_some() {
-                            fill_poly(w, &screen_outline, 0x3b82f6, 0.16);
+                        // 单层独显/内电层视角：完整渲染 In1.Cu (GND) / In2.Cu (5V/3V3) 整面铜箔平面与反焊盘隔离
+                        let in1_active = board.layer_count >= 4 && show_in1 && board.inner1_plane_net.is_some()
+                            && (!solo_layer || active_layer == PcbLayer::Inner1);
+                        let in2_active = board.layer_count >= 4 && show_in2 && board.inner2_plane_net.is_some()
+                            && (!solo_layer || active_layer == PcbLayer::Inner2);
+                        if in1_active && active_layer == PcbLayer::Inner1 {
+                            fill_poly(w, &screen_outline, 0x10b981, if solo_layer { 0.34 } else { 0.14 });
                         }
-                        if show_top && board.top_pour_net.is_some() {
-                            fill_poly(w, &screen_outline, 0xef4444, 0.16);
+                        if in2_active && active_layer == PcbLayer::Inner2 {
+                            fill_poly(w, &screen_outline, 0xa855f7, if solo_layer { 0.34 } else { 0.14 });
+                        }
+                        // 顶/底层动态覆铜可视化（半透明铜皮区）
+                        if show_bot && board.bottom_pour_net.is_some() && (!solo_layer || active_layer == PcbLayer::Bottom) {
+                            fill_poly(w, &screen_outline, 0x3b82f6, if solo_layer { 0.28 } else { 0.16 });
+                        }
+                        if show_top && board.top_pour_net.is_some() && (!solo_layer || active_layer == PcbLayer::Top) {
+                            fill_poly(w, &screen_outline, 0xef4444, if solo_layer { 0.28 } else { 0.16 });
                         }
                         let grid_step = if zoom >= 6.0 { 2.0 } else { 5.0 };
                         let mut gx = grid_step;
@@ -767,11 +891,18 @@ impl Editor {
                             fill_poly(w, &sh, 0x0b111b, 1.0);
                             stroke_poly(w, &sh, 1.8, 0xeab308, 0.95);
                         }
-                        // 自定义多边形顶点拖拽手柄 或 参数化板框右下角缩放手柄
+                        // 自定义多边形顶点拖拽手柄（黄点拖移/右键删除 + 绿点 `+` 中点插入）或 参数化板框右下角缩放手柄
                         if !board.custom_outline.is_empty() {
+                            let n = board.custom_outline.len();
+                            for i in 0..n {
+                                let a = board.custom_outline[i];
+                                let b_pt = board.custom_outline[(i + 1) % n];
+                                let (mx, my) = pt((a.0 + b_pt.0) * 0.5, (a.1 + b_pt.1) * 0.5);
+                                fill_circle(w, (mx, my), 3.8, 0x22c55e, 0.92);
+                            }
                             for &(vx, vy) in &board.custom_outline {
                                 let (sx, sy) = pt(vx, vy);
-                                fill_circle(w, (sx, sy), 5.0, 0xeab308, 1.0);
+                                fill_circle(w, (sx, sy), 5.2, 0xeab308, 1.0);
                                 fill_circle(w, (sx, sy), 2.2, 0x0b111b, 1.0);
                             }
                         } else {
@@ -780,6 +911,12 @@ impl Editor {
                                 Bounds { origin: point(px(rhx - 4.5), px(rhy - 4.5)), size: gpui_kit::size(px(9.0), px(9.0)) },
                                 rgb(0xeab308),
                             ));
+                        }
+                        if let Some((ca, cb)) = cutout_drag {
+                            let (x0, y0) = pt(ca.0.min(cb.0), ca.1.min(cb.1));
+                            let (x1, y1) = pt(ca.0.max(cb.0), ca.1.max(cb.1));
+                            fill_quad(w, [(x0, y0), (x1, y0), (x1, y1), (x0, y1)], 0xeab308, 0.18);
+                            stroke_quad(w, [(x0, y0), (x1, y0), (x1, y1), (x0, y1)], 1.6, 0xeab308, 0.95);
                         }
                         // 2D 安装定位孔（沉金铜环 + 钻孔）
                         let mh_drill_r = board.mounting_hole_drill_mm * 0.5;
@@ -790,12 +927,15 @@ impl Editor {
                             fill_circle(w, mc, (mh_drill_r * zoom).max(2.0), 0x0b111b, 1.0);
                         }
 
-                        // 2. 多层铜箔走线（B.Cu 蓝 → In2 紫 → In1 绿 → F.Cu 红，带平滑圆形拐点无切口）
+                        // 2. 多层铜箔走线（支持单层独显：非激活层自动降暗至 0.10，当前层 1.0 高亮！）
+                        let layer_alpha = |l: PcbLayer| -> f32 {
+                            if solo_layer && l != active_layer { 0.10 } else { 1.0 }
+                        };
                         let layers = [
-                            (PcbLayer::Bottom, show_bot, 0x3b82f6, 1.0f32),
-                            (PcbLayer::Inner2, show_in2, 0xa855f7, 1.0f32),
-                            (PcbLayer::Inner1, show_in1, 0x10b981, 1.0f32),
-                            (PcbLayer::Top, show_top, 0xef4444, 1.0f32),
+                            (PcbLayer::Bottom, show_bot, 0x3b82f6, layer_alpha(PcbLayer::Bottom)),
+                            (PcbLayer::Inner2, show_in2, 0xa855f7, layer_alpha(PcbLayer::Inner2)),
+                            (PcbLayer::Inner1, show_in1, 0x10b981, layer_alpha(PcbLayer::Inner1)),
+                            (PcbLayer::Top, show_top, 0xef4444, layer_alpha(PcbLayer::Top)),
                         ];
                         let mut screen_pts: Vec<(f32, f32)> = Vec::new();
                         for (layer, vis, col, alpha) in layers {
@@ -1588,8 +1728,62 @@ impl Editor {
                 .child(lbl)
         }
 
+        let active_l = self.pcb.active_layer;
+        let is_solo = self.pcb.solo_layer;
+        let is_flip = self.pcb.flip_view;
+        let area_cm2 = {
+            let poly = self.pcb.board.outline_polygon();
+            let mut sum = 0.0f32;
+            for i in 0..poly.len() {
+                let (x0, y0) = poly[i];
+                let (x1, y1) = poly[(i + 1) % poly.len()];
+                sum += x0 * y1 - x1 * y0;
+            }
+            (sum.abs() * 0.5) / 100.0
+        };
+
         body = body
-            .child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT2())).child(self.t("板卡与叠层")))
+            // 0. 独立多层视角管理器（点击切激活层 + 单层独显 Shift+S + 背面镜像翻转 Shift+F）
+            .child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT2())).child(self.t("层视角与单层独显")))
+            .child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .gap_1()
+                    .child(pill("F.Cu".into(), active_l == PcbLayer::Top, cx, |this, cx| {
+                        this.pcb.active_layer = PcbLayer::Top;
+                        this.pcb.show_top = true;
+                        cx.notify();
+                    }))
+                    .when(cur_layers >= 4, |d| {
+                        d.child(pill("In1.Cu".into(), active_l == PcbLayer::Inner1, cx, |this, cx| {
+                            this.pcb.active_layer = PcbLayer::Inner1;
+                            this.pcb.show_inner1 = true;
+                            cx.notify();
+                        }))
+                        .child(pill("In2.Cu".into(), active_l == PcbLayer::Inner2, cx, |this, cx| {
+                            this.pcb.active_layer = PcbLayer::Inner2;
+                            this.pcb.show_inner2 = true;
+                            cx.notify();
+                        }))
+                    })
+                    .child(pill("B.Cu".into(), active_l == PcbLayer::Bottom, cx, |this, cx| {
+                        this.pcb.active_layer = PcbLayer::Bottom;
+                        this.pcb.show_bottom = true;
+                        cx.notify();
+                    }))
+                    .child(pill(self.t("单层独显"), is_solo, cx, |this, cx| this.pcb_toggle_solo_layer(cx)))
+                    .child(pill(self.t("翻转背面"), is_flip, cx, |this, cx| this.pcb_toggle_flip_view(cx))),
+            )
+            .child(div().h(px(1.0)).bg(rgb(t::LINE())).my_1())
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT2())).child(self.t("板卡与叠层")))
+                    .child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT3())).child(format!("{area_cm2:.1} cm²"))),
+            )
             .child(self.stepper("W (mm)", format!("{bw:.0}"), cx, |this, d| {
                 this.pcb.board.width_mm = (this.pcb.board.width_mm + d * 5.0).clamp(25.0, 400.0);
             }))
@@ -1637,7 +1831,7 @@ impl Editor {
                     this.pcb.board.corner_radius_mm = (this.pcb.board.corner_radius_mm + d * 0.5).clamp(0.0, 30.0);
                 }))
             })
-            // 自定义板框顶点编辑与板内镂空槽 + 顶/底层 GND 动态覆铜
+            // 自定义板框顶点编辑、倒角与板内镂空槽（矩形/圆形）+ 顶/底层 GND 动态覆铜
             .child(
                 div()
                     .flex()
@@ -1653,8 +1847,14 @@ impl Editor {
                         cx,
                         |this, cx| this.pcb_toggle_custom_outline(cx),
                     ))
-                    .child(pill(self.t("+ 镂空槽"), !self.pcb.board.cutouts.is_empty(), cx, |this, cx| {
-                        this.pcb_add_cutout(cx);
+                    .child(pill(self.t("倒角 2mm"), false, cx, |this, cx| {
+                        this.pcb_chamfer_outline(cx);
+                    }))
+                    .child(pill(self.t("画镂空槽"), self.pcb.cutout_draw_mode, cx, |this, cx| {
+                        this.pcb_toggle_cutout_draw(cx);
+                    }))
+                    .child(pill(self.t("+ 圆孔槽"), false, cx, |this, cx| {
+                        this.pcb_add_circle_cutout(cx);
                     }))
                     .when(!self.pcb.board.cutouts.is_empty(), |d| {
                         d.child(pill(self.t("清除槽"), false, cx, |this, cx| {

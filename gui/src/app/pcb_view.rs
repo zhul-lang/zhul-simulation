@@ -804,6 +804,16 @@ pub struct PcbViewState {
     pub show_bottom: bool,
     pub show_silk: bool,
     pub show_ratsnest: bool,
+    /// 单层独显模式（Altium/嘉立创 Shift+S：高亮当前激活铜层，其余铜层降暗至 10% 透明度）
+    pub solo_layer: bool,
+    /// 2D 背面翻转视角（KiCad Shift+F：水平镜像翻转板卡，正面直视 B.Cu 底层布局布线）
+    pub flip_view: bool,
+    /// 交互式板框外形编辑模式（显示所有顶点手柄 + 边中点 `+` 加点手柄 + 右键删点）
+    pub outline_edit_mode: bool,
+    /// 手绘板内镂空槽模式（在画布上左键拖拽直接开矩形槽）
+    pub cutout_draw_mode: bool,
+    pub cutout_drag: Option<((f32, f32), (f32, f32))>,
+    pub dragging_cutout: Option<(usize, (f32, f32))>,
     pub selected_fp: Option<usize>,
     pub selected_fps: Vec<usize>,
     pub selected_track: Option<usize>,
@@ -849,6 +859,12 @@ impl Default for PcbViewState {
             show_bottom: true,
             show_silk: true,
             show_ratsnest: true,
+            solo_layer: false,
+            flip_view: false,
+            outline_edit_mode: false,
+            cutout_draw_mode: false,
+            cutout_drag: None,
+            dragging_cutout: None,
             selected_fp: None,
             selected_fps: Vec::new(),
             selected_track: None,
@@ -1815,6 +1831,111 @@ impl Editor {
             self.pcb.drc_issues = self.pcb.board.check_drc();
             cx.notify();
         }
+    }
+
+    /// 切换单层独显模式（Shift+S：只高亮当前激活层 `F.Cu / In1.Cu / In2.Cu / B.Cu`，其余层自动变暗）。
+    pub(crate) fn pcb_toggle_solo_layer(&mut self, cx: &mut Context<Self>) {
+        self.pcb.solo_layer = !self.pcb.solo_layer;
+        let msg = if self.pcb.solo_layer {
+            format!("{} ({})", self.t("单层独显"), self.pcb.active_layer.name())
+        } else {
+            self.t("已恢复多层叠加显示")
+        };
+        self.show_toast(msg, t::ACCENT(), cx);
+        cx.notify();
+    }
+
+    /// 切换 2D PCB 正/背面翻转视角（Shift+F：像 KiCad 一样镜像翻转直接编辑背面 `B.Cu`）。
+    pub(crate) fn pcb_toggle_flip_view(&mut self, cx: &mut Context<Self>) {
+        self.pcb.flip_view = !self.pcb.flip_view;
+        let msg = if self.pcb.flip_view {
+            self.t("已翻转至背面视角 (B.Cu)")
+        } else {
+            self.t("已切换回正面视角 (F.Cu)")
+        };
+        self.show_toast(msg, t::ACCENT(), cx);
+        cx.notify();
+    }
+
+    /// 切换交互式 `Edge.Cuts` 板框物理外形编辑模式（快捷键 `E`：拖黄点变形 · 点绿 `+` 加顶点 · 右键删顶点）。
+    pub(crate) fn pcb_toggle_outline_edit(&mut self, cx: &mut Context<Self>) {
+        self.pcb.outline_edit_mode = !self.pcb.outline_edit_mode;
+        if self.pcb.outline_edit_mode {
+            self.pcb.routing_mode = false;
+            self.pcb.measure_mode = false;
+            self.pcb.cutout_draw_mode = false;
+            if self.pcb.board.custom_outline.is_empty() {
+                self.pcb_push_undo();
+                let poly = self.pcb.board.outline_polygon();
+                let step = (poly.len() / 12).max(1);
+                self.pcb.board.custom_outline = poly.into_iter().step_by(step).collect();
+            }
+            self.show_toast(self.t("板框编辑：拖黄点变形 · 点绿+加顶点 · 右键删顶点"), t::ACCENT(), cx);
+        }
+        cx.notify();
+    }
+
+    /// 切换手绘板内镂空槽工具（快捷键 `K`：在 PCB 上左键拖拽直接挖出矩形槽）。
+    pub(crate) fn pcb_toggle_cutout_draw(&mut self, cx: &mut Context<Self>) {
+        self.pcb.cutout_draw_mode = !self.pcb.cutout_draw_mode;
+        self.pcb.cutout_drag = None;
+        if self.pcb.cutout_draw_mode {
+            self.pcb.routing_mode = false;
+            self.pcb.measure_mode = false;
+            self.pcb.outline_edit_mode = false;
+            self.show_toast(self.t("画镂空槽：左键拖拽开矩形槽（Esc 退出）"), t::ACCENT(), cx);
+        }
+        cx.notify();
+    }
+
+    /// 在板内添加一个圆形镂空孔（Cutout，16 边形闭合轮廓，同步导出至 `Edge_Cuts.gbr`）。
+    pub(crate) fn pcb_add_circle_cutout(&mut self, cx: &mut Context<Self>) {
+        self.pcb_push_undo();
+        let cx_b = self.pcb.board.width_mm * 0.5;
+        let cy_b = self.pcb.board.height_mm * 0.5;
+        let r = (self.pcb.board.width_mm.min(self.pcb.board.height_mm) * 0.08).clamp(2.5, 8.0);
+        let pts: Vec<(f32, f32)> = (0..16)
+            .map(|i| {
+                let a = (i as f32) * std::f32::consts::TAU / 16.0;
+                (cx_b + r * a.cos(), cy_b + r * a.sin())
+            })
+            .collect();
+        self.pcb.board.cutouts.push(pts);
+        self.show_toast(self.t("已添加圆形板内镂空孔"), t::OK(), cx);
+        cx.notify();
+    }
+
+    /// 对当前自定义多边形板框执行一键倒角（2mm 切角）。
+    pub(crate) fn pcb_chamfer_outline(&mut self, cx: &mut Context<Self>) {
+        self.pcb_push_undo();
+        if self.pcb.board.custom_outline.is_empty() {
+            let poly = self.pcb.board.outline_polygon();
+            let step = (poly.len() / 12).max(1);
+            self.pcb.board.custom_outline = poly.into_iter().step_by(step).collect();
+        }
+        let src = self.pcb.board.custom_outline.clone();
+        let n = src.len();
+        if n >= 3 && n <= 32 {
+            let mut next = Vec::with_capacity(n * 2);
+            for i in 0..n {
+                let prev = src[(i + n - 1) % n];
+                let cur = src[i];
+                let nxt = src[(i + 1) % n];
+                let d1 = (cur.0 - prev.0).hypot(cur.1 - prev.1);
+                let d2 = (nxt.0 - cur.0).hypot(nxt.1 - cur.1);
+                let c1 = 2.0f32.min(d1 * 0.25);
+                let c2 = 2.0f32.min(d2 * 0.25);
+                if d1 > 1.0 && d2 > 1.0 {
+                    next.push((cur.0 - (cur.0 - prev.0) / d1 * c1, cur.1 - (cur.1 - prev.1) / d1 * c1));
+                    next.push((cur.0 + (nxt.0 - cur.0) / d2 * c2, cur.1 + (nxt.1 - cur.1) / d2 * c2));
+                } else {
+                    next.push(cur);
+                }
+            }
+            self.pcb.board.custom_outline = next;
+            self.show_toast(self.t("已对板框执行 2mm 倒角"), t::OK(), cx);
+        }
+        cx.notify();
     }
 
     /// 切换 PCB 两点测距尺工具（快捷键 `M`）。
