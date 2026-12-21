@@ -4,6 +4,7 @@ pub mod autoplace;
 pub mod autorouter;
 pub mod connectors;
 pub mod export;
+pub mod persist;
 
 use std::collections::BTreeMap;
 
@@ -249,6 +250,9 @@ pub struct PcbBoard {
     pub inner1_plane_net: Option<String>,
     /// 内电层 2 整面铺铜网络（如 `Some("V5")` 或 `Some("V33")`，None 表示普通信号走线层）。
     pub inner2_plane_net: Option<String>,
+    /// 顶层 / 底层动态覆铜网络（如 `Some("GND")`；2D/3D 实时显示铜皮并导出至 Gerber）。
+    pub top_pour_net: Option<String>,
+    pub bottom_pour_net: Option<String>,
     /// 阻焊开窗单边膨胀量（默认 0.05 mm，符合嘉立创工艺标准）。
     pub mask_expansion_mm: f32,
     /// 嘉立创 EDA 铺铜模式：自动布线时跳过 GND 网络，改由底层/内电层整板铺铜 + 过孔直连（默认开启，大幅提升 2 层板布通率与整洁度）。
@@ -261,6 +265,10 @@ pub struct PcbBoard {
     /// 四角安装定位孔开关与钻孔直径（如 M2=2.2mm, M2.5=2.7mm, M3=3.2mm）。
     pub mounting_holes: bool,
     pub mounting_hole_drill_mm: f32,
+    /// 自定义 `Edge.Cuts` 多边形板框顶点（非空且 ≥ 3 点时优先替代参数化 `shape`）。
+    pub custom_outline: Vec<(f32, f32)>,
+    /// 板内镂空槽 / 开窗轮廓（Cutouts，每个为闭合多边形，同步渲染并导出至 `Edge_Cuts.gbr`）。
+    pub cutouts: Vec<Vec<(f32, f32)>>,
     pub rules: PcbRules,
     pub footprints: Vec<PcbFootprint>,
     pub tracks: Vec<PcbTrack>,
@@ -279,6 +287,8 @@ impl PcbBoard {
             layer_count: 2,
             inner1_plane_net: Some("GND".into()),
             inner2_plane_net: Some("V5".into()),
+            top_pour_net: None,
+            bottom_pour_net: None,
             mask_expansion_mm: 0.05,
             skip_gnd_pour: true,
             material: BoardMaterial::Fr4,
@@ -287,6 +297,8 @@ impl PcbBoard {
             corner_radius_mm: 3.0,
             mounting_holes: true,
             mounting_hole_drill_mm: 3.2,
+            custom_outline: Vec::new(),
+            cutouts: Vec::new(),
             rules: PcbRules::default(),
             footprints: Vec::new(),
             tracks: Vec::new(),
@@ -298,6 +310,9 @@ impl PcbBoard {
 
     /// 生成当前板框外形的闭合顺时针多边形轮廓（单位 mm，用于 2D/3D 渲染与 Gerber `Edge_Cuts.gbr`）。
     pub fn outline_polygon(&self) -> Vec<(f32, f32)> {
+        if self.custom_outline.len() >= 3 {
+            return self.custom_outline.clone();
+        }
         let w = self.width_mm.max(10.0);
         let h = self.height_mm.max(10.0);
         match self.shape {

@@ -825,6 +825,8 @@ impl Editor {
                 self.pcb_drop_via_and_flip_layer(cx);
             } else if k == "g" && !cmd {
                 self.pcb_cycle_grid(cx);
+            } else if k == "m" && !cmd {
+                self.pcb_toggle_measure(cx);
             } else if k == "1" && !cmd {
                 self.pcb.active_layer = zs_pcb::PcbLayer::Top;
                 self.show_toast(format!("{} F.Cu", self.t("当前走线层")), t::ACCENT(), cx);
@@ -849,9 +851,15 @@ impl Editor {
                 } else if self.pcb.routing_mode {
                     self.pcb.routing_mode = false;
                     cx.notify();
+                } else if self.pcb.measure_mode {
+                    self.pcb.measure_mode = false;
+                    self.pcb.measure_pts = None;
+                    cx.notify();
                 } else {
                     self.pcb.selected_fp = None;
+                    self.pcb.selected_fps.clear();
                     self.pcb.selected_track = None;
+                    self.pcb.highlighted_net = None;
                     cx.notify();
                 }
             } else if let Some((ux, uy)) = crate::app::drag::arrow_dir(k) {

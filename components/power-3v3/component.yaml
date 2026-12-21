@@ -1,0 +1,14 @@
+schema_version: "1.0"
+component:
+  id: "power.v3v3"
+  name: "3V3 Power Rail Symbol"
+  name_zh: "+3.3V 电源符号"
+  category: "power"
+  model_type: "code"
+  version: "0.1.0"
+  license: "MIT"
+pins:
+  - { id: "v", name: "3V3", number: "1" }
+symbols:
+  - file: "symbols/power-3v3.yaml"
+    name: "power.v3v3"

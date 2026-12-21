@@ -1,0 +1,14 @@
+schema_version: "1.0"
+component:
+  id: "power.vcc"
+  name: "VCC Power Rail Symbol"
+  name_zh: "VCC 电源符号"
+  category: "power"
+  model_type: "code"
+  version: "0.1.0"
+  license: "MIT"
+pins:
+  - { id: "v", name: "VCC", number: "1" }
+symbols:
+  - file: "symbols/power-vcc.yaml"
+    name: "power.vcc"

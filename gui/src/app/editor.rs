@@ -1333,7 +1333,9 @@ impl Editor {
                 self.show_timeline = false;
                 self.show_library = false;
                 if self.pcb.board.footprints.is_empty() && !self.scene.elements.is_empty() {
-                    self.sync_pcb_from_schematic(cx);
+                    if !self.try_load_pcb_file() {
+                        self.sync_pcb_from_schematic(cx);
+                    }
                 }
                 let msg = self.t("已切换到 PCB 视图");
                 self.status = msg.clone();
@@ -1344,7 +1346,9 @@ impl Editor {
                 self.show_timeline = false;
                 self.show_library = false;
                 if self.pcb.board.footprints.is_empty() && !self.scene.elements.is_empty() {
-                    self.sync_pcb_from_schematic(cx);
+                    if !self.try_load_pcb_file() {
+                        self.sync_pcb_from_schematic(cx);
+                    }
                 }
                 let msg = self.t("已切换到 3D 视图");
                 self.status = msg.clone();

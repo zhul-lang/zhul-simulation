@@ -192,13 +192,78 @@ fn pdf_text(text: &str) -> String {
     out
 }
 
-/// 把场景导出为单页 PDF（与画布/SVG 共用 Prim 管线；供文件菜单「导出 PDF」）。
+/// 将多页 `(Prim 列表, 视口)` 序列化为标准多页 PDF 1.4 字节流（零依赖）。
+pub fn pages_to_pdf(pages: &[(Vec<Prim>, (f32, f32, f32, f32))]) -> Vec<u8> {
+    if pages.len() <= 1 {
+        return match pages.first() {
+            Some((prims, vp)) => prims_to_pdf(prims, *vp),
+            None => prims_to_pdf(&[], (0.0, 0.0, 100.0, 100.0)),
+        };
+    }
+    let bg = rgb(t::BG2());
+    let n = pages.len();
+    // 对象编号：1=Catalog, 2=Pages, 3=Font, 4..=4+2i=Page_i, 5+2i=Stream_i
+    let mut kids = String::new();
+    for i in 0..n {
+        if i > 0 {
+            kids.push(' ');
+        }
+        kids.push_str(&format!("{} 0 R", 4 + i * 2));
+    }
+    let mut objects: Vec<Vec<u8>> = Vec::with_capacity(3 + n * 2);
+    objects.push(b"<< /Type /Catalog /Pages 2 0 R >>".to_vec());
+    objects.push(format!("<< /Type /Pages /Kids [{kids}] /Count {n} >>").into_bytes());
+    objects.push(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>".to_vec());
+    for (i, (prims, vp)) in pages.iter().enumerate() {
+        let (_, _, vw, vh) = *vp;
+        let stream_id = 5 + i * 2;
+        let content = content_stream(prims, *vp, &bg);
+        let mut stream_obj = format!("<< /Length {} >>\nstream\n", content.len()).into_bytes();
+        stream_obj.extend_from_slice(&content);
+        stream_obj.extend_from_slice(b"\nendstream");
+        objects.push(
+            format!(
+                "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {} {}] /Resources << /Font << /F1 3 0 R >> >> /Contents {stream_id} 0 R >>",
+                num(vw),
+                num(vh)
+            )
+            .into_bytes(),
+        );
+        objects.push(stream_obj);
+    }
+    assemble(&objects)
+}
+
+/// 把场景导出为单页或多页 PDF（自动包含 `extra_pages` 全部原理图分页；供文件菜单「导出 PDF」）。
 ///
 /// 视口与 SVG 导出一致：整张图纸 `(0, 0, sheet.w, sheet.h)`，最小 100×100。
 pub fn export_scene_pdf(scene: &Scene, lib: &Library, out: &std::path::Path) -> Result<(), String> {
-    let prims = crate::render::svg::sheet_prims(scene, lib);
-    let viewport = (0.0, 0.0, scene.sheet.w.max(100.0), scene.sheet.h.max(100.0));
-    std::fs::write(out, prims_to_pdf(&prims, viewport)).map_err(|e| format!("写 PDF 失败：{e}"))
+    if scene.extra_pages.is_empty() {
+        let prims = crate::render::svg::sheet_prims(scene, lib);
+        let viewport = (0.0, 0.0, scene.sheet.w.max(100.0), scene.sheet.h.max(100.0));
+        return std::fs::write(out, prims_to_pdf(&prims, viewport)).map_err(|e| format!("写 PDF 失败：{e}"));
+    }
+    let mut all_pages: Vec<(Vec<Prim>, (f32, f32, f32, f32))> = Vec::with_capacity(1 + scene.extra_pages.len());
+    let vp0 = (0.0, 0.0, scene.sheet.w.max(100.0), scene.sheet.h.max(100.0));
+    all_pages.push((crate::render::svg::sheet_prims(scene, lib), vp0));
+    for pg in &scene.extra_pages {
+        let mut s_pg = scene.clone();
+        s_pg.page_name = pg.name.clone();
+        s_pg.elements = pg.elements.clone();
+        s_pg.nets = pg.nets.clone();
+        s_pg.net_routes = pg.net_routes.clone();
+        s_pg.wire_45.clear();
+        s_pg.net_trunks.clear();
+        s_pg.label_nets = pg.label_nets.clone();
+        s_pg.net_port_pos.clear();
+        s_pg.no_connects = pg.no_connects.clone();
+        s_pg.texts = pg.texts.clone();
+        s_pg.modules = pg.modules.clone();
+        s_pg.extra_pages.clear();
+        let vp = (0.0, 0.0, s_pg.sheet.w.max(100.0), s_pg.sheet.h.max(100.0));
+        all_pages.push((crate::render::svg::sheet_prims(&s_pg, lib), vp));
+    }
+    std::fs::write(out, pages_to_pdf(&all_pages)).map_err(|e| format!("写 PDF 失败：{e}"))
 }
 
 #[cfg(test)]

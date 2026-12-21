@@ -532,6 +532,19 @@ const DICT: &[Row8] = &[
     ("无线标签：点击引脚定义网名，同名自动无线连通（Esc 退出）", "無線標籤：點擊腳位定義網名，同名自動無線連通（Esc 退出）", "Net Label: click any pin to name; matching names connect (Esc exit)", "ネットラベル: ピンをクリックして命名（Escで終了）", "네트 라벨: 핀을 클릭해 이름 입력 (Esc 종료)", "Netzlabel: Pin klicken zum Benennen (Esc beenden)", "Étiquette : cliquer une broche pour nommer (Échap)", "Etiqueta: clic en un pin para nombrar (Esc salir)"),
     ("请点击元件引脚放置无线标签（Esc 退出）", "請點擊元件腳位放置無線標籤（Esc 退出）", "Click a component pin to place a Net Label (Esc to exit)", "部品ピンをクリックしてネットラベルを配置（Escで終了）", "부품 핀을 클릭해 네트 라벨을 배치하세요 (Esc 종료)", "Bauteil-Pin anklicken für Netzlabel (Esc beenden)", "Cliquez une broche pour placer l'étiquette (Échap)", "Haga clic en un pin para colocar la etiqueta (Esc salir)"),
     ("已通过同名无线标签连通网络", "已透過同名無線標籤連通網路", "Connected wirelessly via matching net label", "同名ネットラベルでワイヤレス接続しました", "동일 네트 라벨로 무선 연결됨", "Über gleiches Netzlabel drahtlos verbunden", "Connecté sans fil via étiquette identique", "Conectado inalámbricamente por etiqueta igual"),
+    ("测距尺", "測距尺", "Measure", "距離測定", "거리 측정", "Messen", "Mesurer", "Medir"),
+    ("高亮网", "高亮網", "Net", "ネット", "네트", "Netz", "Réseau", "Red"),
+    ("PCB 测距尺：左键点选起止点测量距离（Esc 退出）", "PCB 測距尺：左鍵點選起止點測量距離（Esc 退出）", "Measure: click & drag two points to measure mm (Esc exit)", "距離測定: 2点をドラッグして距離を測定（Escで終了）", "거리 측정: 두 점을 드래그하여 측정 (Esc 종료)", "Messen: zwei Punkte ziehen für Abstand (Esc beenden)", "Mesurer : glisser entre deux points (Échap)", "Medir: arrastrar entre dos puntos (Esc salir)"),
+    ("已开启自定义板框顶点编辑（拖拽黄色顶点即可变形）", "已開啟自訂板框頂點編輯（拖曳黃色頂點即可變形）", "Custom outline vertex editing enabled (drag yellow nodes)", "カスタム基板頂点編集を開始（黄色の頂点をドラッグ）", "사용자 정의 보드 꼭짓점 편집 활성화 (노란 점 드래그)", "Benutzerdefinierte Platineneckpunkte aktiv (gelbe Punkte ziehen)", "Édition des sommets activée (glisser les points jaunes)", "Edición de vértices activada (arrastrar nodos amarillos)"),
+    ("已恢复参数化板框外形", "已恢復參數化板框外形", "Restored parametric board outline", "標準の基板外形に戻しました", "기본 보드 외형으로 복원됨", "Parametrische Platinenform wiederhergestellt", "Contour paramétrique restauré", "Contorno paramétrico restaurado"),
+    ("已添加板内镂空槽（Cutout）", "已新增板內鏤空槽（Cutout）", "Added internal board cutout slot", "基板内カットアウトを追加しました", "보드 내부 컷아웃 슬롯 추가됨", "Internen Platinenausschnitt hinzugefügt", "Découpe interne ajoutée", "Ranura de recorte interna añadida"),
+    ("编辑顶点", "編輯頂點", "Edit Vertices", "頂点編集", "꼭짓점 편집", "Eckpunkte", "Sommets", "Vértices"),
+    ("恢复预设", "恢復預設", "Reset Shape", "形状を戻す", "기본 외형", "Form zurück", "Réinitialiser", "Restablecer"),
+    ("+ 镂空槽", "+ 鏤空槽", "+ Cutout", "+ 抜穴", "+ 컷아웃", "+ Ausschnitt", "+ Découpe", "+ Recorte"),
+    ("清除槽", "清除槽", "Clear Cutouts", "抜穴クリア", "컷아웃 삭제", "Ausschn. leer", "Eff. découpes", "Borrar recortes"),
+    ("顶/底层覆铜", "頂/底層覆銅", "Top/Bot Copper Pour", "表裏ベタ銅", "상/하층 구리 채움", "Kupferfläche Oben/Unten", "Plan de cuivre Haut/Bas", "Plano de cobre Sup/Inf"),
+    ("左对齐", "左對齊", "Align Left", "左揃え", "왼쪽 정렬", "Links ausrichten", "Aligner gauche", "Alinear izq."),
+    ("顶对齐", "頂對齊", "Align Top", "上揃え", "위쪽 정렬", "Oben ausrichten", "Aligner haut", "Alinear arriba"),
 ];
 
 fn pick8(lang: Lang, row: &Row8) -> &'static str {
@@ -737,6 +750,10 @@ const COMPONENT_NAMES: &[CompRow] = &[
     ("connector.jst_ph_4p", "jst-ph-4p", "JST-PH 4P 插座 (2.0mm I²C/UART)", "JST-PH 4P 插座 (2.0mm I²C/UART)", "JST-PH 4P Socket (2.0mm)", "JST-PH 4P コネクタ (2.0mm)", "JST-PH 4P 소켓 (2.0mm)", "JST-PH 4P Buchse (2,0mm)", "Connecteur JST-PH 4P", "Conector JST-PH 4P"),
     ("connector.terminal_4p", "terminal-4p", "4P 接线端子 (KF301)", "4P 接線端子 (KF301)", "Screw Terminal 4P (KF301)", "4P 端子台 (KF301)", "4P 스크류 터미널 (KF301)", "4P Schraubklemme (KF301)", "Bornier à vis 4P (KF301)", "Bornera 4P (KF301)"),
     ("connector.dc_jack_5521", "dc-jack-5521", "DC-005 电源母座 (5.5×2.1mm)", "DC-005 電源母座 (5.5×2.1mm)", "DC Power Jack 5.5x2.1mm", "DCジャック 5.5×2.1mm", "DC 전원 잭 5.5×2.1mm", "DC-Hohlbuchse 5,5×2,1mm", "Prise DC 5,5×2,1mm", "Conector DC 5.5×2.1mm"),
+    ("power.gnd", "power-gnd", "GND 接地符号", "GND 接地符號", "GND Power Symbol", "GND グラウンド記号", "GND 접지 기호", "GND-Massesymbol", "Symbole masse GND", "Símbolo tierra GND"),
+    ("power.v3v3", "power-3v3", "+3.3V 电源符号", "+3.3V 電源符號", "+3.3V Power Rail", "+3.3V 電源記号", "+3.3V 전원 기호", "+3,3V-Stromsymbol", "Symbole alim. +3,3V", "Símbolo alimentación +3.3V"),
+    ("power.v5v", "power-5v", "+5V 电源符号", "+5V 電源符號", "+5V Power Rail", "+5V 電源記号", "+5V 전원 기호", "+5V-Stromsymbol", "Symbole alim. +5V", "Símbolo alimentación +5V"),
+    ("power.vcc", "power-vcc", "VCC 电源符号", "VCC 電源符號", "VCC Power Rail", "VCC 電源記号", "VCC 전원 기호", "VCC-Stromsymbol", "Symbole alim. VCC", "Símbolo alimentación VCC"),
 ];
 
 /// 组件名称全 8 语种本地化：覆盖全部 93 个组件包 + 14 个内置 MCU + WASM 示例插件。

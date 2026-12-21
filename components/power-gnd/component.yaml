@@ -1,0 +1,14 @@
+schema_version: "1.0"
+component:
+  id: "power.gnd"
+  name: "GND Power Symbol"
+  name_zh: "GND 接地符号"
+  category: "power"
+  model_type: "code"
+  version: "0.1.0"
+  license: "MIT"
+pins:
+  - { id: "gnd", name: "GND", number: "1" }
+symbols:
+  - file: "symbols/power-gnd.yaml"
+    name: "power.gnd"

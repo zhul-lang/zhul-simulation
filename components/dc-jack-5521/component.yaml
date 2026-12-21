@@ -31,6 +31,7 @@ pcb:
       - { pin: "p2", x: 1.50, y: 0.00, w: 3.00, h: 1.80, shape: "rect", layer: "through", drill: 1.40 }
       - { pin: "p3", x: -1.50, y: -4.70, w: 3.00, h: 1.80, shape: "rect", layer: "through", drill: 1.40 }
 model_3d:
+  file: "3d/model.obj"
   shape: "connector"
   size_mm: [14.40, 9.00, 11.00]
   color: "#111827"

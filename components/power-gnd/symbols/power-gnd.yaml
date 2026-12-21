@@ -1,0 +1,19 @@
+schema_version: "1.0"
+symbol:
+  name: "power.gnd"
+  unit_count: 1
+  graphics:
+    - shape: "polyline"
+      layer: "body"
+      points: [[0, 0], [0, 8]]
+    - shape: "polyline"
+      layer: "body"
+      points: [[-10, 8], [10, 8]]
+    - shape: "polyline"
+      layer: "body"
+      points: [[-6, 12], [6, 12]]
+    - shape: "polyline"
+      layer: "body"
+      points: [[-2, 16], [2, 16]]
+  pins:
+    - { id: "gnd", at: [0, -5], rotation: 90, length: 5 }

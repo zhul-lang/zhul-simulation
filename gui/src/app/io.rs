@@ -123,6 +123,7 @@ impl Editor {
     pub(crate) fn save(&mut self, cx: &mut Context<Self>) {
         match self.scene.save(&self.scene_path) {
             Ok(()) => {
+                self.save_pcb_file();
                 self.dirty = false;
                 self.status = self.t("已保存");
             }

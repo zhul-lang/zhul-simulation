@@ -329,6 +329,15 @@ impl Editor {
                         cx,
                         |this, cx| this.pcb_toggle_route_mode(cx),
                     ))
+                    .child(self.hdr_icon_btn(
+                        "pcb-measure",
+                        IconName::Ruler,
+                        format!("{} (M)", self.t("测距尺")),
+                        self.pcb.measure_mode,
+                        false,
+                        cx,
+                        |this, cx| this.pcb_toggle_measure(cx),
+                    ))
                     .child(self.hdr_pill_btn(
                         "pcb-autoplace",
                         IconName::LayoutGrid,

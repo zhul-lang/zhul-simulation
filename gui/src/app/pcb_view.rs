@@ -652,6 +652,7 @@ fn push_subdivided_tri(
 pub struct BakedBoardMesh3D {
     pub top: BakedSideMesh,
     pub bottom: BakedSideMesh,
+    #[allow(dead_code)]
     pub total_tris: usize,
 }
 
@@ -804,8 +805,14 @@ pub struct PcbViewState {
     pub show_silk: bool,
     pub show_ratsnest: bool,
     pub selected_fp: Option<usize>,
+    pub selected_fps: Vec<usize>,
     pub selected_track: Option<usize>,
     pub dragging_fp: Option<(usize, (f32, f32))>,
+    pub box_select: Option<((f32, f32), (f32, f32))>,
+    pub highlighted_net: Option<String>,
+    pub measure_mode: bool,
+    pub measure_pts: Option<((f32, f32), (f32, f32))>,
+    pub dragging_vertex: Option<usize>,
     pub resizing_board: bool,
     pub panning: Option<(f32, f32)>,
     pub bounds: Rc<Cell<(f32, f32, f32, f32)>>,
@@ -843,8 +850,14 @@ impl Default for PcbViewState {
             show_silk: true,
             show_ratsnest: true,
             selected_fp: None,
+            selected_fps: Vec::new(),
             selected_track: None,
             dragging_fp: None,
+            box_select: None,
+            highlighted_net: None,
+            measure_mode: false,
+            measure_pts: None,
+            dragging_vertex: None,
             resizing_board: false,
             panning: None,
             bounds: Rc::new(Cell::new((0.0, 0.0, 800.0, 600.0))),
@@ -1712,7 +1725,143 @@ impl Editor {
         cx.notify();
     }
 
-    /// 一键导出嘉立创 SMT 完整生产包（`gerber.zip` + 全套铜皮/阻焊/锡膏/丝印/板框/钻孔 + `BOM_JLC.csv` + `CPL.csv` + `board_3d.obj`）。
+    /// 返回当前工程对应的 `.zpcb.json` 路径（与 `.zsch.json` 同目录同名）。
+    pub(crate) fn zpcb_path(&self) -> std::path::PathBuf {
+        let s = self.scene_path.to_string_lossy();
+        if let Some(stem) = s.strip_suffix(".zsch.json") {
+            std::path::PathBuf::from(format!("{stem}.zpcb.json"))
+        } else {
+            self.scene_path.with_extension("zpcb.json")
+        }
+    }
+
+    /// 自动持久化当前 PCB 布局、异形板框、镂空槽、铺铜与走线到 `.zpcb.json`。
+    pub(crate) fn save_pcb_file(&self) {
+        if self.pcb.board.footprints.is_empty() {
+            return;
+        }
+        let path = self.zpcb_path();
+        let json = zs_pcb::persist::to_zpcb_json(&self.pcb.board);
+        let _ = std::fs::write(path, json);
+    }
+
+    /// 尝试加载同工程已保存的 `.zpcb.json`（存在则完整恢复布局/异形板框/走线并烘焙 3D）。
+    pub(crate) fn try_load_pcb_file(&mut self) -> bool {
+        let path = self.zpcb_path();
+        let Ok(text) = std::fs::read_to_string(&path) else {
+            return false;
+        };
+        let Ok(board) = zs_pcb::persist::from_zpcb_json(&text) else {
+            return false;
+        };
+        let mut cache = (*self.pcb.mesh_cache).clone();
+        for fp in &board.footprints {
+            if let Some(kind) = ConnectorKind::detect_from_name(&fp.footprint) {
+                let mesh = build_connector_mesh_3d(kind, [fp.body_w, fp.body_h], &fp.pads);
+                cache.insert(fp.footprint.clone(), Rc::new(mesh));
+            } else {
+                if !cache.contains_key(&fp.component) {
+                    if let Some(p) = resolve_component_obj_path(
+                        std::slice::from_ref(&self.roots),
+                        &fp.component,
+                        fp.model_3d.obj_rel_path.as_deref(),
+                    ) {
+                        if let Some(mesh) = load_obj_mesh(&p, fp.model_3d.color_rgb) {
+                            cache.insert(fp.component.clone(), Rc::new(mesh));
+                        }
+                    }
+                }
+                if !cache.contains_key(&fp.footprint) {
+                    let pad_xys: Vec<(f32, f32)> = fp.pads.iter().map(|p| (p.x, p.y)).collect();
+                    let base = cache.get(&fp.component).map(|m| m.as_ref());
+                    if let Some(vm) = build_variant_mesh_3d(&fp.footprint, [fp.body_w, fp.body_h], fp.model_3d.size_mm, &pad_xys, base) {
+                        cache.insert(fp.footprint.clone(), Rc::new(vm));
+                    }
+                }
+            }
+        }
+        self.pcb.mesh_cache = Rc::new(cache);
+        self.pcb.board = board;
+        self.rebake_pcb_3d();
+        self.pcb.drc_issues = self.pcb.board.check_drc();
+        true
+    }
+
+    /// 批量对齐当前框选的多个封装（`align_x = true` 左对齐，`false` 顶对齐）。
+    pub(crate) fn pcb_align_selected(&mut self, align_x: bool, cx: &mut Context<Self>) {
+        if self.pcb.selected_fps.len() < 2 {
+            return;
+        }
+        self.pcb_push_undo();
+        let target = self
+            .pcb
+            .selected_fps
+            .iter()
+            .filter_map(|&i| self.pcb.board.footprints.get(i))
+            .map(|f| if align_x { f.x } else { f.y })
+            .fold(f32::INFINITY, f32::min);
+        if target.is_finite() {
+            for &i in &self.pcb.selected_fps {
+                if let Some(f) = self.pcb.board.footprints.get_mut(i) {
+                    if align_x {
+                        f.x = target;
+                    } else {
+                        f.y = target;
+                    }
+                }
+            }
+            self.pcb.board.rebuild_ratsnest();
+            self.rebake_pcb_3d();
+            self.pcb.drc_issues = self.pcb.board.check_drc();
+            cx.notify();
+        }
+    }
+
+    /// 切换 PCB 两点测距尺工具（快捷键 `M`）。
+    pub(crate) fn pcb_toggle_measure(&mut self, cx: &mut Context<Self>) {
+        self.pcb.measure_mode = !self.pcb.measure_mode;
+        self.pcb.measure_pts = None;
+        if self.pcb.measure_mode {
+            self.pcb.routing_mode = false;
+            self.show_toast(self.t("PCB 测距尺：左键点选起止点测量距离（Esc 退出）"), t::ACCENT(), cx);
+        }
+        cx.notify();
+    }
+
+    /// 将当前板框转为可自由拖拽顶点的自定义多边形（或恢复参数化预设）。
+    pub(crate) fn pcb_toggle_custom_outline(&mut self, cx: &mut Context<Self>) {
+        self.pcb_push_undo();
+        if self.pcb.board.custom_outline.is_empty() {
+            let poly = self.pcb.board.outline_polygon();
+            // 降采样到最多 12 个易拖拽顶点
+            let step = (poly.len() / 12).max(1);
+            self.pcb.board.custom_outline = poly.into_iter().step_by(step).collect();
+            self.show_toast(self.t("已开启自定义板框顶点编辑（拖拽黄色顶点即可变形）"), t::ACCENT(), cx);
+        } else {
+            self.pcb.board.custom_outline.clear();
+            self.show_toast(self.t("已恢复参数化板框外形"), t::TEXT2(), cx);
+        }
+        cx.notify();
+    }
+
+    /// 在板内添加一个居中镂空槽（Cutout，同步导出至 `Edge_Cuts.gbr`）。
+    pub(crate) fn pcb_add_cutout(&mut self, cx: &mut Context<Self>) {
+        self.pcb_push_undo();
+        let cx_b = self.pcb.board.width_mm * 0.5;
+        let cy_b = self.pcb.board.height_mm * 0.5;
+        let hw = (self.pcb.board.width_mm * 0.08).clamp(3.0, 10.0);
+        let hh = (self.pcb.board.height_mm * 0.08).clamp(2.0, 6.0);
+        self.pcb.board.cutouts.push(vec![
+            (cx_b - hw, cy_b - hh),
+            (cx_b + hw, cy_b - hh),
+            (cx_b + hw, cy_b + hh),
+            (cx_b - hw, cy_b + hh),
+        ]);
+        self.show_toast(self.t("已添加板内镂空槽（Cutout）"), t::OK(), cx);
+        cx.notify();
+    }
+
+    /// 一键导出嘉立创 SMT 完整生产包（`gerber.zip` + 全套铜皮/阻焊/锡膏/丝印/板框/钻孔 + `BOM_JLC.csv` + `CPL.csv` + `board_3d.obj` + `board_3d.mtl`）。
     pub(crate) fn export_pcb_manufacturing(&mut self, cx: &mut Context<Self>) {
         let dir = self
             .scene_path
@@ -1735,6 +1884,7 @@ impl Editor {
             ("BOM_JLC.csv", zs_pcb::export::export_bom_jlc_csv(b)),
             ("CPL.csv", zs_pcb::export::export_cpl_csv(b)),
             ("board_3d.obj", zs_pcb::export::export_board_obj(b)),
+            ("board_3d.mtl", zs_pcb::export::export_board_mtl(b)),
         ];
         if b.layer_count >= 4 {
             files.push(("In1_Cu.gbr", zs_pcb::export::export_gerber_copper(b, PcbLayer::Inner1)));

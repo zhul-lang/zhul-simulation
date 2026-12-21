@@ -268,6 +268,15 @@ pub fn export_gerber_edge_cuts(board: &PcbBoard) -> String {
         }
         let _ = writeln!(s, "X{}Y{}D01*", mm_to_gerber(x0), mm_to_gerber(y0));
     }
+    for hole in &board.cutouts {
+        if let Some(&(x0, y0)) = hole.first() {
+            let _ = writeln!(s, "X{}Y{}D02*", mm_to_gerber(x0), mm_to_gerber(y0));
+            for &(x, y) in hole.iter().skip(1) {
+                let _ = writeln!(s, "X{}Y{}D01*", mm_to_gerber(x), mm_to_gerber(y));
+            }
+            let _ = writeln!(s, "X{}Y{}D01*", mm_to_gerber(x0), mm_to_gerber(y0));
+        }
+    }
     let _ = writeln!(s, "M02*");
     s
 }
@@ -353,12 +362,26 @@ pub fn export_cpl_csv(board: &PcbBoard) -> String {
     s
 }
 
-/// 导出整块 PCB + 所有 3D 元件的 Wavefront `.obj` 三维模型。
+/// 导出整块 PCB 3D 模型的配套 Wavefront `.mtl` 材质文件（含绿油基板、芯片封装与金属色）。
+pub fn export_board_mtl(board: &PcbBoard) -> String {
+    let mut s = format!("# Zhul-Simulation 3D Board Material Library: {}\n", board.name);
+    let _ = writeln!(s, "newmtl pcb_substrate\nKd 0.08 0.33 0.18\nKs 0.15 0.15 0.15\nNs 32\n");
+    let _ = writeln!(s, "newmtl ic_body\nKd 0.12 0.14 0.18\nKs 0.22 0.22 0.22\nNs 48\n");
+    let _ = writeln!(s, "newmtl led_red\nKd 0.90 0.22 0.22\nKs 0.30 0.30 0.30\nNs 64\n");
+    let _ = writeln!(s, "newmtl metal_gold\nKd 0.85 0.68 0.18\nKs 0.60 0.55 0.30\nNs 96\n");
+    s
+}
+
+/// 导出整块 PCB + 所有 3D 元件的 Wavefront `.obj` 三维模型（引用 `board_3d.mtl` 材质库）。
 pub fn export_board_obj(board: &PcbBoard) -> String {
-    let mut s = format!("# Zhul-Simulation 3D Board Export: {} ({:.1}x{:.1}x{:.1}mm)\n", board.name, board.width_mm, board.height_mm, board.thickness_mm);
+    let mut s = format!(
+        "# Zhul-Simulation 3D Board Export: {} ({:.1}x{:.1}x{:.1}mm)\nmtllib board_3d.mtl\n",
+        board.name, board.width_mm, board.height_mm, board.thickness_mm
+    );
     let mut v_off = 0usize;
-    let mut push_box = |name: &str, x0: f32, y0: f32, z0: f32, x1: f32, y1: f32, z1: f32| {
+    let mut push_box = |name: &str, mat: &str, x0: f32, y0: f32, z0: f32, x1: f32, y1: f32, z1: f32| {
         let _ = writeln!(s, "o {name}");
+        let _ = writeln!(s, "usemtl {mat}");
         let verts = [
             (x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0),
             (x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1),
@@ -372,7 +395,7 @@ pub fn export_board_obj(board: &PcbBoard) -> String {
         v_off += 8;
     };
 
-    push_box("FR4_Board", 0.0, 0.0, -board.thickness_mm, board.width_mm, board.height_mm, 0.0);
+    push_box("FR4_Board", "pcb_substrate", 0.0, 0.0, -board.thickness_mm, board.width_mm, board.height_mm, 0.0);
     for fp in &board.footprints {
         let [sw, sd, sh] = fp.model_3d.size_mm;
         let h = sh.max(0.4);
@@ -381,7 +404,8 @@ pub fn export_board_obj(board: &PcbBoard) -> String {
         } else {
             (0.05, 0.05 + h)
         };
-        push_box(&fp.refdes, fp.x - sw * 0.5, fp.y - sd * 0.5, z0, fp.x + sw * 0.5, fp.y + sd * 0.5, z1);
+        let mat = if fp.component.to_ascii_lowercase().contains("led") { "led_red" } else { "ic_body" };
+        push_box(&fp.refdes, mat, fp.x - sw * 0.5, fp.y - sd * 0.5, z0, fp.x + sw * 0.5, fp.y + sd * 0.5, z1);
     }
     s
 }

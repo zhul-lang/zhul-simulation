@@ -332,7 +332,12 @@ impl Editor {
         let show_silk = self.pcb.show_silk;
         let show_rat = self.pcb.show_ratsnest;
         let sel_fp = self.pcb.selected_fp;
+        let sel_fps = self.pcb.selected_fps.clone();
         let sel_track = self.pcb.selected_track;
+        let box_select = self.pcb.box_select;
+        let hl_net = self.pcb.highlighted_net.clone();
+        let measure_mode = self.pcb.measure_mode;
+        let measure_pts = self.pcb.measure_pts;
         let routing_mode = self.pcb.routing_mode;
         let active_layer = self.pcb.active_layer;
         let active_trace = self.pcb.active_trace.clone();
@@ -341,8 +346,19 @@ impl Editor {
         let bounds_cell = self.pcb.bounds.clone();
         let pad_metal = board.finish.pad_rgb();
 
-        let mode_tag = if routing_mode {
+        let mode_tag = if measure_mode {
+            if let Some((a, b)) = measure_pts {
+                let dx = b.0 - a.0;
+                let dy = b.1 - a.1;
+                let dist = dx.hypot(dy);
+                format!("{} D={dist:.2}mm (ΔX={dx:.2}, ΔY={dy:.2}) · ", self.t("测距尺"))
+            } else {
+                format!("{} · ", self.t("测距尺"))
+            }
+        } else if routing_mode {
             format!("{} ({}) · ", self.t("手动走线"), active_layer.name())
+        } else if let Some(ref hn) = hl_net {
+            format!("{} [{hn}] · {} · ", self.t("高亮网"), active_layer.name())
         } else {
             format!("{} · ", active_layer.name())
         };
@@ -468,6 +484,15 @@ impl Editor {
                     let wx = (f32::from(ev.position.x) - ox - this.pcb.pan.0) / this.pcb.zoom;
                     let wy = (f32::from(ev.position.y) - oy - this.pcb.pan.1) / this.pcb.zoom;
 
+                    // 测距尺模式（M）：点击起止点实时测距
+                    if this.pcb.measure_mode {
+                        let g = this.pcb.grid_mm.max(0.1);
+                        let p = ((wx / g).round() * g, (wy / g).round() * g);
+                        this.pcb.measure_pts = Some((p, p));
+                        cx.notify();
+                        return;
+                    }
+
                     // 手动走线模式：吸附最近焊盘（自动拾取网络名）或吸附栅格落点
                     if this.pcb.routing_mode {
                         let mut best_pad: Option<(f32, (f32, f32), String)> = None;
@@ -508,17 +533,46 @@ impl Editor {
                         return;
                     }
 
-                    // 选择模式：优先命中板框右下角缩放手柄，其次命中封装，其次命中铜箔走线，否则拖拽平移画布
+                    // 选择模式：1) 自定义多边形板框顶点拖拽 2) 板框右下角缩放手柄 3) Shift+拖框选 4) 封装/焊盘（整网高亮） 5) 走线（整网高亮） 6) 平移
+                    let vtx_tol = (10.0 / this.pcb.zoom).clamp(1.2, 4.0);
+                    if let Some((vi, _)) = this.pcb.board.custom_outline.iter().enumerate().find(|(_, &(vx, vy))| {
+                        (wx - vx).hypot(wy - vy) <= vtx_tol
+                    }) {
+                        this.pcb_push_undo();
+                        this.pcb.dragging_vertex = Some(vi);
+                        cx.notify();
+                        return;
+                    }
                     let corner_tol = (10.0 / this.pcb.zoom).clamp(1.2, 4.0);
-                    if (wx - this.pcb.board.width_mm).abs() <= corner_tol
+                    if this.pcb.board.custom_outline.is_empty()
+                        && (wx - this.pcb.board.width_mm).abs() <= corner_tol
                         && (wy - this.pcb.board.height_mm).abs() <= corner_tol
                     {
                         this.pcb_push_undo();
                         this.pcb.resizing_board = true;
                         this.pcb.selected_fp = None;
+                        this.pcb.selected_fps.clear();
                         this.pcb.selected_track = None;
                         cx.notify();
                         return;
+                    }
+                    if ev.modifiers.shift {
+                        this.pcb.box_select = Some(((wx, wy), (wx, wy)));
+                        cx.notify();
+                        return;
+                    }
+                    // 检查是否点中某焊盘（直接高亮整条网络！）
+                    let mut hit_pad_net: Option<String> = None;
+                    'pad_hit: for fp in &this.pcb.board.footprints {
+                        for pad in &fp.pads {
+                            let (px_w, py_w) = fp.pad_world_pos(pad);
+                            if (wx - px_w).abs() <= (pad.w * 0.6).max(0.6) && (wy - py_w).abs() <= (pad.h * 0.6).max(0.6) {
+                                if !pad.net.is_empty() {
+                                    hit_pad_net = Some(pad.net.clone());
+                                }
+                                break 'pad_hit;
+                            }
+                        }
                     }
                     let hit = this.pcb.board.footprints.iter().enumerate().rev().find(|(_, fp)| {
                         let r = fp.body_w.max(fp.body_h) * 0.5;
@@ -528,19 +582,31 @@ impl Editor {
                         let off = (wx - fp.x, wy - fp.y);
                         this.pcb_push_undo();
                         this.pcb.selected_fp = Some(idx);
+                        if !this.pcb.selected_fps.contains(&idx) {
+                            this.pcb.selected_fps = vec![idx];
+                        }
                         this.pcb.selected_track = None;
+                        if let Some(hn) = hit_pad_net {
+                            this.pcb.highlighted_net = Some(hn);
+                        }
                         this.pcb.dragging_fp = Some((idx, off));
                     } else {
                         let tol = (6.0 / this.pcb.zoom).clamp(0.45, 1.5);
                         let hit_tr = this.pcb.board.tracks.iter().enumerate().rev().find(|(_, tr)| {
                             tr.points.windows(2).any(|s| dist_pt_seg(wx, wy, s[0].0, s[0].1, s[1].0, s[1].1) <= tol)
                         });
-                        if let Some((ti, _)) = hit_tr {
+                        if let Some((ti, tr)) = hit_tr {
                             this.pcb.selected_fp = None;
+                            this.pcb.selected_fps.clear();
                             this.pcb.selected_track = Some(ti);
+                            if !tr.net.is_empty() {
+                                this.pcb.highlighted_net = Some(tr.net.clone());
+                            }
                         } else {
                             this.pcb.selected_fp = None;
+                            this.pcb.selected_fps.clear();
                             this.pcb.selected_track = None;
+                            this.pcb.highlighted_net = None;
                             this.pcb.panning = Some((f32::from(ev.position.x), f32::from(ev.position.y)));
                         }
                     }
@@ -560,26 +626,52 @@ impl Editor {
                 }),
             )
             .on_mouse_move(cx.listener(|this, ev: &MouseMoveEvent, _w, cx| {
-                if this.pcb.resizing_board {
-                    let (ox, oy, _, _) = this.pcb.bounds.get();
-                    let wx = (f32::from(ev.position.x) - ox - this.pcb.pan.0) / this.pcb.zoom;
-                    let wy = (f32::from(ev.position.y) - oy - this.pcb.pan.1) / this.pcb.zoom;
-                    this.pcb.board.width_mm = (wx * 2.0).round() * 0.5;
-                    this.pcb.board.height_mm = (wy * 2.0).round() * 0.5;
-                    this.pcb.board.width_mm = this.pcb.board.width_mm.clamp(25.0, 400.0);
-                    this.pcb.board.height_mm = this.pcb.board.height_mm.clamp(25.0, 400.0);
+                let (ox, oy, _, _) = this.pcb.bounds.get();
+                let wx = (f32::from(ev.position.x) - ox - this.pcb.pan.0) / this.pcb.zoom;
+                let wy = (f32::from(ev.position.y) - oy - this.pcb.pan.1) / this.pcb.zoom;
+                if this.pcb.measure_mode {
+                    if let Some((a, _)) = this.pcb.measure_pts {
+                        let g = this.pcb.grid_mm.max(0.1);
+                        let b = ((wx / g).round() * g, (wy / g).round() * g);
+                        this.pcb.measure_pts = Some((a, b));
+                        cx.notify();
+                    }
+                } else if let Some(vi) = this.pcb.dragging_vertex {
+                    if let Some(pt) = this.pcb.board.custom_outline.get_mut(vi) {
+                        pt.0 = (wx * 2.0).round() * 0.5;
+                        pt.1 = (wy * 2.0).round() * 0.5;
+                        cx.notify();
+                    }
+                } else if let Some((a, _)) = this.pcb.box_select {
+                    this.pcb.box_select = Some((a, (wx, wy)));
+                    cx.notify();
+                } else if this.pcb.resizing_board {
+                    this.pcb.board.width_mm = ((wx * 2.0).round() * 0.5).clamp(25.0, 400.0);
+                    this.pcb.board.height_mm = ((wy * 2.0).round() * 0.5).clamp(25.0, 400.0);
                     cx.notify();
                 } else if let Some((idx, (dx, dy))) = this.pcb.dragging_fp {
-                    let (ox, oy, _, _) = this.pcb.bounds.get();
-                    let wx = (f32::from(ev.position.x) - ox - this.pcb.pan.0) / this.pcb.zoom;
-                    let wy = (f32::from(ev.position.y) - oy - this.pcb.pan.1) / this.pcb.zoom;
                     let g = this.pcb.grid_mm.max(0.1);
-                    if let Some(fp) = this.pcb.board.footprints.get_mut(idx) {
-                        fp.x = ((wx - dx) / g).round() * g;
-                        fp.y = ((wy - dy) / g).round() * g;
+                    if let Some(fp0) = this.pcb.board.footprints.get(idx) {
+                        let nx = ((wx - dx) / g).round() * g;
+                        let ny = ((wy - dy) / g).round() * g;
+                        let dmx = nx - fp0.x;
+                        let dmy = ny - fp0.y;
+                        if dmx.abs() > 1e-4 || dmy.abs() > 1e-4 {
+                            let group = if this.pcb.selected_fps.len() > 1 && this.pcb.selected_fps.contains(&idx) {
+                                this.pcb.selected_fps.clone()
+                            } else {
+                                vec![idx]
+                            };
+                            for gi in group {
+                                if let Some(fp) = this.pcb.board.footprints.get_mut(gi) {
+                                    fp.x += dmx;
+                                    fp.y += dmy;
+                                }
+                            }
+                            this.pcb.board.rebuild_ratsnest();
+                            cx.notify();
+                        }
                     }
-                    this.pcb.board.rebuild_ratsnest();
-                    cx.notify();
                 } else if let Some((px, py)) = this.pcb.panning {
                     let nx = f32::from(ev.position.x);
                     let ny = f32::from(ev.position.y);
@@ -588,9 +680,6 @@ impl Editor {
                     this.pcb.panning = Some((nx, ny));
                     cx.notify();
                 } else if this.pcb.routing_mode {
-                    let (ox, oy, _, _) = this.pcb.bounds.get();
-                    let wx = (f32::from(ev.position.x) - ox - this.pcb.pan.0) / this.pcb.zoom;
-                    let wy = (f32::from(ev.position.y) - oy - this.pcb.pan.1) / this.pcb.zoom;
                     let g = this.pcb.grid_mm.max(0.1);
                     this.pcb.hover_mm = Some(((wx / g).round() * g, (wy / g).round() * g));
                     cx.notify();
@@ -599,11 +688,30 @@ impl Editor {
             .on_mouse_up(
                 MouseButton::Left,
                 cx.listener(|this, _ev: &MouseUpEvent, _w, cx| {
+                    if let Some((a, b)) = this.pcb.box_select.take() {
+                        let x0 = a.0.min(b.0);
+                        let x1 = a.0.max(b.0);
+                        let y0 = a.1.min(b.1);
+                        let y1 = a.1.max(b.1);
+                        this.pcb.selected_fps = this
+                            .pcb
+                            .board
+                            .footprints
+                            .iter()
+                            .enumerate()
+                            .filter(|(_, fp)| fp.x >= x0 && fp.x <= x1 && fp.y >= y0 && fp.y <= y1)
+                            .map(|(i, _)| i)
+                            .collect();
+                        this.pcb.selected_fp = this.pcb.selected_fps.first().copied();
+                        cx.notify();
+                        return;
+                    }
                     let moved_fp = this.pcb.dragging_fp.take().is_some();
+                    let moved_vtx = this.pcb.dragging_vertex.take().is_some();
                     let resized = this.pcb.resizing_board;
                     this.pcb.resizing_board = false;
                     this.pcb.panning = None;
-                    if moved_fp || resized {
+                    if moved_fp || resized || moved_vtx {
                         this.rebake_pcb_3d();
                         this.pcb.drc_issues = this.pcb.board.check_drc();
                     }
@@ -625,10 +733,17 @@ impl Editor {
                         let oy = f32::from(b.origin.y) + pan.1;
                         let pt = |x: f32, y: f32| (ox + x * zoom, oy + y * zoom);
 
-                        // 1. 异形板卡基板底色 + 裁剪网格 + Edge.Cuts 边框 + 安装定位孔
+                        // 1. 异形板卡基板底色 + 动态覆铜区域 + 裁剪网格 + Edge.Cuts 边框 + 镂空槽 + 安装定位孔
                         let outline = board.outline_polygon();
                         let screen_outline: Vec<(f32, f32)> = outline.iter().map(|&(x, y)| pt(x, y)).collect();
                         fill_poly(w, &screen_outline, 0x10281c, 1.0);
+                        // 顶/底层动态覆铜可视化（半透明铜皮区）
+                        if show_bot && board.bottom_pour_net.is_some() {
+                            fill_poly(w, &screen_outline, 0x3b82f6, 0.16);
+                        }
+                        if show_top && board.top_pour_net.is_some() {
+                            fill_poly(w, &screen_outline, 0xef4444, 0.16);
+                        }
                         let grid_step = if zoom >= 6.0 { 2.0 } else { 5.0 };
                         let mut gx = grid_step;
                         while gx < board.width_mm {
@@ -646,12 +761,26 @@ impl Editor {
                             gx += grid_step;
                         }
                         stroke_poly(w, &screen_outline, 2.0, 0xeab308, 0.95);
-                        // 板框右下角拖拽缩放手柄（可直接手拉调整 PCB 尺寸）
-                        let (rhx, rhy) = pt(board.width_mm, board.height_mm);
-                        w.paint_quad(fill(
-                            Bounds { origin: point(px(rhx - 4.5), px(rhy - 4.5)), size: gpui_kit::size(px(9.0), px(9.0)) },
-                            rgb(0xeab308),
-                        ));
+                        // 板内镂空槽（Cutouts）
+                        for hole in &board.cutouts {
+                            let sh: Vec<(f32, f32)> = hole.iter().map(|&(x, y)| pt(x, y)).collect();
+                            fill_poly(w, &sh, 0x0b111b, 1.0);
+                            stroke_poly(w, &sh, 1.8, 0xeab308, 0.95);
+                        }
+                        // 自定义多边形顶点拖拽手柄 或 参数化板框右下角缩放手柄
+                        if !board.custom_outline.is_empty() {
+                            for &(vx, vy) in &board.custom_outline {
+                                let (sx, sy) = pt(vx, vy);
+                                fill_circle(w, (sx, sy), 5.0, 0xeab308, 1.0);
+                                fill_circle(w, (sx, sy), 2.2, 0x0b111b, 1.0);
+                            }
+                        } else {
+                            let (rhx, rhy) = pt(board.width_mm, board.height_mm);
+                            w.paint_quad(fill(
+                                Bounds { origin: point(px(rhx - 4.5), px(rhy - 4.5)), size: gpui_kit::size(px(9.0), px(9.0)) },
+                                rgb(0xeab308),
+                            ));
+                        }
                         // 2D 安装定位孔（沉金铜环 + 钻孔）
                         let mh_drill_r = board.mounting_hole_drill_mm * 0.5;
                         let mh_outer_r = mh_drill_r + 1.0;
@@ -673,7 +802,7 @@ impl Editor {
                             if !vis { continue; }
                             for (ti, tr) in board.tracks.iter().enumerate() {
                                 if tr.layer != layer { continue; }
-                                let is_sel = sel_track == Some(ti);
+                                let is_sel = sel_track == Some(ti) || hl_net.as_deref() == Some(tr.net.as_str());
                                 let lw = (tr.width_mm * zoom).max(1.5) + if is_sel { 2.0 } else { 0.0 };
                                 screen_pts.clear();
                                 screen_pts.extend(tr.points.iter().map(|&(x, y)| pt(x, y)));
@@ -723,15 +852,16 @@ impl Editor {
                             let corners: [(f32, f32); 4] = local.map(|(lx, ly)| {
                                 pt(fp.x + lx * cr - ly * sr, fp.y + lx * sr + ly * cr)
                             });
-                            let silk = if sel_fp == Some(fi) {
+                            let is_fp_sel = sel_fp == Some(fi) || sel_fps.contains(&fi);
+                            let silk = if is_fp_sel {
                                 0x38bdf8
                             } else if fp.side == PcbLayer::Bottom {
                                 0x60a5fa
                             } else {
                                 0xe2e8f0
                             };
-                            if show_silk || sel_fp == Some(fi) {
-                                stroke_quad(w, corners, if sel_fp == Some(fi) { 2.0 } else { 1.2 }, silk, 0.9);
+                            if show_silk || is_fp_sel {
+                                stroke_quad(w, corners, if is_fp_sel { 2.0 } else { 1.2 }, silk, 0.9);
                             }
 
                             for pad in &fp.pads {
@@ -739,10 +869,24 @@ impl Editor {
                                 let (sx, sy) = pt(wx, wy);
                                 let pw = (pad.w * zoom).max(3.0);
                                 let ph = (pad.h * zoom).max(3.0);
-                                let col = match pad.layer {
-                                    PadLayer::Top => pad_metal,
-                                    PadLayer::Bottom => 0x60a5fa,
-                                    PadLayer::Through => pad_metal,
+                                let is_net_hl = !pad.net.is_empty() && hl_net.as_deref() == Some(pad.net.as_str());
+                                // 热焊盘十字连接线（Thermal Relief：当焊盘属于当前铺铜网时显示十字花连接）
+                                let is_pour_pad = !pad.net.is_empty()
+                                    && (board.top_pour_net.as_deref() == Some(pad.net.as_str())
+                                        || board.bottom_pour_net.as_deref() == Some(pad.net.as_str()));
+                                if is_pour_pad && zoom >= 4.0 {
+                                    let sp = (pw.max(ph) * 0.85).max(5.0);
+                                    stroke_line(w, (sx - sp, sy), (sx + sp, sy), 1.4, 0xf59e0b, 0.75);
+                                    stroke_line(w, (sx, sy - sp), (sx, sy + sp), 1.4, 0xf59e0b, 0.75);
+                                }
+                                let col = if is_net_hl {
+                                    0x38bdf8
+                                } else {
+                                    match pad.layer {
+                                        PadLayer::Top => pad_metal,
+                                        PadLayer::Bottom => 0x60a5fa,
+                                        PadLayer::Through => pad_metal,
+                                    }
                                 };
                                 w.paint_quad(fill(
                                     Bounds { origin: point(px(sx - pw * 0.5), px(sy - ph * 0.5)), size: gpui_kit::size(px(pw), px(ph)) },
@@ -758,11 +902,25 @@ impl Editor {
                             }
                         }
 
-                        // 5. 飞线（Ratsnest）
+                        // 5. 飞线（Ratsnest）+ 框选虚线框 + 测距尺
                         if show_rat {
                             for l in &board.ratsnest {
-                                stroke_line(w, pt(l.a.0, l.a.1), pt(l.b.0, l.b.1), 1.0, 0xfde047, 0.42);
+                                let is_hl = hl_net.as_deref() == Some(l.net.as_str());
+                                stroke_line(w, pt(l.a.0, l.a.1), pt(l.b.0, l.b.1), if is_hl { 1.8 } else { 1.0 }, if is_hl { 0x38bdf8 } else { 0xfde047 }, if is_hl { 0.92 } else { 0.42 });
                             }
+                        }
+                        if let Some((a, b)) = box_select {
+                            let (x0, y0) = pt(a.0.min(b.0), a.1.min(b.1));
+                            let (x1, y1) = pt(a.0.max(b.0), a.1.max(b.1));
+                            fill_quad(w, [(x0, y0), (x1, y0), (x1, y1), (x0, y1)], 0x38bdf8, 0.12);
+                            stroke_quad(w, [(x0, y0), (x1, y0), (x1, y1), (x0, y1)], 1.4, 0x38bdf8, 0.9);
+                        }
+                        if let Some((a, b)) = measure_pts {
+                            let sa = pt(a.0, a.1);
+                            let sb = pt(b.0, b.1);
+                            stroke_line(w, sa, sb, 1.8, 0x38bdf8, 0.95);
+                            fill_circle(w, sa, 3.5, 0x38bdf8, 1.0);
+                            fill_circle(w, sb, 3.5, 0x38bdf8, 1.0);
                         }
                     },
                 )
@@ -940,13 +1098,19 @@ impl Editor {
                                 fill_quad(w, q, col, 1.0);
                             }
 
-                            // 3. 近端板面 + 精致边缘描边
+                            // 3. 近端板面 + 精致边缘描边 + 板内镂空槽
                             if looking_top {
                                 fill_poly(w, &top_pts, shade_rgb(top_col, 1.00), 1.0);
                                 stroke_poly(w, &top_pts, 0.9, edge_col, 0.45);
                             } else {
                                 fill_poly(w, &bot_pts, shade_rgb(top_col, 0.92), 1.0);
                                 stroke_poly(w, &bot_pts, 0.9, edge_col, 0.45);
+                            }
+                            let z_cut = if looking_top { z1 } else { z0 };
+                            for hole in &board.cutouts {
+                                let hpts: Vec<(f32, f32)> = hole.iter().map(|&(x, y)| proj(x, y, z_cut).0).collect();
+                                fill_poly(w, &hpts, 0x0d1422, 1.0);
+                                stroke_poly(w, &hpts, 1.0, side_col, 0.85);
                             }
                         };
 
@@ -1473,6 +1637,54 @@ impl Editor {
                     this.pcb.board.corner_radius_mm = (this.pcb.board.corner_radius_mm + d * 0.5).clamp(0.0, 30.0);
                 }))
             })
+            // 自定义板框顶点编辑与板内镂空槽 + 顶/底层 GND 动态覆铜
+            .child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .gap_1()
+                    .child(pill(
+                        if self.pcb.board.custom_outline.is_empty() {
+                            self.t("编辑顶点")
+                        } else {
+                            self.t("恢复预设")
+                        },
+                        !self.pcb.board.custom_outline.is_empty(),
+                        cx,
+                        |this, cx| this.pcb_toggle_custom_outline(cx),
+                    ))
+                    .child(pill(self.t("+ 镂空槽"), !self.pcb.board.cutouts.is_empty(), cx, |this, cx| {
+                        this.pcb_add_cutout(cx);
+                    }))
+                    .when(!self.pcb.board.cutouts.is_empty(), |d| {
+                        d.child(pill(self.t("清除槽"), false, cx, |this, cx| {
+                            this.pcb_push_undo();
+                            this.pcb.board.cutouts.clear();
+                            cx.notify();
+                        }))
+                    }),
+            )
+            .child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT3())).child(self.t("顶/底层覆铜")))
+            .child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .gap_1()
+                    .child(pill("F.Cu: GND".into(), self.pcb.board.top_pour_net.is_some(), cx, |this, cx| {
+                        this.pcb_push_undo();
+                        this.pcb.board.top_pour_net = if this.pcb.board.top_pour_net.is_some() { None } else { Some("GND".into()) };
+                        cx.notify();
+                    }))
+                    .child(pill("B.Cu: GND".into(), self.pcb.board.bottom_pour_net.is_some(), cx, |this, cx| {
+                        this.pcb_push_undo();
+                        this.pcb.board.bottom_pour_net = if this.pcb.board.bottom_pour_net.is_some() { None } else { Some("GND".into()) };
+                        cx.notify();
+                    }))
+                    .when(self.pcb.selected_fps.len() >= 2, |d| {
+                        d.child(pill(self.t("左对齐"), false, cx, |this, cx| this.pcb_align_selected(true, cx)))
+                            .child(pill(self.t("顶对齐"), false, cx, |this, cx| this.pcb_align_selected(false, cx)))
+                    }),
+            )
             // 安装定位孔开关与孔径规格（无 / M2 / M2.5 / M3）
             .child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT3())).child(self.t("安装孔")))
             .child(

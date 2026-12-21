@@ -1,0 +1,14 @@
+schema_version: "1.0"
+component:
+  id: "power.v5v"
+  name: "5V Power Rail Symbol"
+  name_zh: "+5V 电源符号"
+  category: "power"
+  model_type: "code"
+  version: "0.1.0"
+  license: "MIT"
+pins:
+  - { id: "v", name: "5V", number: "1" }
+symbols:
+  - file: "symbols/power-5v.yaml"
+    name: "power.v5v"
