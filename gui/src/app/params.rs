@@ -362,6 +362,9 @@ impl Editor {
             }
             crate::app::editor::EditField::NetName(old) => {
                 let next = raw.trim().to_string();
+                if !next.is_empty() {
+                    self.last_net_label = Some(next.clone());
+                }
                 if !next.is_empty() && next != old {
                     if self.scene.nets.contains_key(&next) {
                         // 输入了已存在的网名：将当前网络引脚合并到目标网络（实现 KiCad 同名无线标签自动连通！）

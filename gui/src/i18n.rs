@@ -581,6 +581,15 @@ const DICT: &[Row8] = &[
     ("已导出 3D 模型", "已匯出 3D 模型", "Exported 3D model", "3D モデルを出力しました:", "3D 모델 내보내기 완료:", "3D-Modell exportiert:", "Modèle 3D exporté :", "Modelo 3D exportado:"),
     ("导出失败", "匯出失敗", "Export failed", "エクスポート失敗", "내보내기 실패", "Export fehlgeschlagen", "Échec de l'export", "Error al exportar"),
     ("已保存 PCB 工程到", "已儲存 PCB 工程到", "Saved PCB project to", "PCB プロジェクトを保存しました:", "PCB 프로젝트 저장 완료:", "PCB-Projekt gespeichert unter", "Projet PCB enregistré dans", "Proyecto PCB guardado en"),
+    ("PCB 走线模式：45° 斜角", "PCB 走線模式：45° 斜角", "PCB Routing: 45° Miter", "PCB配線モード: 45°斜め", "PCB 배선 모드: 45° 꺾임", "PCB-Routing: 45°-Gehrung", "Routage PCB : 45°", "Enrutado PCB: 45°"),
+    ("PCB 走线模式：自由直连", "PCB 走線模式：自由直連", "PCB Routing: Direct", "PCB配線モード: 直線", "PCB 배선 모드: 직선", "PCB-Routing: Direkt", "Routage PCB : direct", "Enrutado PCB: directo"),
+    ("已添加板面丝印文字（可直接拖拽移动）", "已新增板面絲印文字（可直接拖曳移動）", "Added silkscreen text (drag to move)", "シルク文字を追加しました（ドラッグ移動可）", "실크스크린 텍스트 추가됨 (드래그 이동)", "Bestückungsdruck-Text hinzugefügt (ziehbar)", "Texte sérigraphie ajouté (glisser pour déplacer)", "Texto serigrafía añadido (arrastrar para mover)"),
+    ("已铺设 GND 缝合过孔", "已鋪設 GND 縫合過孔", "Placed GND stitching vias", "GND ステッチビアを配置しました", "GND 스티칭 비아 배치 완료", "GND-Stitching-Vias platziert", "Vias de couture GND placés", "Vías de cosido GND colocadas"),
+    ("已开启 3D 透明透视模式（查看内层走线与过孔）", "已開啟 3D 透明透視模式（查看內層走線與過孔）", "3D X-Ray mode enabled (view inner traces & vias)", "3D X線透過モードON（内層配線・ビア表示）", "3D X-Ray 투시 모드 활성화 (내층 배선·비아 표시)", "3D-Röntgenmodus aktiviert (Innenlagen & Vias)", "Mode rayons X 3D activé (couches internes et vias)", "Modo rayos X 3D activado (capas internas y vías)"),
+    ("已关闭 3D 透明透视模式", "已關閉 3D 透明透視模式", "3D X-Ray mode disabled", "3D X線透過モードOFF", "3D X-Ray 투시 모드 해제", "3D-Röntgenmodus deaktiviert", "Mode rayons X 3D désactivé", "Modo rayos X 3D desactivado"),
+    ("GND 缝合过孔", "GND 縫合過孔", "GND Stitching", "GND ビア配置", "GND 스티칭", "GND-Vias", "Vias GND", "Vías GND"),
+    ("+ 丝印文字", "+ 絲印文字", "+ Silk Text", "+ シルク文字", "+ 실크 문자", "+ Drucktext", "+ Texte silk", "+ Texto silk"),
+    ("X 光透视", "X 光透視", "3D X-Ray", "3D X線透過", "3D 투시", "3D-Röntgen", "Rayons X 3D", "Rayos X 3D"),
 ];
 
 fn pick8(lang: Lang, row: &Row8) -> &'static str {

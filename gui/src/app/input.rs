@@ -109,13 +109,28 @@ impl Editor {
                         n
                     } else {
                         let before = self.wiring();
-                        let mut k = 1usize;
-                        let new_name = loop {
-                            let cand = format!("LBL_{k}");
-                            if !self.scene.nets.contains_key(&cand) {
-                                break cand;
+                        // 自动递增标号建议（如上次输入 D0 → 本次自动建议 D1，ROW3 → ROW4）
+                        let auto_inc = self.last_net_label.as_deref().and_then(|prev| {
+                            let trim_idx = prev.trim_end_matches(|c: char| c.is_ascii_digit()).len();
+                            if trim_idx < prev.len() {
+                                let prefix = &prev[..trim_idx];
+                                let num: usize = prev[trim_idx..].parse().ok()?;
+                                Some(format!("{prefix}{}", num + 1))
+                            } else {
+                                None
                             }
-                            k += 1;
+                        });
+                        let new_name = if let Some(cand) = auto_inc.filter(|c| !self.scene.nets.contains_key(c)) {
+                            cand
+                        } else {
+                            let mut k = 1usize;
+                            loop {
+                                let cand = format!("LBL_{k}");
+                                if !self.scene.nets.contains_key(&cand) {
+                                    break cand;
+                                }
+                                k += 1;
+                            }
                         };
                         self.scene.nets.insert(new_name.clone(), vec![pin_ref.clone()]);
                         self.scene.label_nets.insert(new_name.clone());
@@ -827,8 +842,19 @@ impl Editor {
                 } else {
                     self.pcb_fit_view(cx);
                 }
+            } else if k == "w" && m.shift && !cmd {
+                self.pcb.route_45 = !self.pcb.route_45;
+                let msg = if self.pcb.route_45 {
+                    self.t("PCB 走线模式：45° 斜角")
+                } else {
+                    self.t("PCB 走线模式：自由直连")
+                };
+                self.show_toast(msg, t::ACCENT(), cx);
+                cx.notify();
             } else if (k == "w" || k == "x") && !cmd {
                 self.pcb_toggle_route_mode(cx);
+            } else if k == "t" && !cmd {
+                self.pcb_add_silk_text(cx);
             } else if k == "v" && !cmd {
                 self.pcb_drop_via_and_flip_layer(cx);
             } else if k == "g" && !cmd {
@@ -912,6 +938,8 @@ impl Editor {
                     0.65
                 };
                 cx.notify();
+            } else if k == "x" && !cmd {
+                self.pcb_toggle_xray_3d(cx);
             } else if let Some((ux, uy)) = crate::app::drag::arrow_dir(k) {
                 self.pcb.yaw += ux * 0.14;
                 self.pcb.pitch = (self.pcb.pitch + uy * 0.14).rem_euclid(std::f32::consts::TAU);

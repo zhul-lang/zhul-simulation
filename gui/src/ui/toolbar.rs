@@ -507,6 +507,15 @@ impl Editor {
                     ))
                     .child(sep())
                     .child(self.hdr_icon_btn(
+                        "v3d-xray",
+                        IconName::Layers,
+                        format!("{} (X)", self.t("X 光透视")),
+                        self.pcb.xray_3d,
+                        false,
+                        cx,
+                        |this, cx| this.pcb_toggle_xray_3d(cx),
+                    ))
+                    .child(self.hdr_icon_btn(
                         "v3d-export",
                         IconName::Download,
                         self.t("导出 3D / 制造包"),

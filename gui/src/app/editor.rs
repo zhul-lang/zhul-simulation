@@ -137,6 +137,8 @@ pub struct Editor {
     pub(crate) selected_text: Option<usize>,
     /// 当前选中的原理图模块分区框下标（支持拖边框移动、拖右下角缩放、双击/E 改名、Delete 删除）
     pub(crate) selected_module: Option<usize>,
+    /// 上次放置/命名的无线标签名（用于 L 工具连续放置时自动递增 D0→D1→D2...）
+    pub(crate) last_net_label: Option<String>,
     /// 上次自动保存时间
     pub(crate) last_autosave: Option<std::time::Instant>,
     /// 是否显示网格
@@ -395,6 +397,7 @@ impl Editor {
             selected_bus: None,
             selected_text: None,
             selected_module: None,
+            last_net_label: None,
             last_autosave: None,
             show_grid: std::env::var("ZS_GUI_GRID").map(|v| v != "0").unwrap_or(true),
             lib_drag: None,
@@ -1315,6 +1318,19 @@ impl Editor {
                 self.wave_panel = false;
                 self.show_timeline = false;
                 self.show_library = self.sch_show_library;
+                // 双向交叉探针（PCB → 原理图）：同步选中对应位号元件或高亮网络
+                if let Some(fi) = self.pcb.selected_fp {
+                    if let Some(refdes) = self.pcb.board.footprints.get(fi).map(|f| f.refdes.clone()) {
+                        if let Some(ei) = self.scene.elements.iter().position(|e| e.id == refdes) {
+                            self.selected = vec![ei];
+                        }
+                    }
+                }
+                if let Some(ref hn) = self.pcb.highlighted_net {
+                    if self.scene.nets.contains_key(hn) {
+                        self.selected_nets = vec![hn.clone()];
+                    }
+                }
                 let msg = self.t("已切换到原理图视图");
                 self.status = msg.clone();
                 self.show_toast(msg, t::ACCENT(), cx);
@@ -1336,6 +1352,22 @@ impl Editor {
                     if !self.try_load_pcb_file() {
                         self.sync_pcb_from_schematic(cx);
                     }
+                }
+                // 双向交叉探针（原理图 → PCB）：自动高亮并居中定位原理图选中的元件或网络
+                if let Some(&ei) = self.selected.first() {
+                    if let Some(el) = self.scene.elements.get(ei) {
+                        if let Some(fi) = self.pcb.board.footprints.iter().position(|f| f.refdes == el.id) {
+                            self.pcb.selected_fp = Some(fi);
+                            self.pcb.selected_fps = vec![fi];
+                            let fp = &self.pcb.board.footprints[fi];
+                            let (_, _, vw, vh) = self.pcb.bounds.get();
+                            let z = self.pcb.zoom;
+                            self.pcb.pan = (vw.max(600.0) * 0.5 - fp.x * z, vh.max(400.0) * 0.5 - fp.y * z);
+                        }
+                    }
+                }
+                if let Some(net) = self.selected_nets.first() {
+                    self.pcb.highlighted_net = Some(net.clone());
                 }
                 let msg = self.t("已切换到 PCB 视图");
                 self.status = msg.clone();

@@ -830,7 +830,11 @@ pub struct PcbViewState {
     // 交互式布线、栅格吸附与 PCB 撤销/重做栈
     pub active_layer: PcbLayer,
     pub routing_mode: bool,
+    /// 45° 斜角自动拐角走线（Shift+W 切换 45° / 自由直连）
+    pub route_45: bool,
     pub active_trace: Option<(String, Vec<(f32, f32)>)>,
+    pub dragging_track_vtx: Option<(usize, usize)>,
+    pub dragging_silk: Option<(usize, (f32, f32))>,
     pub hover_mm: Option<(f32, f32)>,
     pub grid_mm: f32,
     pub undo_stack: Vec<PcbBoard>,
@@ -840,6 +844,8 @@ pub struct PcbViewState {
     pub pitch: f32,
     pub zoom_3d: f32,
     pub solder_mask: u32,
+    /// 3D 透明透视基板模式（X 键：半透明基板直接透视内层走线与贯穿式过孔铜柱）
+    pub xray_3d: bool,
     pub orbit_drag: Option<(f32, f32)>,
     /// 已解析缓存的 3D 矢量网格（按 component 键索引，避免每帧重复读盘）。
     pub mesh_cache: Rc<HashMap<String, Rc<Mesh3D>>>,
@@ -880,7 +886,10 @@ impl Default for PcbViewState {
             drc_issues: Vec::new(),
             active_layer: PcbLayer::Top,
             routing_mode: false,
+            route_45: true,
             active_trace: None,
+            dragging_track_vtx: None,
+            dragging_silk: None,
             hover_mm: None,
             grid_mm: 0.5,
             undo_stack: Vec::new(),
@@ -889,6 +898,7 @@ impl Default for PcbViewState {
             pitch: 0.72,
             zoom_3d: 4.8,
             solder_mask: 0x14532d, // 经典嘉立创绿油
+            xray_3d: false,
             orbit_drag: None,
             mesh_cache: Rc::new(HashMap::new()),
             baked_3d: Rc::new(BakedBoardMesh3D::default()),
@@ -1935,6 +1945,49 @@ impl Editor {
             self.pcb.board.custom_outline = next;
             self.show_toast(self.t("已对板框执行 2mm 倒角"), t::OK(), cx);
         }
+        cx.notify();
+    }
+
+    /// 在当前激活面添加自定义板面丝印文字（快捷键 `T`，2D 可直接拖动，3D 矢量投影同步显示）。
+    pub(crate) fn pcb_add_silk_text(&mut self, cx: &mut Context<Self>) {
+        self.pcb_push_undo();
+        let layer = if self.pcb.active_layer == PcbLayer::Bottom {
+            PcbLayer::Bottom
+        } else {
+            PcbLayer::Top
+        };
+        let n = self.pcb.board.silk_texts.len() + 1;
+        let x = (self.pcb.board.width_mm * 0.5).clamp(6.0, self.pcb.board.width_mm - 6.0);
+        let y = (8.0 + (n as f32 - 1.0) * 4.0).min(self.pcb.board.height_mm - 6.0);
+        self.pcb.board.silk_texts.push(zs_pcb::PcbSilkText {
+            text: format!("REV1.{n}"),
+            x,
+            y,
+            size_mm: 2.0,
+            layer,
+        });
+        self.show_toast(self.t("已添加板面丝印文字（可直接拖拽移动）"), t::OK(), cx);
+        cx.notify();
+    }
+
+    /// 一键铺设 GND 缝合过孔阵列（Via Stitching，自动避让焊盘、走线、安装孔与镂空槽）。
+    pub(crate) fn pcb_run_via_stitching(&mut self, cx: &mut Context<Self>) {
+        self.pcb_push_undo();
+        let added = self.pcb.board.add_gnd_via_stitching(6.0);
+        self.pcb.drc_issues = self.pcb.board.check_drc();
+        self.show_toast(format!("{} (+{added})", self.t("已铺设 GND 缝合过孔")), t::OK(), cx);
+        cx.notify();
+    }
+
+    /// 切换 3D 视图透明透视基板模式（快捷键 `X`，透视 4 层板内层走线与贯穿式过孔）。
+    pub(crate) fn pcb_toggle_xray_3d(&mut self, cx: &mut Context<Self>) {
+        self.pcb.xray_3d = !self.pcb.xray_3d;
+        let msg = if self.pcb.xray_3d {
+            self.t("已开启 3D 透明透视模式（查看内层走线与过孔）")
+        } else {
+            self.t("已关闭 3D 透明透视模式")
+        };
+        self.show_toast(msg, t::ACCENT(), cx);
         cx.notify();
     }
 

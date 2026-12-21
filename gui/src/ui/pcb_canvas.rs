@@ -118,6 +118,20 @@ fn dist_pt_seg(px: f32, py: f32, ax: f32, ay: f32, bx: f32, by: f32) -> f32 {
     (px - (ax + dx * t)).hypot(py - (ay + dy * t))
 }
 
+/// 计算 45° 斜角拐点折线（先走 45° 斜段再走水平/竖直段，对齐 KiCad / 嘉立创手动布线）。
+fn route_45_elbow(a: (f32, f32), b: (f32, f32)) -> Vec<(f32, f32)> {
+    let dx = b.0 - a.0;
+    let dy = b.1 - a.1;
+    let adx = dx.abs();
+    let ady = dy.abs();
+    if adx < 0.05 || ady < 0.05 || (adx - ady).abs() < 0.05 {
+        return vec![b];
+    }
+    let diag = adx.min(ady);
+    let mid = (a.0 + dx.signum() * diag, a.1 + dy.signum() * diag);
+    vec![mid, b]
+}
+
 fn fill_poly(w: &mut Window, pts: &[(f32, f32)], color: u32, alpha: f32) {
     if pts.len() < 3 {
         return;
@@ -344,6 +358,7 @@ impl Editor {
         let measure_mode = self.pcb.measure_mode;
         let measure_pts = self.pcb.measure_pts;
         let routing_mode = self.pcb.routing_mode;
+        let route_45 = self.pcb.route_45;
         let active_layer = self.pcb.active_layer;
         let active_trace = self.pcb.active_trace.clone();
         let hover_mm = self.pcb.hover_mm;
@@ -541,7 +556,15 @@ impl Editor {
                             (((wx / g).round() * g, (wy / g).round() * g), None)
                         };
                         if let Some((cur_net, pts)) = &mut this.pcb.active_trace {
-                            if pts.last().map(|&p| (p.0 - pt_mm.0).hypot(p.1 - pt_mm.1) > 0.05).unwrap_or(true) {
+                            if let Some(&last_p) = pts.last() {
+                                if (last_p.0 - pt_mm.0).hypot(last_p.1 - pt_mm.1) > 0.05 {
+                                    if this.pcb.route_45 {
+                                        pts.extend(route_45_elbow(last_p, pt_mm));
+                                    } else {
+                                        pts.push(pt_mm);
+                                    }
+                                }
+                            } else {
                                 pts.push(pt_mm);
                             }
                             // 落点命中同网络目标焊盘时自动结束并提交走线
@@ -593,6 +616,29 @@ impl Editor {
                             cx.notify();
                             return;
                         }
+                    }
+                    // 拖拽已选中走线的任意拐点/顶点进行修线（无需删除重画）
+                    if let Some(ti) = this.pcb.selected_track {
+                        if let Some(tr) = this.pcb.board.tracks.get(ti) {
+                            if let Some((vi, _)) = tr.points.iter().enumerate().find(|(_, &(px_t, py_t))| {
+                                (wx - px_t).hypot(wy - py_t) <= vtx_tol
+                            }) {
+                                this.pcb_push_undo();
+                                this.pcb.dragging_track_vtx = Some((ti, vi));
+                                cx.notify();
+                                return;
+                            }
+                        }
+                    }
+                    // 拖拽板面自定义丝印文字
+                    if let Some((si, _)) = this.pcb.board.silk_texts.iter().enumerate().find(|(_, st)| {
+                        (wx - st.x).abs() <= (st.text.len() as f32 * st.size_mm * 0.45).max(3.0)
+                            && (wy - st.y).abs() <= st.size_mm.max(2.0)
+                    }) {
+                        this.pcb_push_undo();
+                        this.pcb.dragging_silk = Some((si, (wx, wy)));
+                        cx.notify();
+                        return;
                     }
                     // 拖拽已有板内镂空槽（Cutout）调整位置
                     if let Some(ci) = this.pcb.board.cutouts.iter().position(|poly| point_in_poly(wx, wy, poly)) {
@@ -710,6 +756,26 @@ impl Editor {
                     let b = ((wx / g).round() * g, (wy / g).round() * g);
                     this.pcb.cutout_drag = Some((a, b));
                     cx.notify();
+                } else if let Some((ti, vi)) = this.pcb.dragging_track_vtx {
+                    let g = this.pcb.grid_mm.max(0.1);
+                    if let Some(tr) = this.pcb.board.tracks.get_mut(ti) {
+                        if let Some(pt_v) = tr.points.get_mut(vi) {
+                            pt_v.0 = (wx / g).round() * g;
+                            pt_v.1 = (wy / g).round() * g;
+                            cx.notify();
+                        }
+                    }
+                } else if let Some((si, last)) = this.pcb.dragging_silk {
+                    let dx = ((wx - last.0) * 2.0).round() * 0.5;
+                    let dy = ((wy - last.1) * 2.0).round() * 0.5;
+                    if dx.abs() > 1e-4 || dy.abs() > 1e-4 {
+                        if let Some(st) = this.pcb.board.silk_texts.get_mut(si) {
+                            st.x += dx;
+                            st.y += dy;
+                        }
+                        this.pcb.dragging_silk = Some((si, (last.0 + dx, last.1 + dy)));
+                        cx.notify();
+                    }
                 } else if let Some((ci, last)) = this.pcb.dragging_cutout {
                     let dx = ((wx - last.0) * 2.0).round() * 0.5;
                     let dy = ((wy - last.1) * 2.0).round() * 0.5;
@@ -817,10 +883,12 @@ impl Editor {
                     let moved_fp = this.pcb.dragging_fp.take().is_some();
                     let moved_vtx = this.pcb.dragging_vertex.take().is_some();
                     let moved_cut = this.pcb.dragging_cutout.take().is_some();
+                    let moved_tv = this.pcb.dragging_track_vtx.take().is_some();
+                    let moved_silk = this.pcb.dragging_silk.take().is_some();
                     let resized = this.pcb.resizing_board;
                     this.pcb.resizing_board = false;
                     this.pcb.panning = None;
-                    if moved_fp || resized || moved_vtx || moved_cut {
+                    if moved_fp || resized || moved_vtx || moved_cut || moved_tv || moved_silk {
                         this.rebake_pcb_3d();
                         this.pcb.drc_issues = this.pcb.board.check_drc();
                     }
@@ -861,12 +929,33 @@ impl Editor {
                         if in2_active && active_layer == PcbLayer::Inner2 {
                             fill_poly(w, &screen_outline, 0xa855f7, if solo_layer { 0.34 } else { 0.14 });
                         }
-                        // 顶/底层动态覆铜可视化（半透明铜皮区）
-                        if show_bot && board.bottom_pour_net.is_some() && (!solo_layer || active_layer == PcbLayer::Bottom) {
+                        // 顶/底层动态覆铜可视化（半透明铜皮区 + 非覆铜走线/焊盘真实隔离槽 Clearance Keepout Halo）
+                        let bot_pour_on = show_bot && board.bottom_pour_net.is_some() && (!solo_layer || active_layer == PcbLayer::Bottom);
+                        let top_pour_on = show_top && board.top_pour_net.is_some() && (!solo_layer || active_layer == PcbLayer::Top);
+                        if bot_pour_on {
                             fill_poly(w, &screen_outline, 0x3b82f6, if solo_layer { 0.28 } else { 0.16 });
                         }
-                        if show_top && board.top_pour_net.is_some() && (!solo_layer || active_layer == PcbLayer::Top) {
+                        if top_pour_on {
                             fill_poly(w, &screen_outline, 0xef4444, if solo_layer { 0.28 } else { 0.16 });
+                        }
+                        // 在铜皮层上为非覆铜走线绘制深色隔离带（Clearance Halo），还原真实覆铜避让效果
+                        if top_pour_on || bot_pour_on {
+                            let clr_px = (board.rules.clearance_mm * 2.0 * zoom).max(2.0);
+                            let mut halo_pts: Vec<(f32, f32)> = Vec::new();
+                            for tr in &board.tracks {
+                                let pour_net = match tr.layer {
+                                    PcbLayer::Top if top_pour_on => board.top_pour_net.as_deref(),
+                                    PcbLayer::Bottom if bot_pour_on => board.bottom_pour_net.as_deref(),
+                                    _ => None,
+                                };
+                                if let Some(pn) = pour_net {
+                                    if tr.net != pn {
+                                        halo_pts.clear();
+                                        halo_pts.extend(tr.points.iter().map(|&(x, y)| pt(x, y)));
+                                        stroke_copper_polyline(w, &halo_pts, (tr.width_mm * zoom).max(1.5) + clr_px, 0x10281c, 0.95);
+                                    }
+                                }
+                            }
                         }
                         let grid_step = if zoom >= 6.0 { 2.0 } else { 5.0 };
                         let mut gx = grid_step;
@@ -947,10 +1036,17 @@ impl Editor {
                                 screen_pts.clear();
                                 screen_pts.extend(tr.points.iter().map(|&(x, y)| pt(x, y)));
                                 stroke_copper_polyline(w, &screen_pts, lw, if is_sel { 0x38bdf8 } else { col }, alpha);
+                                // 选中单条走线时显示可拖拽拐点手柄（直接拖动修线）
+                                if sel_track == Some(ti) {
+                                    for &sp_v in &screen_pts {
+                                        fill_circle(w, sp_v, 4.0, 0x38bdf8, 1.0);
+                                        fill_circle(w, sp_v, 1.8, 0x0b111b, 1.0);
+                                    }
+                                }
                             }
                         }
 
-                        // 2b. 手动走线实时橡皮筋预览与光标吸附环
+                        // 2b. 手动走线实时 45° 橡皮筋预览 + 实时 DRC 短路间距预警红圈
                         if routing_mode {
                             let route_col = match active_layer {
                                 PcbLayer::Top => 0xef4444,
@@ -959,17 +1055,41 @@ impl Editor {
                                 PcbLayer::Inner2 => 0xa855f7,
                             };
                             let rlw = (board.rules.track_width_mm * zoom).max(2.0);
-                            if let Some((_, pts)) = &active_trace {
+                            let mut drc_warn = false;
+                            if let Some((cur_net, pts)) = &active_trace {
                                 screen_pts.clear();
                                 screen_pts.extend(pts.iter().map(|&(x, y)| pt(x, y)));
                                 if let Some(h) = hover_mm {
-                                    screen_pts.push(pt(h.0, h.1));
+                                    if let Some(&last_p) = pts.last() {
+                                        if route_45 {
+                                            for p45 in route_45_elbow(last_p, h) {
+                                                screen_pts.push(pt(p45.0, p45.1));
+                                            }
+                                        } else {
+                                            screen_pts.push(pt(h.0, h.1));
+                                        }
+                                    }
+                                    // 实时检测光标是否侵入不同网络焊盘安全间距
+                                    if !cur_net.is_empty() {
+                                        let lim = board.rules.clearance_mm + board.rules.track_width_mm * 0.5;
+                                        'drc_chk: for fp in &board.footprints {
+                                            for pad in &fp.pads {
+                                                if !pad.net.is_empty() && pad.net != *cur_net {
+                                                    let (px_w, py_w) = fp.pad_world_pos(pad);
+                                                    if (h.0 - px_w).abs() < pad.w * 0.5 + lim && (h.1 - py_w).abs() < pad.h * 0.5 + lim {
+                                                        drc_warn = true;
+                                                        break 'drc_chk;
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
                                 }
-                                stroke_copper_polyline(w, &screen_pts, rlw, route_col, 0.85);
+                                stroke_copper_polyline(w, &screen_pts, rlw, if drc_warn { 0xf43f5e } else { route_col }, 0.90);
                             }
                             if let Some(h) = hover_mm {
                                 let hc = pt(h.0, h.1);
-                                fill_circle(w, hc, 4.0, route_col, 0.9);
+                                fill_circle(w, hc, if drc_warn { 7.5 } else { 4.0 }, if drc_warn { 0xf43f5e } else { route_col }, 0.92);
                             }
                         }
 
@@ -1049,6 +1169,25 @@ impl Editor {
                                 stroke_line(w, pt(l.a.0, l.a.1), pt(l.b.0, l.b.1), if is_hl { 1.8 } else { 1.0 }, if is_hl { 0x38bdf8 } else { 0xfde047 }, if is_hl { 0.92 } else { 0.42 });
                             }
                         }
+                        // 5b. 板面自定义丝印文字（2D 可直接拖拽定位）
+                        if show_silk {
+                            for st in &board.silk_texts {
+                                let col = if st.layer == PcbLayer::Bottom { 0x93c5fd } else { 0xf8fafc };
+                                draw_3d_vector_text(
+                                    w,
+                                    &|x, y, _| (pt(x, y), 0.0),
+                                    (st.x, st.y),
+                                    0.0,
+                                    0.0,
+                                    &st.text,
+                                    st.size_mm,
+                                    (zoom * 0.22).clamp(1.0, 2.2),
+                                    col,
+                                    0.92,
+                                    flip_view ^ (st.layer == PcbLayer::Bottom),
+                                );
+                            }
+                        }
                         if let Some((a, b)) = box_select {
                             let (x0, y0) = pt(a.0.min(b.0), a.1.min(b.1));
                             let (x1, y1) = pt(a.0.max(b.0), a.1.max(b.1));
@@ -1107,6 +1246,7 @@ impl Editor {
         let pitch = self.pcb.pitch;
         let zoom_3d = self.pcb.zoom_3d;
         let mask_col = self.pcb.solder_mask;
+        let xray_3d = self.pcb.xray_3d;
         let looking_top = pitch.cos() >= 0.0;
         let side_name = if looking_top { self.t("正面") } else { self.t("背面") };
         let hint_txt = format!(
@@ -1209,10 +1349,11 @@ impl Editor {
                             let top_pts: Vec<(f32, f32)> = top_proj.iter().map(|p| p.0).collect();
 
                             // 1. 远端板面
+                            let board_alpha = if xray_3d { 0.34 } else { 1.0 };
                             if looking_top {
-                                fill_poly(w, &bot_pts, shade_rgb(top_col, 0.92), 1.0);
+                                fill_poly(w, &bot_pts, shade_rgb(top_col, 0.92), board_alpha);
                             } else {
-                                fill_poly(w, &top_pts, shade_rgb(top_col, 1.00), 1.0);
+                                fill_poly(w, &top_pts, shade_rgb(top_col, 1.00), board_alpha);
                             }
 
                             // 2. 沿轮廓每条边生成朝外的 FR-4 基材侧壁（按相机深度从远到近绘制，完美支持凹多边形 L 形）
@@ -1235,16 +1376,16 @@ impl Editor {
                             }
                             side_walls.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
                             for (_, q, col) in side_walls {
-                                fill_quad(w, q, col, 1.0);
+                                fill_quad(w, q, col, board_alpha);
                             }
 
                             // 3. 近端板面 + 精致边缘描边 + 板内镂空槽
                             if looking_top {
-                                fill_poly(w, &top_pts, shade_rgb(top_col, 1.00), 1.0);
-                                stroke_poly(w, &top_pts, 0.9, edge_col, 0.45);
+                                fill_poly(w, &top_pts, shade_rgb(top_col, 1.00), board_alpha);
+                                stroke_poly(w, &top_pts, 0.9, edge_col, 0.55);
                             } else {
-                                fill_poly(w, &bot_pts, shade_rgb(top_col, 0.92), 1.0);
-                                stroke_poly(w, &bot_pts, 0.9, edge_col, 0.45);
+                                fill_poly(w, &bot_pts, shade_rgb(top_col, 0.92), board_alpha);
+                                stroke_poly(w, &bot_pts, 0.9, edge_col, 0.55);
                             }
                             let z_cut = if looking_top { z1 } else { z0 };
                             for hole in &board.cutouts {
@@ -1387,6 +1528,24 @@ impl Editor {
                                     0.88,
                                     mirror_x,
                                 );
+                            }
+                            // 用户自定义板面丝印文字（3D 同步投影）
+                            for st in &board.silk_texts {
+                                if st.layer == side {
+                                    draw_3d_vector_text(
+                                        w,
+                                        &proj,
+                                        (st.x, st.y),
+                                        z_silk,
+                                        0.0,
+                                        &st.text,
+                                        st.size_mm,
+                                        silk_w,
+                                        0xf8fafc,
+                                        0.92,
+                                        mirror_x,
+                                    );
+                                }
                             }
                             // 板卡顶部安全留白区工业丝印钢印（居中放置，彻底避开四角圆角、安装孔与底边接口/排针）
                             let stamp_top = format!(
@@ -1560,6 +1719,27 @@ impl Editor {
                         draw_side_components(w, far_side);
                         let board_outline = board.outline_polygon();
                         draw_extruded_board_3d(w, &board_outline, -th, 0.0, mask_col, core_edge, 0x0b111b);
+                        // 3D X 光透视模式：直接透视内层（In1/In2/背面）铜箔走线与贯穿式沉金过孔铜柱！
+                        if xray_3d {
+                            let mut xpts: Vec<(f32, f32)> = Vec::new();
+                            for (layer, z_l, col) in [
+                                (PcbLayer::Bottom, -th - 0.03, 0x60a5fa),
+                                (PcbLayer::Inner2, -th * 0.66, 0xc084fc),
+                                (PcbLayer::Inner1, -th * 0.33, 0x34d399),
+                            ] {
+                                for tr in &board.tracks {
+                                    if tr.layer != layer { continue; }
+                                    xpts.clear();
+                                    xpts.extend(tr.points.iter().map(|&(x, y)| proj(x, y, z_l).0));
+                                    stroke_copper_polyline(w, &xpts, (tr.width_mm * zoom_3d * 0.65).max(1.2), col, 0.88);
+                                }
+                            }
+                            for v in &board.vias {
+                                let pa = proj(v.x, v.y, 0.02).0;
+                                let pb = proj(v.x, v.y, -th - 0.02).0;
+                                stroke_line(w, pa, pb, (v.outer_mm * zoom_3d * 0.55).clamp(1.2, 4.0), pad_metal, 0.88);
+                            }
+                        }
                         draw_side_traces_and_pads(w, near_side);
                         draw_side_components(w, near_side);
                     },
@@ -1879,6 +2059,12 @@ impl Editor {
                         this.pcb_push_undo();
                         this.pcb.board.bottom_pour_net = if this.pcb.board.bottom_pour_net.is_some() { None } else { Some("GND".into()) };
                         cx.notify();
+                    }))
+                    .child(pill(self.t("GND 缝合过孔"), false, cx, |this, cx| {
+                        this.pcb_run_via_stitching(cx);
+                    }))
+                    .child(pill(self.t("+ 丝印文字"), false, cx, |this, cx| {
+                        this.pcb_add_silk_text(cx);
                     }))
                     .when(self.pcb.selected_fps.len() >= 2, |d| {
                         d.child(pill(self.t("左对齐"), false, cx, |this, cx| this.pcb_align_selected(true, cx)))

@@ -195,6 +195,16 @@ pub struct PcbVia {
     pub drill_mm: f32,
 }
 
+/// 板面自定义丝印文字（支持正面 F.SilkS / 背面 B.SilkS，2D 可直接拖动，3D 矢量投影渲染）。
+#[derive(Debug, Clone)]
+pub struct PcbSilkText {
+    pub text: String,
+    pub x: f32,
+    pub y: f32,
+    pub size_mm: f32,
+    pub layer: PcbLayer,
+}
+
 /// 飞线（MST 最短连接）。
 #[derive(Debug, Clone)]
 pub struct RatsnestLink {
@@ -273,6 +283,7 @@ pub struct PcbBoard {
     pub footprints: Vec<PcbFootprint>,
     pub tracks: Vec<PcbTrack>,
     pub vias: Vec<PcbVia>,
+    pub silk_texts: Vec<PcbSilkText>,
     pub ratsnest: Vec<RatsnestLink>,
     pub last_route_stats: Option<autorouter::RouteStats>,
 }
@@ -303,9 +314,116 @@ impl PcbBoard {
             footprints: Vec::new(),
             tracks: Vec::new(),
             vias: Vec::new(),
+            silk_texts: Vec::new(),
             ratsnest: Vec::new(),
             last_route_stats: None,
         }
+    }
+
+    /// 射线法判断点 `(x, y)` 是否位于简单多边形内部。
+    pub fn point_in_polygon(x: f32, y: f32, poly: &[(f32, f32)]) -> bool {
+        let n = poly.len();
+        if n < 3 {
+            return false;
+        }
+        let mut inside = false;
+        let mut j = n - 1;
+        for i in 0..n {
+            let (xi, yi) = poly[i];
+            let (xj, yj) = poly[j];
+            if ((yi > y) != (yj > y)) && (x < (xj - xi) * (y - yi) / (yj - yi + 1e-9) + xi) {
+                inside = !inside;
+            }
+            j = i;
+        }
+        inside
+    }
+
+    /// 一键铺设 GND 缝合过孔阵列（Via Stitching）：在板框内部按 `spacing_mm` 栅格自动避让镂空槽、安装孔、所有焊盘、非 GND 走线与已有过孔，返回新增过孔数。
+    pub fn add_gnd_via_stitching(&mut self, spacing_mm: f32) -> usize {
+        let step = spacing_mm.clamp(2.5, 25.0);
+        let outline = self.outline_polygon();
+        let mh_pos = self.mounting_hole_positions();
+        let mh_r = self.mounting_hole_drill_mm * 0.5 + 1.8;
+        let via_r = self.rules.via_outer_mm * 0.5;
+        let clr = self.rules.clearance_mm + 0.15;
+        let mut added = 0usize;
+
+        let margin = 2.5f32;
+        let mut x = margin;
+        while x <= self.width_mm - margin {
+            let mut y = margin;
+            while y <= self.height_mm - margin {
+                if !Self::point_in_polygon(x, y, &outline) {
+                    y += step;
+                    continue;
+                }
+                if self.cutouts.iter().any(|h| Self::point_in_polygon(x, y, h)) {
+                    y += step;
+                    continue;
+                }
+                if mh_pos.iter().any(|&(mx, my)| (x - mx).hypot(y - my) < mh_r + via_r + clr) {
+                    y += step;
+                    continue;
+                }
+                // 避让所有焊盘（含热间距）
+                let mut blocked = false;
+                'fp: for fp in &self.footprints {
+                    for pad in &fp.pads {
+                        let (px, py) = fp.pad_world_pos(pad);
+                        let rx = pad.w * 0.5 + via_r + clr;
+                        let ry = pad.h * 0.5 + via_r + clr;
+                        if (x - px).abs() < rx && (y - py).abs() < ry {
+                            blocked = true;
+                            break 'fp;
+                        }
+                    }
+                }
+                // 避让已有过孔
+                if !blocked
+                    && self
+                        .vias
+                        .iter()
+                        .any(|v| (x - v.x).hypot(y - v.y) < v.outer_mm * 0.5 + via_r + clr + 0.4)
+                {
+                    blocked = true;
+                }
+                // 避让所有已有走线
+                if !blocked {
+                    'tr: for tr in &self.tracks {
+                        let lim = tr.width_mm * 0.5 + via_r + clr;
+                        for seg in tr.points.windows(2) {
+                            let dx = seg[1].0 - seg[0].0;
+                            let dy = seg[1].1 - seg[0].1;
+                            let l2 = dx * dx + dy * dy;
+                            let t = if l2 < 1e-6 {
+                                0.0
+                            } else {
+                                (((x - seg[0].0) * dx + (y - seg[0].1) * dy) / l2).clamp(0.0, 1.0)
+                            };
+                            let d = (x - (seg[0].0 + dx * t)).hypot(y - (seg[0].1 + dy * t));
+                            if d < lim {
+                                blocked = true;
+                                break 'tr;
+                            }
+                        }
+                    }
+                }
+                if !blocked {
+                    self.vias.push(PcbVia {
+                        net: "GND".into(),
+                        x,
+                        y,
+                        outer_mm: self.rules.via_outer_mm,
+                        drill_mm: self.rules.via_drill_mm,
+                    });
+                    added += 1;
+                }
+                y += step;
+            }
+            x += step;
+        }
+        added
     }
 
     /// 生成当前板框外形的闭合顺时针多边形轮廓（单位 mm，用于 2D/3D 渲染与 Gerber `Edge_Cuts.gbr`）。

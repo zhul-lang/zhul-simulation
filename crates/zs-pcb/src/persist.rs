@@ -2,7 +2,7 @@
 
 use crate::{
     BoardMaterial, BoardShape, Model3DSpec, PadLayer, PcbBoard, PcbFootprint, PcbLayer, PcbPad,
-    PcbRules, PcbTrack, PcbVia, SurfaceFinish,
+    PcbRules, PcbSilkText, PcbTrack, PcbVia, SurfaceFinish,
 };
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -244,6 +244,21 @@ pub fn to_zpcb_json(b: &PcbBoard) -> String {
             v.y,
             v.outer_mm,
             v.drill_mm
+        );
+    }
+    let _ = writeln!(s, "  ],");
+    // silk_texts
+    let _ = writeln!(s, "  \"silk_texts\": [");
+    for (si, st) in b.silk_texts.iter().enumerate() {
+        let comma = if si + 1 < b.silk_texts.len() { "," } else { "" };
+        let _ = writeln!(
+            s,
+            "    {{\"text\":{},\"x\":{:.3},\"y\":{:.3},\"size_mm\":{:.3},\"layer\":{}}}{comma}",
+            esc(&st.text),
+            st.x,
+            st.y,
+            st.size_mm,
+            esc(layer_str(st.layer))
         );
     }
     let _ = writeln!(s, "  ]");
@@ -573,6 +588,19 @@ pub fn from_zpcb_json(text: &str) -> Result<PcbBoard, String> {
             }
         }
     }
+    if let Some(JVal::Arr(sts)) = o.get("silk_texts") {
+        for item in sts {
+            if let JVal::Obj(so) = item {
+                board.silk_texts.push(PcbSilkText {
+                    text: get_str(so, "text", ""),
+                    x: get_f32(so, "x", 10.0),
+                    y: get_f32(so, "y", 10.0),
+                    size_mm: get_f32(so, "size_mm", 1.8),
+                    layer: parse_layer(&get_str(so, "layer", "Top")),
+                });
+            }
+        }
+    }
     board.rebuild_ratsnest();
     Ok(board)
 }
@@ -597,6 +625,9 @@ mod tests {
             points: vec![(10.0, 10.0), (20.0, 10.0), (25.0, 15.0)],
         });
         b.vias.push(PcbVia { net: "SDA".into(), x: 25.0, y: 15.0, outer_mm: 0.6, drill_mm: 0.3 });
+        b.silk_texts.push(PcbSilkText { text: "REV 2.0".into(), x: 12.0, y: 6.0, size_mm: 2.0, layer: PcbLayer::Top });
+        let stitched = b.add_gnd_via_stitching(12.0);
+        assert!(stitched > 0, "expected GND stitching vias");
         let json = to_zpcb_json(&b);
         let b2 = from_zpcb_json(&json).expect("roundtrip parse failed");
         assert_eq!(b2.name, "test-pcb");
@@ -605,6 +636,8 @@ mod tests {
         assert_eq!(b2.custom_outline.len(), 5);
         assert_eq!(b2.cutouts.len(), 1);
         assert_eq!(b2.tracks.len(), 1);
-        assert_eq!(b2.vias.len(), 1);
+        assert_eq!(b2.vias.len(), 1 + stitched);
+        assert_eq!(b2.silk_texts.len(), 1);
+        assert_eq!(b2.silk_texts[0].text, "REV 2.0");
     }
 }
