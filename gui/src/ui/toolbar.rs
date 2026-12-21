@@ -412,11 +412,14 @@ impl Editor {
                     .child(self.hdr_icon_btn(
                         "pcb-export",
                         IconName::Download,
-                        self.t("导出 Gerber/CPL"),
-                        false,
+                        self.t("导出 / 下载"),
+                        self.export_open,
                         false,
                         cx,
-                        |this, cx| this.export_pcb_manufacturing(cx),
+                        |this, cx| {
+                            this.export_open = !this.export_open;
+                            cx.notify();
+                        },
                     ));
             }
             WorkspaceMode::View3D => {
@@ -506,11 +509,14 @@ impl Editor {
                     .child(self.hdr_icon_btn(
                         "v3d-export",
                         IconName::Download,
-                        self.t("导出 Gerber/CPL"),
-                        false,
+                        self.t("导出 3D / 制造包"),
+                        self.export_open,
                         false,
                         cx,
-                        |this, cx| this.export_pcb_manufacturing(cx),
+                        |this, cx| {
+                            this.export_open = !this.export_open;
+                            cx.notify();
+                        },
                     ));
             }
         }
@@ -924,16 +930,31 @@ impl Editor {
 
     pub(crate) fn export_dropdown(&mut self, cx: &mut Context<Self>) -> impl IntoElement {
         type Act = fn(&mut Editor, &mut Context<Editor>);
-        let items: Vec<(String, &'static str, Act)> = vec![
-            (self.t("导出 PDF"), ".pdf · 矢量打印原理图", |ed, cx| ed.export_pdf(cx)),
-            (self.t("导出 KiCad"), ".kicad_sch · KiCad 7/8/9", |ed, cx| ed.export_kicad(cx)),
-            (self.t("导出立创EDA"), ".easyeda.json · EasyEDA", |ed, cx| ed.export_easyeda(cx)),
-            (self.t("导出 SVG"), ".svg · 矢量图形", |ed, cx| ed.export_svg(cx)),
-            (self.t("导出 SPICE"), ".cir · LTspice / ngspice", |ed, cx| ed.export_spice(cx)),
-            (self.t("导出 BOM"), ".bom.csv · 物料清单", |ed, cx| ed.export_bom(cx)),
-            (self.t("导出网表"), ".znet.json · zhul 仿真网表", |ed, cx| ed.export(cx)),
-            (self.t("导出波形 HTML"), ".waves.html · ECharts", |ed, cx| ed.export_waves_html(cx)),
-        ];
+        let items: Vec<(String, &'static str, Act)> = if matches!(
+            self.view_mode,
+            crate::app::editor::WorkspaceMode::Pcb | crate::app::editor::WorkspaceMode::View3D
+        ) {
+            vec![
+                (self.t("导出制造包 (Gerber/BOM/CPL)"), ".zip · 嘉立创打样生产包", |ed, cx| ed.export_pcb_manufacturing_prompt(cx)),
+                (self.t("导出 3D 模型 (glTF 2.0)"), ".gltf · 带材质单文件 (Blender/Web)", |ed, cx| ed.export_pcb_3d_gltf(cx)),
+                (self.t("导出 3D 模型 (STL)"), ".stl · 3D 打印 / 结构件", |ed, cx| ed.export_pcb_3d_stl(cx)),
+                (self.t("导出 3D 模型 (OBJ + MTL)"), ".obj · 含材质库 (Maya/Rhino)", |ed, cx| ed.export_pcb_3d_obj(cx)),
+                (self.t("导出 3D 模型 (STEP)"), ".step · SolidWorks / Fusion 360", |ed, cx| ed.export_pcb_3d_step(cx)),
+                (self.t("导出 3D 模型 (PLY)"), ".ply · 彩色三角网格", |ed, cx| ed.export_pcb_3d_ply(cx)),
+                (self.t("另存 PCB 工程"), ".zpcb.json · 完整 PCB 工程", |ed, cx| ed.export_pcb_zpcb_as(cx)),
+            ]
+        } else {
+            vec![
+                (self.t("导出 PDF"), ".pdf · 矢量打印原理图", |ed, cx| ed.export_pdf(cx)),
+                (self.t("导出 KiCad"), ".kicad_sch · KiCad 7/8/9", |ed, cx| ed.export_kicad(cx)),
+                (self.t("导出立创EDA"), ".easyeda.json · EasyEDA", |ed, cx| ed.export_easyeda(cx)),
+                (self.t("导出 SVG"), ".svg · 矢量图形", |ed, cx| ed.export_svg(cx)),
+                (self.t("导出 SPICE"), ".cir · LTspice / ngspice", |ed, cx| ed.export_spice(cx)),
+                (self.t("导出 BOM"), ".bom.csv · 物料清单", |ed, cx| ed.export_bom(cx)),
+                (self.t("导出网表"), ".znet.json · zhul 仿真网表", |ed, cx| ed.export(cx)),
+                (self.t("导出波形 HTML"), ".waves.html · ECharts", |ed, cx| ed.export_waves_html(cx)),
+            ]
+        };
         let mut col = div().flex().flex_col().py_1();
         for (title, sub, act) in items {
             let sub = self.t(sub);

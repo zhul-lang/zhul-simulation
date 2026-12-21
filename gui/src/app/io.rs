@@ -173,7 +173,7 @@ impl Editor {
     }
 
     /// 弹出系统原生「另存为」对话框选择导出路径（测试模式下直接写入默认路径）。
-    fn prompt_export_path(
+    pub(crate) fn prompt_export_path(
         &mut self,
         default_path: std::path::PathBuf,
         cx: &mut Context<Self>,
@@ -262,7 +262,7 @@ impl Editor {
         });
     }
 
-    fn export_path_with_suffix(&self, suffix: &str) -> std::path::PathBuf {
+    pub(crate) fn export_path_with_suffix(&self, suffix: &str) -> std::path::PathBuf {
         let stem = self
             .scene_path
             .file_name()

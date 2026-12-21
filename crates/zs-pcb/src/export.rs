@@ -410,6 +410,302 @@ pub fn export_board_obj(board: &PcbBoard) -> String {
     s
 }
 
+/// 生成整板（异形基板 + 所有旋转元器件 + 顶/底焊盘）的通用彩色三角面列表，供 STL / glTF 2.0 / PLY 复用。
+fn build_board_export_tris(board: &PcbBoard) -> Vec<([f32; 3], [f32; 3], [f32; 3], [u8; 3])> {
+    let mut tris = Vec::new();
+    let push_quad = |tris: &mut Vec<([f32; 3], [f32; 3], [f32; 3], [u8; 3])>, a: [f32; 3], b: [f32; 3], c: [f32; 3], d: [f32; 3], rgb: [u8; 3]| {
+        tris.push((a, b, c, rgb));
+        tris.push((a, c, d, rgb));
+    };
+    let push_rot_box = |tris: &mut Vec<([f32; 3], [f32; 3], [f32; 3], [u8; 3])>,
+                        cx: f32,
+                        cy: f32,
+                        rot_deg: f32,
+                        hw: f32,
+                        hd: f32,
+                        z0: f32,
+                        z1: f32,
+                        rgb: [u8; 3]| {
+        let (sr, cr) = rot_deg.to_radians().sin_cos();
+        let pt = |lx: f32, ly: f32, z: f32| [cx + lx * cr - ly * sr, cy + lx * sr + ly * cr, z];
+        let b0 = pt(-hw, -hd, z0);
+        let b1 = pt(hw, -hd, z0);
+        let b2 = pt(hw, hd, z0);
+        let b3 = pt(-hw, hd, z0);
+        let t0 = pt(-hw, -hd, z1);
+        let t1 = pt(hw, -hd, z1);
+        let t2 = pt(hw, hd, z1);
+        let t3 = pt(-hw, hd, z1);
+        push_quad(tris, t0, t1, t2, t3, rgb);
+        push_quad(tris, b0, b3, b2, b1, rgb);
+        push_quad(tris, b0, b1, t1, t0, rgb);
+        push_quad(tris, b1, b2, t2, t1, rgb);
+        push_quad(tris, b2, b3, t3, t2, rgb);
+        push_quad(tris, b3, b0, t0, t3, rgb);
+    };
+
+    // 1. 基板（支持异形轮廓扇形三角化 + 侧壁拉伸）
+    let poly = board.outline_polygon();
+    let th = board.thickness_mm.max(0.4);
+    let board_rgb = [20u8, 83, 45];
+    let edge_rgb = [163u8, 168, 107];
+    if poly.len() >= 3 {
+        let cx = poly.iter().map(|p| p.0).sum::<f32>() / poly.len() as f32;
+        let cy = poly.iter().map(|p| p.1).sum::<f32>() / poly.len() as f32;
+        let n = poly.len();
+        for i in 0..n {
+            let a = poly[i];
+            let b = poly[(i + 1) % n];
+            // 顶面 (+Z)
+            tris.push(([cx, cy, 0.0], [a.0, a.1, 0.0], [b.0, b.1, 0.0], board_rgb));
+            // 底面 (-Z)
+            tris.push(([cx, cy, -th], [b.0, b.1, -th], [a.0, a.1, -th], board_rgb));
+            // 侧壁
+            push_quad(&mut tris, [a.0, a.1, -th], [b.0, b.1, -th], [b.0, b.1, 0.0], [a.0, a.1, 0.0], edge_rgb);
+        }
+    }
+
+    // 2. 所有元器件 3D 实体与焊盘
+    let pad_rgb = [217u8, 173, 46];
+    for fp in &board.footprints {
+        let [sw, sd, sh] = fp.model_3d.size_mm;
+        let h = sh.max(0.4);
+        let (z0, z1) = if fp.side == PcbLayer::Bottom {
+            (-th - 0.05 - h, -th - 0.05)
+        } else {
+            (0.05, 0.05 + h)
+        };
+        let col = if fp.component.to_ascii_lowercase().contains("led") {
+            [230u8, 56, 56]
+        } else {
+            let c = fp.model_3d.color_rgb;
+            [((c >> 16) & 0xFF) as u8, ((c >> 8) & 0xFF) as u8, (c & 0xFF) as u8]
+        };
+        push_rot_box(&mut tris, fp.x, fp.y, fp.rotation_deg, sw * 0.5, sd * 0.5, z0, z1, col);
+        for pad in &fp.pads {
+            let (wx, wy) = fp.pad_world_pos(pad);
+            let pz = if pad.layer == PadLayer::Bottom { -th - 0.04 } else { 0.01 };
+            push_rot_box(&mut tris, wx, wy, fp.rotation_deg, pad.w * 0.5, pad.h * 0.5, pz, pz + 0.04, pad_rgb);
+        }
+    }
+    tris
+}
+
+fn tri_normal(a: [f32; 3], b: [f32; 3], c: [f32; 3]) -> [f32; 3] {
+    let ux = b[0] - a[0];
+    let uy = b[1] - a[1];
+    let uz = b[2] - a[2];
+    let vx = c[0] - a[0];
+    let vy = c[1] - a[1];
+    let vz = c[2] - a[2];
+    let nx = uy * vz - uz * vy;
+    let ny = uz * vx - ux * vz;
+    let nz = ux * vy - uy * vx;
+    let len = (nx * nx + ny * ny + nz * nz).sqrt().max(1e-6);
+    [nx / len, ny / len, nz / len]
+}
+
+/// 导出标准二进制 STL 三维模型（`.stl`，兼容 Bambu Studio / Cura / PrusaSlicer / SolidWorks / Fusion 360）。
+pub fn export_board_stl(board: &PcbBoard) -> Vec<u8> {
+    let tris = build_board_export_tris(board);
+    let mut out = Vec::with_capacity(84 + tris.len() * 50);
+    let mut header = [0u8; 80];
+    let title = format!("Zhul-EDA PCB STL: {} ({:.1}x{:.1}mm)", board.name, board.width_mm, board.height_mm);
+    let tb = title.as_bytes();
+    let n = tb.len().min(80);
+    header[..n].copy_from_slice(&tb[..n]);
+    out.extend_from_slice(&header);
+    out.extend_from_slice(&(tris.len() as u32).to_le_bytes());
+    for (a, b, c, _) in tris {
+        let norm = tri_normal(a, b, c);
+        for v in [norm, a, b, c] {
+            out.extend_from_slice(&v[0].to_le_bytes());
+            out.extend_from_slice(&v[1].to_le_bytes());
+            out.extend_from_slice(&v[2].to_le_bytes());
+        }
+        out.extend_from_slice(&0u16.to_le_bytes());
+    }
+    out
+}
+
+/// 导出 Stanford PLY 彩色三角网格（`.ply`，带每顶点 RGB 颜色，兼容 MeshLab / Blender / CloudCompare）。
+pub fn export_board_ply(board: &PcbBoard) -> String {
+    let tris = build_board_export_tris(board);
+    let v_cnt = tris.len() * 3;
+    let f_cnt = tris.len();
+    let mut s = format!(
+        "ply\nformat ascii 1.0\ncomment Zhul-EDA 3D PCB Export: {}\nelement vertex {v_cnt}\nproperty float x\nproperty float y\nproperty float z\nproperty uchar red\nproperty uchar green\nproperty uchar blue\nelement face {f_cnt}\nproperty list uchar int vertex_indices\nend_header\n",
+        board.name
+    );
+    for (a, b, c, rgb) in &tris {
+        for p in [a, b, c] {
+            let _ = writeln!(s, "{:.3} {:.3} {:.3} {} {} {}", p[0], p[1], p[2], rgb[0], rgb[1], rgb[2]);
+        }
+    }
+    for i in 0..f_cnt {
+        let b = i * 3;
+        let _ = writeln!(s, "3 {} {} {}", b, b + 1, b + 2);
+    }
+    s
+}
+
+/// 零依赖 Base64 编码器（用于生成单文件自包含 glTF 2.0 `.gltf`）。
+fn base64_encode(data: &[u8]) -> String {
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity((data.len() + 2) / 3 * 4);
+    for chunk in data.chunks(3) {
+        let b0 = chunk[0] as u32;
+        let b1 = if chunk.len() > 1 { chunk[1] as u32 } else { 0 };
+        let b2 = if chunk.len() > 2 { chunk[2] as u32 } else { 0 };
+        let n = (b0 << 16) | (b1 << 8) | b2;
+        out.push(TABLE[((n >> 18) & 63) as usize] as char);
+        out.push(TABLE[((n >> 12) & 63) as usize] as char);
+        out.push(if chunk.len() > 1 { TABLE[((n >> 6) & 63) as usize] as char } else { '=' });
+        out.push(if chunk.len() > 2 { TABLE[(n & 63) as usize] as char } else { '=' });
+    }
+    out
+}
+
+/// 导出单文件自包含 glTF 2.0 三维模型（`.gltf`，内嵌 POSITION + NORMAL + COLOR_0 顶点色缓冲，兼容 Blender / Three.js / Unity / macOS 预览）。
+pub fn export_board_gltf(board: &PcbBoard) -> String {
+    let tris = build_board_export_tris(board);
+    let v_cnt = tris.len() * 3;
+    let mut pos_bytes = Vec::with_capacity(v_cnt * 12);
+    let mut norm_bytes = Vec::with_capacity(v_cnt * 12);
+    let mut col_bytes = Vec::with_capacity(v_cnt * 12);
+    let mut min_p = [f32::INFINITY; 3];
+    let mut max_p = [f32::NEG_INFINITY; 3];
+
+    for (a, b, c, rgb) in &tris {
+        let n = tri_normal(*a, *b, *c);
+        let cf = [rgb[0] as f32 / 255.0, rgb[1] as f32 / 255.0, rgb[2] as f32 / 255.0];
+        for p in [a, b, c] {
+            for k in 0..3 {
+                min_p[k] = min_p[k].min(p[k]);
+                max_p[k] = max_p[k].max(p[k]);
+                pos_bytes.extend_from_slice(&p[k].to_le_bytes());
+                norm_bytes.extend_from_slice(&n[k].to_le_bytes());
+                col_bytes.extend_from_slice(&cf[k].to_le_bytes());
+            }
+        }
+    }
+    if v_cnt == 0 {
+        min_p = [0.0; 3];
+        max_p = [0.0; 3];
+    }
+    let pos_len = pos_bytes.len();
+    let norm_len = norm_bytes.len();
+    let col_len = col_bytes.len();
+    let mut bin = Vec::with_capacity(pos_len + norm_len + col_len);
+    bin.extend_from_slice(&pos_bytes);
+    bin.extend_from_slice(&norm_bytes);
+    bin.extend_from_slice(&col_bytes);
+    let b64 = base64_encode(&bin);
+
+    format!(
+        r#"{{
+  "asset": {{"version": "2.0", "generator": "Zhul-EDA PCB 3D Exporter"}},
+  "scene": 0,
+  "scenes": [{{"nodes": [0]}}],
+  "nodes": [{{"mesh": 0, "name": "{}"}}],
+  "meshes": [{{
+    "name": "PCB_Assembly",
+    "primitives": [{{
+      "attributes": {{"POSITION": 0, "NORMAL": 1, "COLOR_0": 2}},
+      "material": 0
+    }}]
+  }}],
+  "materials": [{{
+    "name": "PCB_VertexColor",
+    "pbrMetallicRoughness": {{"baseColorFactor": [1.0, 1.0, 1.0, 1.0], "metallicFactor": 0.15, "roughnessFactor": 0.55}},
+    "doubleSided": true
+  }}],
+  "buffers": [{{"byteLength": {}, "uri": "data:application/octet-stream;base64,{}"}}],
+  "bufferViews": [
+    {{"buffer": 0, "byteOffset": 0, "byteLength": {}, "target": 34962}},
+    {{"buffer": 0, "byteOffset": {}, "byteLength": {}, "target": 34962}},
+    {{"buffer": 0, "byteOffset": {}, "byteLength": {}, "target": 34962}}
+  ],
+  "accessors": [
+    {{"bufferView": 0, "componentType": 5126, "count": {}, "type": "VEC3", "min": [{:.3},{:.3},{:.3}], "max": [{:.3},{:.3},{:.3}]}},
+    {{"bufferView": 1, "componentType": 5126, "count": {}, "type": "VEC3"}},
+    {{"bufferView": 2, "componentType": 5126, "count": {}, "type": "VEC3"}}
+  ]
+}}"#,
+        board.name.replace('"', "'"),
+        bin.len(),
+        b64,
+        pos_len,
+        pos_len,
+        norm_len,
+        pos_len + norm_len,
+        col_len,
+        v_cnt,
+        min_p[0], min_p[1], min_p[2],
+        max_p[0], max_p[1], max_p[2],
+        v_cnt,
+        v_cnt
+    )
+}
+
+/// 导出 ISO 10303-21 STEP AP214 机械结构模型（`.step`，含基板实体与全部元器件三维包络体，供 SolidWorks / Fusion 360 / FreeCAD 外壳设计）。
+pub fn export_board_step(board: &PcbBoard) -> String {
+    let mut s = String::new();
+    let _ = writeln!(s, "ISO-10303-21;");
+    let _ = writeln!(s, "HEADER;");
+    let _ = writeln!(s, "FILE_DESCRIPTION(('Zhul-EDA PCB 3D STEP AP214 Export'),'2;1');");
+    let _ = writeln!(s, "FILE_NAME('{}.step','2026-12-21T00:00:00',('Zhul-EDA'),('Zhul-EDA'),'Zhul-EDA','Zhul-EDA','');", board.name);
+    let _ = writeln!(s, "FILE_SCHEMA(('AUTOMOTIVE_DESIGN {{ 1 0 10303 214 1 1 1 1 }}'));");
+    let _ = writeln!(s, "ENDSEC;");
+    let _ = writeln!(s, "DATA;");
+    let _ = writeln!(s, "#1=APPLICATION_CONTEXT('automotive design');");
+    let _ = writeln!(s, "#2=APPLICATION_PROTOCOL_DEFINITION('international standard','automotive_design',2000,#1);");
+    let _ = writeln!(s, "#3=PRODUCT_CONTEXT('',#1,'mechanical');");
+    let _ = writeln!(s, "#4=PRODUCT('{}','{}','',(#3));", board.name, board.name);
+    let _ = writeln!(s, "#5=PRODUCT_DEFINITION_FORMATION('1.0','',#4);");
+    let _ = writeln!(s, "#6=PRODUCT_DEFINITION_CONTEXT('part definition',#1,'design');");
+    let _ = writeln!(s, "#7=PRODUCT_DEFINITION('design','',#5,#6);");
+    let _ = writeln!(s, "#8=PRODUCT_DEFINITION_SHAPE('','',#7);");
+    let _ = writeln!(s, "#9=(LENGTH_UNIT()NAMED_UNIT(*)SI_UNIT(.MILLI.,.METRE.));");
+    let _ = writeln!(s, "#10=(NAMED_UNIT(*)PLANE_ANGLE_UNIT()SI_UNIT($,.RADIAN.));");
+    let _ = writeln!(s, "#11=(GEOMETRIC_REPRESENTATION_CONTEXT(3)GLOBAL_UNCERTAINTY_ASSIGNED_CONTEXT((#12))GLOBAL_UNIT_ASSIGNED_CONTEXT((#9,#10))REPRESENTATION_CONTEXT('Context3D','3D Context'));");
+    let _ = writeln!(s, "#12=UNCERTAINTY_MEASURE_WITH_UNIT(LENGTH_MEASURE(0.01),#9,'distance_accuracy_value','');");
+
+    let mut eid = 20usize;
+    let mut block_ids = Vec::new();
+    let mut add_block = |s: &mut String, name: &str, x0: f32, y0: f32, z0: f32, dx: f32, dy: f32, dz: f32| {
+        let p_id = eid; eid += 1;
+        let dz_id = eid; eid += 1;
+        let dx_id = eid; eid += 1;
+        let ax_id = eid; eid += 1;
+        let blk_id = eid; eid += 1;
+        let _ = writeln!(s, "#{p_id}=CARTESIAN_POINT('',({x0:.3},{y0:.3},{z0:.3}));");
+        let _ = writeln!(s, "#{dz_id}=DIRECTION('',(0.0,0.0,1.0));");
+        let _ = writeln!(s, "#{dx_id}=DIRECTION('',(1.0,0.0,0.0));");
+        let _ = writeln!(s, "#{ax_id}=AXIS2_PLACEMENT_3D('',#{p_id},#{dz_id},#{dx_id});");
+        let _ = writeln!(s, "#{blk_id}=BLOCK('{}',#{ax_id},{:.3},{:.3},{:.3});", name.replace('\'', ""), dx.max(0.2), dy.max(0.2), dz.max(0.2));
+        block_ids.push(blk_id);
+    };
+
+    // PCB 基板实体
+    add_block(&mut s, "PCB_SUBSTRATE", 0.0, 0.0, -board.thickness_mm, board.width_mm, board.height_mm, board.thickness_mm);
+    // 所有元器件包络实体
+    for fp in &board.footprints {
+        let [sw, sd, sh] = fp.model_3d.size_mm;
+        let h = sh.max(0.4);
+        let z0 = if fp.side == PcbLayer::Bottom { -board.thickness_mm - 0.05 - h } else { 0.05 };
+        add_block(&mut s, &fp.refdes, fp.x - sw * 0.5, fp.y - sd * 0.5, z0, sw, sd, h);
+    }
+
+    let list_str: Vec<String> = block_ids.iter().map(|id| format!("#{id}")).collect();
+    let rep_id = eid; eid += 1;
+    let _ = writeln!(s, "#{rep_id}=MANIFOLD_SURFACE_SHAPE_REPRESENTATION('{}',({}),#11);", board.name, list_str.join(","));
+    let _ = writeln!(s, "#{eid}=SHAPE_DEFINITION_REPRESENTATION(#8,#{rep_id});");
+    let _ = writeln!(s, "ENDSEC;");
+    let _ = writeln!(s, "END-ISO-10303-21;");
+    s
+}
+
 /// 零依赖 IEEE CRC32（用于纯 Rust 生成标准 ZIP 归档）。
 fn crc32(data: &[u8]) -> u32 {
     let mut crc = 0xFFFF_FFFFu32;

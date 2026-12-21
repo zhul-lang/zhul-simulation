@@ -1966,6 +1966,7 @@ impl Editor {
     }
 
     /// 在板内添加一个居中镂空槽（Cutout，同步导出至 `Edge_Cuts.gbr`）。
+    #[allow(dead_code)]
     pub(crate) fn pcb_add_cutout(&mut self, cx: &mut Context<Self>) {
         self.pcb_push_undo();
         let cx_b = self.pcb.board.width_mm * 0.5;
@@ -2030,5 +2031,139 @@ impl Editor {
         self.status = msg.clone();
         self.show_toast(msg, t::OK(), cx);
         cx.notify();
+    }
+
+    /// 弹出系统「另存为」对话框，将全套嘉立创制造包（`gerber.zip` + Gerber/BOM/CPL/OBJ+MTL）保存到用户自定义位置。
+    pub(crate) fn export_pcb_manufacturing_prompt(&mut self, cx: &mut Context<Self>) {
+        let default_out = self.export_path_with_suffix("_gerber.zip");
+        self.prompt_export_path(default_out, cx, |ed, out, cx| {
+            let dir = out.parent().unwrap_or_else(|| std::path::Path::new(".")).to_path_buf();
+            let _ = std::fs::create_dir_all(&dir);
+            let b = &ed.pcb.board;
+            let zip_bytes = zs_pcb::export::export_gerber_zip(b);
+            if let Err(e) = std::fs::write(&out, zip_bytes) {
+                ed.show_toast(format!("{}: {e}", ed.t("导出制造文件失败")), t::POWER(), cx);
+                cx.notify();
+                return;
+            }
+            let companions = [
+                ("BOM_JLC.csv", zs_pcb::export::export_bom_jlc_csv(b)),
+                ("CPL.csv", zs_pcb::export::export_cpl_csv(b)),
+                ("board_3d.obj", zs_pcb::export::export_board_obj(b)),
+                ("board_3d.mtl", zs_pcb::export::export_board_mtl(b)),
+            ];
+            for (name, content) in companions {
+                let _ = std::fs::write(dir.join(name), content);
+            }
+            let msg = format!("{} {}", ed.t("已导出制造包到"), out.display());
+            ed.status = msg.clone();
+            ed.show_toast(msg, t::OK(), cx);
+            cx.notify();
+        });
+    }
+
+    /// 弹出系统「另存为」对话框导出 3D 模型为单文件带材质 `glTF 2.0 (.gltf)`。
+    pub(crate) fn export_pcb_3d_gltf(&mut self, cx: &mut Context<Self>) {
+        let default_out = self.export_path_with_suffix("_3d.gltf");
+        self.prompt_export_path(default_out, cx, |ed, out, cx| {
+            let data = zs_pcb::export::export_board_gltf(&ed.pcb.board);
+            match std::fs::write(&out, data) {
+                Ok(()) => {
+                    let msg = format!("{} {}", ed.t("已导出 3D 模型"), out.display());
+                    ed.status = msg.clone();
+                    ed.show_toast(msg, t::OK(), cx);
+                }
+                Err(e) => ed.show_toast(format!("{}: {e}", ed.t("导出失败")), t::POWER(), cx),
+            }
+            cx.notify();
+        });
+    }
+
+    /// 弹出系统「另存为」对话框导出 3D 模型为二进制 `STL (.stl)`（3D 打印 / 结构件）。
+    pub(crate) fn export_pcb_3d_stl(&mut self, cx: &mut Context<Self>) {
+        let default_out = self.export_path_with_suffix("_3d.stl");
+        self.prompt_export_path(default_out, cx, |ed, out, cx| {
+            let data = zs_pcb::export::export_board_stl(&ed.pcb.board);
+            match std::fs::write(&out, data) {
+                Ok(()) => {
+                    let msg = format!("{} {}", ed.t("已导出 3D 模型"), out.display());
+                    ed.status = msg.clone();
+                    ed.show_toast(msg, t::OK(), cx);
+                }
+                Err(e) => ed.show_toast(format!("{}: {e}", ed.t("导出失败")), t::POWER(), cx),
+            }
+            cx.notify();
+        });
+    }
+
+    /// 弹出系统「另存为」对话框导出 3D 模型为 `Wavefront OBJ (.obj + .mtl)`。
+    pub(crate) fn export_pcb_3d_obj(&mut self, cx: &mut Context<Self>) {
+        let default_out = self.export_path_with_suffix("_3d.obj");
+        self.prompt_export_path(default_out, cx, |ed, out, cx| {
+            let obj = zs_pcb::export::export_board_obj(&ed.pcb.board);
+            let mtl = zs_pcb::export::export_board_mtl(&ed.pcb.board);
+            let mtl_path = out.with_file_name("board_3d.mtl");
+            let _ = std::fs::write(&mtl_path, mtl);
+            match std::fs::write(&out, obj) {
+                Ok(()) => {
+                    let msg = format!("{} {}", ed.t("已导出 3D 模型"), out.display());
+                    ed.status = msg.clone();
+                    ed.show_toast(msg, t::OK(), cx);
+                }
+                Err(e) => ed.show_toast(format!("{}: {e}", ed.t("导出失败")), t::POWER(), cx),
+            }
+            cx.notify();
+        });
+    }
+
+    /// 弹出系统「另存为」对话框导出 3D 模型为 `ISO STEP AP214 (.step)`（SolidWorks / Fusion 360 / FreeCAD）。
+    pub(crate) fn export_pcb_3d_step(&mut self, cx: &mut Context<Self>) {
+        let default_out = self.export_path_with_suffix("_3d.step");
+        self.prompt_export_path(default_out, cx, |ed, out, cx| {
+            let data = zs_pcb::export::export_board_step(&ed.pcb.board);
+            match std::fs::write(&out, data) {
+                Ok(()) => {
+                    let msg = format!("{} {}", ed.t("已导出 3D 模型"), out.display());
+                    ed.status = msg.clone();
+                    ed.show_toast(msg, t::OK(), cx);
+                }
+                Err(e) => ed.show_toast(format!("{}: {e}", ed.t("导出失败")), t::POWER(), cx),
+            }
+            cx.notify();
+        });
+    }
+
+    /// 弹出系统「另存为」对话框导出 3D 模型为 `Stanford PLY (.ply)` 彩色网格。
+    pub(crate) fn export_pcb_3d_ply(&mut self, cx: &mut Context<Self>) {
+        let default_out = self.export_path_with_suffix("_3d.ply");
+        self.prompt_export_path(default_out, cx, |ed, out, cx| {
+            let data = zs_pcb::export::export_board_ply(&ed.pcb.board);
+            match std::fs::write(&out, data) {
+                Ok(()) => {
+                    let msg = format!("{} {}", ed.t("已导出 3D 模型"), out.display());
+                    ed.status = msg.clone();
+                    ed.show_toast(msg, t::OK(), cx);
+                }
+                Err(e) => ed.show_toast(format!("{}: {e}", ed.t("导出失败")), t::POWER(), cx),
+            }
+            cx.notify();
+        });
+    }
+
+    /// 弹出系统「另存为」对话框将当前 PCB 工程保存为 `.zpcb.json`。
+    pub(crate) fn export_pcb_zpcb_as(&mut self, cx: &mut Context<Self>) {
+        let default_out = self.export_path_with_suffix(".zpcb.json");
+        self.prompt_export_path(default_out, cx, |ed, out, cx| {
+            let data = zs_pcb::persist::to_zpcb_json(&ed.pcb.board);
+            match std::fs::write(&out, data) {
+                Ok(()) => {
+                    let msg = format!("{} {}", ed.t("已保存 PCB 工程到"), out.display());
+                    ed.status = msg.clone();
+                    ed.show_toast(msg, t::OK(), cx);
+                }
+                Err(e) => ed.show_toast(format!("{}: {e}", ed.t("导出失败")), t::POWER(), cx),
+            }
+            cx.notify();
+        });
     }
 }
