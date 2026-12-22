@@ -673,12 +673,21 @@ pub fn export_board_step(board: &PcbBoard) -> String {
 
     let mut eid = 20usize;
     let mut block_ids = Vec::new();
-    let mut add_block = |s: &mut String, name: &str, x0: f32, y0: f32, z0: f32, dx: f32, dy: f32, dz: f32| {
-        let p_id = eid; eid += 1;
-        let dz_id = eid; eid += 1;
-        let dx_id = eid; eid += 1;
-        let ax_id = eid; eid += 1;
-        let blk_id = eid; eid += 1;
+    let add_block = |s: &mut String,
+                     eid: &mut usize,
+                     block_ids: &mut Vec<usize>,
+                     name: &str,
+                     x0: f32,
+                     y0: f32,
+                     z0: f32,
+                     dx: f32,
+                     dy: f32,
+                     dz: f32| {
+        let p_id = *eid; *eid += 1;
+        let dz_id = *eid; *eid += 1;
+        let dx_id = *eid; *eid += 1;
+        let ax_id = *eid; *eid += 1;
+        let blk_id = *eid; *eid += 1;
         let _ = writeln!(s, "#{p_id}=CARTESIAN_POINT('',({x0:.3},{y0:.3},{z0:.3}));");
         let _ = writeln!(s, "#{dz_id}=DIRECTION('',(0.0,0.0,1.0));");
         let _ = writeln!(s, "#{dx_id}=DIRECTION('',(1.0,0.0,0.0));");
@@ -687,14 +696,52 @@ pub fn export_board_step(board: &PcbBoard) -> String {
         block_ids.push(blk_id);
     };
 
-    // PCB 基板实体
-    add_block(&mut s, "PCB_SUBSTRATE", 0.0, 0.0, -board.thickness_mm, board.width_mm, board.height_mm, board.thickness_mm);
+    // 1. PCB 异形基板（使用真实 outline_polygon 导出 FACETED_BREP 轮廓多边形面）
+    let poly = board.outline_polygon();
+    if poly.len() >= 3 {
+        let mut top_pts = Vec::with_capacity(poly.len());
+        let mut bot_pts = Vec::with_capacity(poly.len());
+        for &(x, y) in &poly {
+            let tp = eid; eid += 1;
+            let _ = writeln!(s, "#{tp}=CARTESIAN_POINT('',({x:.3},{y:.3},0.000));");
+            top_pts.push(tp);
+            let bp = eid; eid += 1;
+            let _ = writeln!(s, "#{bp}=CARTESIAN_POINT('',({x:.3},{y:.3},{:.3}));", -board.thickness_mm);
+            bot_pts.push(bp);
+        }
+        let mut face_ids = Vec::new();
+        let mut emit_poly_face = |s: &mut String, pts: &[usize], eid: &mut usize| {
+            let loop_id = *eid; *eid += 1;
+            let bound_id = *eid; *eid += 1;
+            let face_id = *eid; *eid += 1;
+            let plist: Vec<String> = pts.iter().map(|p| format!("#{p}")).collect();
+            let _ = writeln!(s, "#{loop_id}=POLY_LOOP('',({}));", plist.join(","));
+            let _ = writeln!(s, "#{bound_id}=FACE_OUTER_BOUND('',#{loop_id},.T.);");
+            let _ = writeln!(s, "#{face_id}=FACE_SURFACE('',(#{bound_id}),#11,.T.);");
+            face_ids.push(face_id);
+        };
+        emit_poly_face(&mut s, &top_pts, &mut eid);
+        let rev_bot: Vec<usize> = bot_pts.iter().rev().copied().collect();
+        emit_poly_face(&mut s, &rev_bot, &mut eid);
+        for i in 0..poly.len() {
+            let j = (i + 1) % poly.len();
+            emit_poly_face(&mut s, &[bot_pts[i], bot_pts[j], top_pts[j], top_pts[i]], &mut eid);
+        }
+        let shell_id = eid; eid += 1;
+        let brep_id = eid; eid += 1;
+        let flist: Vec<String> = face_ids.iter().map(|f| format!("#{f}")).collect();
+        let _ = writeln!(s, "#{shell_id}=CLOSED_SHELL('PCB_SUBSTRATE',({}));", flist.join(","));
+        let _ = writeln!(s, "#{brep_id}=FACETED_BREP('PCB_SUBSTRATE',#{shell_id});");
+        block_ids.push(brep_id);
+    } else {
+        add_block(&mut s, &mut eid, &mut block_ids, "PCB_SUBSTRATE", 0.0, 0.0, -board.thickness_mm, board.width_mm, board.height_mm, board.thickness_mm);
+    }
     // 所有元器件包络实体
     for fp in &board.footprints {
         let [sw, sd, sh] = fp.model_3d.size_mm;
         let h = sh.max(0.4);
         let z0 = if fp.side == PcbLayer::Bottom { -board.thickness_mm - 0.05 - h } else { 0.05 };
-        add_block(&mut s, &fp.refdes, fp.x - sw * 0.5, fp.y - sd * 0.5, z0, sw, sd, h);
+        add_block(&mut s, &mut eid, &mut block_ids, &fp.refdes, fp.x - sw * 0.5, fp.y - sd * 0.5, z0, sw, sd, h);
     }
 
     let list_str: Vec<String> = block_ids.iter().map(|id| format!("#{id}")).collect();

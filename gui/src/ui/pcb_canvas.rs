@@ -762,9 +762,12 @@ impl Editor {
                         if let Some(pt_v) = tr.points.get_mut(vi) {
                             pt_v.0 = (wx / g).round() * g;
                             pt_v.1 = (wy / g).round() * g;
-                            cx.notify();
                         }
                     }
+                    if this.pcb.push_shove {
+                        zs_pcb::highspeed::shove_tracks_away_from(&mut this.pcb.board, ti);
+                    }
+                    cx.notify();
                 } else if let Some((si, last)) = this.pcb.dragging_silk {
                     let dx = ((wx - last.0) * 2.0).round() * 0.5;
                     let dy = ((wy - last.1) * 2.0).round() * 0.5;
@@ -929,14 +932,29 @@ impl Editor {
                         if in2_active && active_layer == PcbLayer::Inner2 {
                             fill_poly(w, &screen_outline, 0xa855f7, if solo_layer { 0.34 } else { 0.14 });
                         }
-                        // 顶/底层动态覆铜可视化（半透明铜皮区 + 非覆铜走线/焊盘真实隔离槽 Clearance Keepout Halo）
+                        // 顶/底层真实裁剪动态覆铜（自动挖空异网焊盘/过孔/镂空槽，并剔除 < 1.5mm 死铜孤岛）
                         let bot_pour_on = show_bot && board.bottom_pour_net.is_some() && (!solo_layer || active_layer == PcbLayer::Bottom);
                         let top_pour_on = show_top && board.top_pour_net.is_some() && (!solo_layer || active_layer == PcbLayer::Top);
+                        let pour_pitch = if board.width_mm.max(board.height_mm) > 120.0 { 1.4 } else { 0.9 };
                         if bot_pour_on {
-                            fill_poly(w, &screen_outline, 0x3b82f6, if solo_layer { 0.28 } else { 0.16 });
+                            if let Some(pn) = board.bottom_pour_net.as_deref() {
+                                let strips = zs_pcb::highspeed::build_clipped_pour_strips(&board, PcbLayer::Bottom, pn, pour_pitch);
+                                let sh = (pour_pitch * zoom * 0.95).max(1.2);
+                                let alpha = if solo_layer { 0.34 } else { 0.18 };
+                                for (y, x0, x1) in strips {
+                                    stroke_line(w, pt(x0, y), pt(x1, y), sh, 0x3b82f6, alpha);
+                                }
+                            }
                         }
                         if top_pour_on {
-                            fill_poly(w, &screen_outline, 0xef4444, if solo_layer { 0.28 } else { 0.16 });
+                            if let Some(pn) = board.top_pour_net.as_deref() {
+                                let strips = zs_pcb::highspeed::build_clipped_pour_strips(&board, PcbLayer::Top, pn, pour_pitch);
+                                let sh = (pour_pitch * zoom * 0.95).max(1.2);
+                                let alpha = if solo_layer { 0.34 } else { 0.18 };
+                                for (y, x0, x1) in strips {
+                                    stroke_line(w, pt(x0, y), pt(x1, y), sh, 0xef4444, alpha);
+                                }
+                            }
                         }
                         // 在铜皮层上为非覆铜走线绘制深色隔离带（Clearance Halo），还原真实覆铜避让效果
                         if top_pour_on || bot_pour_on {
@@ -1035,7 +1053,31 @@ impl Editor {
                                 let lw = (tr.width_mm * zoom).max(1.5) + if is_sel { 2.0 } else { 0.0 };
                                 screen_pts.clear();
                                 screen_pts.extend(tr.points.iter().map(|&(x, y)| pt(x, y)));
-                                stroke_copper_polyline(w, &screen_pts, lw, if is_sel { 0x38bdf8 } else { col }, alpha);
+                                let t_col = if is_sel { 0x38bdf8 } else { col };
+                                stroke_copper_polyline(w, &screen_pts, lw, t_col, alpha);
+                                // 泪滴补强（Teardrops）：在走线首尾连接焊盘/过孔处绘制渐扩三角形铜皮过渡
+                                if board.teardrops && screen_pts.len() >= 2 {
+                                    let td_len = (0.45 * zoom).clamp(3.0, 10.0);
+                                    let td_w = (lw * 0.95).clamp(2.0, 7.0);
+                                    for &(a, b) in &[
+                                        (screen_pts[0], screen_pts[1]),
+                                        (screen_pts[screen_pts.len() - 1], screen_pts[screen_pts.len() - 2]),
+                                    ] {
+                                        let dx = b.0 - a.0;
+                                        let dy = b.1 - a.1;
+                                        let len = (dx * dx + dy * dy).sqrt();
+                                        if len > 1.5 {
+                                            let ux = dx / len;
+                                            let uy = dy / len;
+                                            let nx = -uy;
+                                            let ny = ux;
+                                            let tip = (a.0 + ux * td_len.min(len * 0.6), a.1 + uy * td_len.min(len * 0.6));
+                                            let base1 = (a.0 + nx * td_w, a.1 + ny * td_w);
+                                            let base2 = (a.0 - nx * td_w, a.1 - ny * td_w);
+                                            fill_tri(w, [base1, base2, tip], t_col, alpha);
+                                        }
+                                    }
+                                }
                                 // 选中单条走线时显示可拖拽拐点手柄（直接拖动修线）
                                 if sel_track == Some(ti) {
                                     for &sp_v in &screen_pts {
@@ -1247,6 +1289,7 @@ impl Editor {
         let zoom_3d = self.pcb.zoom_3d;
         let mask_col = self.pcb.solder_mask;
         let xray_3d = self.pcb.xray_3d;
+        let slice_3d = self.pcb.slice_3d;
         let looking_top = pitch.cos() >= 0.0;
         let side_name = if looking_top { self.t("正面") } else { self.t("背面") };
         let hint_txt = format!(
@@ -1589,10 +1632,12 @@ impl Editor {
                                     .iter()
                                     .map(|&[wx, wy, wz]| proj(wx, wy, wz))
                                     .collect();
-                                // 1. 先按器件整体相机深度由远及近排序，杜绝远器件高 tier 穿模遮挡近器件
+                                // 1. 先按器件整体相机深度由远及近排序，杜绝远器件高 tier 穿模遮挡近器件（支持 3D 剖切截面裁切）
+                                let slice_x_max = bw * slice_3d;
                                 let mut part_order: Vec<(f32, usize, usize)> = side_mesh
                                     .parts
                                     .iter()
+                                    .filter(|p| slice_3d >= 0.99 || p.center[0] <= slice_x_max)
                                     .map(|p| (proj(p.center[0], p.center[1], p.center[2]).1, p.tri_start, p.tri_end))
                                     .collect();
                                 part_order.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
@@ -1717,7 +1762,15 @@ impl Editor {
                             (PcbLayer::Top, PcbLayer::Bottom)
                         };
                         draw_side_components(w, far_side);
-                        let board_outline = board.outline_polygon();
+                        let mut board_outline = board.outline_polygon();
+                        if slice_3d < 0.99 {
+                            let sx_max = bw * slice_3d;
+                            for p in &mut board_outline {
+                                if p.0 > sx_max {
+                                    p.0 = sx_max;
+                                }
+                            }
+                        }
                         draw_extruded_board_3d(w, &board_outline, -th, 0.0, mask_col, core_edge, 0x0b111b);
                         // 3D X 光透视模式：直接透视内层（In1/In2/背面）铜箔走线与贯穿式沉金过孔铜柱！
                         if xray_3d {
@@ -1833,6 +1886,25 @@ impl Editor {
                             .gap_1()
                             .child(self.action_button(format!("{} 90° (R)", self.t("旋转")), None, cx, |this, cx| this.pcb_rotate_selected(cx)))
                             .child(self.action_button(format!("{} (F)", self.t("翻面")), None, cx, |this, cx| this.pcb_flip_selected(cx))),
+                    )
+                    // 轻量图形化封装编辑器 + 自定义 3D OBJ 导入
+                    .child(self.stepper(&self.t("封装宽 W"), format!("{:.1}", fp.body_w), cx, |this, d| {
+                        this.pcb_resize_selected_body(d * 0.5, 0.0);
+                    }))
+                    .child(self.stepper(&self.t("封装高 H"), format!("{:.1}", fp.body_h), cx, |this, d| {
+                        this.pcb_resize_selected_body(0.0, d * 0.5);
+                    }))
+                    .child(
+                        div()
+                            .flex()
+                            .flex_wrap()
+                            .gap_1()
+                            .child(self.action_button(self.t("+ 追加焊盘"), None, cx, |this, cx| this.pcb_add_pad_to_selected(cx)))
+                            .child(self.action_button(self.t("导入 3D (.obj)"), None, cx, |this, cx| {
+                                if let Some(sel_i) = this.pcb.selected_fp {
+                                    this.pcb_import_custom_obj(sel_i, cx);
+                                }
+                            })),
                     )
                     .when(!var_pills.is_empty(), |d| {
                         d.child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT3())).child(self.t("封装变体")))
@@ -2195,6 +2267,42 @@ impl Editor {
                         this.run_pcb_autoroute(cx);
                     })),
             )
+            .child(div().h(px(1.0)).bg(rgb(t::LINE())).my_1())
+            // 高速布线、工艺与版本对比（泪滴 / 推挤布线 / 差分对等长 / 3D 剖切 / Git Diff）
+            .child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT2())).child(self.t("高速与工艺")))
+            .child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .gap_1()
+                    .child(pill(self.t("泪滴"), self.pcb.board.teardrops, cx, |this, cx| {
+                        this.pcb_push_undo();
+                        this.pcb.board.teardrops = !this.pcb.board.teardrops;
+                        this.save_pcb_file();
+                        cx.notify();
+                    }))
+                    .child(pill(self.t("推挤布线"), self.pcb.push_shove, cx, |this, cx| {
+                        this.pcb.push_shove = !this.pcb.push_shove;
+                        cx.notify();
+                    }))
+                    .child(pill(self.t("差分对等长"), false, cx, |this, cx| {
+                        this.pcb_tune_diff_pairs(cx);
+                    }))
+                    .child(pill(self.t("Git 变更对比"), false, cx, |this, cx| {
+                        this.run_git_diff_check(cx);
+                    })),
+            )
+            .child(self.stepper(&self.t("3D 剖切 (%)"), format!("{:.0}%", self.pcb.slice_3d * 100.0), cx, |this, d| {
+                this.pcb.slice_3d = (this.pcb.slice_3d + d * 0.1).clamp(0.15, 1.0);
+            }))
+            .when_some(self.pcb.git_diff_summary.clone(), |d, summary| {
+                d.child(
+                    div()
+                        .text_size(px(t::fs(t::FS_XS)))
+                        .text_color(rgb(t::ACCENT()))
+                        .child(summary),
+                )
+            })
             .child(div().h(px(1.0)).bg(rgb(t::LINE())).my_1())
             // 图层显隐
             .child(div().text_size(px(t::fs(t::FS_XS))).text_color(rgb(t::TEXT2())).child(self.t("图层显隐")))

@@ -4,6 +4,7 @@ pub mod autoplace;
 pub mod autorouter;
 pub mod connectors;
 pub mod export;
+pub mod highspeed;
 pub mod persist;
 
 use std::collections::BTreeMap;
@@ -263,6 +264,8 @@ pub struct PcbBoard {
     /// 顶层 / 底层动态覆铜网络（如 `Some("GND")`；2D/3D 实时显示铜皮并导出至 Gerber）。
     pub top_pour_net: Option<String>,
     pub bottom_pour_net: Option<String>,
+    /// 焊盘/过孔泪滴开关（Teardrops：2D 铜皮过渡渲染 + Gerber 输出，增强抗断线可靠性）。
+    pub teardrops: bool,
     /// 阻焊开窗单边膨胀量（默认 0.05 mm，符合嘉立创工艺标准）。
     pub mask_expansion_mm: f32,
     /// 嘉立创 EDA 铺铜模式：自动布线时跳过 GND 网络，改由底层/内电层整板铺铜 + 过孔直连（默认开启，大幅提升 2 层板布通率与整洁度）。
@@ -300,6 +303,7 @@ impl PcbBoard {
             inner2_plane_net: Some("V5".into()),
             top_pour_net: None,
             bottom_pour_net: None,
+            teardrops: false,
             mask_expansion_mm: 0.05,
             skip_gnd_pour: true,
             material: BoardMaterial::Fr4,

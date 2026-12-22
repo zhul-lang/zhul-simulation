@@ -135,6 +135,7 @@ pub fn to_zpcb_json(b: &PcbBoard) -> String {
     let _ = writeln!(s, "  \"inner2_plane_net\": {},", opt_str(&b.inner2_plane_net));
     let _ = writeln!(s, "  \"top_pour_net\": {},", opt_str(&b.top_pour_net));
     let _ = writeln!(s, "  \"bottom_pour_net\": {},", opt_str(&b.bottom_pour_net));
+    let _ = writeln!(s, "  \"teardrops\": {},", b.teardrops);
     let _ = writeln!(s, "  \"skip_gnd_pour\": {},", b.skip_gnd_pour);
     let _ = writeln!(s, "  \"material\": {},", esc(mat_str(b.material)));
     let _ = writeln!(s, "  \"finish\": {},", esc(fin_str(b.finish)));
@@ -471,6 +472,7 @@ pub fn from_zpcb_json(text: &str) -> Result<PcbBoard, String> {
     board.inner2_plane_net = get_opt_str(&o, "inner2_plane_net");
     board.top_pour_net = get_opt_str(&o, "top_pour_net");
     board.bottom_pour_net = get_opt_str(&o, "bottom_pour_net");
+    board.teardrops = get_bool(&o, "teardrops", false);
     board.skip_gnd_pour = get_bool(&o, "skip_gnd_pour", true);
     board.material = parse_mat(&get_str(&o, "material", "Fr4"));
     board.finish = parse_fin(&get_str(&o, "finish", "EnigGold"));

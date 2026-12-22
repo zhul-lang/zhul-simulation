@@ -12,8 +12,9 @@ __pycache__/
 .env
 .env.*
 
-# zhul-simulation的运行产物（trace / 帧导出 / 音频导出 / 报告）
+# zhul-simulation的运行产物（trace / 帧导出 / 音频导出 / 报告 / 打包镜像）
 /out/
+/dist/
 *.trace.jsonl
 !tests/**/*.trace.jsonl
 

@@ -832,6 +832,8 @@ pub struct PcbViewState {
     pub routing_mode: bool,
     /// 45° 斜角自动拐角走线（Shift+W 切换 45° / 自由直连）
     pub route_45: bool,
+    /// 推挤布线模式（拖拽走线拐点时自动推开邻近异网走线以维持安全间距）
+    pub push_shove: bool,
     pub active_trace: Option<(String, Vec<(f32, f32)>)>,
     pub dragging_track_vtx: Option<(usize, usize)>,
     pub dragging_silk: Option<(usize, (f32, f32))>,
@@ -846,6 +848,10 @@ pub struct PcbViewState {
     pub solder_mask: u32,
     /// 3D 透明透视基板模式（X 键：半透明基板直接透视内层走线与贯穿式过孔铜柱）
     pub xray_3d: bool,
+    /// 3D 剖切截面滑块（0.15..=1.0，沿 X 轴实时切开 PCB 与器件内部结构）
+    pub slice_3d: f32,
+    /// 最近一次 Git 变更对比摘要（原理图 / PCB 与 HEAD 对比）
+    pub git_diff_summary: Option<String>,
     pub orbit_drag: Option<(f32, f32)>,
     /// 已解析缓存的 3D 矢量网格（按 component 键索引，避免每帧重复读盘）。
     pub mesh_cache: Rc<HashMap<String, Rc<Mesh3D>>>,
@@ -887,6 +893,7 @@ impl Default for PcbViewState {
             active_layer: PcbLayer::Top,
             routing_mode: false,
             route_45: true,
+            push_shove: true,
             active_trace: None,
             dragging_track_vtx: None,
             dragging_silk: None,
@@ -899,6 +906,8 @@ impl Default for PcbViewState {
             zoom_3d: 4.8,
             solder_mask: 0x14532d, // 经典嘉立创绿油
             xray_3d: false,
+            slice_3d: 1.0,
+            git_diff_summary: None,
             orbit_drag: None,
             mesh_cache: Rc::new(HashMap::new()),
             baked_3d: Rc::new(BakedBoardMesh3D::default()),
@@ -2218,5 +2227,165 @@ impl Editor {
             }
             cx.notify();
         });
+    }
+
+    /// 自动识别全部差分对（`_P/_N`, `DP/DM`, `D+/D-`）并执行 45° 蛇形等长绕线。
+    pub(crate) fn pcb_tune_diff_pairs(&mut self, cx: &mut Context<Self>) {
+        self.pcb_push_undo();
+        let tuned = zs_pcb::highspeed::tune_all_diff_pairs(&mut self.pcb.board);
+        self.pcb.drc_issues = self.pcb.board.check_drc();
+        self.save_pcb_file();
+        let msg = if tuned > 0 {
+            format!("{} {tuned}", self.t("已完成差分对等长绕线，调整对数："))
+        } else {
+            let pairs = zs_pcb::highspeed::detect_diff_pairs(&self.pcb.board);
+            if pairs.is_empty() {
+                self.t("未检测到差分对走线（需 _P/_N 或 DP/DM 命名）")
+            } else {
+                self.t("所有差分对已满足等长容差（≤ 0.3mm）")
+            }
+        };
+        self.status = msg.clone();
+        self.show_toast(msg, if tuned > 0 { t::OK() } else { t::ACCENT() }, cx);
+        cx.notify();
+    }
+
+    /// 弹出系统文件选择框，为当前选中封装绑定任意本地 `.obj` 自定义 3D 模型并立即重烘焙 3D。
+    pub(crate) fn pcb_import_custom_obj(&mut self, fp_idx: usize, cx: &mut Context<Self>) {
+        let rx = cx.prompt_for_paths(gpui_kit::PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: false,
+            prompt: None,
+        });
+        cx.spawn(async move |this, cx| {
+            let Ok(Ok(Some(paths))) = rx.await else { return };
+            let Some(chosen) = paths.into_iter().next() else { return };
+            let _ = this.update(cx, |ed, cx| {
+                let Some(fp) = ed.pcb.board.footprints.get(fp_idx) else { return };
+                let fallback_rgb = fp.model_3d.color_rgb;
+                let fp_key = fp.footprint.clone();
+                if let Some(mesh) = load_obj_mesh(&chosen, fallback_rgb) {
+                    let size = mesh.size_mm;
+                    let mut map = (*ed.pcb.mesh_cache).clone();
+                    map.insert(fp_key, Rc::new(mesh));
+                    ed.pcb.mesh_cache = Rc::new(map);
+                    if let Some(fp_mut) = ed.pcb.board.footprints.get_mut(fp_idx) {
+                        fp_mut.model_3d.size_mm = size;
+                        fp_mut.model_3d.obj_rel_path = Some(chosen.display().to_string());
+                    }
+                    ed.rebake_pcb_3d();
+                    ed.save_pcb_file();
+                    let msg = format!("{} {}", ed.t("已绑定自定义 3D 模型"), chosen.file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_default());
+                    ed.status = msg.clone();
+                    ed.show_toast(msg, t::OK(), cx);
+                } else {
+                    ed.show_toast(ed.t("无法解析所选 OBJ 3D 模型文件"), t::POWER(), cx);
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    /// 在当前选中封装上快速追加一个标准贴片焊盘（内置轻量图形化封装编辑器）。
+    pub(crate) fn pcb_add_pad_to_selected(&mut self, cx: &mut Context<Self>) {
+        let Some(idx) = self.pcb.selected_fp else { return };
+        self.pcb_push_undo();
+        if let Some(fp) = self.pcb.board.footprints.get_mut(idx) {
+            let n = fp.pads.len() + 1;
+            let pitch = 1.27f32;
+            let px = ((n as f32) * 0.5 - 0.5) * pitch;
+            let py = fp.body_h * 0.5 + 0.6;
+            fp.pads.push(PcbPad {
+                pin: format!("{n}"),
+                x: px.clamp(-fp.body_w * 0.5, fp.body_w * 0.5),
+                y: py,
+                w: 0.7,
+                h: 1.1,
+                drill_mm: 0.0,
+                slot_len_mm: 0.0,
+                layer: if fp.side == PcbLayer::Bottom { PadLayer::Bottom } else { PadLayer::Top },
+                net: String::new(),
+            });
+        }
+        self.pcb.drc_issues = self.pcb.board.check_drc();
+        self.save_pcb_file();
+        self.show_toast(self.t("已向选中封装追加焊盘"), t::OK(), cx);
+        cx.notify();
+    }
+
+    /// 快速微调当前选中封装的外形本体宽/高并同步 3D 尺寸。
+    pub(crate) fn pcb_resize_selected_body(&mut self, dw: f32, dh: f32) {
+        let Some(idx) = self.pcb.selected_fp else { return };
+        self.pcb_push_undo();
+        if let Some(fp) = self.pcb.board.footprints.get_mut(idx) {
+            fp.body_w = (fp.body_w + dw).clamp(0.8, 80.0);
+            fp.body_h = (fp.body_h + dh).clamp(0.8, 80.0);
+            fp.model_3d.size_mm[0] = fp.body_w;
+            fp.model_3d.size_mm[1] = fp.body_h;
+        }
+        self.rebake_pcb_3d();
+        self.pcb.drc_issues = self.pcb.board.check_drc();
+        self.save_pcb_file();
+    }
+
+    /// 可视化 Git 变更对比：将当前原理图/PCB 与 `HEAD` 版本比对，汇报元件与走线增删/位移差异。
+    pub(crate) fn run_git_diff_check(&mut self, cx: &mut Context<Self>) {
+        let Some(parent) = self.scene_path.parent() else { return };
+        let fname = self.scene_path.file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+        let top_out = std::process::Command::new("git")
+            .args(["rev-parse", "--show-toplevel"])
+            .current_dir(parent)
+            .output();
+        let Ok(top_out) = top_out else {
+            self.show_toast(self.t("当前目录不在 Git 仓库中"), t::POWER(), cx);
+            return;
+        };
+        if !top_out.status.success() {
+            self.show_toast(self.t("当前目录不在 Git 仓库中"), t::POWER(), cx);
+            return;
+        }
+        let repo_root = Path::new(String::from_utf8_lossy(&top_out.stdout).trim()).to_path_buf();
+        let rel = self.scene_path.strip_prefix(&repo_root).unwrap_or(&self.scene_path);
+        let rel_str = rel.to_string_lossy().replace('\\', "/");
+        let head_out = std::process::Command::new("git")
+            .args(["show", &format!("HEAD:{rel_str}")])
+            .current_dir(&repo_root)
+            .output();
+        let summary = match head_out {
+            Ok(out) if out.status.success() => {
+                let head_txt = String::from_utf8_lossy(&out.stdout);
+                if let Ok(head_scene) = serde_json::from_str::<crate::model::Scene>(&head_txt) {
+                    let cur_ids: std::collections::HashMap<&str, (f32, f32)> =
+                        self.scene.elements.iter().map(|e| (e.id.as_str(), (e.x, e.y))).collect();
+                    let head_ids: std::collections::HashMap<&str, (f32, f32)> =
+                        head_scene.elements.iter().map(|e| (e.id.as_str(), (e.x, e.y))).collect();
+                    let added = cur_ids.keys().filter(|k| !head_ids.contains_key(*k)).count();
+                    let removed = head_ids.keys().filter(|k| !cur_ids.contains_key(*k)).count();
+                    let moved = cur_ids
+                        .iter()
+                        .filter(|(k, &(x, y))| {
+                            head_ids
+                                .get(*k)
+                                .is_some_and(|&(hx, hy)| (x - hx).abs() > 0.5 || (y - hy).abs() > 0.5)
+                        })
+                        .count();
+                    let net_delta = (self.scene.nets.len() as isize) - (head_scene.nets.len() as isize);
+                    format!(
+                        "HEAD vs {fname}: +{added} / -{removed} / {} {moved} · {} {net_delta:+}",
+                        self.t("移动"),
+                        self.t("网络")
+                    )
+                } else {
+                    format!("HEAD:{fname} {}", self.t("已存在（无法解析旧版 JSON）"))
+                }
+            }
+            _ => format!("{fname} {}", self.t("尚未提交至 Git HEAD")),
+        };
+        self.pcb.git_diff_summary = Some(summary.clone());
+        self.status = summary.clone();
+        self.show_toast(summary, t::ACCENT(), cx);
+        cx.notify();
     }
 }
