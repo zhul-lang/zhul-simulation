@@ -63,10 +63,18 @@ fn autoplace_dual_sided_matrix(board: &mut PcbBoard, led_indices: &[(usize, usiz
     let bw = board.width_mm;
     let bh = board.height_mm;
 
-    // 1. 正面（Top）：严格等距点阵；若板上含通孔 USB-C，左侧留出 11.5mm 给侧插 USB-C（彻底避开 4 个屏蔽槽孔与正面 LED 冲突！）
+    // 1. 正面（Top）：严格等距点阵；自动避让四角安装定位孔铜环禁布区，且若板上含通孔 USB-C 则左侧留出 12.0mm 给侧插 USB-C
+    let mh_positions = board.mounting_hole_positions();
+    let mh_outer_r = board.mounting_hole_drill_mm * 0.5 + 1.0;
+    let mh_keepout = if board.mounting_holes {
+        let off = 4.2f32.min(bw * 0.10).min(bh * 0.10).max(board.corner_radius_mm * 0.65);
+        off + mh_outer_r + 1.8
+    } else {
+        0.0
+    };
     let has_usb = board.footprints.iter().any(|fp| fp.component.to_ascii_lowercase().contains("usb"));
-    let mx_left = if has_usb { 12.0f32 } else { 5.5f32.min(bw * 0.08) };
-    let mx_right = 4.5f32.min(bw * 0.06);
+    let mx_left = if has_usb { 12.0f32.max(mh_keepout) } else { mh_keepout.max(5.5f32.min(bw * 0.08)) };
+    let mx_right = if board.mounting_holes { mh_keepout } else { 4.5f32.min(bw * 0.06) };
     let my = 6.2f32.min(bh * 0.14);
     let px = if cols > 1 { (bw - mx_left - mx_right) / (cols - 1) as f32 } else { 0.0 };
     let py = if rows > 1 { (bh - 2.0 * my) / (rows - 1) as f32 } else { 0.0 };
@@ -94,6 +102,12 @@ fn autoplace_dual_sided_matrix(board: &mut PcbBoard, led_indices: &[(usize, usiz
     let mut placed: Vec<(f32, f32, f32, f32)> = Vec::new();
     let collides = |x: f32, y: f32, hw: f32, hh: f32, mx_lim: f32, my_lim: f32, placed: &[(f32, f32, f32, f32)]| -> bool {
         if x - hw < mx_lim || y - hh < my_lim || x + hw > bw - mx_lim || y + hh > bh - my_lim {
+            return true;
+        }
+        let mh_pad = mh_outer_r + 1.2;
+        if mh_positions.iter().any(|&(mx, my)| {
+            (x - mx).abs() < hw + mh_pad && (y - my).abs() < hh + mh_pad
+        }) {
             return true;
         }
         placed.iter().any(|&(ox, oy, ohw, ohh)| {
@@ -313,8 +327,12 @@ pub fn autoplace(board: &mut PcbBoard, compact_outline: bool) {
 
     let margin = 6.5f32;
     let base_clearance = 4.6f32;
-    // 已放置封装及 RF 天线禁布区的占用矩形 (cx, cy, hw, hh, extra_pad)
-    let mut placed: Vec<(Option<usize>, f32, f32, f32, f32, f32)> = Vec::with_capacity(n + 2);
+    // 已放置封装、安装孔禁布区及 RF 天线禁布区的占用矩形 (cx, cy, hw, hh, extra_pad)
+    let mut placed: Vec<(Option<usize>, f32, f32, f32, f32, f32)> = Vec::with_capacity(n + 8);
+    let mh_r = board.mounting_hole_drill_mm * 0.5 + 1.6;
+    for (mx, my) in board.mounting_hole_positions() {
+        placed.push((None, mx, my, mh_r, mh_r, 0.0));
+    }
 
     let collides = |x: f32, y: f32, hw: f32, hh: f32, extra: f32, placed: &[(Option<usize>, f32, f32, f32, f32, f32)]| -> bool {
         if x - hw < margin || y - hh < margin || x + hw > work_w - margin || y + hh > work_h - margin {
