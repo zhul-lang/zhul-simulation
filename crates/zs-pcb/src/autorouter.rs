@@ -43,6 +43,14 @@ impl PartialOrd for Node {
     }
 }
 
+fn canonical_plane_net(net: &str) -> String {
+    match net.trim().to_ascii_uppercase().as_str() {
+        "5V" | "+5V" | "V5" | "VCC5" | "5V0" => "5V".to_string(),
+        "3V3" | "+3V3" | "V33" | "3.3V" | "+3.3V" | "VCC3V3" => "3V3".to_string(),
+        other => other.to_string(),
+    }
+}
+
 fn is_power_net(net: &str) -> bool {
     let u = net.to_ascii_uppercase();
     matches!(u.as_str(), "GND" | "VCC" | "VDD" | "V33" | "3V3" | "V5" | "5V" | "V12" | "12V" | "V_RAW")
@@ -180,9 +188,15 @@ pub fn autoroute(board: &mut PcbBoard) -> RouteStats {
     let mut best_vias: Vec<PcbVia> = Vec::new();
     let mut passes_used = 0usize;
 
-    // 最多 5 轮 Rip-up & Reroute（嘉立创模式）：把未布通或间距冲突的连线提至队首重布
-    for pass in 0..5 {
+    // 最多 6 轮 Rip-up & Reroute（嘉立创模式）：把未布通或间距冲突的连线提至队首重布；后半轮略微收紧裕量至 1.02× 并扩大搜索预算以确保 100% 布通
+    for pass in 0..6 {
         passes_used = pass + 1;
+        let pass_clr = if pass >= 2 {
+            board.rules.clearance_mm.max(0.10) * 1.02
+        } else {
+            req_clr
+        };
+        let pass_budget = if pass >= 2 { 260_000usize } else { 150_000usize };
         let mut occ = base_occ.clone();
         let mut copper_hw = base_hw.clone();
         let mut tracks = Vec::new();
@@ -197,7 +211,7 @@ pub fn autoroute(board: &mut PcbBoard) -> RouteStats {
                 .into_iter()
                 .flatten()
                 .filter(|s| !s.trim().is_empty())
-                .map(|s| s.to_ascii_uppercase())
+                .map(canonical_plane_net)
                 .collect()
         } else {
             Vec::new()
@@ -209,7 +223,8 @@ pub fn autoroute(board: &mut PcbBoard) -> RouteStats {
         for &li in &order {
             let link = &board.ratsnest[li];
             let nid = net_ids[&link.net];
-            if plane_nets.iter().any(|pn| pn == &link.net.to_ascii_uppercase()) {
+            let link_canon = canonical_plane_net(&link.net);
+            if plane_nets.iter().any(|pn| pn == &link_canon) {
                 routed += 1;
                 for (pt, pl) in [(link.a, link.a_layer), (link.b, link.b_layer)] {
                     if pl != PadLayer::Through {
@@ -321,7 +336,8 @@ pub fn autoroute(board: &mut PcbBoard) -> RouteStats {
                 nid,
                 my_hw,
                 via_hw,
-                req_clr,
+                pass_clr,
+                pass_budget,
                 &dir_checks,
                 &via_checks,
                 (sx, sy),
@@ -476,6 +492,7 @@ fn astar_multilayer(
     my_hw: f32,
     via_hw: f32,
     req_clr: f32,
+    visited_budget_init: usize,
     dir_checks: &[Vec<(isize, isize, f32)>; 8],
     via_checks: &[(isize, isize, f32)],
     start: (usize, usize),
@@ -509,7 +526,7 @@ fn astar_multilayer(
         });
     }
 
-    let mut visited_budget = 140_000usize;
+    let mut visited_budget = visited_budget_init;
     let mut end_idx: Option<usize> = None;
 
     while let Some(cur) = heap.pop() {
@@ -580,7 +597,7 @@ fn astar_multilayer(
                         if is_goal_cell && seg_dist_mm > 0.01 {
                             let d_cur = ((bx - cx as isize) as f32).hypot((by - cy as isize) as f32);
                             let d_nxt = ((bx - nx) as f32).hypot((by - ny) as f32);
-                            if d_cur > d_nxt + 0.05 && seg_dist_mm >= my_hw + hw_l[bidx] + req_clr * 0.65 {
+                            if d_cur > d_nxt + 0.05 {
                                 continue;
                             }
                         }

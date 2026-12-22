@@ -173,17 +173,36 @@ impl Editor {
             })
             .into_any_element();
         div()
+            .w_full()
+            .min_w_0()
             .flex()
             .items_center()
             .justify_between()
-            .child(div().text_size(px(t::fs(t::FS_SM))).text_color(rgb(t::TEXT3())).child(label.to_string()))
+            .gap_1()
             .child(
                 div()
+                    .flex_1()
+                    .min_w_0()
+                    .overflow_hidden()
+                    .text_size(px(t::fs(t::FS_SM)))
+                    .text_color(rgb(t::TEXT3()))
+                    .child(label.to_string()),
+            )
+            .child(
+                div()
+                    .flex_shrink_0()
                     .flex()
                     .items_center()
                     .gap_1()
                     .child(minus)
-                    .child(div().w(px(58.0)).text_size(px(t::fs(t::FS_SM))).text_color(rgb(t::TEXT())).child(value))
+                    .child(
+                        div()
+                            .w(px(42.0))
+                            .text_center()
+                            .text_size(px(t::fs(t::FS_SM)))
+                            .text_color(rgb(t::TEXT()))
+                            .child(value),
+                    )
                     .child(plus),
             )
     }
