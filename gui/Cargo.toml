@@ -1,6 +1,6 @@
 [package]
 name = "zs-gui"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 description = "zhul-simulation 原理图编辑器（GPUI Kit 原生壳，ZSCH/1）"
 license = "MIT OR Apache-2.0"

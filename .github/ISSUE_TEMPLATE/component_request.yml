@@ -1,0 +1,26 @@
+name: Component / Footprint Request / 器件与封装需求
+description: 申请补充官方器件包、PCB 封装变体、3D OBJ 模型或仿真行为模型
+title: "[Component]: "
+labels: ["component-library"]
+body:
+  - type: input
+    id: part
+    attributes:
+      label: 器件型号 / Part Number
+      placeholder: "e.g. CH32V203C8T6 / STM32F411CEU6 / USB-C 16P"
+    validations:
+      required: true
+  - type: input
+    id: lcsc
+    attributes:
+      label: 立创编号 (LCSC) & 封装 / LCSC Part # & Footprint
+      placeholder: "e.g. C5145368 / SOP-28"
+    validations:
+      required: false
+  - type: textarea
+    id: details
+    attributes:
+      label: 需求详情 / Details
+      description: 请说明是否需要原理图符号、PCB 封装、3D 模型或 L1/L2 仿真行为，并附上数据手册链接（如有）。
+    validations:
+      required: true

@@ -1,0 +1,47 @@
+name: Bug Report / 问题反馈
+description: 报告原理图、仿真、PCB 布局布线、3D 渲染或导出中的 Bug
+title: "[Bug]: "
+labels: ["bug", "triage"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: 问题描述 / Description
+      description: 清晰描述遇到的问题以及预期行为。
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤 / Steps to Reproduce
+      placeholder: |
+        1. 打开 ...
+        2. 切换到 PCB / 3D / 仿真视图
+        3. 点击 ...
+    validations:
+      required: true
+  - type: dropdown
+    id: module
+    attributes:
+      label: 所属模块 / Module
+      options:
+        - 原理图编辑器 (Schematic)
+        - 指令级仿真与示波器 (Simulation)
+        - PCB 2D 布局布线与 DRC (PCB)
+        - 3D 视图与模型导出 (3D / Export)
+        - 器件库与封装 (Components)
+        - CLI / 自动化 (zs / zs-gui --cli)
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: 软件版本与操作系统 / Version & OS
+      placeholder: "e.g. v0.2.0 / macOS 15 arm64"
+    validations:
+      required: true
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: 截图或最小复现工程 / Screenshots or Minimal Scene
+      description: 如有截图、DRC 日志或 `.zsch.json` / `.zpcb.json`，请直接粘贴或拖拽上传。

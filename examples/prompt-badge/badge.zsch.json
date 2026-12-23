@@ -3,129 +3,77 @@
   "sheet": {
     "w": 2840.0,
     "h": 1520.0,
-    "grid": 20,
+    "grid": 20.0,
     "symbol_scale": 4.0
   },
-  "page_name": "1. 主控·供电·传感·驱动",
-  "title_block": {
-    "title": "提示符徽章 · 32×8 0402 LED 点阵",
-    "subtitle": "CH32V203C8T6 + 2×HT16K33A + LSM6DS3TR-C + USB-C (4L 96.5×49.5mm)",
-    "company": "Zhul Hardware Lab",
-    "author": "周工",
-    "rev": "V1.0",
-    "date": "2026-12-15",
-    "size": "A2",
-    "sheet_no": "1 / 2"
-  },
-  "modules": [
-    {
-      "title": "1. USB-C POWER & 3V3 LDO",
-      "subtitle": "VBUS -> 0.75A PTC -> 5V -> ME6211 3V3",
-      "x": 40,
-      "y": 40,
-      "w": 920,
-      "h": 460,
-      "color": "#475569",
-      "dashed": false
-    },
-    {
-      "title": "2. MCU CORE",
-      "subtitle": "CH32V203C8T6 (LQFP-48) + 12MHz XTAL",
-      "x": 960,
-      "y": 40,
-      "w": 840,
-      "h": 980,
-      "color": "#475569",
-      "dashed": false
-    },
-    {
-      "title": "3. DUAL HT16K33A LED DRIVERS",
-      "subtitle": "Dual I2C (4.7k -> 5V) · 0x70 Left / 0x71 Right",
-      "x": 1800,
-      "y": 40,
-      "w": 1000,
-      "h": 980,
-      "color": "#475569",
-      "dashed": false
-    },
-    {
-      "title": "4. LSM6DS3TR-C 6-AXIS IMU",
-      "subtitle": "SPI Bus (3.3V)",
-      "x": 40,
-      "y": 500,
-      "w": 920,
-      "h": 520,
-      "color": "#475569",
-      "dashed": false
-    },
-    {
-      "title": "5. KEYS & SWD DEBUG",
-      "subtitle": "RESET / BOOT / MODE + 1x4 SWD Header",
-      "x": 40,
-      "y": 1020,
-      "w": 2760,
-      "h": 420,
-      "color": "#475569",
-      "dashed": false
-    }
-  ],
   "elements": [
     {
       "id": "J1",
       "component": "usb-c",
+      "symbol": "",
       "x": 220.0,
       "y": 260.0,
       "rotation": 0,
+      "mirror": false,
       "pins": {
-        "vbus": "VBUS",
-        "gnd": "GND",
         "cc1": "USB_CC1",
         "cc2": "USB_CC2",
+        "dm": "USB_DM",
         "dp": "USB_DP",
-        "dm": "USB_DM"
+        "gnd": "GND",
+        "vbus": "VBUS"
       },
       "params": {},
+      "pin_drives": {},
       "footprint": "USB-C-16P",
       "lcsc": "C2765186"
     },
     {
       "id": "R_CC1",
       "component": "resistor",
-      "x": 380.0,
-      "y": 180.0,
+      "symbol": "",
+      "x": 480.0,
+      "y": 160.0,
       "rotation": 0,
+      "mirror": false,
       "pins": {
         "a": "USB_CC1",
         "b": "GND"
       },
       "params": {
-        "resistance": 5100
+        "resistance": 5100.0
       },
+      "pin_drives": {},
       "footprint": "R_0402",
       "lcsc": "C25905"
     },
     {
       "id": "R_CC2",
       "component": "resistor",
-      "x": 380.0,
+      "symbol": "",
+      "x": 520.0,
       "y": 320.0,
       "rotation": 0,
+      "mirror": false,
       "pins": {
         "a": "USB_CC2",
         "b": "GND"
       },
       "params": {
-        "resistance": 5100
+        "resistance": 5100.0
       },
+      "pin_drives": {},
       "footprint": "R_0402",
       "lcsc": "C25905"
     },
     {
       "id": "F1",
       "component": "ptc-fuse",
-      "x": 540.0,
-      "y": 200.0,
+      "symbol": "",
+      "x": 820.0,
+      "y": 320.0,
       "rotation": 0,
+      "mirror": false,
       "pins": {
         "a": "VBUS",
         "b": "5V"
@@ -133,276 +81,320 @@
       "params": {
         "hold_current": 0.75
       },
+      "pin_drives": {},
       "footprint": "PTC_1206",
       "lcsc": "C70058"
     },
     {
       "id": "C_IN",
       "component": "capacitor",
+      "symbol": "",
       "x": 540.0,
-      "y": 360.0,
+      "y": 440.0,
       "rotation": 0,
+      "mirror": false,
       "pins": {
-        "pos": "5V",
-        "neg": "GND"
+        "neg": "GND",
+        "pos": "5V"
       },
       "params": {
-        "capacitance": 1e-05
+        "capacitance": 0.00001
       },
+      "pin_drives": {},
       "footprint": "C_0603",
       "lcsc": "C15850"
     },
     {
       "id": "U4",
       "component": "me6211",
-      "x": 720.0,
-      "y": 240.0,
+      "symbol": "",
+      "x": 800.0,
+      "y": 160.0,
       "rotation": 0,
+      "mirror": false,
       "pins": {
-        "vin": "5V",
-        "gnd": "GND",
         "en": "5V",
+        "gnd": "GND",
+        "vin": "5V",
         "vout": "3V3"
       },
       "params": {},
+      "pin_drives": {},
       "footprint": "SOT-23-5",
       "lcsc": "C82942"
     },
     {
       "id": "C_OUT",
       "component": "capacitor",
-      "x": 860.0,
-      "y": 360.0,
+      "symbol": "",
+      "x": 820.0,
+      "y": 440.0,
       "rotation": 0,
+      "mirror": false,
       "pins": {
-        "pos": "3V3",
-        "neg": "GND"
+        "neg": "GND",
+        "pos": "3V3"
       },
       "params": {
-        "capacitance": 1e-05
+        "capacitance": 0.00001
       },
+      "pin_drives": {},
       "footprint": "C_0603",
       "lcsc": "C15850"
     },
     {
       "id": "U1",
       "component": "mcu.ch32v203c8t6",
+      "symbol": "",
       "x": 1420.0,
       "y": 520.0,
       "rotation": 0,
+      "mirror": false,
       "pins": {
-        "VDD": "3V3",
+        "BOOT0": "BOOT0",
         "GND": "GND",
+        "NRST": "NRST",
         "OSCIN": "XTAL_IN",
         "OSCOUT": "XTAL_OUT",
-        "NRST": "NRST",
-        "BOOT0": "BOOT0",
-        "PB0": "KEY_MODE",
-        "PC13": "IMU_INT1",
-        "PA4": "IMU_CS",
-        "PA5": "SPI_SCK",
-        "PA6": "SPI_MISO",
-        "PA7": "SPI_MOSI",
         "PA11": "USB_DM",
         "PA12": "USB_DP",
         "PA13": "SWDIO",
         "PA14": "SWCLK",
+        "PA4": "IMU_CS",
+        "PA5": "SPI_SCK",
+        "PA6": "SPI_MISO",
+        "PA7": "SPI_MOSI",
+        "PB0": "KEY_MODE",
+        "PB10": "I2C2_SCL",
+        "PB11": "I2C2_SDA",
         "PB6": "I2C1_SCL",
         "PB7": "I2C1_SDA",
-        "PB10": "I2C2_SCL",
-        "PB11": "I2C2_SDA"
+        "PC13": "IMU_INT1",
+        "VDD": "3V3"
       },
       "params": {},
+      "pin_drives": {},
       "footprint": "LQFP-48",
       "lcsc": "C3029601"
     },
     {
       "id": "Y1",
       "component": "crystal",
+      "symbol": "",
       "x": 1120.0,
       "y": 220.0,
       "rotation": 0,
+      "mirror": false,
       "pins": {
         "x1": "XTAL_IN",
         "x2": "XTAL_OUT"
       },
       "params": {
-        "freq_hz": 12000000
+        "freq_hz": 12000000.0
       },
+      "pin_drives": {},
       "footprint": "SMD-3225",
       "lcsc": "C13738"
     },
     {
       "id": "C_X1",
       "component": "capacitor",
-      "x": 1060.0,
-      "y": 380.0,
+      "symbol": "",
+      "x": 1400.0,
+      "y": 180.0,
       "rotation": 0,
+      "mirror": false,
       "pins": {
-        "pos": "XTAL_IN",
-        "neg": "GND"
+        "neg": "GND",
+        "pos": "XTAL_IN"
       },
       "params": {
         "capacitance": 2e-11
       },
+      "pin_drives": {},
       "footprint": "C_0402",
       "lcsc": "C1648"
     },
     {
       "id": "C_X2",
       "component": "capacitor",
-      "x": 1180.0,
-      "y": 380.0,
+      "symbol": "",
+      "x": 1680.0,
+      "y": 180.0,
       "rotation": 0,
+      "mirror": false,
       "pins": {
-        "pos": "XTAL_OUT",
-        "neg": "GND"
+        "neg": "GND",
+        "pos": "XTAL_OUT"
       },
       "params": {
         "capacitance": 2e-11
       },
+      "pin_drives": {},
       "footprint": "C_0402",
       "lcsc": "C1648"
     },
     {
       "id": "C_D1",
       "component": "capacitor",
-      "x": 1130.0,
-      "y": 900.0,
+      "symbol": "",
+      "x": 1280.0,
+      "y": 940.0,
       "rotation": 0,
+      "mirror": false,
       "pins": {
-        "pos": "3V3",
-        "neg": "GND"
+        "neg": "GND",
+        "pos": "3V3"
       },
       "params": {
-        "capacitance": 1e-07
+        "capacitance": 1e-7
       },
+      "pin_drives": {},
       "footprint": "C_0402",
       "lcsc": "C1525"
     },
     {
       "id": "C_D2",
       "component": "capacitor",
-      "x": 1240.0,
-      "y": 900.0,
+      "symbol": "",
+      "x": 1280.0,
+      "y": 800.0,
       "rotation": 0,
+      "mirror": false,
       "pins": {
-        "pos": "3V3",
-        "neg": "GND"
+        "neg": "GND",
+        "pos": "3V3"
       },
       "params": {
-        "capacitance": 1e-07
+        "capacitance": 1e-7
       },
+      "pin_drives": {},
       "footprint": "C_0402",
       "lcsc": "C1525"
     },
     {
       "id": "C_D3",
       "component": "capacitor",
-      "x": 1350.0,
-      "y": 900.0,
+      "symbol": "",
+      "x": 1640.0,
+      "y": 940.0,
       "rotation": 0,
+      "mirror": false,
       "pins": {
-        "pos": "3V3",
-        "neg": "GND"
+        "neg": "GND",
+        "pos": "3V3"
       },
       "params": {
-        "capacitance": 1e-07
+        "capacitance": 1e-7
       },
+      "pin_drives": {},
       "footprint": "C_0402",
       "lcsc": "C1525"
     },
     {
       "id": "C_D4",
       "component": "capacitor",
-      "x": 1460.0,
-      "y": 900.0,
+      "symbol": "",
+      "x": 1640.0,
+      "y": 800.0,
       "rotation": 0,
+      "mirror": false,
       "pins": {
-        "pos": "3V3",
-        "neg": "GND"
+        "neg": "GND",
+        "pos": "3V3"
       },
       "params": {
-        "capacitance": 1e-07
+        "capacitance": 1e-7
       },
+      "pin_drives": {},
       "footprint": "C_0402",
       "lcsc": "C1525"
     },
     {
       "id": "R_I2C1_SCL",
       "component": "resistor",
-      "x": 1960.0,
-      "y": 160.0,
+      "symbol": "",
+      "x": 1940.0,
+      "y": 120.0,
       "rotation": 0,
+      "mirror": false,
       "pins": {
         "a": "5V",
         "b": "I2C1_SCL"
       },
       "params": {
-        "resistance": 4700
+        "resistance": 4700.0
       },
+      "pin_drives": {},
       "footprint": "R_0402",
       "lcsc": "C25900"
     },
     {
       "id": "R_I2C1_SDA",
       "component": "resistor",
-      "x": 2140.0,
-      "y": 160.0,
+      "symbol": "",
+      "x": 2080.0,
+      "y": 200.0,
       "rotation": 0,
+      "mirror": false,
       "pins": {
         "a": "5V",
         "b": "I2C1_SDA"
       },
       "params": {
-        "resistance": 4700
+        "resistance": 4700.0
       },
+      "pin_drives": {},
       "footprint": "R_0402",
       "lcsc": "C25900"
     },
     {
       "id": "R_I2C2_SCL",
       "component": "resistor",
-      "x": 2420.0,
-      "y": 160.0,
+      "symbol": "",
+      "x": 2280.0,
+      "y": 120.0,
       "rotation": 0,
+      "mirror": false,
       "pins": {
         "a": "5V",
         "b": "I2C2_SCL"
       },
       "params": {
-        "resistance": 4700
+        "resistance": 4700.0
       },
+      "pin_drives": {},
       "footprint": "R_0402",
       "lcsc": "C25900"
     },
     {
       "id": "R_I2C2_SDA",
       "component": "resistor",
-      "x": 2600.0,
-      "y": 160.0,
+      "symbol": "",
+      "x": 2420.0,
+      "y": 200.0,
       "rotation": 0,
+      "mirror": false,
       "pins": {
         "a": "5V",
         "b": "I2C2_SDA"
       },
       "params": {
-        "resistance": 4700
+        "resistance": 4700.0
       },
+      "pin_drives": {},
       "footprint": "R_0402",
       "lcsc": "C25900"
     },
     {
       "id": "U2",
       "component": "ht16k33a",
+      "symbol": "",
       "x": 2060.0,
       "y": 560.0,
       "rotation": 0,
+      "mirror": false,
       "pins": {
-        "vdd": "5V",
-        "gnd": "GND",
-        "scl": "I2C1_SCL",
-        "sda": "I2C1_SDA",
         "com0": "L_ROW0",
         "com1": "L_ROW1",
         "com2": "L_ROW2",
@@ -411,8 +403,15 @@
         "com5": "L_ROW5",
         "com6": "L_ROW6",
         "com7": "L_ROW7",
+        "gnd": "GND",
         "row0": "L_COL0",
         "row1": "L_COL1",
+        "row10": "L_COL10",
+        "row11": "L_COL11",
+        "row12": "L_COL12",
+        "row13": "L_COL13",
+        "row14": "L_COL14",
+        "row15": "L_COL15",
         "row2": "L_COL2",
         "row3": "L_COL3",
         "row4": "L_COL4",
@@ -421,30 +420,26 @@
         "row7": "L_COL7",
         "row8": "L_COL8",
         "row9": "L_COL9",
-        "row10": "L_COL10",
-        "row11": "L_COL11",
-        "row12": "L_COL12",
-        "row13": "L_COL13",
-        "row14": "L_COL14",
-        "row15": "L_COL15"
+        "scl": "I2C1_SCL",
+        "sda": "I2C1_SDA",
+        "vdd": "5V"
       },
       "params": {
-        "i2c_addr": 112
+        "i2c_addr": 112.0
       },
+      "pin_drives": {},
       "footprint": "SOP-28",
       "lcsc": "C5145368"
     },
     {
       "id": "U3",
       "component": "ht16k33a",
+      "symbol": "",
       "x": 2540.0,
       "y": 560.0,
       "rotation": 0,
+      "mirror": false,
       "pins": {
-        "vdd": "5V",
-        "gnd": "GND",
-        "scl": "I2C2_SCL",
-        "sda": "I2C2_SDA",
         "com0": "R_ROW0",
         "com1": "R_ROW1",
         "com2": "R_ROW2",
@@ -453,8 +448,15 @@
         "com5": "R_ROW5",
         "com6": "R_ROW6",
         "com7": "R_ROW7",
+        "gnd": "GND",
         "row0": "R_COL0",
         "row1": "R_COL1",
+        "row10": "R_COL10",
+        "row11": "R_COL11",
+        "row12": "R_COL12",
+        "row13": "R_COL13",
+        "row14": "R_COL14",
+        "row15": "R_COL15",
         "row2": "R_COL2",
         "row3": "R_COL3",
         "row4": "R_COL4",
@@ -463,200 +465,262 @@
         "row7": "R_COL7",
         "row8": "R_COL8",
         "row9": "R_COL9",
-        "row10": "R_COL10",
-        "row11": "R_COL11",
-        "row12": "R_COL12",
-        "row13": "R_COL13",
-        "row14": "R_COL14",
-        "row15": "R_COL15"
+        "scl": "I2C2_SCL",
+        "sda": "I2C2_SDA",
+        "vdd": "5V"
       },
       "params": {
-        "i2c_addr": 113
+        "i2c_addr": 113.0
       },
+      "pin_drives": {},
       "footprint": "SOP-28",
       "lcsc": "C5145368"
     },
     {
       "id": "C_HT1",
       "component": "capacitor",
+      "symbol": "",
       "x": 2060.0,
       "y": 920.0,
       "rotation": 0,
+      "mirror": false,
       "pins": {
-        "pos": "5V",
-        "neg": "GND"
+        "neg": "GND",
+        "pos": "5V"
       },
       "params": {
-        "capacitance": 1e-07
+        "capacitance": 1e-7
       },
+      "pin_drives": {},
       "footprint": "C_0402",
       "lcsc": "C1525"
     },
     {
       "id": "C_HT2",
       "component": "capacitor",
+      "symbol": "",
       "x": 2540.0,
       "y": 920.0,
       "rotation": 0,
+      "mirror": false,
       "pins": {
-        "pos": "5V",
-        "neg": "GND"
+        "neg": "GND",
+        "pos": "5V"
       },
       "params": {
-        "capacitance": 1e-07
+        "capacitance": 1e-7
       },
+      "pin_drives": {},
       "footprint": "C_0402",
       "lcsc": "C1525"
     },
     {
       "id": "U5",
       "component": "lsm6ds3tr-c",
+      "symbol": "",
       "x": 520.0,
       "y": 740.0,
       "rotation": 0,
+      "mirror": false,
       "pins": {
-        "vdd": "3V3",
-        "vddio": "3V3",
-        "gnd": "GND",
         "cs": "IMU_CS",
+        "gnd": "GND",
+        "int1": "IMU_INT1",
         "scl": "SPI_SCK",
+        "scx": "GND",
         "sda": "SPI_MOSI",
         "sdo": "SPI_MISO",
         "sdx": "GND",
-        "scx": "GND",
-        "int1": "IMU_INT1"
+        "vdd": "3V3",
+        "vddio": "3V3"
       },
       "params": {},
+      "pin_drives": {},
       "footprint": "LGA-14",
       "lcsc": "C365732"
     },
     {
       "id": "C_IMU",
       "component": "capacitor",
+      "symbol": "",
       "x": 240.0,
       "y": 740.0,
       "rotation": 0,
+      "mirror": false,
       "pins": {
-        "pos": "3V3",
-        "neg": "GND"
+        "neg": "GND",
+        "pos": "3V3"
       },
       "params": {
-        "capacitance": 1e-07
+        "capacitance": 1e-7
       },
+      "pin_drives": {},
       "footprint": "C_0402",
       "lcsc": "C1525"
     },
     {
       "id": "SW_RST",
       "component": "push-button",
+      "symbol": "",
       "x": 240.0,
       "y": 1220.0,
       "rotation": 0,
+      "mirror": false,
       "pins": {
         "a": "NRST",
         "b": "GND"
       },
       "params": {},
+      "pin_drives": {},
       "footprint": "SW-SMD-4P",
       "lcsc": "C318884"
     },
     {
       "id": "R_RST",
       "component": "resistor",
+      "symbol": "",
       "x": 440.0,
       "y": 1220.0,
       "rotation": 0,
+      "mirror": false,
       "pins": {
         "a": "3V3",
         "b": "NRST"
       },
       "params": {
-        "resistance": 10000
+        "resistance": 10000.0
       },
+      "pin_drives": {},
       "footprint": "R_0402",
       "lcsc": "C25744"
     },
     {
       "id": "SW_BOOT",
       "component": "push-button",
+      "symbol": "",
       "x": 780.0,
       "y": 1220.0,
       "rotation": 0,
+      "mirror": false,
       "pins": {
         "a": "BOOT0",
         "b": "3V3"
       },
       "params": {},
+      "pin_drives": {},
       "footprint": "SW-SMD-4P",
       "lcsc": "C318884"
     },
     {
       "id": "R_BOOT",
       "component": "resistor",
+      "symbol": "",
       "x": 980.0,
       "y": 1220.0,
       "rotation": 0,
+      "mirror": false,
       "pins": {
         "a": "BOOT0",
         "b": "GND"
       },
       "params": {
-        "resistance": 10000
+        "resistance": 10000.0
       },
+      "pin_drives": {},
       "footprint": "R_0402",
       "lcsc": "C25744"
     },
     {
       "id": "SW_MODE",
       "component": "push-button",
+      "symbol": "",
       "x": 1320.0,
       "y": 1220.0,
       "rotation": 0,
+      "mirror": false,
       "pins": {
         "a": "KEY_MODE",
         "b": "GND"
       },
       "params": {},
+      "pin_drives": {},
       "footprint": "SW-SMD-4P",
       "lcsc": "C318884"
     },
     {
       "id": "R_MODE",
       "component": "resistor",
+      "symbol": "",
       "x": 1520.0,
       "y": 1220.0,
       "rotation": 0,
+      "mirror": false,
       "pins": {
         "a": "3V3",
         "b": "KEY_MODE"
       },
       "params": {
-        "resistance": 10000
+        "resistance": 10000.0
       },
+      "pin_drives": {},
       "footprint": "R_0402",
       "lcsc": "C25744"
     },
     {
       "id": "J_SWD",
       "component": "swd-debug",
+      "symbol": "",
       "x": 2200.0,
       "y": 1220.0,
       "rotation": 0,
+      "mirror": false,
       "pins": {
-        "vcc": "3V3",
-        "swdio": "SWDIO",
+        "gnd": "GND",
         "swclk": "SWCLK",
-        "gnd": "GND"
+        "swdio": "SWDIO",
+        "vcc": "3V3"
       },
       "params": {},
+      "pin_drives": {},
       "footprint": "PinHeader_1x4_P2.54mm",
       "lcsc": "C492401"
     }
   ],
   "nets": {
-    "VBUS": [
-      "J1.vbus",
-      "F1.a"
+    "3V3": [
+      "U4.vout",
+      "C_OUT.pos",
+      "U1.VDD",
+      "C_D1.pos",
+      "C_D2.pos",
+      "C_D3.pos",
+      "C_D4.pos",
+      "U5.vdd",
+      "U5.vddio",
+      "C_IMU.pos",
+      "R_RST.a",
+      "SW_BOOT.b",
+      "R_MODE.a",
+      "J_SWD.vcc"
+    ],
+    "5V": [
+      "F1.b",
+      "C_IN.pos",
+      "U4.vin",
+      "U4.en",
+      "R_I2C1_SCL.a",
+      "R_I2C1_SDA.a",
+      "R_I2C2_SCL.a",
+      "R_I2C2_SDA.a",
+      "U2.vdd",
+      "U3.vdd",
+      "C_HT1.pos",
+      "C_HT2.pos"
+    ],
+    "BOOT0": [
+      "U1.BOOT0",
+      "SW_BOOT.a",
+      "R_BOOT.a"
     ],
     "GND": [
       "J1.gnd",
@@ -685,105 +749,6 @@
       "SW_MODE.b",
       "J_SWD.gnd"
     ],
-    "USB_CC1": [
-      "J1.cc1",
-      "R_CC1.a"
-    ],
-    "USB_CC2": [
-      "J1.cc2",
-      "R_CC2.a"
-    ],
-    "USB_DP": [
-      "J1.dp",
-      "U1.PA12"
-    ],
-    "USB_DM": [
-      "J1.dm",
-      "U1.PA11"
-    ],
-    "5V": [
-      "F1.b",
-      "C_IN.pos",
-      "U4.vin",
-      "U4.en",
-      "R_I2C1_SCL.a",
-      "R_I2C1_SDA.a",
-      "R_I2C2_SCL.a",
-      "R_I2C2_SDA.a",
-      "U2.vdd",
-      "U3.vdd",
-      "C_HT1.pos",
-      "C_HT2.pos"
-    ],
-    "3V3": [
-      "U4.vout",
-      "C_OUT.pos",
-      "U1.VDD",
-      "C_D1.pos",
-      "C_D2.pos",
-      "C_D3.pos",
-      "C_D4.pos",
-      "U5.vdd",
-      "U5.vddio",
-      "C_IMU.pos",
-      "R_RST.a",
-      "SW_BOOT.b",
-      "R_MODE.a",
-      "J_SWD.vcc"
-    ],
-    "XTAL_IN": [
-      "U1.OSCIN",
-      "Y1.x1",
-      "C_X1.pos"
-    ],
-    "XTAL_OUT": [
-      "U1.OSCOUT",
-      "Y1.x2",
-      "C_X2.pos"
-    ],
-    "NRST": [
-      "U1.NRST",
-      "SW_RST.a",
-      "R_RST.b"
-    ],
-    "BOOT0": [
-      "U1.BOOT0",
-      "SW_BOOT.a",
-      "R_BOOT.a"
-    ],
-    "KEY_MODE": [
-      "U1.PB0",
-      "SW_MODE.a",
-      "R_MODE.b"
-    ],
-    "IMU_INT1": [
-      "U1.PC13",
-      "U5.int1"
-    ],
-    "IMU_CS": [
-      "U1.PA4",
-      "U5.cs"
-    ],
-    "SPI_SCK": [
-      "U1.PA5",
-      "U5.scl"
-    ],
-    "SPI_MISO": [
-      "U1.PA6",
-      "U5.sdo"
-    ],
-    "SPI_MOSI": [
-      "U1.PA7",
-      "U5.sda"
-    ],
-    "SWDIO": [
-      "U1.PA13",
-      "J_SWD.swdio"
-    ],
-    "SWCLK": [
-      "U1.PA14",
-      "J_SWD.swclk"
-    ],
     "I2C1_SCL": [
       "U1.PB6",
       "R_I2C1_SCL.b",
@@ -804,35 +769,42 @@
       "R_I2C2_SDA.b",
       "U3.sda"
     ],
-    "L_ROW0": [
-      "U2.com0"
+    "IMU_CS": [
+      "U1.PA4",
+      "U5.cs"
     ],
-    "L_ROW1": [
-      "U2.com1"
+    "IMU_INT1": [
+      "U1.PC13",
+      "U5.int1"
     ],
-    "L_ROW2": [
-      "U2.com2"
-    ],
-    "L_ROW3": [
-      "U2.com3"
-    ],
-    "L_ROW4": [
-      "U2.com4"
-    ],
-    "L_ROW5": [
-      "U2.com5"
-    ],
-    "L_ROW6": [
-      "U2.com6"
-    ],
-    "L_ROW7": [
-      "U2.com7"
+    "KEY_MODE": [
+      "U1.PB0",
+      "SW_MODE.a",
+      "R_MODE.b"
     ],
     "L_COL0": [
       "U2.row0"
     ],
     "L_COL1": [
       "U2.row1"
+    ],
+    "L_COL10": [
+      "U2.row10"
+    ],
+    "L_COL11": [
+      "U2.row11"
+    ],
+    "L_COL12": [
+      "U2.row12"
+    ],
+    "L_COL13": [
+      "U2.row13"
+    ],
+    "L_COL14": [
+      "U2.row14"
+    ],
+    "L_COL15": [
+      "U2.row15"
     ],
     "L_COL2": [
       "U2.row2"
@@ -858,53 +830,58 @@
     "L_COL9": [
       "U2.row9"
     ],
-    "L_COL10": [
-      "U2.row10"
+    "L_ROW0": [
+      "U2.com0"
     ],
-    "L_COL11": [
-      "U2.row11"
+    "L_ROW1": [
+      "U2.com1"
     ],
-    "L_COL12": [
-      "U2.row12"
+    "L_ROW2": [
+      "U2.com2"
     ],
-    "L_COL13": [
-      "U2.row13"
+    "L_ROW3": [
+      "U2.com3"
     ],
-    "L_COL14": [
-      "U2.row14"
+    "L_ROW4": [
+      "U2.com4"
     ],
-    "L_COL15": [
-      "U2.row15"
+    "L_ROW5": [
+      "U2.com5"
     ],
-    "R_ROW0": [
-      "U3.com0"
+    "L_ROW6": [
+      "U2.com6"
     ],
-    "R_ROW1": [
-      "U3.com1"
+    "L_ROW7": [
+      "U2.com7"
     ],
-    "R_ROW2": [
-      "U3.com2"
-    ],
-    "R_ROW3": [
-      "U3.com3"
-    ],
-    "R_ROW4": [
-      "U3.com4"
-    ],
-    "R_ROW5": [
-      "U3.com5"
-    ],
-    "R_ROW6": [
-      "U3.com6"
-    ],
-    "R_ROW7": [
-      "U3.com7"
+    "NRST": [
+      "U1.NRST",
+      "SW_RST.a",
+      "R_RST.b"
     ],
     "R_COL0": [
       "U3.row0"
     ],
     "R_COL1": [
       "U3.row1"
+    ],
+    "R_COL10": [
+      "U3.row10"
+    ],
+    "R_COL11": [
+      "U3.row11"
+    ],
+    "R_COL12": [
+      "U3.row12"
+    ],
+    "R_COL13": [
+      "U3.row13"
+    ],
+    "R_COL14": [
+      "U3.row14"
+    ],
+    "R_COL15": [
+      "U3.row15"
     ],
     "R_COL2": [
       "U3.row2"
@@ -930,25 +907,86 @@
     "R_COL9": [
       "U3.row9"
     ],
-    "R_COL10": [
-      "U3.row10"
+    "R_ROW0": [
+      "U3.com0"
     ],
-    "R_COL11": [
-      "U3.row11"
+    "R_ROW1": [
+      "U3.com1"
     ],
-    "R_COL12": [
-      "U3.row12"
+    "R_ROW2": [
+      "U3.com2"
     ],
-    "R_COL13": [
-      "U3.row13"
+    "R_ROW3": [
+      "U3.com3"
     ],
-    "R_COL14": [
-      "U3.row14"
+    "R_ROW4": [
+      "U3.com4"
     ],
-    "R_COL15": [
-      "U3.row15"
+    "R_ROW5": [
+      "U3.com5"
+    ],
+    "R_ROW6": [
+      "U3.com6"
+    ],
+    "R_ROW7": [
+      "U3.com7"
+    ],
+    "SPI_MISO": [
+      "U1.PA6",
+      "U5.sdo"
+    ],
+    "SPI_MOSI": [
+      "U1.PA7",
+      "U5.sda"
+    ],
+    "SPI_SCK": [
+      "U1.PA5",
+      "U5.scl"
+    ],
+    "SWCLK": [
+      "U1.PA14",
+      "J_SWD.swclk"
+    ],
+    "SWDIO": [
+      "U1.PA13",
+      "J_SWD.swdio"
+    ],
+    "USB_CC1": [
+      "J1.cc1",
+      "R_CC1.a"
+    ],
+    "USB_CC2": [
+      "J1.cc2",
+      "R_CC2.a"
+    ],
+    "USB_DM": [
+      "J1.dm",
+      "U1.PA11"
+    ],
+    "USB_DP": [
+      "J1.dp",
+      "U1.PA12"
+    ],
+    "VBUS": [
+      "J1.vbus",
+      "F1.a"
+    ],
+    "XTAL_IN": [
+      "U1.OSCIN",
+      "Y1.x1",
+      "C_X1.pos"
+    ],
+    "XTAL_OUT": [
+      "U1.OSCOUT",
+      "Y1.x2",
+      "C_X2.pos"
     ]
   },
+  "values": {},
+  "io_v": null,
+  "net_routes": {},
+  "wire_45": [],
+  "net_labels": [],
   "label_nets": [
     "3V3",
     "5V",
@@ -1023,10 +1061,84 @@
     "XTAL_IN",
     "XTAL_OUT"
   ],
+  "net_port_pos": {
+    "C_X2.pos": [
+      1600.0,
+      180.0
+    ],
+    "U2.row1": [
+      1920.0,
+      500.0
+    ]
+  },
+  "buses": [],
+  "subsheets": [],
   "no_connects": [
     "U4.nc",
     "U5.int2"
   ],
+  "title_block": {
+    "title": "提示符徽章 · 32×8 0402 LED 点阵",
+    "company": "Zhul Hardware Lab",
+    "comment": "",
+    "rev": "V1.0",
+    "date": "2026-12-15",
+    "author": "周工",
+    "paper": "A4"
+  },
+  "modules": [
+    {
+      "title": "1. USB-C POWER & 3V3 LDO",
+      "subtitle": "VBUS -> 0.75A PTC -> 5V -> ME6211 3V3",
+      "x": 40.0,
+      "y": 40.0,
+      "w": 920.0,
+      "h": 460.0,
+      "color": "#475569",
+      "dashed": false
+    },
+    {
+      "title": "2. MCU CORE",
+      "subtitle": "CH32V203C8T6 (LQFP-48) + 12MHz XTAL",
+      "x": 960.0,
+      "y": 40.0,
+      "w": 840.0,
+      "h": 980.0,
+      "color": "#475569",
+      "dashed": false
+    },
+    {
+      "title": "3. DUAL HT16K33A LED DRIVERS",
+      "subtitle": "Dual I2C (4.7k -> 5V) · 0x70 Left / 0x71 Right",
+      "x": 1800.0,
+      "y": 40.0,
+      "w": 1000.0,
+      "h": 980.0,
+      "color": "#475569",
+      "dashed": false
+    },
+    {
+      "title": "4. LSM6DS3TR-C 6-AXIS IMU",
+      "subtitle": "SPI Bus (3.3V)",
+      "x": 40.0,
+      "y": 500.0,
+      "w": 920.0,
+      "h": 520.0,
+      "color": "#475569",
+      "dashed": false
+    },
+    {
+      "title": "5. KEYS & SWD DEBUG",
+      "subtitle": "RESET / BOOT / MODE + 1x4 SWD Header",
+      "x": 40.0,
+      "y": 1020.0,
+      "w": 2760.0,
+      "h": 420.0,
+      "color": "#475569",
+      "dashed": false
+    }
+  ],
+  "page_name": "1. 主控·供电·传感·驱动",
   "extra_pages": [
     {
       "name": "2. 32×8 LED 点阵 (256×0402)",
@@ -1034,9 +1146,11 @@
         {
           "id": "D_R0_C0",
           "component": "led",
+          "symbol": "",
           "x": 100.0,
           "y": 160.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW0",
             "cathode": "L_COL0"
@@ -1044,15 +1158,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R0_C1",
           "component": "led",
+          "symbol": "",
           "x": 182.0,
           "y": 160.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW0",
             "cathode": "L_COL1"
@@ -1060,15 +1177,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R0_C2",
           "component": "led",
+          "symbol": "",
           "x": 264.0,
           "y": 160.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW0",
             "cathode": "L_COL2"
@@ -1076,15 +1196,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R0_C3",
           "component": "led",
+          "symbol": "",
           "x": 346.0,
           "y": 160.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW0",
             "cathode": "L_COL3"
@@ -1092,15 +1215,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R0_C4",
           "component": "led",
+          "symbol": "",
           "x": 428.0,
           "y": 160.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW0",
             "cathode": "L_COL4"
@@ -1108,15 +1234,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R0_C5",
           "component": "led",
+          "symbol": "",
           "x": 510.0,
           "y": 160.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW0",
             "cathode": "L_COL5"
@@ -1124,15 +1253,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R0_C6",
           "component": "led",
+          "symbol": "",
           "x": 592.0,
           "y": 160.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW0",
             "cathode": "L_COL6"
@@ -1140,15 +1272,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R0_C7",
           "component": "led",
+          "symbol": "",
           "x": 674.0,
           "y": 160.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW0",
             "cathode": "L_COL7"
@@ -1156,15 +1291,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R0_C8",
           "component": "led",
+          "symbol": "",
           "x": 756.0,
           "y": 160.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW0",
             "cathode": "L_COL8"
@@ -1172,15 +1310,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R0_C9",
           "component": "led",
+          "symbol": "",
           "x": 838.0,
           "y": 160.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW0",
             "cathode": "L_COL9"
@@ -1188,15 +1329,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R0_C10",
           "component": "led",
+          "symbol": "",
           "x": 920.0,
           "y": 160.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW0",
             "cathode": "L_COL10"
@@ -1204,15 +1348,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R0_C11",
           "component": "led",
+          "symbol": "",
           "x": 1002.0,
           "y": 160.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW0",
             "cathode": "L_COL11"
@@ -1220,15 +1367,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R0_C12",
           "component": "led",
+          "symbol": "",
           "x": 1084.0,
           "y": 160.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW0",
             "cathode": "L_COL12"
@@ -1236,15 +1386,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R0_C13",
           "component": "led",
+          "symbol": "",
           "x": 1166.0,
           "y": 160.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW0",
             "cathode": "L_COL13"
@@ -1252,15 +1405,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R0_C14",
           "component": "led",
+          "symbol": "",
           "x": 1248.0,
           "y": 160.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW0",
             "cathode": "L_COL14"
@@ -1268,15 +1424,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R0_C15",
           "component": "led",
+          "symbol": "",
           "x": 1330.0,
           "y": 160.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW0",
             "cathode": "L_COL15"
@@ -1284,15 +1443,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R0_C16",
           "component": "led",
+          "symbol": "",
           "x": 1480.0,
           "y": 160.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW0",
             "cathode": "R_COL0"
@@ -1300,15 +1462,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R0_C17",
           "component": "led",
+          "symbol": "",
           "x": 1562.0,
           "y": 160.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW0",
             "cathode": "R_COL1"
@@ -1316,15 +1481,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R0_C18",
           "component": "led",
+          "symbol": "",
           "x": 1644.0,
           "y": 160.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW0",
             "cathode": "R_COL2"
@@ -1332,15 +1500,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R0_C19",
           "component": "led",
+          "symbol": "",
           "x": 1726.0,
           "y": 160.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW0",
             "cathode": "R_COL3"
@@ -1348,15 +1519,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R0_C20",
           "component": "led",
+          "symbol": "",
           "x": 1808.0,
           "y": 160.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW0",
             "cathode": "R_COL4"
@@ -1364,15 +1538,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R0_C21",
           "component": "led",
+          "symbol": "",
           "x": 1890.0,
           "y": 160.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW0",
             "cathode": "R_COL5"
@@ -1380,15 +1557,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R0_C22",
           "component": "led",
+          "symbol": "",
           "x": 1972.0,
           "y": 160.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW0",
             "cathode": "R_COL6"
@@ -1396,15 +1576,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R0_C23",
           "component": "led",
+          "symbol": "",
           "x": 2054.0,
           "y": 160.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW0",
             "cathode": "R_COL7"
@@ -1412,15 +1595,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R0_C24",
           "component": "led",
+          "symbol": "",
           "x": 2136.0,
           "y": 160.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW0",
             "cathode": "R_COL8"
@@ -1428,15 +1614,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R0_C25",
           "component": "led",
+          "symbol": "",
           "x": 2218.0,
           "y": 160.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW0",
             "cathode": "R_COL9"
@@ -1444,15 +1633,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R0_C26",
           "component": "led",
+          "symbol": "",
           "x": 2300.0,
           "y": 160.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW0",
             "cathode": "R_COL10"
@@ -1460,15 +1652,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R0_C27",
           "component": "led",
+          "symbol": "",
           "x": 2382.0,
           "y": 160.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW0",
             "cathode": "R_COL11"
@@ -1476,15 +1671,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R0_C28",
           "component": "led",
+          "symbol": "",
           "x": 2464.0,
           "y": 160.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW0",
             "cathode": "R_COL12"
@@ -1492,15 +1690,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R0_C29",
           "component": "led",
+          "symbol": "",
           "x": 2546.0,
           "y": 160.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW0",
             "cathode": "R_COL13"
@@ -1508,15 +1709,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R0_C30",
           "component": "led",
+          "symbol": "",
           "x": 2628.0,
           "y": 160.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW0",
             "cathode": "R_COL14"
@@ -1524,15 +1728,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R0_C31",
           "component": "led",
+          "symbol": "",
           "x": 2710.0,
           "y": 160.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW0",
             "cathode": "R_COL15"
@@ -1540,15 +1747,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R1_C0",
           "component": "led",
+          "symbol": "",
           "x": 100.0,
           "y": 320.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW1",
             "cathode": "L_COL0"
@@ -1556,15 +1766,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R1_C1",
           "component": "led",
+          "symbol": "",
           "x": 182.0,
           "y": 320.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW1",
             "cathode": "L_COL1"
@@ -1572,15 +1785,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R1_C2",
           "component": "led",
+          "symbol": "",
           "x": 264.0,
           "y": 320.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW1",
             "cathode": "L_COL2"
@@ -1588,15 +1804,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R1_C3",
           "component": "led",
+          "symbol": "",
           "x": 346.0,
           "y": 320.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW1",
             "cathode": "L_COL3"
@@ -1604,15 +1823,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R1_C4",
           "component": "led",
+          "symbol": "",
           "x": 428.0,
           "y": 320.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW1",
             "cathode": "L_COL4"
@@ -1620,15 +1842,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R1_C5",
           "component": "led",
+          "symbol": "",
           "x": 510.0,
           "y": 320.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW1",
             "cathode": "L_COL5"
@@ -1636,15 +1861,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R1_C6",
           "component": "led",
+          "symbol": "",
           "x": 592.0,
           "y": 320.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW1",
             "cathode": "L_COL6"
@@ -1652,15 +1880,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R1_C7",
           "component": "led",
+          "symbol": "",
           "x": 674.0,
           "y": 320.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW1",
             "cathode": "L_COL7"
@@ -1668,15 +1899,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R1_C8",
           "component": "led",
+          "symbol": "",
           "x": 756.0,
           "y": 320.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW1",
             "cathode": "L_COL8"
@@ -1684,15 +1918,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R1_C9",
           "component": "led",
+          "symbol": "",
           "x": 838.0,
           "y": 320.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW1",
             "cathode": "L_COL9"
@@ -1700,15 +1937,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R1_C10",
           "component": "led",
+          "symbol": "",
           "x": 920.0,
           "y": 320.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW1",
             "cathode": "L_COL10"
@@ -1716,15 +1956,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R1_C11",
           "component": "led",
+          "symbol": "",
           "x": 1002.0,
           "y": 320.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW1",
             "cathode": "L_COL11"
@@ -1732,15 +1975,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R1_C12",
           "component": "led",
+          "symbol": "",
           "x": 1084.0,
           "y": 320.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW1",
             "cathode": "L_COL12"
@@ -1748,15 +1994,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R1_C13",
           "component": "led",
+          "symbol": "",
           "x": 1166.0,
           "y": 320.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW1",
             "cathode": "L_COL13"
@@ -1764,15 +2013,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R1_C14",
           "component": "led",
+          "symbol": "",
           "x": 1248.0,
           "y": 320.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW1",
             "cathode": "L_COL14"
@@ -1780,15 +2032,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R1_C15",
           "component": "led",
+          "symbol": "",
           "x": 1330.0,
           "y": 320.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW1",
             "cathode": "L_COL15"
@@ -1796,15 +2051,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R1_C16",
           "component": "led",
+          "symbol": "",
           "x": 1480.0,
           "y": 320.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW1",
             "cathode": "R_COL0"
@@ -1812,15 +2070,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R1_C17",
           "component": "led",
+          "symbol": "",
           "x": 1562.0,
           "y": 320.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW1",
             "cathode": "R_COL1"
@@ -1828,15 +2089,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R1_C18",
           "component": "led",
+          "symbol": "",
           "x": 1644.0,
           "y": 320.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW1",
             "cathode": "R_COL2"
@@ -1844,15 +2108,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R1_C19",
           "component": "led",
+          "symbol": "",
           "x": 1726.0,
           "y": 320.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW1",
             "cathode": "R_COL3"
@@ -1860,15 +2127,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R1_C20",
           "component": "led",
+          "symbol": "",
           "x": 1808.0,
           "y": 320.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW1",
             "cathode": "R_COL4"
@@ -1876,15 +2146,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R1_C21",
           "component": "led",
+          "symbol": "",
           "x": 1890.0,
           "y": 320.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW1",
             "cathode": "R_COL5"
@@ -1892,15 +2165,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R1_C22",
           "component": "led",
+          "symbol": "",
           "x": 1972.0,
           "y": 320.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW1",
             "cathode": "R_COL6"
@@ -1908,15 +2184,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R1_C23",
           "component": "led",
+          "symbol": "",
           "x": 2054.0,
           "y": 320.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW1",
             "cathode": "R_COL7"
@@ -1924,15 +2203,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R1_C24",
           "component": "led",
+          "symbol": "",
           "x": 2136.0,
           "y": 320.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW1",
             "cathode": "R_COL8"
@@ -1940,15 +2222,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R1_C25",
           "component": "led",
+          "symbol": "",
           "x": 2218.0,
           "y": 320.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW1",
             "cathode": "R_COL9"
@@ -1956,15 +2241,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R1_C26",
           "component": "led",
+          "symbol": "",
           "x": 2300.0,
           "y": 320.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW1",
             "cathode": "R_COL10"
@@ -1972,15 +2260,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R1_C27",
           "component": "led",
+          "symbol": "",
           "x": 2382.0,
           "y": 320.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW1",
             "cathode": "R_COL11"
@@ -1988,15 +2279,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R1_C28",
           "component": "led",
+          "symbol": "",
           "x": 2464.0,
           "y": 320.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW1",
             "cathode": "R_COL12"
@@ -2004,15 +2298,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R1_C29",
           "component": "led",
+          "symbol": "",
           "x": 2546.0,
           "y": 320.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW1",
             "cathode": "R_COL13"
@@ -2020,15 +2317,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R1_C30",
           "component": "led",
+          "symbol": "",
           "x": 2628.0,
           "y": 320.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW1",
             "cathode": "R_COL14"
@@ -2036,15 +2336,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R1_C31",
           "component": "led",
+          "symbol": "",
           "x": 2710.0,
           "y": 320.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW1",
             "cathode": "R_COL15"
@@ -2052,15 +2355,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R2_C0",
           "component": "led",
+          "symbol": "",
           "x": 100.0,
           "y": 480.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW2",
             "cathode": "L_COL0"
@@ -2068,15 +2374,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R2_C1",
           "component": "led",
+          "symbol": "",
           "x": 182.0,
           "y": 480.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW2",
             "cathode": "L_COL1"
@@ -2084,15 +2393,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R2_C2",
           "component": "led",
+          "symbol": "",
           "x": 264.0,
           "y": 480.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW2",
             "cathode": "L_COL2"
@@ -2100,15 +2412,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R2_C3",
           "component": "led",
+          "symbol": "",
           "x": 346.0,
           "y": 480.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW2",
             "cathode": "L_COL3"
@@ -2116,15 +2431,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R2_C4",
           "component": "led",
+          "symbol": "",
           "x": 428.0,
           "y": 480.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW2",
             "cathode": "L_COL4"
@@ -2132,15 +2450,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R2_C5",
           "component": "led",
+          "symbol": "",
           "x": 510.0,
           "y": 480.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW2",
             "cathode": "L_COL5"
@@ -2148,15 +2469,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R2_C6",
           "component": "led",
+          "symbol": "",
           "x": 592.0,
           "y": 480.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW2",
             "cathode": "L_COL6"
@@ -2164,15 +2488,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R2_C7",
           "component": "led",
+          "symbol": "",
           "x": 674.0,
           "y": 480.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW2",
             "cathode": "L_COL7"
@@ -2180,15 +2507,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R2_C8",
           "component": "led",
+          "symbol": "",
           "x": 756.0,
           "y": 480.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW2",
             "cathode": "L_COL8"
@@ -2196,15 +2526,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R2_C9",
           "component": "led",
+          "symbol": "",
           "x": 838.0,
           "y": 480.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW2",
             "cathode": "L_COL9"
@@ -2212,15 +2545,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R2_C10",
           "component": "led",
+          "symbol": "",
           "x": 920.0,
           "y": 480.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW2",
             "cathode": "L_COL10"
@@ -2228,15 +2564,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R2_C11",
           "component": "led",
+          "symbol": "",
           "x": 1002.0,
           "y": 480.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW2",
             "cathode": "L_COL11"
@@ -2244,15 +2583,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R2_C12",
           "component": "led",
+          "symbol": "",
           "x": 1084.0,
           "y": 480.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW2",
             "cathode": "L_COL12"
@@ -2260,15 +2602,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R2_C13",
           "component": "led",
+          "symbol": "",
           "x": 1166.0,
           "y": 480.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW2",
             "cathode": "L_COL13"
@@ -2276,15 +2621,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R2_C14",
           "component": "led",
+          "symbol": "",
           "x": 1248.0,
           "y": 480.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW2",
             "cathode": "L_COL14"
@@ -2292,15 +2640,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R2_C15",
           "component": "led",
+          "symbol": "",
           "x": 1330.0,
           "y": 480.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW2",
             "cathode": "L_COL15"
@@ -2308,15 +2659,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R2_C16",
           "component": "led",
+          "symbol": "",
           "x": 1480.0,
           "y": 480.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW2",
             "cathode": "R_COL0"
@@ -2324,15 +2678,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R2_C17",
           "component": "led",
+          "symbol": "",
           "x": 1562.0,
           "y": 480.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW2",
             "cathode": "R_COL1"
@@ -2340,15 +2697,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R2_C18",
           "component": "led",
+          "symbol": "",
           "x": 1644.0,
           "y": 480.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW2",
             "cathode": "R_COL2"
@@ -2356,15 +2716,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R2_C19",
           "component": "led",
+          "symbol": "",
           "x": 1726.0,
           "y": 480.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW2",
             "cathode": "R_COL3"
@@ -2372,15 +2735,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R2_C20",
           "component": "led",
+          "symbol": "",
           "x": 1808.0,
           "y": 480.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW2",
             "cathode": "R_COL4"
@@ -2388,15 +2754,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R2_C21",
           "component": "led",
+          "symbol": "",
           "x": 1890.0,
           "y": 480.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW2",
             "cathode": "R_COL5"
@@ -2404,15 +2773,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R2_C22",
           "component": "led",
+          "symbol": "",
           "x": 1972.0,
           "y": 480.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW2",
             "cathode": "R_COL6"
@@ -2420,15 +2792,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R2_C23",
           "component": "led",
+          "symbol": "",
           "x": 2054.0,
           "y": 480.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW2",
             "cathode": "R_COL7"
@@ -2436,15 +2811,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R2_C24",
           "component": "led",
+          "symbol": "",
           "x": 2136.0,
           "y": 480.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW2",
             "cathode": "R_COL8"
@@ -2452,15 +2830,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R2_C25",
           "component": "led",
+          "symbol": "",
           "x": 2218.0,
           "y": 480.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW2",
             "cathode": "R_COL9"
@@ -2468,15 +2849,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R2_C26",
           "component": "led",
+          "symbol": "",
           "x": 2300.0,
           "y": 480.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW2",
             "cathode": "R_COL10"
@@ -2484,15 +2868,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R2_C27",
           "component": "led",
+          "symbol": "",
           "x": 2382.0,
           "y": 480.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW2",
             "cathode": "R_COL11"
@@ -2500,15 +2887,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R2_C28",
           "component": "led",
+          "symbol": "",
           "x": 2464.0,
           "y": 480.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW2",
             "cathode": "R_COL12"
@@ -2516,15 +2906,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R2_C29",
           "component": "led",
+          "symbol": "",
           "x": 2546.0,
           "y": 480.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW2",
             "cathode": "R_COL13"
@@ -2532,15 +2925,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R2_C30",
           "component": "led",
+          "symbol": "",
           "x": 2628.0,
           "y": 480.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW2",
             "cathode": "R_COL14"
@@ -2548,15 +2944,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R2_C31",
           "component": "led",
+          "symbol": "",
           "x": 2710.0,
           "y": 480.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW2",
             "cathode": "R_COL15"
@@ -2564,15 +2963,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R3_C0",
           "component": "led",
+          "symbol": "",
           "x": 100.0,
           "y": 640.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW3",
             "cathode": "L_COL0"
@@ -2580,15 +2982,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R3_C1",
           "component": "led",
+          "symbol": "",
           "x": 182.0,
           "y": 640.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW3",
             "cathode": "L_COL1"
@@ -2596,15 +3001,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R3_C2",
           "component": "led",
+          "symbol": "",
           "x": 264.0,
           "y": 640.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW3",
             "cathode": "L_COL2"
@@ -2612,15 +3020,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R3_C3",
           "component": "led",
+          "symbol": "",
           "x": 346.0,
           "y": 640.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW3",
             "cathode": "L_COL3"
@@ -2628,15 +3039,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R3_C4",
           "component": "led",
+          "symbol": "",
           "x": 428.0,
           "y": 640.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW3",
             "cathode": "L_COL4"
@@ -2644,15 +3058,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R3_C5",
           "component": "led",
+          "symbol": "",
           "x": 510.0,
           "y": 640.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW3",
             "cathode": "L_COL5"
@@ -2660,15 +3077,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R3_C6",
           "component": "led",
+          "symbol": "",
           "x": 592.0,
           "y": 640.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW3",
             "cathode": "L_COL6"
@@ -2676,15 +3096,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R3_C7",
           "component": "led",
+          "symbol": "",
           "x": 674.0,
           "y": 640.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW3",
             "cathode": "L_COL7"
@@ -2692,15 +3115,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R3_C8",
           "component": "led",
+          "symbol": "",
           "x": 756.0,
           "y": 640.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW3",
             "cathode": "L_COL8"
@@ -2708,15 +3134,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R3_C9",
           "component": "led",
+          "symbol": "",
           "x": 838.0,
           "y": 640.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW3",
             "cathode": "L_COL9"
@@ -2724,15 +3153,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R3_C10",
           "component": "led",
+          "symbol": "",
           "x": 920.0,
           "y": 640.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW3",
             "cathode": "L_COL10"
@@ -2740,15 +3172,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R3_C11",
           "component": "led",
+          "symbol": "",
           "x": 1002.0,
           "y": 640.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW3",
             "cathode": "L_COL11"
@@ -2756,15 +3191,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R3_C12",
           "component": "led",
+          "symbol": "",
           "x": 1084.0,
           "y": 640.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW3",
             "cathode": "L_COL12"
@@ -2772,15 +3210,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R3_C13",
           "component": "led",
+          "symbol": "",
           "x": 1166.0,
           "y": 640.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW3",
             "cathode": "L_COL13"
@@ -2788,15 +3229,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R3_C14",
           "component": "led",
+          "symbol": "",
           "x": 1248.0,
           "y": 640.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW3",
             "cathode": "L_COL14"
@@ -2804,15 +3248,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R3_C15",
           "component": "led",
+          "symbol": "",
           "x": 1330.0,
           "y": 640.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW3",
             "cathode": "L_COL15"
@@ -2820,15 +3267,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R3_C16",
           "component": "led",
+          "symbol": "",
           "x": 1480.0,
           "y": 640.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW3",
             "cathode": "R_COL0"
@@ -2836,15 +3286,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R3_C17",
           "component": "led",
+          "symbol": "",
           "x": 1562.0,
           "y": 640.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW3",
             "cathode": "R_COL1"
@@ -2852,15 +3305,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R3_C18",
           "component": "led",
+          "symbol": "",
           "x": 1644.0,
           "y": 640.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW3",
             "cathode": "R_COL2"
@@ -2868,15 +3324,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R3_C19",
           "component": "led",
+          "symbol": "",
           "x": 1726.0,
           "y": 640.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW3",
             "cathode": "R_COL3"
@@ -2884,15 +3343,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R3_C20",
           "component": "led",
+          "symbol": "",
           "x": 1808.0,
           "y": 640.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW3",
             "cathode": "R_COL4"
@@ -2900,15 +3362,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R3_C21",
           "component": "led",
+          "symbol": "",
           "x": 1890.0,
           "y": 640.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW3",
             "cathode": "R_COL5"
@@ -2916,15 +3381,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R3_C22",
           "component": "led",
+          "symbol": "",
           "x": 1972.0,
           "y": 640.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW3",
             "cathode": "R_COL6"
@@ -2932,15 +3400,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R3_C23",
           "component": "led",
+          "symbol": "",
           "x": 2054.0,
           "y": 640.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW3",
             "cathode": "R_COL7"
@@ -2948,15 +3419,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R3_C24",
           "component": "led",
+          "symbol": "",
           "x": 2136.0,
           "y": 640.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW3",
             "cathode": "R_COL8"
@@ -2964,15 +3438,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R3_C25",
           "component": "led",
+          "symbol": "",
           "x": 2218.0,
           "y": 640.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW3",
             "cathode": "R_COL9"
@@ -2980,15 +3457,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R3_C26",
           "component": "led",
+          "symbol": "",
           "x": 2300.0,
           "y": 640.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW3",
             "cathode": "R_COL10"
@@ -2996,15 +3476,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R3_C27",
           "component": "led",
+          "symbol": "",
           "x": 2382.0,
           "y": 640.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW3",
             "cathode": "R_COL11"
@@ -3012,15 +3495,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R3_C28",
           "component": "led",
+          "symbol": "",
           "x": 2464.0,
           "y": 640.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW3",
             "cathode": "R_COL12"
@@ -3028,15 +3514,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R3_C29",
           "component": "led",
+          "symbol": "",
           "x": 2546.0,
           "y": 640.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW3",
             "cathode": "R_COL13"
@@ -3044,15 +3533,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R3_C30",
           "component": "led",
+          "symbol": "",
           "x": 2628.0,
           "y": 640.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW3",
             "cathode": "R_COL14"
@@ -3060,15 +3552,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R3_C31",
           "component": "led",
+          "symbol": "",
           "x": 2710.0,
           "y": 640.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW3",
             "cathode": "R_COL15"
@@ -3076,15 +3571,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R4_C0",
           "component": "led",
+          "symbol": "",
           "x": 100.0,
           "y": 800.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW4",
             "cathode": "L_COL0"
@@ -3092,15 +3590,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R4_C1",
           "component": "led",
+          "symbol": "",
           "x": 182.0,
           "y": 800.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW4",
             "cathode": "L_COL1"
@@ -3108,15 +3609,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R4_C2",
           "component": "led",
+          "symbol": "",
           "x": 264.0,
           "y": 800.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW4",
             "cathode": "L_COL2"
@@ -3124,15 +3628,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R4_C3",
           "component": "led",
+          "symbol": "",
           "x": 346.0,
           "y": 800.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW4",
             "cathode": "L_COL3"
@@ -3140,15 +3647,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R4_C4",
           "component": "led",
+          "symbol": "",
           "x": 428.0,
           "y": 800.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW4",
             "cathode": "L_COL4"
@@ -3156,15 +3666,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R4_C5",
           "component": "led",
+          "symbol": "",
           "x": 510.0,
           "y": 800.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW4",
             "cathode": "L_COL5"
@@ -3172,15 +3685,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R4_C6",
           "component": "led",
+          "symbol": "",
           "x": 592.0,
           "y": 800.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW4",
             "cathode": "L_COL6"
@@ -3188,15 +3704,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R4_C7",
           "component": "led",
+          "symbol": "",
           "x": 674.0,
           "y": 800.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW4",
             "cathode": "L_COL7"
@@ -3204,15 +3723,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R4_C8",
           "component": "led",
+          "symbol": "",
           "x": 756.0,
           "y": 800.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW4",
             "cathode": "L_COL8"
@@ -3220,15 +3742,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R4_C9",
           "component": "led",
+          "symbol": "",
           "x": 838.0,
           "y": 800.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW4",
             "cathode": "L_COL9"
@@ -3236,15 +3761,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R4_C10",
           "component": "led",
+          "symbol": "",
           "x": 920.0,
           "y": 800.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW4",
             "cathode": "L_COL10"
@@ -3252,15 +3780,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R4_C11",
           "component": "led",
+          "symbol": "",
           "x": 1002.0,
           "y": 800.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW4",
             "cathode": "L_COL11"
@@ -3268,15 +3799,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R4_C12",
           "component": "led",
+          "symbol": "",
           "x": 1084.0,
           "y": 800.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW4",
             "cathode": "L_COL12"
@@ -3284,15 +3818,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R4_C13",
           "component": "led",
+          "symbol": "",
           "x": 1166.0,
           "y": 800.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW4",
             "cathode": "L_COL13"
@@ -3300,15 +3837,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R4_C14",
           "component": "led",
+          "symbol": "",
           "x": 1248.0,
           "y": 800.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW4",
             "cathode": "L_COL14"
@@ -3316,15 +3856,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R4_C15",
           "component": "led",
+          "symbol": "",
           "x": 1330.0,
           "y": 800.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW4",
             "cathode": "L_COL15"
@@ -3332,15 +3875,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R4_C16",
           "component": "led",
+          "symbol": "",
           "x": 1480.0,
           "y": 800.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW4",
             "cathode": "R_COL0"
@@ -3348,15 +3894,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R4_C17",
           "component": "led",
+          "symbol": "",
           "x": 1562.0,
           "y": 800.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW4",
             "cathode": "R_COL1"
@@ -3364,15 +3913,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R4_C18",
           "component": "led",
+          "symbol": "",
           "x": 1644.0,
           "y": 800.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW4",
             "cathode": "R_COL2"
@@ -3380,15 +3932,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R4_C19",
           "component": "led",
+          "symbol": "",
           "x": 1726.0,
           "y": 800.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW4",
             "cathode": "R_COL3"
@@ -3396,15 +3951,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R4_C20",
           "component": "led",
+          "symbol": "",
           "x": 1808.0,
           "y": 800.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW4",
             "cathode": "R_COL4"
@@ -3412,15 +3970,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R4_C21",
           "component": "led",
+          "symbol": "",
           "x": 1890.0,
           "y": 800.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW4",
             "cathode": "R_COL5"
@@ -3428,15 +3989,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R4_C22",
           "component": "led",
+          "symbol": "",
           "x": 1972.0,
           "y": 800.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW4",
             "cathode": "R_COL6"
@@ -3444,15 +4008,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R4_C23",
           "component": "led",
+          "symbol": "",
           "x": 2054.0,
           "y": 800.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW4",
             "cathode": "R_COL7"
@@ -3460,15 +4027,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R4_C24",
           "component": "led",
+          "symbol": "",
           "x": 2136.0,
           "y": 800.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW4",
             "cathode": "R_COL8"
@@ -3476,15 +4046,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R4_C25",
           "component": "led",
+          "symbol": "",
           "x": 2218.0,
           "y": 800.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW4",
             "cathode": "R_COL9"
@@ -3492,15 +4065,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R4_C26",
           "component": "led",
+          "symbol": "",
           "x": 2300.0,
           "y": 800.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW4",
             "cathode": "R_COL10"
@@ -3508,15 +4084,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R4_C27",
           "component": "led",
+          "symbol": "",
           "x": 2382.0,
           "y": 800.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW4",
             "cathode": "R_COL11"
@@ -3524,15 +4103,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R4_C28",
           "component": "led",
+          "symbol": "",
           "x": 2464.0,
           "y": 800.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW4",
             "cathode": "R_COL12"
@@ -3540,15 +4122,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R4_C29",
           "component": "led",
+          "symbol": "",
           "x": 2546.0,
           "y": 800.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW4",
             "cathode": "R_COL13"
@@ -3556,15 +4141,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R4_C30",
           "component": "led",
+          "symbol": "",
           "x": 2628.0,
           "y": 800.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW4",
             "cathode": "R_COL14"
@@ -3572,15 +4160,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R4_C31",
           "component": "led",
+          "symbol": "",
           "x": 2710.0,
           "y": 800.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW4",
             "cathode": "R_COL15"
@@ -3588,15 +4179,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R5_C0",
           "component": "led",
+          "symbol": "",
           "x": 100.0,
           "y": 960.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW5",
             "cathode": "L_COL0"
@@ -3604,15 +4198,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R5_C1",
           "component": "led",
+          "symbol": "",
           "x": 182.0,
           "y": 960.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW5",
             "cathode": "L_COL1"
@@ -3620,15 +4217,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R5_C2",
           "component": "led",
+          "symbol": "",
           "x": 264.0,
           "y": 960.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW5",
             "cathode": "L_COL2"
@@ -3636,15 +4236,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R5_C3",
           "component": "led",
+          "symbol": "",
           "x": 346.0,
           "y": 960.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW5",
             "cathode": "L_COL3"
@@ -3652,15 +4255,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R5_C4",
           "component": "led",
+          "symbol": "",
           "x": 428.0,
           "y": 960.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW5",
             "cathode": "L_COL4"
@@ -3668,15 +4274,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R5_C5",
           "component": "led",
+          "symbol": "",
           "x": 510.0,
           "y": 960.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW5",
             "cathode": "L_COL5"
@@ -3684,15 +4293,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R5_C6",
           "component": "led",
+          "symbol": "",
           "x": 592.0,
           "y": 960.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW5",
             "cathode": "L_COL6"
@@ -3700,15 +4312,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R5_C7",
           "component": "led",
+          "symbol": "",
           "x": 674.0,
           "y": 960.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW5",
             "cathode": "L_COL7"
@@ -3716,15 +4331,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R5_C8",
           "component": "led",
+          "symbol": "",
           "x": 756.0,
           "y": 960.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW5",
             "cathode": "L_COL8"
@@ -3732,15 +4350,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R5_C9",
           "component": "led",
+          "symbol": "",
           "x": 838.0,
           "y": 960.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW5",
             "cathode": "L_COL9"
@@ -3748,15 +4369,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R5_C10",
           "component": "led",
+          "symbol": "",
           "x": 920.0,
           "y": 960.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW5",
             "cathode": "L_COL10"
@@ -3764,15 +4388,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R5_C11",
           "component": "led",
+          "symbol": "",
           "x": 1002.0,
           "y": 960.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW5",
             "cathode": "L_COL11"
@@ -3780,15 +4407,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R5_C12",
           "component": "led",
+          "symbol": "",
           "x": 1084.0,
           "y": 960.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW5",
             "cathode": "L_COL12"
@@ -3796,15 +4426,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R5_C13",
           "component": "led",
+          "symbol": "",
           "x": 1166.0,
           "y": 960.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW5",
             "cathode": "L_COL13"
@@ -3812,15 +4445,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R5_C14",
           "component": "led",
+          "symbol": "",
           "x": 1248.0,
           "y": 960.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW5",
             "cathode": "L_COL14"
@@ -3828,15 +4464,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R5_C15",
           "component": "led",
+          "symbol": "",
           "x": 1330.0,
           "y": 960.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW5",
             "cathode": "L_COL15"
@@ -3844,15 +4483,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R5_C16",
           "component": "led",
+          "symbol": "",
           "x": 1480.0,
           "y": 960.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW5",
             "cathode": "R_COL0"
@@ -3860,15 +4502,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R5_C17",
           "component": "led",
+          "symbol": "",
           "x": 1562.0,
           "y": 960.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW5",
             "cathode": "R_COL1"
@@ -3876,15 +4521,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R5_C18",
           "component": "led",
+          "symbol": "",
           "x": 1644.0,
           "y": 960.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW5",
             "cathode": "R_COL2"
@@ -3892,15 +4540,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R5_C19",
           "component": "led",
+          "symbol": "",
           "x": 1726.0,
           "y": 960.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW5",
             "cathode": "R_COL3"
@@ -3908,15 +4559,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R5_C20",
           "component": "led",
+          "symbol": "",
           "x": 1808.0,
           "y": 960.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW5",
             "cathode": "R_COL4"
@@ -3924,15 +4578,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R5_C21",
           "component": "led",
+          "symbol": "",
           "x": 1890.0,
           "y": 960.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW5",
             "cathode": "R_COL5"
@@ -3940,15 +4597,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R5_C22",
           "component": "led",
+          "symbol": "",
           "x": 1972.0,
           "y": 960.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW5",
             "cathode": "R_COL6"
@@ -3956,15 +4616,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R5_C23",
           "component": "led",
+          "symbol": "",
           "x": 2054.0,
           "y": 960.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW5",
             "cathode": "R_COL7"
@@ -3972,15 +4635,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R5_C24",
           "component": "led",
+          "symbol": "",
           "x": 2136.0,
           "y": 960.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW5",
             "cathode": "R_COL8"
@@ -3988,15 +4654,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R5_C25",
           "component": "led",
+          "symbol": "",
           "x": 2218.0,
           "y": 960.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW5",
             "cathode": "R_COL9"
@@ -4004,15 +4673,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R5_C26",
           "component": "led",
+          "symbol": "",
           "x": 2300.0,
           "y": 960.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW5",
             "cathode": "R_COL10"
@@ -4020,15 +4692,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R5_C27",
           "component": "led",
+          "symbol": "",
           "x": 2382.0,
           "y": 960.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW5",
             "cathode": "R_COL11"
@@ -4036,15 +4711,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R5_C28",
           "component": "led",
+          "symbol": "",
           "x": 2464.0,
           "y": 960.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW5",
             "cathode": "R_COL12"
@@ -4052,15 +4730,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R5_C29",
           "component": "led",
+          "symbol": "",
           "x": 2546.0,
           "y": 960.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW5",
             "cathode": "R_COL13"
@@ -4068,15 +4749,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R5_C30",
           "component": "led",
+          "symbol": "",
           "x": 2628.0,
           "y": 960.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW5",
             "cathode": "R_COL14"
@@ -4084,15 +4768,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R5_C31",
           "component": "led",
+          "symbol": "",
           "x": 2710.0,
           "y": 960.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW5",
             "cathode": "R_COL15"
@@ -4100,15 +4787,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R6_C0",
           "component": "led",
+          "symbol": "",
           "x": 100.0,
           "y": 1120.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW6",
             "cathode": "L_COL0"
@@ -4116,15 +4806,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R6_C1",
           "component": "led",
+          "symbol": "",
           "x": 182.0,
           "y": 1120.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW6",
             "cathode": "L_COL1"
@@ -4132,15 +4825,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R6_C2",
           "component": "led",
+          "symbol": "",
           "x": 264.0,
           "y": 1120.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW6",
             "cathode": "L_COL2"
@@ -4148,15 +4844,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R6_C3",
           "component": "led",
+          "symbol": "",
           "x": 346.0,
           "y": 1120.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW6",
             "cathode": "L_COL3"
@@ -4164,15 +4863,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R6_C4",
           "component": "led",
+          "symbol": "",
           "x": 428.0,
           "y": 1120.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW6",
             "cathode": "L_COL4"
@@ -4180,15 +4882,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R6_C5",
           "component": "led",
+          "symbol": "",
           "x": 510.0,
           "y": 1120.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW6",
             "cathode": "L_COL5"
@@ -4196,15 +4901,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R6_C6",
           "component": "led",
+          "symbol": "",
           "x": 592.0,
           "y": 1120.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW6",
             "cathode": "L_COL6"
@@ -4212,15 +4920,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R6_C7",
           "component": "led",
+          "symbol": "",
           "x": 674.0,
           "y": 1120.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW6",
             "cathode": "L_COL7"
@@ -4228,15 +4939,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R6_C8",
           "component": "led",
+          "symbol": "",
           "x": 756.0,
           "y": 1120.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW6",
             "cathode": "L_COL8"
@@ -4244,15 +4958,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R6_C9",
           "component": "led",
+          "symbol": "",
           "x": 838.0,
           "y": 1120.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW6",
             "cathode": "L_COL9"
@@ -4260,15 +4977,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R6_C10",
           "component": "led",
+          "symbol": "",
           "x": 920.0,
           "y": 1120.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW6",
             "cathode": "L_COL10"
@@ -4276,15 +4996,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R6_C11",
           "component": "led",
+          "symbol": "",
           "x": 1002.0,
           "y": 1120.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW6",
             "cathode": "L_COL11"
@@ -4292,15 +5015,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R6_C12",
           "component": "led",
+          "symbol": "",
           "x": 1084.0,
           "y": 1120.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW6",
             "cathode": "L_COL12"
@@ -4308,15 +5034,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R6_C13",
           "component": "led",
+          "symbol": "",
           "x": 1166.0,
           "y": 1120.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW6",
             "cathode": "L_COL13"
@@ -4324,15 +5053,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R6_C14",
           "component": "led",
+          "symbol": "",
           "x": 1248.0,
           "y": 1120.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW6",
             "cathode": "L_COL14"
@@ -4340,15 +5072,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R6_C15",
           "component": "led",
+          "symbol": "",
           "x": 1330.0,
           "y": 1120.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW6",
             "cathode": "L_COL15"
@@ -4356,15 +5091,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R6_C16",
           "component": "led",
+          "symbol": "",
           "x": 1480.0,
           "y": 1120.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW6",
             "cathode": "R_COL0"
@@ -4372,15 +5110,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R6_C17",
           "component": "led",
+          "symbol": "",
           "x": 1562.0,
           "y": 1120.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW6",
             "cathode": "R_COL1"
@@ -4388,15 +5129,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R6_C18",
           "component": "led",
+          "symbol": "",
           "x": 1644.0,
           "y": 1120.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW6",
             "cathode": "R_COL2"
@@ -4404,15 +5148,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R6_C19",
           "component": "led",
+          "symbol": "",
           "x": 1726.0,
           "y": 1120.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW6",
             "cathode": "R_COL3"
@@ -4420,15 +5167,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R6_C20",
           "component": "led",
+          "symbol": "",
           "x": 1808.0,
           "y": 1120.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW6",
             "cathode": "R_COL4"
@@ -4436,15 +5186,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R6_C21",
           "component": "led",
+          "symbol": "",
           "x": 1890.0,
           "y": 1120.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW6",
             "cathode": "R_COL5"
@@ -4452,15 +5205,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R6_C22",
           "component": "led",
+          "symbol": "",
           "x": 1972.0,
           "y": 1120.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW6",
             "cathode": "R_COL6"
@@ -4468,15 +5224,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R6_C23",
           "component": "led",
+          "symbol": "",
           "x": 2054.0,
           "y": 1120.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW6",
             "cathode": "R_COL7"
@@ -4484,15 +5243,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R6_C24",
           "component": "led",
+          "symbol": "",
           "x": 2136.0,
           "y": 1120.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW6",
             "cathode": "R_COL8"
@@ -4500,15 +5262,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R6_C25",
           "component": "led",
+          "symbol": "",
           "x": 2218.0,
           "y": 1120.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW6",
             "cathode": "R_COL9"
@@ -4516,15 +5281,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R6_C26",
           "component": "led",
+          "symbol": "",
           "x": 2300.0,
           "y": 1120.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW6",
             "cathode": "R_COL10"
@@ -4532,15 +5300,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R6_C27",
           "component": "led",
+          "symbol": "",
           "x": 2382.0,
           "y": 1120.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW6",
             "cathode": "R_COL11"
@@ -4548,15 +5319,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R6_C28",
           "component": "led",
+          "symbol": "",
           "x": 2464.0,
           "y": 1120.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW6",
             "cathode": "R_COL12"
@@ -4564,15 +5338,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R6_C29",
           "component": "led",
+          "symbol": "",
           "x": 2546.0,
           "y": 1120.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW6",
             "cathode": "R_COL13"
@@ -4580,15 +5357,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R6_C30",
           "component": "led",
+          "symbol": "",
           "x": 2628.0,
           "y": 1120.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW6",
             "cathode": "R_COL14"
@@ -4596,15 +5376,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R6_C31",
           "component": "led",
+          "symbol": "",
           "x": 2710.0,
           "y": 1120.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW6",
             "cathode": "R_COL15"
@@ -4612,15 +5395,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R7_C0",
           "component": "led",
+          "symbol": "",
           "x": 100.0,
           "y": 1280.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW7",
             "cathode": "L_COL0"
@@ -4628,15 +5414,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R7_C1",
           "component": "led",
+          "symbol": "",
           "x": 182.0,
           "y": 1280.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW7",
             "cathode": "L_COL1"
@@ -4644,15 +5433,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R7_C2",
           "component": "led",
+          "symbol": "",
           "x": 264.0,
           "y": 1280.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW7",
             "cathode": "L_COL2"
@@ -4660,15 +5452,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R7_C3",
           "component": "led",
+          "symbol": "",
           "x": 346.0,
           "y": 1280.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW7",
             "cathode": "L_COL3"
@@ -4676,15 +5471,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R7_C4",
           "component": "led",
+          "symbol": "",
           "x": 428.0,
           "y": 1280.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW7",
             "cathode": "L_COL4"
@@ -4692,15 +5490,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R7_C5",
           "component": "led",
+          "symbol": "",
           "x": 510.0,
           "y": 1280.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW7",
             "cathode": "L_COL5"
@@ -4708,15 +5509,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R7_C6",
           "component": "led",
+          "symbol": "",
           "x": 592.0,
           "y": 1280.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW7",
             "cathode": "L_COL6"
@@ -4724,15 +5528,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R7_C7",
           "component": "led",
+          "symbol": "",
           "x": 674.0,
           "y": 1280.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW7",
             "cathode": "L_COL7"
@@ -4740,15 +5547,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R7_C8",
           "component": "led",
+          "symbol": "",
           "x": 756.0,
           "y": 1280.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW7",
             "cathode": "L_COL8"
@@ -4756,15 +5566,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R7_C9",
           "component": "led",
+          "symbol": "",
           "x": 838.0,
           "y": 1280.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW7",
             "cathode": "L_COL9"
@@ -4772,15 +5585,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R7_C10",
           "component": "led",
+          "symbol": "",
           "x": 920.0,
           "y": 1280.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW7",
             "cathode": "L_COL10"
@@ -4788,15 +5604,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R7_C11",
           "component": "led",
+          "symbol": "",
           "x": 1002.0,
           "y": 1280.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW7",
             "cathode": "L_COL11"
@@ -4804,15 +5623,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R7_C12",
           "component": "led",
+          "symbol": "",
           "x": 1084.0,
           "y": 1280.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW7",
             "cathode": "L_COL12"
@@ -4820,15 +5642,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R7_C13",
           "component": "led",
+          "symbol": "",
           "x": 1166.0,
           "y": 1280.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW7",
             "cathode": "L_COL13"
@@ -4836,15 +5661,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R7_C14",
           "component": "led",
+          "symbol": "",
           "x": 1248.0,
           "y": 1280.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW7",
             "cathode": "L_COL14"
@@ -4852,15 +5680,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R7_C15",
           "component": "led",
+          "symbol": "",
           "x": 1330.0,
           "y": 1280.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "L_ROW7",
             "cathode": "L_COL15"
@@ -4868,15 +5699,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R7_C16",
           "component": "led",
+          "symbol": "",
           "x": 1480.0,
           "y": 1280.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW7",
             "cathode": "R_COL0"
@@ -4884,15 +5718,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R7_C17",
           "component": "led",
+          "symbol": "",
           "x": 1562.0,
           "y": 1280.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW7",
             "cathode": "R_COL1"
@@ -4900,15 +5737,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R7_C18",
           "component": "led",
+          "symbol": "",
           "x": 1644.0,
           "y": 1280.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW7",
             "cathode": "R_COL2"
@@ -4916,15 +5756,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R7_C19",
           "component": "led",
+          "symbol": "",
           "x": 1726.0,
           "y": 1280.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW7",
             "cathode": "R_COL3"
@@ -4932,15 +5775,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R7_C20",
           "component": "led",
+          "symbol": "",
           "x": 1808.0,
           "y": 1280.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW7",
             "cathode": "R_COL4"
@@ -4948,15 +5794,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R7_C21",
           "component": "led",
+          "symbol": "",
           "x": 1890.0,
           "y": 1280.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW7",
             "cathode": "R_COL5"
@@ -4964,15 +5813,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R7_C22",
           "component": "led",
+          "symbol": "",
           "x": 1972.0,
           "y": 1280.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW7",
             "cathode": "R_COL6"
@@ -4980,15 +5832,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R7_C23",
           "component": "led",
+          "symbol": "",
           "x": 2054.0,
           "y": 1280.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW7",
             "cathode": "R_COL7"
@@ -4996,15 +5851,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R7_C24",
           "component": "led",
+          "symbol": "",
           "x": 2136.0,
           "y": 1280.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW7",
             "cathode": "R_COL8"
@@ -5012,15 +5870,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R7_C25",
           "component": "led",
+          "symbol": "",
           "x": 2218.0,
           "y": 1280.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW7",
             "cathode": "R_COL9"
@@ -5028,15 +5889,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R7_C26",
           "component": "led",
+          "symbol": "",
           "x": 2300.0,
           "y": 1280.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW7",
             "cathode": "R_COL10"
@@ -5044,15 +5908,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R7_C27",
           "component": "led",
+          "symbol": "",
           "x": 2382.0,
           "y": 1280.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW7",
             "cathode": "R_COL11"
@@ -5060,15 +5927,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R7_C28",
           "component": "led",
+          "symbol": "",
           "x": 2464.0,
           "y": 1280.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW7",
             "cathode": "R_COL12"
@@ -5076,15 +5946,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R7_C29",
           "component": "led",
+          "symbol": "",
           "x": 2546.0,
           "y": 1280.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW7",
             "cathode": "R_COL13"
@@ -5092,15 +5965,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R7_C30",
           "component": "led",
+          "symbol": "",
           "x": 2628.0,
           "y": 1280.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW7",
             "cathode": "R_COL14"
@@ -5108,15 +5984,18 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         },
         {
           "id": "D_R7_C31",
           "component": "led",
+          "symbol": "",
           "x": 2710.0,
           "y": 1280.0,
           "rotation": 0,
+          "mirror": false,
           "pins": {
             "anode": "R_ROW7",
             "cathode": "R_COL15"
@@ -5124,29 +6003,12 @@
           "params": {
             "vf": 2.0
           },
+          "pin_drives": {},
           "footprint": "LED_0402",
           "lcsc": "C84256"
         }
       ],
       "nets": {
-        "L_ROW0": [
-          "D_R0_C0.anode",
-          "D_R0_C1.anode",
-          "D_R0_C2.anode",
-          "D_R0_C3.anode",
-          "D_R0_C4.anode",
-          "D_R0_C5.anode",
-          "D_R0_C6.anode",
-          "D_R0_C7.anode",
-          "D_R0_C8.anode",
-          "D_R0_C9.anode",
-          "D_R0_C10.anode",
-          "D_R0_C11.anode",
-          "D_R0_C12.anode",
-          "D_R0_C13.anode",
-          "D_R0_C14.anode",
-          "D_R0_C15.anode"
-        ],
         "L_COL0": [
           "D_R0_C0.cathode",
           "D_R1_C0.cathode",
@@ -5166,6 +6028,66 @@
           "D_R5_C1.cathode",
           "D_R6_C1.cathode",
           "D_R7_C1.cathode"
+        ],
+        "L_COL10": [
+          "D_R0_C10.cathode",
+          "D_R1_C10.cathode",
+          "D_R2_C10.cathode",
+          "D_R3_C10.cathode",
+          "D_R4_C10.cathode",
+          "D_R5_C10.cathode",
+          "D_R6_C10.cathode",
+          "D_R7_C10.cathode"
+        ],
+        "L_COL11": [
+          "D_R0_C11.cathode",
+          "D_R1_C11.cathode",
+          "D_R2_C11.cathode",
+          "D_R3_C11.cathode",
+          "D_R4_C11.cathode",
+          "D_R5_C11.cathode",
+          "D_R6_C11.cathode",
+          "D_R7_C11.cathode"
+        ],
+        "L_COL12": [
+          "D_R0_C12.cathode",
+          "D_R1_C12.cathode",
+          "D_R2_C12.cathode",
+          "D_R3_C12.cathode",
+          "D_R4_C12.cathode",
+          "D_R5_C12.cathode",
+          "D_R6_C12.cathode",
+          "D_R7_C12.cathode"
+        ],
+        "L_COL13": [
+          "D_R0_C13.cathode",
+          "D_R1_C13.cathode",
+          "D_R2_C13.cathode",
+          "D_R3_C13.cathode",
+          "D_R4_C13.cathode",
+          "D_R5_C13.cathode",
+          "D_R6_C13.cathode",
+          "D_R7_C13.cathode"
+        ],
+        "L_COL14": [
+          "D_R0_C14.cathode",
+          "D_R1_C14.cathode",
+          "D_R2_C14.cathode",
+          "D_R3_C14.cathode",
+          "D_R4_C14.cathode",
+          "D_R5_C14.cathode",
+          "D_R6_C14.cathode",
+          "D_R7_C14.cathode"
+        ],
+        "L_COL15": [
+          "D_R0_C15.cathode",
+          "D_R1_C15.cathode",
+          "D_R2_C15.cathode",
+          "D_R3_C15.cathode",
+          "D_R4_C15.cathode",
+          "D_R5_C15.cathode",
+          "D_R6_C15.cathode",
+          "D_R7_C15.cathode"
         ],
         "L_COL2": [
           "D_R0_C2.cathode",
@@ -5247,83 +6169,149 @@
           "D_R6_C9.cathode",
           "D_R7_C9.cathode"
         ],
-        "L_COL10": [
-          "D_R0_C10.cathode",
-          "D_R1_C10.cathode",
-          "D_R2_C10.cathode",
-          "D_R3_C10.cathode",
-          "D_R4_C10.cathode",
-          "D_R5_C10.cathode",
-          "D_R6_C10.cathode",
-          "D_R7_C10.cathode"
+        "L_ROW0": [
+          "D_R0_C0.anode",
+          "D_R0_C1.anode",
+          "D_R0_C2.anode",
+          "D_R0_C3.anode",
+          "D_R0_C4.anode",
+          "D_R0_C5.anode",
+          "D_R0_C6.anode",
+          "D_R0_C7.anode",
+          "D_R0_C8.anode",
+          "D_R0_C9.anode",
+          "D_R0_C10.anode",
+          "D_R0_C11.anode",
+          "D_R0_C12.anode",
+          "D_R0_C13.anode",
+          "D_R0_C14.anode",
+          "D_R0_C15.anode"
         ],
-        "L_COL11": [
-          "D_R0_C11.cathode",
-          "D_R1_C11.cathode",
-          "D_R2_C11.cathode",
-          "D_R3_C11.cathode",
-          "D_R4_C11.cathode",
-          "D_R5_C11.cathode",
-          "D_R6_C11.cathode",
-          "D_R7_C11.cathode"
+        "L_ROW1": [
+          "D_R1_C0.anode",
+          "D_R1_C1.anode",
+          "D_R1_C2.anode",
+          "D_R1_C3.anode",
+          "D_R1_C4.anode",
+          "D_R1_C5.anode",
+          "D_R1_C6.anode",
+          "D_R1_C7.anode",
+          "D_R1_C8.anode",
+          "D_R1_C9.anode",
+          "D_R1_C10.anode",
+          "D_R1_C11.anode",
+          "D_R1_C12.anode",
+          "D_R1_C13.anode",
+          "D_R1_C14.anode",
+          "D_R1_C15.anode"
         ],
-        "L_COL12": [
-          "D_R0_C12.cathode",
-          "D_R1_C12.cathode",
-          "D_R2_C12.cathode",
-          "D_R3_C12.cathode",
-          "D_R4_C12.cathode",
-          "D_R5_C12.cathode",
-          "D_R6_C12.cathode",
-          "D_R7_C12.cathode"
+        "L_ROW2": [
+          "D_R2_C0.anode",
+          "D_R2_C1.anode",
+          "D_R2_C2.anode",
+          "D_R2_C3.anode",
+          "D_R2_C4.anode",
+          "D_R2_C5.anode",
+          "D_R2_C6.anode",
+          "D_R2_C7.anode",
+          "D_R2_C8.anode",
+          "D_R2_C9.anode",
+          "D_R2_C10.anode",
+          "D_R2_C11.anode",
+          "D_R2_C12.anode",
+          "D_R2_C13.anode",
+          "D_R2_C14.anode",
+          "D_R2_C15.anode"
         ],
-        "L_COL13": [
-          "D_R0_C13.cathode",
-          "D_R1_C13.cathode",
-          "D_R2_C13.cathode",
-          "D_R3_C13.cathode",
-          "D_R4_C13.cathode",
-          "D_R5_C13.cathode",
-          "D_R6_C13.cathode",
-          "D_R7_C13.cathode"
+        "L_ROW3": [
+          "D_R3_C0.anode",
+          "D_R3_C1.anode",
+          "D_R3_C2.anode",
+          "D_R3_C3.anode",
+          "D_R3_C4.anode",
+          "D_R3_C5.anode",
+          "D_R3_C6.anode",
+          "D_R3_C7.anode",
+          "D_R3_C8.anode",
+          "D_R3_C9.anode",
+          "D_R3_C10.anode",
+          "D_R3_C11.anode",
+          "D_R3_C12.anode",
+          "D_R3_C13.anode",
+          "D_R3_C14.anode",
+          "D_R3_C15.anode"
         ],
-        "L_COL14": [
-          "D_R0_C14.cathode",
-          "D_R1_C14.cathode",
-          "D_R2_C14.cathode",
-          "D_R3_C14.cathode",
-          "D_R4_C14.cathode",
-          "D_R5_C14.cathode",
-          "D_R6_C14.cathode",
-          "D_R7_C14.cathode"
+        "L_ROW4": [
+          "D_R4_C0.anode",
+          "D_R4_C1.anode",
+          "D_R4_C2.anode",
+          "D_R4_C3.anode",
+          "D_R4_C4.anode",
+          "D_R4_C5.anode",
+          "D_R4_C6.anode",
+          "D_R4_C7.anode",
+          "D_R4_C8.anode",
+          "D_R4_C9.anode",
+          "D_R4_C10.anode",
+          "D_R4_C11.anode",
+          "D_R4_C12.anode",
+          "D_R4_C13.anode",
+          "D_R4_C14.anode",
+          "D_R4_C15.anode"
         ],
-        "L_COL15": [
-          "D_R0_C15.cathode",
-          "D_R1_C15.cathode",
-          "D_R2_C15.cathode",
-          "D_R3_C15.cathode",
-          "D_R4_C15.cathode",
-          "D_R5_C15.cathode",
-          "D_R6_C15.cathode",
-          "D_R7_C15.cathode"
+        "L_ROW5": [
+          "D_R5_C0.anode",
+          "D_R5_C1.anode",
+          "D_R5_C2.anode",
+          "D_R5_C3.anode",
+          "D_R5_C4.anode",
+          "D_R5_C5.anode",
+          "D_R5_C6.anode",
+          "D_R5_C7.anode",
+          "D_R5_C8.anode",
+          "D_R5_C9.anode",
+          "D_R5_C10.anode",
+          "D_R5_C11.anode",
+          "D_R5_C12.anode",
+          "D_R5_C13.anode",
+          "D_R5_C14.anode",
+          "D_R5_C15.anode"
         ],
-        "R_ROW0": [
-          "D_R0_C16.anode",
-          "D_R0_C17.anode",
-          "D_R0_C18.anode",
-          "D_R0_C19.anode",
-          "D_R0_C20.anode",
-          "D_R0_C21.anode",
-          "D_R0_C22.anode",
-          "D_R0_C23.anode",
-          "D_R0_C24.anode",
-          "D_R0_C25.anode",
-          "D_R0_C26.anode",
-          "D_R0_C27.anode",
-          "D_R0_C28.anode",
-          "D_R0_C29.anode",
-          "D_R0_C30.anode",
-          "D_R0_C31.anode"
+        "L_ROW6": [
+          "D_R6_C0.anode",
+          "D_R6_C1.anode",
+          "D_R6_C2.anode",
+          "D_R6_C3.anode",
+          "D_R6_C4.anode",
+          "D_R6_C5.anode",
+          "D_R6_C6.anode",
+          "D_R6_C7.anode",
+          "D_R6_C8.anode",
+          "D_R6_C9.anode",
+          "D_R6_C10.anode",
+          "D_R6_C11.anode",
+          "D_R6_C12.anode",
+          "D_R6_C13.anode",
+          "D_R6_C14.anode",
+          "D_R6_C15.anode"
+        ],
+        "L_ROW7": [
+          "D_R7_C0.anode",
+          "D_R7_C1.anode",
+          "D_R7_C2.anode",
+          "D_R7_C3.anode",
+          "D_R7_C4.anode",
+          "D_R7_C5.anode",
+          "D_R7_C6.anode",
+          "D_R7_C7.anode",
+          "D_R7_C8.anode",
+          "D_R7_C9.anode",
+          "D_R7_C10.anode",
+          "D_R7_C11.anode",
+          "D_R7_C12.anode",
+          "D_R7_C13.anode",
+          "D_R7_C14.anode",
+          "D_R7_C15.anode"
         ],
         "R_COL0": [
           "D_R0_C16.cathode",
@@ -5344,6 +6332,66 @@
           "D_R5_C17.cathode",
           "D_R6_C17.cathode",
           "D_R7_C17.cathode"
+        ],
+        "R_COL10": [
+          "D_R0_C26.cathode",
+          "D_R1_C26.cathode",
+          "D_R2_C26.cathode",
+          "D_R3_C26.cathode",
+          "D_R4_C26.cathode",
+          "D_R5_C26.cathode",
+          "D_R6_C26.cathode",
+          "D_R7_C26.cathode"
+        ],
+        "R_COL11": [
+          "D_R0_C27.cathode",
+          "D_R1_C27.cathode",
+          "D_R2_C27.cathode",
+          "D_R3_C27.cathode",
+          "D_R4_C27.cathode",
+          "D_R5_C27.cathode",
+          "D_R6_C27.cathode",
+          "D_R7_C27.cathode"
+        ],
+        "R_COL12": [
+          "D_R0_C28.cathode",
+          "D_R1_C28.cathode",
+          "D_R2_C28.cathode",
+          "D_R3_C28.cathode",
+          "D_R4_C28.cathode",
+          "D_R5_C28.cathode",
+          "D_R6_C28.cathode",
+          "D_R7_C28.cathode"
+        ],
+        "R_COL13": [
+          "D_R0_C29.cathode",
+          "D_R1_C29.cathode",
+          "D_R2_C29.cathode",
+          "D_R3_C29.cathode",
+          "D_R4_C29.cathode",
+          "D_R5_C29.cathode",
+          "D_R6_C29.cathode",
+          "D_R7_C29.cathode"
+        ],
+        "R_COL14": [
+          "D_R0_C30.cathode",
+          "D_R1_C30.cathode",
+          "D_R2_C30.cathode",
+          "D_R3_C30.cathode",
+          "D_R4_C30.cathode",
+          "D_R5_C30.cathode",
+          "D_R6_C30.cathode",
+          "D_R7_C30.cathode"
+        ],
+        "R_COL15": [
+          "D_R0_C31.cathode",
+          "D_R1_C31.cathode",
+          "D_R2_C31.cathode",
+          "D_R3_C31.cathode",
+          "D_R4_C31.cathode",
+          "D_R5_C31.cathode",
+          "D_R6_C31.cathode",
+          "D_R7_C31.cathode"
         ],
         "R_COL2": [
           "D_R0_C18.cathode",
@@ -5425,83 +6473,23 @@
           "D_R6_C25.cathode",
           "D_R7_C25.cathode"
         ],
-        "R_COL10": [
-          "D_R0_C26.cathode",
-          "D_R1_C26.cathode",
-          "D_R2_C26.cathode",
-          "D_R3_C26.cathode",
-          "D_R4_C26.cathode",
-          "D_R5_C26.cathode",
-          "D_R6_C26.cathode",
-          "D_R7_C26.cathode"
-        ],
-        "R_COL11": [
-          "D_R0_C27.cathode",
-          "D_R1_C27.cathode",
-          "D_R2_C27.cathode",
-          "D_R3_C27.cathode",
-          "D_R4_C27.cathode",
-          "D_R5_C27.cathode",
-          "D_R6_C27.cathode",
-          "D_R7_C27.cathode"
-        ],
-        "R_COL12": [
-          "D_R0_C28.cathode",
-          "D_R1_C28.cathode",
-          "D_R2_C28.cathode",
-          "D_R3_C28.cathode",
-          "D_R4_C28.cathode",
-          "D_R5_C28.cathode",
-          "D_R6_C28.cathode",
-          "D_R7_C28.cathode"
-        ],
-        "R_COL13": [
-          "D_R0_C29.cathode",
-          "D_R1_C29.cathode",
-          "D_R2_C29.cathode",
-          "D_R3_C29.cathode",
-          "D_R4_C29.cathode",
-          "D_R5_C29.cathode",
-          "D_R6_C29.cathode",
-          "D_R7_C29.cathode"
-        ],
-        "R_COL14": [
-          "D_R0_C30.cathode",
-          "D_R1_C30.cathode",
-          "D_R2_C30.cathode",
-          "D_R3_C30.cathode",
-          "D_R4_C30.cathode",
-          "D_R5_C30.cathode",
-          "D_R6_C30.cathode",
-          "D_R7_C30.cathode"
-        ],
-        "R_COL15": [
-          "D_R0_C31.cathode",
-          "D_R1_C31.cathode",
-          "D_R2_C31.cathode",
-          "D_R3_C31.cathode",
-          "D_R4_C31.cathode",
-          "D_R5_C31.cathode",
-          "D_R6_C31.cathode",
-          "D_R7_C31.cathode"
-        ],
-        "L_ROW1": [
-          "D_R1_C0.anode",
-          "D_R1_C1.anode",
-          "D_R1_C2.anode",
-          "D_R1_C3.anode",
-          "D_R1_C4.anode",
-          "D_R1_C5.anode",
-          "D_R1_C6.anode",
-          "D_R1_C7.anode",
-          "D_R1_C8.anode",
-          "D_R1_C9.anode",
-          "D_R1_C10.anode",
-          "D_R1_C11.anode",
-          "D_R1_C12.anode",
-          "D_R1_C13.anode",
-          "D_R1_C14.anode",
-          "D_R1_C15.anode"
+        "R_ROW0": [
+          "D_R0_C16.anode",
+          "D_R0_C17.anode",
+          "D_R0_C18.anode",
+          "D_R0_C19.anode",
+          "D_R0_C20.anode",
+          "D_R0_C21.anode",
+          "D_R0_C22.anode",
+          "D_R0_C23.anode",
+          "D_R0_C24.anode",
+          "D_R0_C25.anode",
+          "D_R0_C26.anode",
+          "D_R0_C27.anode",
+          "D_R0_C28.anode",
+          "D_R0_C29.anode",
+          "D_R0_C30.anode",
+          "D_R0_C31.anode"
         ],
         "R_ROW1": [
           "D_R1_C16.anode",
@@ -5521,24 +6509,6 @@
           "D_R1_C30.anode",
           "D_R1_C31.anode"
         ],
-        "L_ROW2": [
-          "D_R2_C0.anode",
-          "D_R2_C1.anode",
-          "D_R2_C2.anode",
-          "D_R2_C3.anode",
-          "D_R2_C4.anode",
-          "D_R2_C5.anode",
-          "D_R2_C6.anode",
-          "D_R2_C7.anode",
-          "D_R2_C8.anode",
-          "D_R2_C9.anode",
-          "D_R2_C10.anode",
-          "D_R2_C11.anode",
-          "D_R2_C12.anode",
-          "D_R2_C13.anode",
-          "D_R2_C14.anode",
-          "D_R2_C15.anode"
-        ],
         "R_ROW2": [
           "D_R2_C16.anode",
           "D_R2_C17.anode",
@@ -5556,24 +6526,6 @@
           "D_R2_C29.anode",
           "D_R2_C30.anode",
           "D_R2_C31.anode"
-        ],
-        "L_ROW3": [
-          "D_R3_C0.anode",
-          "D_R3_C1.anode",
-          "D_R3_C2.anode",
-          "D_R3_C3.anode",
-          "D_R3_C4.anode",
-          "D_R3_C5.anode",
-          "D_R3_C6.anode",
-          "D_R3_C7.anode",
-          "D_R3_C8.anode",
-          "D_R3_C9.anode",
-          "D_R3_C10.anode",
-          "D_R3_C11.anode",
-          "D_R3_C12.anode",
-          "D_R3_C13.anode",
-          "D_R3_C14.anode",
-          "D_R3_C15.anode"
         ],
         "R_ROW3": [
           "D_R3_C16.anode",
@@ -5593,24 +6545,6 @@
           "D_R3_C30.anode",
           "D_R3_C31.anode"
         ],
-        "L_ROW4": [
-          "D_R4_C0.anode",
-          "D_R4_C1.anode",
-          "D_R4_C2.anode",
-          "D_R4_C3.anode",
-          "D_R4_C4.anode",
-          "D_R4_C5.anode",
-          "D_R4_C6.anode",
-          "D_R4_C7.anode",
-          "D_R4_C8.anode",
-          "D_R4_C9.anode",
-          "D_R4_C10.anode",
-          "D_R4_C11.anode",
-          "D_R4_C12.anode",
-          "D_R4_C13.anode",
-          "D_R4_C14.anode",
-          "D_R4_C15.anode"
-        ],
         "R_ROW4": [
           "D_R4_C16.anode",
           "D_R4_C17.anode",
@@ -5628,24 +6562,6 @@
           "D_R4_C29.anode",
           "D_R4_C30.anode",
           "D_R4_C31.anode"
-        ],
-        "L_ROW5": [
-          "D_R5_C0.anode",
-          "D_R5_C1.anode",
-          "D_R5_C2.anode",
-          "D_R5_C3.anode",
-          "D_R5_C4.anode",
-          "D_R5_C5.anode",
-          "D_R5_C6.anode",
-          "D_R5_C7.anode",
-          "D_R5_C8.anode",
-          "D_R5_C9.anode",
-          "D_R5_C10.anode",
-          "D_R5_C11.anode",
-          "D_R5_C12.anode",
-          "D_R5_C13.anode",
-          "D_R5_C14.anode",
-          "D_R5_C15.anode"
         ],
         "R_ROW5": [
           "D_R5_C16.anode",
@@ -5665,24 +6581,6 @@
           "D_R5_C30.anode",
           "D_R5_C31.anode"
         ],
-        "L_ROW6": [
-          "D_R6_C0.anode",
-          "D_R6_C1.anode",
-          "D_R6_C2.anode",
-          "D_R6_C3.anode",
-          "D_R6_C4.anode",
-          "D_R6_C5.anode",
-          "D_R6_C6.anode",
-          "D_R6_C7.anode",
-          "D_R6_C8.anode",
-          "D_R6_C9.anode",
-          "D_R6_C10.anode",
-          "D_R6_C11.anode",
-          "D_R6_C12.anode",
-          "D_R6_C13.anode",
-          "D_R6_C14.anode",
-          "D_R6_C15.anode"
-        ],
         "R_ROW6": [
           "D_R6_C16.anode",
           "D_R6_C17.anode",
@@ -5700,24 +6598,6 @@
           "D_R6_C29.anode",
           "D_R6_C30.anode",
           "D_R6_C31.anode"
-        ],
-        "L_ROW7": [
-          "D_R7_C0.anode",
-          "D_R7_C1.anode",
-          "D_R7_C2.anode",
-          "D_R7_C3.anode",
-          "D_R7_C4.anode",
-          "D_R7_C5.anode",
-          "D_R7_C6.anode",
-          "D_R7_C7.anode",
-          "D_R7_C8.anode",
-          "D_R7_C9.anode",
-          "D_R7_C10.anode",
-          "D_R7_C11.anode",
-          "D_R7_C12.anode",
-          "D_R7_C13.anode",
-          "D_R7_C14.anode",
-          "D_R7_C15.anode"
         ],
         "R_ROW7": [
           "D_R7_C16.anode",
@@ -5738,6 +6618,7 @@
           "D_R7_C31.anode"
         ]
       },
+      "net_routes": {},
       "label_nets": [
         "L_COL0",
         "L_COL1",
@@ -5788,28 +6669,32 @@
         "R_ROW6",
         "R_ROW7"
       ],
+      "net_labels": [],
+      "buses": [],
+      "texts": [],
       "modules": [
         {
           "title": "LEFT 16x8 RED LED MATRIX",
           "subtitle": "128x 0402 C84256 -> U2 HT16K33A (0x70)",
-          "x": 40,
-          "y": 40,
-          "w": 1360,
-          "h": 1400,
+          "x": 40.0,
+          "y": 40.0,
+          "w": 1360.0,
+          "h": 1400.0,
           "color": "#475569",
           "dashed": false
         },
         {
           "title": "RIGHT 16x8 RED LED MATRIX",
           "subtitle": "128x 0402 C84256 -> U3 HT16K33A (0x71)",
-          "x": 1420,
-          "y": 40,
-          "w": 1360,
-          "h": 1400,
+          "x": 1420.0,
+          "y": 40.0,
+          "w": 1360.0,
+          "h": 1400.0,
           "color": "#475569",
           "dashed": false
         }
-      ]
+      ],
+      "no_connects": []
     }
   ]
 }

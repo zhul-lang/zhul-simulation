@@ -4,14 +4,14 @@ version = 3
 
 [[package]]
 name = "zs-avr"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "zs-core",
 ]
 
 [[package]]
 name = "zs-cli"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "zs-avr",
  "zs-core",
@@ -24,43 +24,43 @@ dependencies = [
 
 [[package]]
 name = "zs-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "zs-spec",
 ]
 
 [[package]]
 name = "zs-mcs51"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "zs-core",
 ]
 
 [[package]]
 name = "zs-net"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "zs-spec",
 ]
 
 [[package]]
 name = "zs-pcb"
-version = "0.1.0"
+version = "0.2.0"
 
 [[package]]
 name = "zs-riscv"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "zs-core",
 ]
 
 [[package]]
 name = "zs-spec"
-version = "0.1.0"
+version = "0.2.0"
 
 [[package]]
 name = "zs-xtensa"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "zs-core",
 ]

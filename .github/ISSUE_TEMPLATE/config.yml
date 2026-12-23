@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 文档站点 / Documentation
+    url: https://zhul-lang.github.io/zhul-simulation/
+    about: 查阅 Zhul-EDA 架构规格、快捷键与组件运行时协议文档
+  - name: 贡献指南 / Contributing Guide
+    url: https://github.com/zhul-lang/zhul-simulation/blob/main/CONTRIBUTING.md
+    about: 了解如何提交代码、器件包、3D 模型与翻译
